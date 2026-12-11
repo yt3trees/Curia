@@ -16,8 +16,8 @@
                        Foreground="{DynamicResource AppText}" Margin="0,0,0,10"/>
 
             <Border Background="{DynamicResource AppSurface0}"
-                    BorderBrush="{DynamicResource AppSurface2}"
-                    BorderThickness="1" CornerRadius="6"
+                    BorderBrush="{DynamicResource AppBorderSubtle}"
+                    BorderThickness="1" CornerRadius="10"
                     Padding="16,12" Margin="0,0,0,6">
                 <StackPanel>
                     <TextBlock Text="Global shortcut to show/hide the window" FontSize="11"
@@ -41,7 +41,7 @@
                                  Width="48" MaxLength="10"
                                  Foreground="{DynamicResource AppText}"
                                  Background="{DynamicResource AppSurface1}"
-                                 BorderBrush="{DynamicResource AppSurface2}"
+                                 BorderBrush="{DynamicResource AppBorderSubtle}"
                                  VerticalContentAlignment="Center"
                                  Padding="4,2"/>
                     </StackPanel>
@@ -55,8 +55,8 @@
                        Foreground="{DynamicResource AppText}" Margin="0,20,0,10"/>
 
             <Border Background="{DynamicResource AppSurface0}"
-                    BorderBrush="{DynamicResource AppSurface2}"
-                    BorderThickness="1" CornerRadius="6"
+                    BorderBrush="{DynamicResource AppBorderSubtle}"
+                    BorderThickness="1" CornerRadius="10"
                     Padding="16,12" Margin="0,0,0,6">
                 <StackPanel>
                     <TextBlock Text="Global shortcut to open the Quick Capture window" FontSize="11"
@@ -80,7 +80,7 @@
                                  Width="48" MaxLength="10"
                                  Foreground="{DynamicResource AppText}"
                                  Background="{DynamicResource AppSurface1}"
-                                 BorderBrush="{DynamicResource AppSurface2}"
+                                 BorderBrush="{DynamicResource AppBorderSubtle}"
                                  VerticalContentAlignment="Center"
                                  Padding="4,2"/>
                     </StackPanel>
@@ -88,7 +88,7 @@
                                Padding="16,6" FontSize="12" HorizontalAlignment="Left"
                                Margin="0,0,0,12"/>
 
-                    <Separator Background="{DynamicResource AppSurface2}" Margin="0,0,0,12"/>
+                    <Separator Background="{DynamicResource AppBorderSubtle}" Margin="0,0,0,12"/>
 
                     <TextBlock Text="Command Palette hotkey" FontSize="13" FontWeight="SemiBold"
                                Foreground="{DynamicResource AppText}" Margin="0,0,0,6"/>
@@ -113,7 +113,7 @@
                                  Width="48" MaxLength="10"
                                  Foreground="{DynamicResource AppText}"
                                  Background="{DynamicResource AppSurface1}"
-                                 BorderBrush="{DynamicResource AppSurface2}"
+                                 BorderBrush="{DynamicResource AppBorderSubtle}"
                                  VerticalContentAlignment="Center"
                                  Padding="4,2"/>
                     </StackPanel>
@@ -121,7 +121,7 @@
                                Padding="16,6" FontSize="12" HorizontalAlignment="Left"
                                Margin="0,0,0,12"/>
 
-                    <Separator Background="{DynamicResource AppSurface2}" Margin="0,0,0,12"/>
+                    <Separator Background="{DynamicResource AppBorderSubtle}" Margin="0,0,0,12"/>
 
                     <Grid>
                         <Grid.ColumnDefinitions>
@@ -145,8 +145,8 @@
                        Foreground="{DynamicResource AppText}" Margin="0,20,0,10"/>
 
             <Border Background="{DynamicResource AppSurface0}"
-                    BorderBrush="{DynamicResource AppSurface2}"
-                    BorderThickness="1" CornerRadius="6"
+                    BorderBrush="{DynamicResource AppBorderSubtle}"
+                    BorderThickness="1" CornerRadius="10"
                     Padding="16,12" Margin="0,0,0,6">
                 <StackPanel>
                     <TextBlock Text="Workspace paths stored in settings.json." FontSize="11"
@@ -157,21 +157,21 @@
                              Margin="0,2,0,8" Padding="6,4"
                              Background="{DynamicResource AppSurface1}"
                              Foreground="{DynamicResource AppText}"
-                             BorderBrush="{DynamicResource AppSurface2}"/>
+                             BorderBrush="{DynamicResource AppBorderSubtle}"/>
 
                     <TextBlock Text="Cloud Sync Root" FontSize="12" Foreground="{DynamicResource AppSubtext0}"/>
                     <TextBox Text="{Binding CloudSyncRoot, UpdateSourceTrigger=PropertyChanged}"
                              Margin="0,2,0,8" Padding="6,4"
                              Background="{DynamicResource AppSurface1}"
                              Foreground="{DynamicResource AppText}"
-                             BorderBrush="{DynamicResource AppSurface2}"/>
+                             BorderBrush="{DynamicResource AppBorderSubtle}"/>
 
                     <TextBlock Text="Obsidian Vault Root" FontSize="12" Foreground="{DynamicResource AppSubtext0}"/>
                     <TextBox Text="{Binding ObsidianVaultRoot, UpdateSourceTrigger=PropertyChanged}"
                              Margin="0,2,0,0" Padding="6,4"
                              Background="{DynamicResource AppSurface1}"
                              Foreground="{DynamicResource AppText}"
-                             BorderBrush="{DynamicResource AppSurface2}"/>
+                             BorderBrush="{DynamicResource AppBorderSubtle}"/>
 
                     <TextBlock Text="{Binding WorkspacePathsWarning}"
                                Margin="0,10,0,0"
@@ -197,8 +197,8 @@
                        Foreground="{DynamicResource AppText}" Margin="0,20,0,10"/>
 
             <Border Background="{DynamicResource AppSurface0}"
-                    BorderBrush="{DynamicResource AppSurface2}"
-                    BorderThickness="1" CornerRadius="6"
+                    BorderBrush="{DynamicResource AppBorderSubtle}"
+                    BorderThickness="1" CornerRadius="10"
                     Padding="16,12" Margin="0,0,0,6">
                 <Grid>
                     <Grid.ColumnDefinitions>
@@ -221,8 +221,8 @@
                        Foreground="{DynamicResource AppText}" Margin="0,20,0,10"/>
 
             <Border Background="{DynamicResource AppSurface0}"
-                    BorderBrush="{DynamicResource AppSurface2}"
-                    BorderThickness="1" CornerRadius="6"
+                    BorderBrush="{DynamicResource AppBorderSubtle}"
+                    BorderThickness="1" CornerRadius="10"
                     Padding="16,12" Margin="0,0,0,6">
                 <StackPanel>
                     <!-- Editor Font Size -->
@@ -251,7 +251,7 @@
                         </StackPanel>
                     </Grid>
 
-                    <Separator Background="{DynamicResource AppSurface2}" Margin="0,0,0,14"/>
+                    <Separator Background="{DynamicResource AppBorderSubtle}" Margin="0,0,0,14"/>
 
                     <!-- Wiki Font Size -->
                     <Grid Margin="0,0,0,14">
@@ -279,7 +279,7 @@
                         </StackPanel>
                     </Grid>
 
-                    <Separator Background="{DynamicResource AppSurface2}" Margin="0,0,0,14"/>
+                    <Separator Background="{DynamicResource AppBorderSubtle}" Margin="0,0,0,14"/>
 
                     <!-- Editor Text Color -->
                     <Grid Margin="0,0,0,14">
@@ -295,7 +295,7 @@
                         </StackPanel>
                         <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
                             <Border x:Name="EditorColorPreview" Width="22" Height="22" CornerRadius="4"
-                                    BorderBrush="{DynamicResource AppSurface2}" BorderThickness="1"
+                                    BorderBrush="{DynamicResource AppBorderSubtle}" BorderThickness="1"
                                     Margin="0,0,8,0"/>
                             <ui:Button Content="−" Padding="10,4" FontSize="13"
                                        Command="{Binding AdjustEditorColorCommand}" CommandParameter="-"
@@ -327,7 +327,7 @@
                         </StackPanel>
                         <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
                             <Border x:Name="MarkdownColorPreview" Width="22" Height="22" CornerRadius="4"
-                                    BorderBrush="{DynamicResource AppSurface2}" BorderThickness="1"
+                                    BorderBrush="{DynamicResource AppBorderSubtle}" BorderThickness="1"
                                     Margin="0,0,8,0"/>
                             <ui:Button Content="−" Padding="10,4" FontSize="13"
                                        Command="{Binding AdjustMarkdownColorCommand}" CommandParameter="-"
@@ -352,8 +352,8 @@
                        Foreground="{DynamicResource AppText}" Margin="0,20,0,10"/>
 
             <Border Background="{DynamicResource AppSurface0}"
-                    BorderBrush="{DynamicResource AppSurface2}"
-                    BorderThickness="1" CornerRadius="6"
+                    BorderBrush="{DynamicResource AppBorderSubtle}"
+                    BorderThickness="1" CornerRadius="10"
                     Padding="16,12" Margin="0,0,0,6">
                 <StackPanel>
                     <!-- Today Queue Limit -->
@@ -382,7 +382,7 @@
                         </StackPanel>
                     </Grid>
 
-                    <Separator Background="{DynamicResource AppSurface2}" Margin="0,0,0,14"/>
+                    <Separator Background="{DynamicResource AppBorderSubtle}" Margin="0,0,0,14"/>
 
                     <!-- Auto-refresh interval -->
                     <Grid>
@@ -416,8 +416,8 @@
                        Foreground="{DynamicResource AppText}" Margin="0,20,0,10"/>
 
             <Border Background="{DynamicResource AppSurface0}"
-                    BorderBrush="{DynamicResource AppSurface2}"
-                    BorderThickness="1" CornerRadius="6"
+                    BorderBrush="{DynamicResource AppBorderSubtle}"
+                    BorderThickness="1" CornerRadius="10"
                     Padding="16,12" Margin="0,0,0,6">
                 <StackPanel>
                     <TextBlock Text="_config/asana_global.json editor" FontSize="11"
@@ -428,7 +428,7 @@
                                     Margin="0,2,0,8" Padding="6,4"
                                     Background="{DynamicResource AppSurface1}"
                                     Foreground="{DynamicResource AppText}"
-                                    BorderBrush="{DynamicResource AppSurface2}"
+                                    BorderBrush="{DynamicResource AppBorderSubtle}"
                                     PasswordChanged="OnAsanaTokenChanged"/>
 
                     <TextBlock Text="Workspace GID" FontSize="12" Foreground="{DynamicResource AppSubtext0}"/>
@@ -436,14 +436,14 @@
                              Margin="0,2,0,8" Padding="6,4"
                              Background="{DynamicResource AppSurface1}"
                              Foreground="{DynamicResource AppText}"
-                             BorderBrush="{DynamicResource AppSurface2}"/>
+                             BorderBrush="{DynamicResource AppBorderSubtle}"/>
 
                     <TextBlock Text="User GID" FontSize="12" Foreground="{DynamicResource AppSubtext0}"/>
                     <TextBox Text="{Binding AsanaUserGid, UpdateSourceTrigger=PropertyChanged}"
                              Margin="0,2,0,8" Padding="6,4"
                              Background="{DynamicResource AppSurface1}"
                              Foreground="{DynamicResource AppText}"
-                             BorderBrush="{DynamicResource AppSurface2}"/>
+                             BorderBrush="{DynamicResource AppBorderSubtle}"/>
 
                     <TextBlock Text="Personal Project GIDs (1 per line)" FontSize="12" Foreground="{DynamicResource AppSubtext0}"/>
                     <TextBox Text="{Binding AsanaPersonalProjectGids, UpdateSourceTrigger=PropertyChanged}"
@@ -456,7 +456,7 @@
                              FontFamily="Consolas, Courier New"
                              Background="{DynamicResource AppSurface1}"
                              Foreground="{DynamicResource AppText}"
-                             BorderBrush="{DynamicResource AppSurface2}"/>
+                             BorderBrush="{DynamicResource AppBorderSubtle}"/>
 
                     <Grid>
                         <Grid.ColumnDefinitions>
@@ -482,8 +482,8 @@
                        Foreground="{DynamicResource AppText}" Margin="0,20,0,10"/>
 
             <Border Background="{DynamicResource AppSurface0}"
-                    BorderBrush="{DynamicResource AppSurface2}"
-                    BorderThickness="1" CornerRadius="6"
+                    BorderBrush="{DynamicResource AppBorderSubtle}"
+                    BorderThickness="1" CornerRadius="10"
                     Padding="16,12" Margin="0,0,0,6">
                 <StackPanel>
                     <TextBlock Text="Used for the Update Focus feature." FontSize="11"
@@ -495,7 +495,7 @@
                               Margin="0,2,0,8"
                               Background="{DynamicResource AppSurface1}"
                               Foreground="{DynamicResource AppText}"
-                              BorderBrush="{DynamicResource AppSurface2}">
+                              BorderBrush="{DynamicResource AppBorderSubtle}">
                         <ComboBoxItem Tag="openai"       Content="OpenAI"/>
                         <ComboBoxItem Tag="azure_openai" Content="Azure OpenAI (Microsoft Foundry)"/>
                         <ComboBoxItem Tag="claude_code"    Content="Claude Code CLI (claude)"/>
@@ -527,7 +527,7 @@
                                     Margin="0,2,0,8" Padding="6,4"
                                     Background="{DynamicResource AppSurface1}"
                                     Foreground="{DynamicResource AppText}"
-                                    BorderBrush="{DynamicResource AppSurface2}"
+                                    BorderBrush="{DynamicResource AppBorderSubtle}"
                                     PasswordChanged="OnLlmApiKeyChanged"/>
 
                     <TextBlock Text="Model" FontSize="12" Foreground="{DynamicResource AppSubtext0}"/>
@@ -535,7 +535,7 @@
                              Margin="0,2,0,8" Padding="6,4"
                              Background="{DynamicResource AppSurface1}"
                              Foreground="{DynamicResource AppText}"
-                             BorderBrush="{DynamicResource AppSurface2}"/>
+                             BorderBrush="{DynamicResource AppBorderSubtle}"/>
 
                     <TextBlock Text="Language" FontSize="12" Foreground="{DynamicResource AppSubtext0}"/>
                     <TextBlock Text="Language for AI responses (e.g. English, Japanese, French)." FontSize="11"
@@ -544,7 +544,7 @@
                              Margin="0,2,0,8" Padding="6,4"
                              Background="{DynamicResource AppSurface1}"
                              Foreground="{DynamicResource AppText}"
-                             BorderBrush="{DynamicResource AppSurface2}"/>
+                             BorderBrush="{DynamicResource AppBorderSubtle}"/>
 
                     <!-- Azure OpenAI のみ表示 -->
                     <StackPanel>
@@ -563,13 +563,13 @@
                                  Margin="0,2,0,8" Padding="6,4"
                                  Background="{DynamicResource AppSurface1}"
                                  Foreground="{DynamicResource AppText}"
-                                 BorderBrush="{DynamicResource AppSurface2}"/>
+                                 BorderBrush="{DynamicResource AppBorderSubtle}"/>
                         <TextBlock Text="API Version" FontSize="12" Foreground="{DynamicResource AppSubtext0}"/>
                         <TextBox Text="{Binding LlmApiVersion, UpdateSourceTrigger=PropertyChanged}"
                                  Margin="0,2,0,8" Padding="6,4"
                                  Background="{DynamicResource AppSurface1}"
                                  Foreground="{DynamicResource AppText}"
-                                 BorderBrush="{DynamicResource AppSurface2}"/>
+                                 BorderBrush="{DynamicResource AppBorderSubtle}"/>
                     </StackPanel>
 
                     <!-- Extra Parameters -->
@@ -587,7 +587,7 @@
                              FontSize="12"
                              Background="{DynamicResource AppSurface1}"
                              Foreground="{DynamicResource AppText}"
-                             BorderBrush="{DynamicResource AppSurface2}"/>
+                             BorderBrush="{DynamicResource AppBorderSubtle}"/>
 
                     <!-- User Profile -->
                     <TextBlock Text="User Profile" FontSize="12"
@@ -603,7 +603,7 @@
                              ScrollViewer.VerticalScrollBarVisibility="Auto"
                              Background="{DynamicResource AppSurface1}"
                              Foreground="{DynamicResource AppText}"
-                             BorderBrush="{DynamicResource AppSurface2}"/>
+                             BorderBrush="{DynamicResource AppBorderSubtle}"/>
 
                     <StackPanel Orientation="Horizontal" Margin="0,4,0,6">
                         <ui:Button Content="Save LLM Settings"
@@ -627,7 +627,7 @@
                              ScrollViewer.VerticalScrollBarVisibility="Auto"
                              Background="{DynamicResource AppSurface1}"
                              Foreground="{DynamicResource AppSubtext0}"
-                             BorderBrush="{DynamicResource AppSurface2}"
+                             BorderBrush="{DynamicResource AppBorderSubtle}"
                              BorderThickness="1"
                              Padding="6,4"
                              FontFamily="Consolas, Courier New"
@@ -814,8 +814,8 @@
 
             <!-- ICS カレンダー -->
             <Border Background="{DynamicResource AppSurface0}"
-                    BorderBrush="{DynamicResource AppSurface2}"
-                    BorderThickness="1" CornerRadius="6"
+                    BorderBrush="{DynamicResource AppBorderSubtle}"
+                    BorderThickness="1" CornerRadius="10"
                     Padding="16,12" Margin="0,0,0,6">
                 <StackPanel>
                     <TextBlock Text="ICS Calendar URL"
@@ -836,7 +836,7 @@
                              FontSize="12"
                              Background="{DynamicResource AppSurface1}"
                              Foreground="{DynamicResource AppText}"
-                             BorderBrush="{DynamicResource AppSurface2}"
+                             BorderBrush="{DynamicResource AppBorderSubtle}"
                              BorderThickness="1"/>
 
                     <!-- Test ボタン + ステータス -->
@@ -874,8 +874,8 @@
 
             <!-- Classic Outlook (COM) -->
             <Border Background="{DynamicResource AppSurface0}"
-                    BorderBrush="{DynamicResource AppSurface2}"
-                    BorderThickness="1" CornerRadius="6"
+                    BorderBrush="{DynamicResource AppBorderSubtle}"
+                    BorderThickness="1" CornerRadius="10"
                     Padding="16,12" Margin="0,0,0,6">
                 <StackPanel>
                     <TextBlock Text="Classic Outlook (COM)"
@@ -923,8 +923,8 @@
                        Foreground="{DynamicResource AppText}" Margin="0,20,0,10"/>
 
             <Border Background="{DynamicResource AppSurface0}"
-                    BorderBrush="{DynamicResource AppSurface2}"
-                    BorderThickness="1" CornerRadius="6"
+                    BorderBrush="{DynamicResource AppBorderSubtle}"
+                    BorderThickness="1" CornerRadius="10"
                     Padding="16,12" Margin="0,0,0,6">
                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                     <Image Source="{Binding AppIcon}"

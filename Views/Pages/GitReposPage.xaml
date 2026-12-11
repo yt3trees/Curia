@@ -19,7 +19,10 @@
         </Grid.RowDefinitions>
 
         <!-- ===== ツールバー ===== -->
-        <Border Grid.Row="0" Background="{DynamicResource AppSurface0}" Padding="8,6">
+        <Border Grid.Row="0" Background="Transparent"
+                BorderBrush="{DynamicResource AppBorderSubtle}"
+                BorderThickness="0,0,0,1"
+                Padding="16,11">
             <Grid>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto"/>
@@ -28,40 +31,47 @@
                 </Grid.ColumnDefinitions>
 
                 <TextBlock Grid.Column="0" Text="Git Repos"
-                           FontSize="14" FontWeight="SemiBold"
+                           FontSize="17" FontWeight="SemiBold"
                            Foreground="{DynamicResource AppText}"
                            VerticalAlignment="Center"
-                           Margin="0,0,12,0"/>
+                           Margin="0,0,16,0"/>
 
                 <ComboBox Grid.Column="1"
                           ItemsSource="{Binding Projects}"
                           SelectedItem="{Binding SelectedProject}"
                           DisplayMemberPath="DisplayName"
+                          Padding="8,5,6,5"
                           MinWidth="200" MaxWidth="320"
                           HorizontalAlignment="Left"
-                          Background="{DynamicResource AppSurface1}"
+                          VerticalAlignment="Center"
+                          Background="{DynamicResource AppPillSurface}"
+                          BorderBrush="{DynamicResource AppBorderSubtle}"
                           Foreground="{DynamicResource AppText}"/>
 
                 <!-- アクションボタン群 -->
-                <StackPanel Grid.Column="2" Orientation="Horizontal">
+                <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
                     <ui:Button Content="Scan"
                                Command="{Binding ScanCommand}"
                                Appearance="Primary"
+                               Height="30" Padding="12,0" FontSize="12"
                                IsEnabled="{Binding IsScanning, Converter={StaticResource InverseBoolConverter}}"
                                Margin="6,0,0,0"/>
                     <ui:Button Content="Save to Cloud"
+                               Style="{StaticResource LinearPillUiButton}"
                                Command="{Binding SaveToCloudCommand}"
-                               Appearance="Secondary"
+                               Height="30" Padding="10,0" FontSize="12"
                                IsEnabled="{Binding IsScanning, Converter={StaticResource InverseBoolConverter}}"
                                Margin="6,0,0,0"/>
                     <ui:Button Content="Load from Cloud"
+                               Style="{StaticResource LinearPillUiButton}"
                                Command="{Binding LoadFromCloudCommand}"
-                               Appearance="Secondary"
+                               Height="30" Padding="10,0" FontSize="12"
                                IsEnabled="{Binding IsScanning, Converter={StaticResource InverseBoolConverter}}"
                                Margin="6,0,0,0"/>
                     <ui:Button Content="Copy Clone Script"
+                               Style="{StaticResource LinearPillUiButton}"
                                Command="{Binding CopyCloneScriptCommand}"
-                               Appearance="Secondary"
+                               Height="30" Padding="10,0" FontSize="12"
                                IsEnabled="{Binding IsScanning, Converter={StaticResource InverseBoolConverter}}"
                                Margin="6,0,0,0"/>
                 </StackPanel>
@@ -86,11 +96,12 @@
                       FontSize="12">
                 <DataGrid.ColumnHeaderStyle>
                     <Style TargetType="DataGridColumnHeader">
-                        <Setter Property="Background" Value="{DynamicResource AppSurface1}"/>
+                        <Setter Property="Background" Value="{DynamicResource AppMantle}"/>
                         <Setter Property="Foreground" Value="{DynamicResource AppSubtext0}"/>
-                        <Setter Property="FontSize" Value="12"/>
-                        <Setter Property="Padding" Value="8,4"/>
-                        <Setter Property="BorderBrush" Value="{DynamicResource AppSurface2}"/>
+                        <Setter Property="FontSize" Value="11.5"/>
+                        <Setter Property="FontWeight" Value="SemiBold"/>
+                        <Setter Property="Padding" Value="10,6"/>
+                        <Setter Property="BorderBrush" Value="{DynamicResource AppBorderSubtle}"/>
                         <Setter Property="BorderThickness" Value="0,0,1,1"/>
                     </Style>
                 </DataGrid.ColumnHeaderStyle>
@@ -124,21 +135,24 @@
                         <DataGridTemplateColumn.CellTemplate>
                             <DataTemplate>
                                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
-                                    <ui:Button Content="Open"
-                                               Padding="6,1"
-                                               MinWidth="56"
-                                               Margin="0,0,6,0"
+                                    <ui:Button Style="{StaticResource LinearGhostUiButton}"
+                                               Content="Open"
+                                               Padding="8,2"
+                                               MinWidth="52"
+                                               Margin="0,0,4,0"
                                                Command="{Binding DataContext.OpenRepoFolderCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"
                                                CommandParameter="{Binding}"/>
-                                    <ui:Button Content="Terminal"
-                                               Padding="6,1"
-                                               MinWidth="68"
-                                               Margin="0,0,6,0"
+                                    <ui:Button Style="{StaticResource LinearGhostUiButton}"
+                                               Content="Terminal"
+                                               Padding="8,2"
+                                               MinWidth="64"
+                                               Margin="0,0,4,0"
                                                Command="{Binding DataContext.OpenRepoTerminalCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"
                                                CommandParameter="{Binding}"/>
-                                    <ui:Button Content="Log"
-                                               Padding="6,1"
-                                               MinWidth="46"
+                                    <ui:Button Style="{StaticResource LinearGhostUiButton}"
+                                               Content="Log"
+                                               Padding="8,2"
+                                               MinWidth="44"
                                                Click="OnShowGitLog"
                                                Tag="{Binding}"/>
                                 </StackPanel>
@@ -164,10 +178,10 @@
 
         <!-- ===== ステータスバー ===== -->
         <Border Grid.Row="2"
-                Background="{DynamicResource AppSurface0}"
-                BorderBrush="{DynamicResource AppSurface1}"
+                Background="{DynamicResource AppMantle}"
+                BorderBrush="{DynamicResource AppBorderSubtle}"
                 BorderThickness="0,1,0,0"
-                Padding="8,4">
+                Padding="12,5">
             <TextBlock Text="{Binding StatusText}"
                        FontSize="11"
                        Foreground="{DynamicResource AppSubtext0}"/>

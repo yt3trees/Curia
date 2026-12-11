@@ -15,7 +15,7 @@
     ExtendsContentIntoTitleBar="True">
 
     <Border x:Name="MainWindowBorder"
-            BorderBrush="{DynamicResource AppSurface1}"
+            BorderBrush="{DynamicResource AppBorderSubtle}"
             BorderThickness="1"
             Background="{DynamicResource AppBackground}">
         <Border.Style>
@@ -34,19 +34,28 @@
             </Grid.RowDefinitions>
 
             <!-- タイトルバー (移動・最大化・閉じる) -->
-            <ui:TitleBar x:Name="RootTitleBar" Title="Curia" ShowMinimize="False" Grid.Row="0" />
+            <Border Grid.Row="0"
+                    Background="{DynamicResource AppMantle}"
+                    BorderBrush="{DynamicResource AppBorderSubtle}"
+                    BorderThickness="0,0,0,1">
+                <ui:TitleBar x:Name="RootTitleBar" Title="Curia" ShowMinimize="False" />
+            </Border>
 
             <ui:NavigationView x:Name="RootNavigation"
                 Grid.Row="1"
                 PaneDisplayMode="Left"
                 IsBackButtonVisible="Collapsed"
                 IsPaneToggleVisible="True"
-                OpenPaneLength="220"
-                Background="Transparent">
+                OpenPaneLength="208"
+                Background="{DynamicResource AppBackground}">
                 <ui:NavigationView.Resources>
-                    <!-- サイドバーの背景色をアプリの背景色と一致させる -->
-                    <SolidColorBrush x:Key="NavigationViewDefaultPaneBackground" Color="{DynamicResource GitHubDarkBaseColor}" />
-                    <SolidColorBrush x:Key="NavigationViewExpandedPaneBackground" Color="{DynamicResource GitHubDarkBaseColor}" />
+                    <!-- Linear-style calm charcoal sidebar & soft pill selection -->
+                    <SolidColorBrush x:Key="NavigationViewDefaultPaneBackground" Color="{DynamicResource LinearMantleColor}" />
+                    <SolidColorBrush x:Key="NavigationViewExpandedPaneBackground" Color="{DynamicResource LinearMantleColor}" />
+                    <SolidColorBrush x:Key="NavigationViewItemBackgroundSelected" Color="#14FFFFFF" />
+                    <SolidColorBrush x:Key="NavigationViewItemBackgroundSelectedPointerOver" Color="#1CFFFFFF" />
+                    <SolidColorBrush x:Key="NavigationViewItemBackgroundPointerOver" Color="#0DFFFFFF" />
+                    <SolidColorBrush x:Key="NavigationViewSelectionIndicatorForeground" Color="{DynamicResource LinearBlueColor}" />
                 </ui:NavigationView.Resources>
 
                 <ui:NavigationView.MenuItems>
@@ -65,12 +74,14 @@
                     <ui:NavigationViewItem Content="Wiki"
                         Icon="{ui:SymbolIcon Symbol=BookDatabase24}"
                         TargetPageType="{x:Type pages:WikiPage}" />
+                    <ui:NavigationViewItemSeparator />
                     <ui:NavigationViewItem Content="Git Repos"
                         Icon="{ui:SymbolIcon Symbol=BranchFork24}"
                         TargetPageType="{x:Type pages:GitReposPage}" />
                     <ui:NavigationViewItem Content="Asana Sync"
                         Icon="{ui:SymbolIcon Symbol=ArrowSync24}"
                         TargetPageType="{x:Type pages:AsanaSyncPage}" />
+                    <ui:NavigationViewItemSeparator />
                     <ui:NavigationViewItem Content="Agent Hub"
                         Icon="{ui:SymbolIcon Symbol=BotSparkle24}"
                         TargetPageType="{x:Type pages:AgentHubPage}" />
@@ -91,28 +102,30 @@
 
                 <!-- ステータスバー -->
                 <ui:NavigationView.ContentOverlay>
-                    <Grid Height="32" VerticalAlignment="Bottom"
-                          Background="{DynamicResource AppMantle}">
-                        <StackPanel Orientation="Horizontal" Margin="8,0"
+                    <Border Height="30" VerticalAlignment="Bottom"
+                            Background="{DynamicResource AppMantle}"
+                            BorderBrush="{DynamicResource AppBorderSubtle}"
+                            BorderThickness="0,1,0,0">
+                        <StackPanel Orientation="Horizontal" Margin="12,0"
                                     Visibility="{Binding IsEditorActive, Converter={StaticResource BooleanToVisibilityConverter}}">
                             <TextBlock x:Name="StatusProjectText"
                                        Text="{Binding StatusProject}"
                                        Foreground="{DynamicResource AppSubtext0}"
-                                       VerticalAlignment="Center" FontSize="12" Margin="0,0,12,0"/>
+                                       VerticalAlignment="Center" FontSize="11.5" Margin="0,0,12,0"/>
                             <TextBlock x:Name="StatusFileText"
                                        Text="{Binding StatusFile}"
                                        Foreground="{DynamicResource AppSubtext1}"
-                                       VerticalAlignment="Center" FontSize="12" Margin="0,0,12,0"/>
+                                       VerticalAlignment="Center" FontSize="11.5" Margin="0,0,12,0"/>
                             <TextBlock x:Name="StatusEncodingText"
                                        Text="{Binding StatusEncoding}"
                                        Foreground="{DynamicResource AppOverlay1}"
-                                       VerticalAlignment="Center" FontSize="12" Margin="0,0,8,0"/>
+                                       VerticalAlignment="Center" FontSize="11.5" Margin="0,0,8,0"/>
                             <TextBlock x:Name="StatusDirtyText"
                                        Text="{Binding StatusDirty, Converter={StaticResource DirtyConverter}}"
                                        Foreground="{DynamicResource AppYellow}"
-                                       VerticalAlignment="Center" FontSize="12"/>
+                                       VerticalAlignment="Center" FontSize="11.5"/>
                         </StackPanel>
-                    </Grid>
+                    </Border>
                 </ui:NavigationView.ContentOverlay>
 
             </ui:NavigationView>

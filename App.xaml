@@ -7,7 +7,7 @@
             <ResourceDictionary.MergedDictionaries>
                 <ui:ThemesDictionary Theme="Dark" />
                 <ui:ControlsDictionary />
-                <ResourceDictionary Source="Resources/Themes/GitHubDark.xaml" />
+                <ResourceDictionary Source="Resources/Themes/LinearDark.xaml" />
             </ResourceDictionary.MergedDictionaries>
             <!-- グローバルコンバーター -->
             <BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter"/>

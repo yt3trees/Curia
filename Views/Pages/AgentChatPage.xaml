@@ -67,28 +67,28 @@
         </Grid.RowDefinitions>
         <Grid Grid.Row="0" Margin="0,0,0,10">
             <StackPanel Orientation="Horizontal">
-                <TextBlock Text="Agent Chat" FontSize="18" FontWeight="SemiBold" Foreground="{DynamicResource AppText}"/>
-                <TextBlock Text="Project assistant" FontSize="11" Margin="12,6,0,0" Foreground="{DynamicResource AppSubtext0}"/>
+                <TextBlock Text="Agent Chat" FontSize="17" FontWeight="SemiBold" Foreground="{DynamicResource AppText}"/>
+                <TextBlock Text="Project assistant" FontSize="11.5" Margin="12,5,0,0" Foreground="{DynamicResource AppSubtext0}"/>
             </StackPanel>
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                <ui:Button Content="Tools" Command="{Binding ToggleToolsPanelCommand}" Padding="10,4" Appearance="Secondary" Margin="0,0,8,0"/>
-                <ui:Button Content="History" Command="{Binding ToggleHistoryPanelCommand}" Padding="10,4" Appearance="Secondary" Margin="0,0,8,0"/>
-                <ui:Button Content="New Session" Command="{Binding NewSessionCommand}" Padding="10,4" Appearance="Secondary"/>
+                <ui:Button Style="{StaticResource LinearPillUiButton}" Content="Tools" Command="{Binding ToggleToolsPanelCommand}" Height="30" Padding="10,0" FontSize="12" Margin="0,0,6,0"/>
+                <ui:Button Style="{StaticResource LinearPillUiButton}" Content="History" Command="{Binding ToggleHistoryPanelCommand}" Height="30" Padding="10,0" FontSize="12" Margin="0,0,6,0"/>
+                <ui:Button Style="{StaticResource LinearPillUiButton}" Content="New Session" Command="{Binding NewSessionCommand}" Height="30" Padding="10,0" FontSize="12"/>
             </StackPanel>
         </Grid>
-        <Border Grid.Row="1" Background="{DynamicResource AppSurface0}" BorderBrush="{DynamicResource AppSurface2}" BorderThickness="1" CornerRadius="6" Padding="12">
+        <Border Grid.Row="1" Background="{DynamicResource AppSurface0}" BorderBrush="{DynamicResource AppBorderSubtle}" BorderThickness="1" CornerRadius="10" Padding="14">
             <Grid>
                 <ScrollViewer x:Name="MessageScrollViewer" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
                               PreviewMouseWheel="OnMessageScrollPreviewMouseWheel">
                     <ItemsControl ItemsSource="{Binding Messages}">
                         <ItemsControl.ItemTemplate>
                         <DataTemplate>
-                            <Border Padding="10,7" Margin="0,0,0,8" CornerRadius="6" MaxWidth="780" HorizontalAlignment="Left" Background="{DynamicResource AppSurface1}">
+                            <Border Padding="12,8" Margin="0,0,0,8" CornerRadius="10" MaxWidth="780" HorizontalAlignment="Left" Background="{DynamicResource AppSurface1}" BorderBrush="{DynamicResource AppBorderSubtle}" BorderThickness="1">
                                 <Border.Style>
                                     <Style TargetType="Border">
                                         <Style.Triggers>
-                                            <DataTrigger Binding="{Binding IsUser}" Value="True"><Setter Property="HorizontalAlignment" Value="Right"/><Setter Property="Background" Value="{DynamicResource AppBlue}"/></DataTrigger>
-                                            <DataTrigger Binding="{Binding IsToolActivity}" Value="True"><Setter Property="Background" Value="{DynamicResource AppSurface2}"/></DataTrigger>
+                                            <DataTrigger Binding="{Binding IsUser}" Value="True"><Setter Property="HorizontalAlignment" Value="Right"/><Setter Property="Background" Value="{DynamicResource SoftBlueBg}"/><Setter Property="BorderBrush" Value="{DynamicResource SoftBlueBorder}"/></DataTrigger>
+                                            <DataTrigger Binding="{Binding IsToolActivity}" Value="True"><Setter Property="Background" Value="{DynamicResource AppPillSurface}"/></DataTrigger>
                                         </Style.Triggers>
                                     </Style>
                                 </Border.Style>

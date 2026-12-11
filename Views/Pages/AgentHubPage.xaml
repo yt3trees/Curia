@@ -14,13 +14,13 @@
             <Setter Property="Padding" Value="8,5"/>
             <Setter Property="Foreground" Value="{DynamicResource AppText}"/>
             <Setter Property="Background" Value="Transparent"/>
-            <Setter Property="BorderBrush" Value="{DynamicResource AppSurface2}"/>
+            <Setter Property="BorderBrush" Value="Transparent"/>
             <Setter Property="BorderThickness" Value="0"/>
             <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
             <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
             <Style.Triggers>
                 <Trigger Property="IsSelected" Value="True">
-                    <Setter Property="Background" Value="{DynamicResource AppSurface2}"/>
+                    <Setter Property="Background" Value="{DynamicResource AppGhostHover}"/>
                     <Setter Property="Foreground" Value="{DynamicResource AppText}"/>
                     <Setter Property="BorderThickness" Value="0"/>
                 </Trigger>
@@ -29,7 +29,7 @@
                         <Condition Property="IsMouseOver" Value="True"/>
                         <Condition Property="IsSelected" Value="False"/>
                     </MultiTrigger.Conditions>
-                    <Setter Property="Background" Value="{DynamicResource AppSurface1}"/>
+                    <Setter Property="Background" Value="{DynamicResource AppRowHover}"/>
                 </MultiTrigger>
             </Style.Triggers>
         </Style>
@@ -37,14 +37,14 @@
             <Setter Property="Background" Value="Transparent"/>
             <Setter Property="Foreground" Value="{DynamicResource AppSubtext0}"/>
             <Setter Property="BorderThickness" Value="0"/>
-            <Setter Property="Padding" Value="8,4"/>
+            <Setter Property="Padding" Value="10,5"/>
             <Setter Property="FontSize" Value="11"/>
             <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
                         <Border Background="{TemplateBinding Background}"
-                                CornerRadius="4"
+                                CornerRadius="7"
                                 Padding="{TemplateBinding Padding}">
                             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
@@ -64,9 +64,12 @@
         <!-- Header -->
         <Grid Grid.Row="0" Margin="0,0,0,8">
             <StackPanel Orientation="Horizontal">
-                <TextBlock Text="Agent Hub" FontSize="18" FontWeight="SemiBold"
+                <TextBlock Text="Agent Hub" FontSize="17" FontWeight="SemiBold"
                            Foreground="{DynamicResource AppText}" VerticalAlignment="Center"/>
-                <Border Background="{DynamicResource AppSurface1}" CornerRadius="4"
+                <Border Background="{DynamicResource AppPillSurface}"
+                        BorderBrush="{DynamicResource AppBorderSubtle}"
+                        BorderThickness="1"
+                        CornerRadius="6"
                         Padding="8,2" Margin="12,0,0,0" VerticalAlignment="Center">
                     <TextBlock Text="Cl = Claude  Cx = Codex  Cp = Copilot  Gm = Gemini"
                                FontSize="10" Foreground="{DynamicResource AppSubtext0}"/>
@@ -80,9 +83,10 @@
                 </StackPanel>
             </StackPanel>
             <ui:Button HorizontalAlignment="Right" VerticalAlignment="Center"
+                       Style="{StaticResource LinearPillUiButton}"
                        Command="{Binding ReloadLibraryCommand}"
                        IsEnabled="{Binding IsRefreshing, Converter={StaticResource InverseBoolConverter}}"
-                       Appearance="Secondary" Padding="6,3" ToolTip="Reload library">
+                       Height="30" Padding="8,0" ToolTip="Reload library">
                 <ui:SymbolIcon Symbol="ArrowCounterclockwise20" FontSize="14"/>
             </ui:Button>
         </Grid>

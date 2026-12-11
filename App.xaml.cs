@@ -25,9 +25,9 @@ public partial class App : WpfApplication
     {
         base.OnStartup(e);
 
-        // アクセントカラーを固定値 (#0078D4) に設定し、PC ごとのシステム設定に左右されないようにする
+        // アクセントカラーを Linear インディゴ (#818CF8) に統一し、PC ごとのシステム設定に左右されないようにする
         ApplicationAccentColorManager.Apply(
-            System.Windows.Media.Color.FromRgb(0x00, 0x78, 0xD4),
+            System.Windows.Media.Color.FromRgb(0x81, 0x8C, 0xF8),
             ApplicationTheme.Dark,
             false);
 

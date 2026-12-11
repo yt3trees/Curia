@@ -17,16 +17,20 @@
         <DataTemplate x:Key="TimelineEntryTemplate" DataType="{x:Type vm:TimelineEntryItem}">
             <Grid>
                 <Border x:Name="EntryBorder"
-                        Background="{DynamicResource AppSurface1}"
-                        BorderBrush="{DynamicResource AppSurface2}"
                         BorderThickness="1"
-                        CornerRadius="4"
-                        Padding="10,6"
-                        Margin="0,0,0,4"
+                        CornerRadius="8"
+                        Padding="12,8"
+                        Margin="0,0,0,5"
                         Cursor="Hand">
                     <Border.Style>
                         <Style TargetType="Border">
+                            <Setter Property="Background" Value="{DynamicResource AppSurface0}"/>
+                            <Setter Property="BorderBrush" Value="{DynamicResource AppBorderSubtle}"/>
                             <Style.Triggers>
+                                <Trigger Property="IsMouseOver" Value="True">
+                                    <Setter Property="Background" Value="{DynamicResource AppSurface0Hover}"/>
+                                    <Setter Property="BorderBrush" Value="{DynamicResource AppBorderHover}"/>
+                                </Trigger>
                                 <DataTrigger Binding="{Binding IsGap}" Value="True">
                                     <Setter Property="Visibility" Value="Collapsed"/>
                                 </DataTrigger>
@@ -131,7 +135,10 @@
             <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
 
-        <Border Grid.Row="0" Background="{DynamicResource AppSurface0}" Padding="8,6">
+        <Border Grid.Row="0" Background="Transparent"
+                BorderBrush="{DynamicResource AppBorderSubtle}"
+                BorderThickness="0,0,0,1"
+                Padding="16,11">
             <Grid>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto"/>
@@ -147,51 +154,57 @@
 
                 <TextBlock Grid.Column="0"
                            Text="Timeline"
-                           FontSize="14"
+                           FontSize="17"
                            FontWeight="SemiBold"
                            Foreground="{DynamicResource AppText}"
                            VerticalAlignment="Center"
-                           Margin="0,0,12,0"/>
+                           Margin="0,0,16,0"/>
 
                 <TextBlock Grid.Column="1"
-                           Text="Project:"
+                           Text="Project"
                            VerticalAlignment="Center"
                            Foreground="{DynamicResource AppSubtext0}"
-                           FontSize="12"
-                           Margin="0,0,4,0"/>
+                           FontSize="11.5"
+                           Margin="0,0,6,0"/>
 
                 <ComboBox Grid.Column="2"
                           ItemsSource="{Binding Projects}"
                           SelectedItem="{Binding SelectedProject}"
                           DisplayMemberPath="DisplayName"
-                          MinWidth="200" MaxWidth="320"
-                          Background="{DynamicResource AppSurface1}"
-                          Foreground="{DynamicResource AppText}"/>
+                          Padding="8,5,6,5"
+                          MinWidth="190" MaxWidth="300"
+                          Background="{DynamicResource AppPillSurface}"
+                          BorderBrush="{DynamicResource AppBorderSubtle}"
+                          Foreground="{DynamicResource AppText}"
+                          VerticalAlignment="Center"/>
 
                 <ui:Button Grid.Column="3"
-                           Margin="4,0,8,0" Height="34" Padding="8,0"
-                           Appearance="Secondary"
+                           Style="{StaticResource LinearGhostUiButton}"
+                           Margin="4,0,8,0" Height="32" Padding="8,0"
                            ToolTip="Clear project filter (show all)"
                            Click="OnClearProjectFilter"
                            Visibility="{Binding IsCrossProjectMode,
                                Converter={StaticResource InverseBoolToVisConverter}}">
-                    <ui:SymbolIcon Symbol="Dismiss24"/>
+                    <ui:SymbolIcon Symbol="Dismiss24" FontSize="14"/>
                 </ui:Button>
 
                 <TextBlock Grid.Column="4"
-                           Text="Period:"
+                           Text="Period"
                            VerticalAlignment="Center"
                            Foreground="{DynamicResource AppSubtext0}"
-                           FontSize="12"
-                           Margin="12,0,4,0"/>
+                           FontSize="11.5"
+                           Margin="12,0,6,0"/>
 
                 <ComboBox x:Name="PeriodComboBox"
                           Grid.Column="5"
-                          Width="112"
-                          FontSize="12"
+                          Width="108"
+                          FontSize="11.5"
+                          Padding="8,5,6,5"
                           HorizontalAlignment="Left"
+                          VerticalAlignment="Center"
                           SelectionChanged="OnPeriodChanged"
-                          Background="{DynamicResource AppSurface1}"
+                          Background="{DynamicResource AppPillSurface}"
+                          BorderBrush="{DynamicResource AppBorderSubtle}"
                           Foreground="{DynamicResource AppText}">
                     <ComboBoxItem Tag="30" Content="30 days"/>
                     <ComboBoxItem Tag="90" Content="90 days"/>
@@ -199,30 +212,34 @@
                 </ComboBox>
 
                 <TextBlock Grid.Column="6"
-                           Text="Graph scope:"
+                           Text="Scope"
                            VerticalAlignment="Center"
                            Foreground="{DynamicResource AppSubtext0}"
-                           FontSize="12"
-                           Margin="12,0,4,0"/>
+                           FontSize="11.5"
+                           Margin="12,0,6,0"/>
 
                 <ComboBox Grid.Column="7"
-                          Width="150"
-                          FontSize="12"
+                          Width="145"
+                          FontSize="11.5"
+                          Padding="8,5,6,5"
+                          VerticalAlignment="Center"
                           ItemsSource="{Binding GraphScopes}"
                           SelectedItem="{Binding SelectedGraphScope}"
-                          Background="{DynamicResource AppSurface1}"
+                          Background="{DynamicResource AppPillSurface}"
+                          BorderBrush="{DynamicResource AppBorderSubtle}"
                           Foreground="{DynamicResource AppText}"/>
 
                 <ui:Button Grid.Column="8"
-                           Margin="8,0,0,0" Height="34" Padding="8,0"
+                           Margin="8,0,0,0" Height="32" Padding="10,0"
                            ToolTip="Toggle hidden projects"
                            Click="OnToggleShowHidden">
                     <ui:Button.Style>
-                        <Style TargetType="ui:Button" BasedOn="{StaticResource {x:Type ui:Button}}">
-                            <Setter Property="Appearance" Value="Secondary"/>
+                        <Style TargetType="ui:Button" BasedOn="{StaticResource LinearPillUiButton}">
                             <Style.Triggers>
                                 <DataTrigger Binding="{Binding ShowHidden}" Value="True">
-                                    <Setter Property="Appearance" Value="Primary"/>
+                                    <Setter Property="Background" Value="{DynamicResource SoftBlueBg}"/>
+                                    <Setter Property="BorderBrush" Value="{DynamicResource SoftBlueBorder}"/>
+                                    <Setter Property="Foreground" Value="{DynamicResource SoftBlueText}"/>
                                 </DataTrigger>
                             </Style.Triggers>
                         </Style>
@@ -259,9 +276,9 @@
                             <ControlTemplate TargetType="TabItem">
                                 <Border x:Name="Bd"
                                         Background="Transparent"
-                                        Padding="16,8"
-                                        CornerRadius="4,4,0,0"
-                                        Margin="0,0,2,0">
+                                        Padding="14,7"
+                                        CornerRadius="7"
+                                        Margin="0,0,4,6">
                                     <ContentPresenter x:Name="ContentSite"
                                                       VerticalAlignment="Center"
                                                       HorizontalAlignment="Center"
@@ -270,7 +287,7 @@
                                 </Border>
                                 <ControlTemplate.Triggers>
                                     <Trigger Property="IsSelected" Value="True">
-                                        <Setter TargetName="Bd" Property="Background" Value="{DynamicResource AppSurface1}"/>
+                                        <Setter TargetName="Bd" Property="Background" Value="{DynamicResource AppGhostHover}"/>
                                         <Setter Property="Foreground" Value="{DynamicResource AppText}"/>
                                     </Trigger>
                                     <MultiTrigger>
@@ -278,7 +295,7 @@
                                             <Condition Property="IsMouseOver" Value="True"/>
                                             <Condition Property="IsSelected" Value="False"/>
                                         </MultiTrigger.Conditions>
-                                        <Setter TargetName="Bd" Property="Background" Value="{DynamicResource AppSurface0}"/>
+                                        <Setter TargetName="Bd" Property="Background" Value="{DynamicResource AppRowHover}"/>
                                     </MultiTrigger>
                                 </ControlTemplate.Triggers>
                             </ControlTemplate>
@@ -296,11 +313,11 @@
 
                     <!-- 検索 + タイプフィルタ -->
                     <Border Grid.Row="0"
-                            Background="{DynamicResource AppSurface0}"
-                            BorderBrush="{DynamicResource AppSurface1}"
+                            Background="Transparent"
+                            BorderBrush="{DynamicResource AppBorderSubtle}"
                             BorderThickness="0,0,0,1"
-                            Padding="6,5"
-                            Margin="0,0,0,4">
+                            Padding="4,6"
+                            Margin="0,0,0,6">
                         <Grid>
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*"/>

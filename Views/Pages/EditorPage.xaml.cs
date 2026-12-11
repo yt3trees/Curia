@@ -149,8 +149,9 @@ public partial class EditorPage : WpfUserControl, INavigableView<EditorViewModel
 
             _editor.Background = bg;
             _editor.Foreground = fg;
-            _editor.LineNumbersForeground = (Application.Current.Resources["AppSubtext0"] as System.Windows.Media.SolidColorBrush)
-                ?? new System.Windows.Media.SolidColorBrush((System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString("#8b949e"));
+            _editor.Padding = new Thickness(8, 8, 8, 8);
+            _editor.LineNumbersForeground = (Application.Current.Resources["AppOverlay0"] as System.Windows.Media.SolidColorBrush)
+                ?? new System.Windows.Media.SolidColorBrush((System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString("#5E6673"));
         }
         catch (Exception ex)
         {
@@ -182,15 +183,15 @@ public partial class EditorPage : WpfUserControl, INavigableView<EditorViewModel
             static HighlightingColor ClrBoldItalic(byte r, byte g, byte b) =>
                 new() { Foreground = new SimpleHighlightingBrush(MediaColor.FromRgb(r, g, b)), FontWeight = FontWeights.Bold, FontStyle = FontStyles.Italic };
 
-            var heading    = ClrBold   (0x58, 0xa6, 0xff);
-            var code       = Clr       (0xff, 0xa6, 0x57);
-            var emphasis   = ClrItalic (0xff, 0xa8, 0xcc);
-            var strong     = ClrBold   (0xff, 0xa8, 0xcc);
-            var boldItalic = ClrBoldItalic(0xff, 0xa8, 0xcc);
-            var blockquote = Clr       (0x7e, 0xe7, 0x87);
-            var link       = Clr       (0x79, 0xc0, 0xff);
-            var list       = Clr       (0xf0, 0x88, 0x3e);
-            var comment    = Clr       (0x8b, 0x94, 0x9e);
+            var heading    = ClrBold      (0xA5, 0xB4, 0xFC); // Soft indigo
+            var code       = Clr          (0x7D, 0xD3, 0xFC); // Calm sky cyan
+            var emphasis   = ClrItalic    (0xD8, 0xB4, 0xFE); // Soft lavender
+            var strong     = ClrBold      (0xF1, 0xF5, 0xF9); // Crisp bright white
+            var boldItalic = ClrBoldItalic(0xD8, 0xB4, 0xFE); // Soft lavender bold-italic
+            var blockquote = Clr          (0x6E, 0xE7, 0xB7); // Soft emerald
+            var link       = Clr          (0x81, 0x8C, 0xF8); // Linear indigo
+            var list       = Clr          (0x94, 0xA3, 0xB8); // Muted slate
+            var comment    = ClrItalic    (0x5C, 0x64, 0x75); // Subtle muted slate italic
 
             var rs = new HighlightingRuleSet();
 
@@ -199,7 +200,7 @@ public partial class EditorPage : WpfUserControl, INavigableView<EditorViewModel
             // Block quote
             rs.Rules.Add(new HighlightingRule { Color = blockquote, Regex = new Regex(@"^\s*>.*",          RegexOptions.Multiline) });
             // Horizontal rule
-            rs.Rules.Add(new HighlightingRule { Color = new HighlightingColor { Foreground = new SimpleHighlightingBrush(MediaColor.FromRgb(0x48, 0x4f, 0x58)) },
+            rs.Rules.Add(new HighlightingRule { Color = new HighlightingColor { Foreground = new SimpleHighlightingBrush(MediaColor.FromRgb(0x2A, 0x2F, 0x3A)) },
                                                 Regex = new Regex(@"^(\-{3,}|\*{3,}|_{3,})\s*$", RegexOptions.Multiline) });
             // Image (before link)
             rs.Rules.Add(new HighlightingRule { Color = link, Regex = new Regex(@"!\[.*?\]\([^\)]*\)") });

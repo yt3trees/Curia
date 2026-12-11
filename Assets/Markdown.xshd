@@ -1,16 +1,16 @@
 <?xml version="1.0"?>
 <SyntaxDefinition name="Markdown" extensions=".md;.markdown" xmlns="http://icsharpcode.net/sharpdevelop/avalonedit/syntaxdefinition/2008">
-    <Color name="Heading"        foreground="#58a6ff" fontWeight="bold" />
-    <Color name="Emphasis"       foreground="#ffa8cc" fontStyle="italic" />
-    <Color name="StrongEmphasis" foreground="#ffa8cc" fontWeight="bold" />
-    <Color name="InlineCode"     foreground="#ffa657" background="#1e1e1e" />
-    <Color name="FencedCode"     foreground="#ffa657" />
-    <Color name="BlockQuote"     foreground="#7ee787" />
-    <Color name="Link"           foreground="#79c0ff" />
-    <Color name="LinkLabel"      foreground="#d2a8ff" />
-    <Color name="List"           foreground="#f0883e" />
-    <Color name="HRule"          foreground="#484f58" />
-    <Color name="Comment"        foreground="#8b949e" fontStyle="italic" />
+    <Color name="Heading"        foreground="#A5B4FC" fontWeight="bold" />
+    <Color name="Emphasis"       foreground="#D8B4FE" fontStyle="italic" />
+    <Color name="StrongEmphasis" foreground="#F1F5F9" fontWeight="bold" />
+    <Color name="InlineCode"     foreground="#7DD3FC" />
+    <Color name="FencedCode"     foreground="#7DD3FC" />
+    <Color name="BlockQuote"     foreground="#6EE7B7" />
+    <Color name="Link"           foreground="#818CF8" />
+    <Color name="LinkLabel"      foreground="#C084FC" />
+    <Color name="List"           foreground="#94A3B8" />
+    <Color name="HRule"          foreground="#2A2F3A" />
+    <Color name="Comment"        foreground="#5C6475" fontStyle="italic" />
 
     <RuleSet>
         <!-- Headings: # ## ### etc -->

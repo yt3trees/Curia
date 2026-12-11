@@ -21,7 +21,7 @@
         <Style x:Key="PromptExpanderStyle" TargetType="Expander">
             <Setter Property="Background" Value="Transparent"/>
             <Setter Property="BorderThickness" Value="0,0,0,1"/>
-            <Setter Property="BorderBrush" Value="{DynamicResource AppSurface2}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource AppBorderSubtle}"/>
             <Setter Property="Margin" Value="0,0,0,4"/>
             <Setter Property="IsExpanded" Value="False"/>
             <Setter Property="Template">
@@ -81,14 +81,14 @@
             <Setter Property="Background" Value="Transparent"/>
             <Setter Property="Foreground" Value="{DynamicResource AppSubtext0}"/>
             <Setter Property="BorderThickness" Value="0"/>
-            <Setter Property="Padding" Value="10,4"/>
+            <Setter Property="Padding" Value="12,5"/>
             <Setter Property="FontSize" Value="12"/>
             <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
                         <Border Background="{TemplateBinding Background}"
-                                CornerRadius="4"
+                                CornerRadius="7"
                                 Padding="{TemplateBinding Padding}">
                             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
@@ -98,7 +98,7 @@
         </Style>
 
         <Style x:Key="WikiListItemStyle" TargetType="ListBoxItem">
-            <Setter Property="Padding" Value="6,4"/>
+            <Setter Property="Padding" Value="8,5"/>
             <Setter Property="Foreground" Value="{DynamicResource AppText}"/>
             <Setter Property="Background" Value="Transparent"/>
             <Setter Property="BorderThickness" Value="0"/>
@@ -108,6 +108,7 @@
                 <Setter.Value>
                     <ControlTemplate TargetType="ListBoxItem">
                         <Border Background="{TemplateBinding Background}"
+                                CornerRadius="6"
                                 Padding="{TemplateBinding Padding}"
                                 BorderThickness="{TemplateBinding BorderThickness}">
                             <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"/>
@@ -117,7 +118,7 @@
             </Setter>
             <Style.Triggers>
                 <Trigger Property="IsSelected" Value="True">
-                    <Setter Property="Background" Value="{DynamicResource AppSurface2}"/>
+                    <Setter Property="Background" Value="{DynamicResource AppGhostHover}"/>
                     <Setter Property="Foreground" Value="{DynamicResource AppText}"/>
                 </Trigger>
                 <MultiTrigger>
@@ -125,15 +126,15 @@
                         <Condition Property="IsMouseOver" Value="True"/>
                         <Condition Property="IsSelected" Value="False"/>
                     </MultiTrigger.Conditions>
-                    <Setter Property="Background" Value="{DynamicResource AppSurface1}"/>
+                    <Setter Property="Background" Value="{DynamicResource AppRowHover}"/>
                 </MultiTrigger>
             </Style.Triggers>
         </Style>
 
         <Style x:Key="WikiCardButtonStyle" TargetType="Button">
-            <Setter Property="Background" Value="{DynamicResource AppSurface1}"/>
+            <Setter Property="Background" Value="{DynamicResource AppSurface0}"/>
             <Setter Property="Foreground" Value="{DynamicResource AppText}"/>
-            <Setter Property="BorderBrush" Value="{DynamicResource AppSurface2}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource AppBorderSubtle}"/>
             <Setter Property="BorderThickness" Value="1"/>
             <Setter Property="Padding" Value="0"/>
             <Setter Property="Cursor" Value="Hand"/>
@@ -147,18 +148,18 @@
                                 Background="{TemplateBinding Background}"
                                 BorderBrush="{TemplateBinding BorderBrush}"
                                 BorderThickness="{TemplateBinding BorderThickness}"
-                                CornerRadius="6"
+                                CornerRadius="10"
                                 Padding="{TemplateBinding Padding}">
                             <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
                                               VerticalAlignment="{TemplateBinding VerticalContentAlignment}"/>
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="CardBorder" Property="Background" Value="{DynamicResource AppSurface2}"/>
-                                <Setter TargetName="CardBorder" Property="BorderBrush" Value="{DynamicResource AppBlue}"/>
+                                <Setter TargetName="CardBorder" Property="Background" Value="{DynamicResource AppSurface0Hover}"/>
+                                <Setter TargetName="CardBorder" Property="BorderBrush" Value="{DynamicResource AppBorderHover}"/>
                             </Trigger>
                             <Trigger Property="IsPressed" Value="True">
-                                <Setter TargetName="CardBorder" Property="Background" Value="{DynamicResource AppSurface0}"/>
+                                <Setter TargetName="CardBorder" Property="Background" Value="{DynamicResource AppSurface1}"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -1049,25 +1050,37 @@
 
                     <!-- Counters (always visible) -->
                     <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,0,0,8">
-                        <Border Background="#40F38BA8" CornerRadius="4" Padding="10,4" Margin="0,0,6,0">
+                        <Border Background="{DynamicResource SoftRedBg}"
+                                BorderBrush="{DynamicResource SoftRedBorder}"
+                                BorderThickness="1"
+                                CornerRadius="6" Padding="10,4" Margin="0,0,6,0">
                             <StackPanel Orientation="Horizontal">
                                 <TextBlock Text="{Binding LintHighCount}" FontWeight="SemiBold"
-                                           Foreground="#F38BA8" FontSize="13" Margin="0,0,4,0"/>
-                                <TextBlock Text="High" Foreground="#F38BA8" FontSize="12"/>
+                                           Typography.NumeralAlignment="Tabular"
+                                           Foreground="{DynamicResource SoftRedText}" FontSize="13" Margin="0,0,4,0"/>
+                                <TextBlock Text="High" Foreground="{DynamicResource SoftRedText}" FontSize="12" VerticalAlignment="Center"/>
                             </StackPanel>
                         </Border>
-                        <Border Background="#40FAB387" CornerRadius="4" Padding="10,4" Margin="0,0,6,0">
+                        <Border Background="{DynamicResource SoftPeachBg}"
+                                BorderBrush="{DynamicResource SoftPeachBorder}"
+                                BorderThickness="1"
+                                CornerRadius="6" Padding="10,4" Margin="0,0,6,0">
                             <StackPanel Orientation="Horizontal">
                                 <TextBlock Text="{Binding LintMediumCount}" FontWeight="SemiBold"
-                                           Foreground="#FAB387" FontSize="13" Margin="0,0,4,0"/>
-                                <TextBlock Text="Medium" Foreground="#FAB387" FontSize="12"/>
+                                           Typography.NumeralAlignment="Tabular"
+                                           Foreground="{DynamicResource SoftPeachText}" FontSize="13" Margin="0,0,4,0"/>
+                                <TextBlock Text="Medium" Foreground="{DynamicResource SoftPeachText}" FontSize="12" VerticalAlignment="Center"/>
                             </StackPanel>
                         </Border>
-                        <Border Background="#40A6E3A1" CornerRadius="4" Padding="10,4" Margin="0,0,6,0">
+                        <Border Background="{DynamicResource SoftGreenBg}"
+                                BorderBrush="{DynamicResource SoftGreenBorder}"
+                                BorderThickness="1"
+                                CornerRadius="6" Padding="10,4" Margin="0,0,6,0">
                             <StackPanel Orientation="Horizontal">
                                 <TextBlock Text="{Binding LintLowCount}" FontWeight="SemiBold"
-                                           Foreground="#A6E3A1" FontSize="13" Margin="0,0,4,0"/>
-                                <TextBlock Text="Low" Foreground="#A6E3A1" FontSize="12"/>
+                                           Typography.NumeralAlignment="Tabular"
+                                           Foreground="{DynamicResource SoftGreenText}" FontSize="13" Margin="0,0,4,0"/>
+                                <TextBlock Text="Low" Foreground="{DynamicResource SoftGreenText}" FontSize="12" VerticalAlignment="Center"/>
                             </StackPanel>
                         </Border>
                     </StackPanel>
