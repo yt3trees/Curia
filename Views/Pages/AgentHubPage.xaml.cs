@@ -63,10 +63,14 @@ public partial class AgentHubPage : WpfUserControl, INavigableView<AgentHubViewM
 
     private bool ConfirmCopyToAll(AgentHubViewModel.CopyToAllPlan plan)
     {
-        var projects = plan.Projects.Count == 1 ? "1 project" : $"{plan.Projects.Count} projects";
-        var dialog = new AppDialog($"Copy these settings to {projects}?", Window.GetWindow(this)) { ShowsCloseButton = false };
-        var place = string.IsNullOrWhiteSpace(plan.TargetSubPath) ? "" : $" It uses the folder {plan.TargetSubPath} in each project.";
-        dialog.Add(DialogParts.Text($"Every project in the list gets the same settings as the table.{place}")).TextWrapping = TextWrapping.Wrap;
+        var projects = plan.Projects.Count == 1
+            ? Loc.Get("Str_AgentHub_OneProject")
+            : Loc.Format("Str_AgentHub_ProjectsCountFormat", plan.Projects.Count);
+        var dialog = new AppDialog(Loc.Format("Str_AgentHub_CopyConfirmTitleFormat", projects), Window.GetWindow(this)) { ShowsCloseButton = false };
+        var place = string.IsNullOrWhiteSpace(plan.TargetSubPath)
+            ? ""
+            : Loc.Format("Str_AgentHub_CopyConfirmFolderFormat", plan.TargetSubPath);
+        dialog.Add(DialogParts.Text(Loc.Format("Str_AgentHub_CopyConfirmMessageFormat", place))).TextWrapping = TextWrapping.Wrap;
 
         void AddList(string title, IReadOnlyList<string> lines)
         {
@@ -86,17 +90,17 @@ public partial class AgentHubPage : WpfUserControl, INavigableView<AgentHubViewM
                 Content = body, MaxHeight = 152, VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
             }));
         }
-        AddList("Install", plan.Installs);
-        AddList("Remove", plan.Removes);
+        AddList(Loc.Get("Str_AgentHub_Install"), plan.Installs);
+        AddList(Loc.Get("Str_AgentHub_Remove"), plan.Removes);
         var removed = plan.InstalledNow switch
         {
-            0 => "Nothing on the Remove list is installed now.",
-            1 => "1 item on the Remove list is installed now and will be deleted. This can’t be undone.",
-            _ => $"{plan.InstalledNow} items on the Remove list are installed now and will be deleted. This can’t be undone.",
+            0 => Loc.Get("Str_AgentHub_NothingInstalled"),
+            1 => Loc.Get("Str_AgentHub_OneItemInstalled"),
+            _ => Loc.Format("Str_AgentHub_ItemsInstalledFormat", plan.InstalledNow),
         };
         dialog.Add(DialogParts.Text(removed)).TextWrapping = TextWrapping.Wrap;
 
-        dialog.AddAction($"Copy to {projects}", plan.InstalledNow > 0 ? DialogAction.Delete : DialogAction.Primary)
+        dialog.AddAction(Loc.Format("Str_AgentHub_CopyToCountFormat", projects), plan.InstalledNow > 0 ? DialogAction.Delete : DialogAction.Primary)
             .Click += (_, _) => dialog.Accept();
         var cancel = dialog.AddCancel();
         dialog.Loaded += (_, _) => cancel.Focus();
@@ -139,7 +143,7 @@ public partial class AgentHubPage : WpfUserControl, INavigableView<AgentHubViewM
     {
         var dialog = new Microsoft.Win32.OpenFolderDialog
         {
-            Title = "Select folder to deploy agents/skills into",
+            Title = Loc.Get("Str_AgentHub_SelectFolderTitle"),
             Multiselect = false
         };
         if (!string.IsNullOrWhiteSpace(ViewModel.FolderPath) && Directory.Exists(ViewModel.FolderPath))
@@ -208,7 +212,7 @@ public partial class AgentHubPage : WpfUserControl, INavigableView<AgentHubViewM
 
     private async void OnNewAgentClick(object sender, RoutedEventArgs e)
     {
-        var result = await ShowItemDialogAsync("New agent", "", "", "", "", "", "", "", true);
+        var result = await ShowItemDialogAsync(Loc.Get("Str_AgentHub_NewAgent"), "", "", "", "", "", "", "", true);
         if (result == null) return;
         ViewModel.SaveAgent(
             null,
@@ -228,7 +232,7 @@ public partial class AgentHubPage : WpfUserControl, INavigableView<AgentHubViewM
 
         var (body, fmExtra) = ViewModel.GetAgentContentForEdit(def);
         var result = await ShowItemDialogAsync(
-            "Edit agent",
+            Loc.Get("Str_AgentHub_EditAgent"),
             def.Name,
             def.Description,
             body,
@@ -288,7 +292,7 @@ public partial class AgentHubPage : WpfUserControl, INavigableView<AgentHubViewM
         var def = ViewModel.SelectedAgentDefinition;
         if (def == null) return;
 
-        if (ConfirmDelete(def.Name, "Delete agent"))
+        if (ConfirmDelete(def.Name, Loc.Get("Str_AgentHub_DeleteAgent")))
             ViewModel.DeleteAgent(def.Id);
     }
 
@@ -296,7 +300,7 @@ public partial class AgentHubPage : WpfUserControl, INavigableView<AgentHubViewM
 
     private async void OnNewRuleClick(object sender, RoutedEventArgs e)
     {
-        var result = await ShowItemDialogAsync("New context rule", "", "", "", "", "", "", "", false);
+        var result = await ShowItemDialogAsync(Loc.Get("Str_AgentHub_NewRule"), "", "", "", "", "", "", "", false);
         if (result == null) return;
         ViewModel.SaveRule(null, result.Name, result.Description, result.Content);
     }
@@ -327,7 +331,7 @@ public partial class AgentHubPage : WpfUserControl, INavigableView<AgentHubViewM
         if (def == null) return;
 
         var content = ViewModel.SelectedPreviewContent;
-        var result = await ShowItemDialogAsync("Edit context rule", def.Name, def.Description, content, "", "", "", "", false);
+        var result = await ShowItemDialogAsync(Loc.Get("Str_AgentHub_EditRule"), def.Name, def.Description, content, "", "", "", "", false);
         if (result == null) return;
         ViewModel.SaveRule(def.Id, result.Name, result.Description, result.Content);
     }
@@ -337,7 +341,7 @@ public partial class AgentHubPage : WpfUserControl, INavigableView<AgentHubViewM
         var def = ViewModel.SelectedRuleDefinition;
         if (def == null) return;
 
-        if (ConfirmDelete(def.Name, "Delete rule"))
+        if (ConfirmDelete(def.Name, Loc.Get("Str_AgentHub_DeleteRule")))
             ViewModel.DeleteRule(def.Id);
     }
 
@@ -345,7 +349,7 @@ public partial class AgentHubPage : WpfUserControl, INavigableView<AgentHubViewM
 
     private async void OnNewSkillClick(object sender, RoutedEventArgs e)
     {
-        var result = await ShowSkillDialogAsync("New skill", "", "", "");
+        var result = await ShowSkillDialogAsync(Loc.Get("Str_AgentHub_NewSkill"), "", "", "");
         if (result == null) return;
         ViewModel.SaveSkill(null, result.Value.Name, result.Value.Description, result.Value.Content);
     }
@@ -358,7 +362,7 @@ public partial class AgentHubPage : WpfUserControl, INavigableView<AgentHubViewM
         var isReadOnly = def.IsBuiltIn;
         var content = ViewModel.GetSkillContentForEdit(def);
         var result = await ShowSkillDialogAsync(
-            isReadOnly ? "View built-in skill" : "Edit skill",
+            isReadOnly ? Loc.Get("Str_AgentHub_ViewBuiltInSkill") : Loc.Get("Str_AgentHub_EditSkill"),
             def.Name,
             def.Description,
             content,
@@ -374,7 +378,7 @@ public partial class AgentHubPage : WpfUserControl, INavigableView<AgentHubViewM
         var def = ViewModel.SelectedSkillDefinition;
         if (def == null || def.IsBuiltIn) return;
 
-        if (ConfirmDelete(def.Name, "Delete skill"))
+        if (ConfirmDelete(def.Name, Loc.Get("Str_AgentHub_DeleteSkill")))
             ViewModel.DeleteSkill(def.Id);
     }
 
@@ -406,12 +410,12 @@ public partial class AgentHubPage : WpfUserControl, INavigableView<AgentHubViewM
         foreach (var box in boxes) box.IsReadOnly = isReadOnly;
 
         var dialog = new AppDialog(title, Window.GetWindow(this), AppDialog.ReadWidth);
-        var nameField = dialog.Add(new DialogField(isReadOnly ? "Name" : "Name (required)", nameBox));
-        dialog.Add(new DialogField("Description", descriptionBox));
-        dialog.Add(new DialogField("Other parameters", parametersBox));
-        FillContent(dialog, "SKILL.md content (body only)", contentBox);
+        var nameField = dialog.Add(new DialogField(isReadOnly ? Loc.Get("Str_AgentHub_Name") : Loc.Get("Str_AgentHub_NameRequired"), nameBox));
+        dialog.Add(new DialogField(Loc.Get("Str_AgentHub_Description"), descriptionBox));
+        dialog.Add(new DialogField(Loc.Get("Str_AgentHub_OtherParameters"), parametersBox));
+        FillContent(dialog, Loc.Get("Str_AgentHub_SkillContentLabel"), contentBox);
 
-        var openFolder = dialog.AddHelper("Open folder");
+        var openFolder = dialog.AddHelper(Loc.Get("Str_AgentHub_OpenFolder"));
         openFolder.IsEnabled = !string.IsNullOrEmpty(skillFolderPath) && Directory.Exists(skillFolderPath);
         openFolder.Click += (_, _) =>
         {
@@ -422,7 +426,7 @@ public partial class AgentHubPage : WpfUserControl, INavigableView<AgentHubViewM
         SkillDialogResult? result = null;
         if (!isReadOnly)
         {
-            var saveButton = dialog.AddAction("Save skill", DialogAction.Primary);
+            var saveButton = dialog.AddAction(Loc.Get("Str_AgentHub_SaveSkill"), DialogAction.Primary);
             DialogParts.PressOnCtrlEnter(dialog, saveButton);
             nameBox.TextChanged += (_, _) => nameField.ClearError();
             saveButton.Click += (_, _) =>
@@ -436,7 +440,7 @@ public partial class AgentHubPage : WpfUserControl, INavigableView<AgentHubViewM
             var before = boxes.Select(box => box.Text).ToList();
             dialog.AskBeforeDiscard(() => !before.SequenceEqual(boxes.Select(box => box.Text)));
         }
-        dialog.AddCancel(isReadOnly ? "Close" : "Cancel");
+        dialog.AddCancel(isReadOnly ? Loc.Get("Str_Common_Close") : Loc.Get("Str_Common_Cancel"));
         dialog.Loaded += (_, _) => nameBox.Focus();
         dialog.ShowDialog();
         return Task.FromResult(result);
@@ -462,7 +466,7 @@ public partial class AgentHubPage : WpfUserControl, INavigableView<AgentHubViewM
     private static bool RequireName(DialogField field, System.Windows.Controls.TextBox box)
     {
         if (!string.IsNullOrWhiteSpace(box.Text)) return true;
-        field.ShowError("Enter a name.");
+        field.ShowError(Loc.Get("Str_AgentHub_EnterName"));
         field.FocusInput();
         return false;
     }
@@ -573,7 +577,7 @@ public partial class AgentHubPage : WpfUserControl, INavigableView<AgentHubViewM
     {
         var dialog = new Win32SaveFileDialog
         {
-            Filter = "ZIP (*.zip)|*.zip",
+            Filter = Loc.Get("Str_AgentHub_ZipFilter"),
             FileName = $"agent_hub_library_{DateTime.Now:yyyyMMdd_HHmm}.zip",
             AddExtension = true,
             DefaultExt = ".zip"
@@ -582,11 +586,11 @@ public partial class AgentHubPage : WpfUserControl, INavigableView<AgentHubViewM
         try
         {
             ViewModel.ExportLibraryZip(dialog.FileName);
-            ViewModel.StatusMessage = $"{ViewModel.ScopeStatusLabel} / Exported library ZIP: {Path.GetFileName(dialog.FileName)}";
+            ViewModel.StatusMessage = Loc.Format("Str_AgentHub_StatusExportedFormat", ViewModel.ScopeStatusLabel, Path.GetFileName(dialog.FileName));
         }
         catch (Exception ex)
         {
-            ViewModel.StatusMessage = $"Export error: {ex.Message}";
+            ViewModel.StatusMessage = Loc.Format("Str_AgentHub_StatusExportErrorFormat", ex.Message);
         }
     }
 
@@ -594,7 +598,7 @@ public partial class AgentHubPage : WpfUserControl, INavigableView<AgentHubViewM
     {
         var dialog = new Microsoft.Win32.OpenFolderDialog
         {
-            Title = "Select directory containing agents and/or skills",
+            Title = Loc.Get("Str_AgentHub_SelectImportDirTitle"),
             Multiselect = false
         };
         if (dialog.ShowDialog() != true) return;
@@ -602,12 +606,12 @@ public partial class AgentHubPage : WpfUserControl, INavigableView<AgentHubViewM
         {
             var result = ViewModel.ImportFromDirectory(dialog.FolderName);
             ViewModel.StatusMessage = result.Errors.Count > 0
-                ? $"Import: {result.ToStatusMessage()} — {string.Join("; ", result.Errors)}"
-                : $"Import from directory: {result.ToStatusMessage()}";
+                ? Loc.Format("Str_AgentHub_StatusImportWithErrorsFormat", result.ToStatusMessage(), string.Join("; ", result.Errors))
+                : Loc.Format("Str_AgentHub_StatusImportFromDirFormat", result.ToStatusMessage());
         }
         catch (Exception ex)
         {
-            ViewModel.StatusMessage = $"Import directory error: {ex.Message}";
+            ViewModel.StatusMessage = Loc.Format("Str_AgentHub_StatusImportDirErrorFormat", ex.Message);
         }
     }
 
@@ -615,7 +619,7 @@ public partial class AgentHubPage : WpfUserControl, INavigableView<AgentHubViewM
     {
         var dialog = new Win32OpenFileDialog
         {
-            Filter = "ZIP (*.zip)|*.zip|All files (*.*)|*.*",
+            Filter = Loc.Get("Str_AgentHub_ZipOrAllFilter"),
             CheckFileExists = true,
             Multiselect = false
         };
@@ -623,11 +627,11 @@ public partial class AgentHubPage : WpfUserControl, INavigableView<AgentHubViewM
         try
         {
             ViewModel.ImportLibraryZip(dialog.FileName);
-            ViewModel.StatusMessage = $"{ViewModel.ScopeStatusLabel} / Imported library ZIP: {Path.GetFileName(dialog.FileName)}";
+            ViewModel.StatusMessage = Loc.Format("Str_AgentHub_StatusImportedFormat", ViewModel.ScopeStatusLabel, Path.GetFileName(dialog.FileName));
         }
         catch (Exception ex)
         {
-            ViewModel.StatusMessage = $"Import ZIP error: {ex.Message}";
+            ViewModel.StatusMessage = Loc.Format("Str_AgentHub_StatusImportZipErrorFormat", ex.Message);
         }
     }
 
@@ -638,9 +642,9 @@ public partial class AgentHubPage : WpfUserControl, INavigableView<AgentHubViewM
 
         try
         {
-            var dialogTitle = ai.Value.IsAgent ? "Review the new agent" : "Review the new rule";
+            var dialogTitle = ai.Value.IsAgent ? Loc.Get("Str_AgentHub_ReviewNewAgent") : Loc.Get("Str_AgentHub_ReviewNewRule");
             var result = await ShowItemDialogAsync(dialogTitle, ai.Value.Name, ai.Value.Description, ai.Value.Content, "", "", "", "", ai.Value.IsAgent, isAiDraft: true);
-            if (result == null) { ViewModel.StatusMessage = "AI Builder cancelled"; return; }
+            if (result == null) { ViewModel.StatusMessage = Loc.Get("Str_AgentHub_AiBuilderCancelled"); return; }
             if (ai.Value.IsAgent)
             {
                 ViewModel.SaveAgent(null, result.Name, result.Description, result.Content,
@@ -650,11 +654,11 @@ public partial class AgentHubPage : WpfUserControl, INavigableView<AgentHubViewM
             {
                 ViewModel.SaveRule(null, result.Name, result.Description, result.Content);
             }
-            ViewModel.StatusMessage = $"AI Builder: saved '{result.Name}'";
+            ViewModel.StatusMessage = Loc.Format("Str_AgentHub_AiBuilderSavedFormat", result.Name);
         }
         catch (Exception ex)
         {
-            ViewModel.StatusMessage = $"AI Builder error: {ex.Message}";
+            ViewModel.StatusMessage = Loc.Format("Str_AgentHub_AiBuilderErrorFormat", ex.Message);
         }
     }
 
@@ -687,11 +691,15 @@ public partial class AgentHubPage : WpfUserControl, INavigableView<AgentHubViewM
 
         var dialog = new AppDialog(title, Window.GetWindow(this), AppDialog.ReadWidth);
         if (isAiDraft) dialog.Add(DialogParts.AiLabel());
-        var nameField = dialog.Add(new DialogField("Name (required)", nameBox));
-        dialog.Add(new DialogField("Description", descriptionBox));
+        var nameField = dialog.Add(new DialogField(Loc.Get("Str_AgentHub_NameRequired"), nameBox));
+        dialog.Add(new DialogField(Loc.Get("Str_AgentHub_Description"), descriptionBox));
 
         // ツールごとの設定。切り替えても、書いた内容は残す
-        string[] targets = ["Claude", "Codex", "Copilot", "Gemini"];
+        string[] targets =
+        [
+            Loc.Get("Str_AgentHub_CliClaude"), Loc.Get("Str_AgentHub_CliCodex"),
+            Loc.Get("Str_AgentHub_CliCopilot"), Loc.Get("Str_AgentHub_CliGemini"),
+        ];
         string[] examples =
         [
             "tools: Read, Glob, Grep\nmodel: sonnet\npermissionMode: default\nmaxTurns: 30",
@@ -708,22 +716,22 @@ public partial class AgentHubPage : WpfUserControl, INavigableView<AgentHubViewM
             var example = new System.Windows.Controls.TextBlock { Text = examples[0] };
             frontmatterBox.TextChanged += (_, _) => frontmatter[target] = frontmatterBox.Text;
 
-            var help = DialogParts.IconButton(SymbolRegular.QuestionCircle20, "Show frontmatter field reference");
+            var help = DialogParts.IconButton(SymbolRegular.QuestionCircle20, Loc.Get("Str_AgentHub_FrontmatterHelpTooltip"));
             help.Click += (_, _) => ShowFrontmatterHelpDialog(dialog);
-            var switcher = DialogParts.WithTrailing(DialogParts.Segments("Frontmatter target", targets, index =>
+            var switcher = DialogParts.WithTrailing(DialogParts.Segments(Loc.Get("Str_AgentHub_FrontmatterTarget"), targets, index =>
             {
                 target = index;
                 example.Text = examples[index];
                 frontmatterBox.Text = frontmatter[index];
             }), help);
             switcher.Margin = new Thickness(0, 0, 0, 8);
-            dialog.Add(new DialogField("Agent config (frontmatter or TOML, optional)", frontmatterBox,
+            dialog.Add(new DialogField(Loc.Get("Str_AgentHub_AgentConfigLabel"), frontmatterBox,
                 switcher, DialogParts.WithExample(frontmatterBox, example)));
         }
-        FillContent(dialog, "Content (Markdown)", contentBox);
+        FillContent(dialog, Loc.Get("Str_AgentHub_ContentMarkdown"), contentBox);
 
         ItemDialogResult? result = null;
-        var saveButton = dialog.AddAction(isAgentDialog ? "Save agent" : "Save rule", DialogAction.Primary);
+        var saveButton = dialog.AddAction(isAgentDialog ? Loc.Get("Str_AgentHub_SaveAgent") : Loc.Get("Str_AgentHub_SaveRule"), DialogAction.Primary);
         dialog.AddCancel();
         DialogParts.PressOnCtrlEnter(dialog, saveButton);
         nameBox.TextChanged += (_, _) => nameField.ClearError();
@@ -744,25 +752,25 @@ public partial class AgentHubPage : WpfUserControl, INavigableView<AgentHubViewM
     }
 
     private bool ConfirmDelete(string name, string actionLabel)
-        => AppDialog.Confirm(Window.GetWindow(this), $"Delete “{name}”?",
-            "It is removed from the library. This can’t be undone.", actionLabel, isDelete: true);
+        => AppDialog.Confirm(Window.GetWindow(this), Loc.Format("Str_AgentHub_DeleteConfirmTitleFormat", name),
+            Loc.Get("Str_AgentHub_DeleteConfirmMessage"), actionLabel, isDelete: true);
 
     private Task<(string Name, string Description, string Content, bool IsAgent)?> ShowAiBuilderInputDialogAsync()
     {
         var agentRadio = new System.Windows.Controls.RadioButton
         {
-            Content = "Agent", IsChecked = true, FontSize = 14, Margin = new Thickness(0, 0, 16, 0)
+            Content = Loc.Get("Str_AgentHub_TypeAgent"), IsChecked = true, FontSize = 14, Margin = new Thickness(0, 0, 16, 0)
         };
-        var ruleRadio = new System.Windows.Controls.RadioButton { Content = "Context rule", FontSize = 14 };
+        var ruleRadio = new System.Windows.Controls.RadioButton { Content = Loc.Get("Str_AgentHub_TypeRule"), FontSize = 14 };
         var input = DialogParts.TextArea(96);
 
-        var dialog = new AppDialog("Create with AI", Window.GetWindow(this), AppDialog.ReadWidth);
-        dialog.Add(new DialogField("Type", agentRadio,
+        var dialog = new AppDialog(Loc.Get("Str_AgentHub_CreateWithAi"), Window.GetWindow(this), AppDialog.ReadWidth);
+        dialog.Add(new DialogField(Loc.Get("Str_AgentHub_FieldType"), agentRadio,
             new StackPanel { Orientation = Orientation.Horizontal, Children = { agentRadio, ruleRadio } }));
-        var field = dialog.Add(new DialogField("What is it for?", input));
-        dialog.Add(DialogParts.Caption("For example, “A strict C# code reviewer focused on SOLID principles”"), gap: 4);
+        var field = dialog.Add(new DialogField(Loc.Get("Str_AgentHub_WhatIsItFor"), input));
+        dialog.Add(DialogParts.Caption(Loc.Get("Str_AgentHub_AiExampleHint")), gap: 4);
 
-        var generateButton = dialog.AddAction("Generate", DialogAction.Primary);
+        var generateButton = dialog.AddAction(Loc.Get("Str_AgentHub_Generate"), DialogAction.Primary);
         var cancelButton = dialog.AddCancel();
         DialogParts.PressOnCtrlEnter(input, generateButton);
         input.TextChanged += (_, _) => field.ClearError();
@@ -770,7 +778,7 @@ public partial class AgentHubPage : WpfUserControl, INavigableView<AgentHubViewM
 
         void SetBusy(bool busy)
         {
-            generateButton.Content = busy ? "Generating..." : "Generate";
+            generateButton.Content = busy ? Loc.Get("Str_AgentHub_Generating") : Loc.Get("Str_AgentHub_Generate");
             generateButton.IsEnabled = cancelButton.IsEnabled = !busy;
             input.IsEnabled = agentRadio.IsEnabled = ruleRadio.IsEnabled = !busy;
         }
@@ -781,7 +789,7 @@ public partial class AgentHubPage : WpfUserControl, INavigableView<AgentHubViewM
             dialog.ShowError("");
             if (string.IsNullOrWhiteSpace(input.Text))
             {
-                field.ShowError("Describe what it is for.");
+                field.ShowError(Loc.Get("Str_AgentHub_DescribePurposeError"));
                 field.FocusInput();
                 return;
             }
@@ -827,7 +835,7 @@ public partial class AgentHubPage : WpfUserControl, INavigableView<AgentHubViewM
             catch (Exception ex)
             {
                 SetBusy(false);
-                dialog.ShowError($"It couldn’t be generated. {ex.Message}");
+                dialog.ShowError(Loc.Format("Str_AgentHub_GenerationFailedFormat", ex.Message));
             }
         };
 
@@ -838,57 +846,59 @@ public partial class AgentHubPage : WpfUserControl, INavigableView<AgentHubViewM
 
     private static void ShowFrontmatterHelpDialog(Window owner)
     {
+        var yes = Loc.Get("Str_AgentHub_Yes");
+        var no = Loc.Get("Str_AgentHub_No");
         var claudeDocs = new List<FrontmatterFieldDoc>
         {
-            new("name", "string", "Yes", "Unique identifier using lowercase letters and hyphens."),
-            new("description", "string", "Yes", "Description used by Claude to decide delegation."),
-            new("tools", "array/string", "No", "Tools the sub-agent can use. Inherits all tools if omitted."),
-            new("disallowedTools", "array/string", "No", "Tools to block. Removed from inherited or explicit tool list."),
-            new("model", "string", "No", "Model: sonnet, opus, haiku, full model ID, or inherit."),
-            new("permissionMode", "string", "No", "Permission mode: default, acceptEdits, dontAsk, bypassPermissions, or plan."),
-            new("maxTurns", "number", "No", "Maximum agent turns before the sub-agent stops."),
-            new("skills", "array", "No", "Skills injected into context; parent skills are not inherited."),
-            new("mcpServers", "array/object", "No", "Configured server names or inline server definitions."),
-            new("hooks", "object", "No", "Lifecycle hooks scoped to this sub-agent."),
-            new("memory", "string", "No", "Persistent memory scope: user, project, or local."),
-            new("background", "boolean", "No", "Run this sub-agent as a background task if true."),
-            new("effort", "string", "No", "Effort level: low, medium, high, max."),
-            new("isolation", "string", "No", "Set worktree to run in an isolated temporary git worktree."),
-            new("initialPrompt", "string", "No", "Auto-sent first turn when used as main session agent.")
+            new("name", "string", yes, Loc.Get("Str_AgentHub_FmClaudeNameDesc")),
+            new("description", "string", yes, Loc.Get("Str_AgentHub_FmClaudeDescriptionDesc")),
+            new("tools", "array/string", no, Loc.Get("Str_AgentHub_FmClaudeToolsDesc")),
+            new("disallowedTools", "array/string", no, Loc.Get("Str_AgentHub_FmClaudeDisallowedToolsDesc")),
+            new("model", "string", no, Loc.Get("Str_AgentHub_FmClaudeModelDesc")),
+            new("permissionMode", "string", no, Loc.Get("Str_AgentHub_FmClaudePermissionModeDesc")),
+            new("maxTurns", "number", no, Loc.Get("Str_AgentHub_FmClaudeMaxTurnsDesc")),
+            new("skills", "array", no, Loc.Get("Str_AgentHub_FmClaudeSkillsDesc")),
+            new("mcpServers", "array/object", no, Loc.Get("Str_AgentHub_FmClaudeMcpServersDesc")),
+            new("hooks", "object", no, Loc.Get("Str_AgentHub_FmClaudeHooksDesc")),
+            new("memory", "string", no, Loc.Get("Str_AgentHub_FmClaudeMemoryDesc")),
+            new("background", "boolean", no, Loc.Get("Str_AgentHub_FmClaudeBackgroundDesc")),
+            new("effort", "string", no, Loc.Get("Str_AgentHub_FmClaudeEffortDesc")),
+            new("isolation", "string", no, Loc.Get("Str_AgentHub_FmClaudeIsolationDesc")),
+            new("initialPrompt", "string", no, Loc.Get("Str_AgentHub_FmClaudeInitialPromptDesc"))
         };
         var codexDocs = new List<FrontmatterFieldDoc>
         {
-            new("name", "string", "Yes", "Agent name Codex uses when spawning or referring to this agent."),
-            new("description", "string", "Yes", "Human-facing guidance for when Codex should use this agent."),
-            new("developer_instructions", "string", "Yes", "Core instructions that define the agent behavior."),
-            new("nickname_candidates", "string[]", "No", "Optional pool of display nicknames for spawned agents."),
-            new("model", "string", "No", "Optional model override (e.g. gpt-5.4-mini)."),
-            new("model_reasoning_effort", "string", "No", "Reasoning effort override (low/medium/high/xhigh)."),
-            new("sandbox_mode", "string", "No", "Sandbox mode override (for example read-only).")
+            new("name", "string", yes, Loc.Get("Str_AgentHub_FmCodexNameDesc")),
+            new("description", "string", yes, Loc.Get("Str_AgentHub_FmCodexDescriptionDesc")),
+            new("developer_instructions", "string", yes, Loc.Get("Str_AgentHub_FmCodexDeveloperInstructionsDesc")),
+            new("nickname_candidates", "string[]", no, Loc.Get("Str_AgentHub_FmCodexNicknameCandidatesDesc")),
+            new("model", "string", no, Loc.Get("Str_AgentHub_FmCodexModelDesc")),
+            new("model_reasoning_effort", "string", no, Loc.Get("Str_AgentHub_FmCodexModelReasoningEffortDesc")),
+            new("sandbox_mode", "string", no, Loc.Get("Str_AgentHub_FmCodexSandboxModeDesc"))
         };
         var geminiDocs = new List<FrontmatterFieldDoc>
         {
-            new("name", "string", "Yes", "Unique identifier (slug) used as the tool name for the agent."),
-            new("description", "string", "Yes", "Short description used by the main agent to decide invocation."),
-            new("kind", "string", "No", "local (default) or remote."),
-            new("tools", "array", "No", "Allowed tool names. Supports wildcards (*, mcp_*, mcp_server_*)."),
-            new("model", "string", "No", "Specific model override (for example gemini-3-preview)."),
-            new("temperature", "number", "No", "Model temperature (0.0 - 2.0)."),
-            new("max_turns", "number", "No", "Maximum conversation turns for this agent."),
-            new("timeout_mins", "number", "No", "Execution timeout in minutes.")
+            new("name", "string", yes, Loc.Get("Str_AgentHub_FmGeminiNameDesc")),
+            new("description", "string", yes, Loc.Get("Str_AgentHub_FmGeminiDescriptionDesc")),
+            new("kind", "string", no, Loc.Get("Str_AgentHub_FmGeminiKindDesc")),
+            new("tools", "array", no, Loc.Get("Str_AgentHub_FmGeminiToolsDesc")),
+            new("model", "string", no, Loc.Get("Str_AgentHub_FmGeminiModelDesc")),
+            new("temperature", "number", no, Loc.Get("Str_AgentHub_FmGeminiTemperatureDesc")),
+            new("max_turns", "number", no, Loc.Get("Str_AgentHub_FmGeminiMaxTurnsDesc")),
+            new("timeout_mins", "number", no, Loc.Get("Str_AgentHub_FmGeminiTimeoutMinsDesc"))
         };
         var copilotDocs = new List<FrontmatterFieldDoc>
         {
-            new("name", "string", "No", "Display name for the custom agent."),
-            new("description", "string", "Yes", "Description of purpose and capabilities."),
-            new("target", "string", "No", "Target environment (vscode or github-copilot)."),
-            new("tools", "list/string", "No", "Tool names. Comma-separated string or YAML array."),
-            new("model", "string", "No", "Model override; inherits default when unset."),
-            new("disable-model-invocation", "boolean", "No", "Disable automatic invocation by Copilot coding agent."),
-            new("user-invocable", "boolean", "No", "Whether users can manually select this agent."),
-            new("infer", "boolean", "No", "Retired; use disable-model-invocation and user-invocable."),
-            new("mcp-servers", "object", "No", "Additional MCP servers/tools (not used in VS Code agent mode)."),
-            new("metadata", "object", "No", "Arbitrary string key/value annotations.")
+            new("name", "string", no, Loc.Get("Str_AgentHub_FmCopilotNameDesc")),
+            new("description", "string", yes, Loc.Get("Str_AgentHub_FmCopilotDescriptionDesc")),
+            new("target", "string", no, Loc.Get("Str_AgentHub_FmCopilotTargetDesc")),
+            new("tools", "list/string", no, Loc.Get("Str_AgentHub_FmCopilotToolsDesc")),
+            new("model", "string", no, Loc.Get("Str_AgentHub_FmCopilotModelDesc")),
+            new("disable-model-invocation", "boolean", no, Loc.Get("Str_AgentHub_FmCopilotDisableModelInvocationDesc")),
+            new("user-invocable", "boolean", no, Loc.Get("Str_AgentHub_FmCopilotUserInvocableDesc")),
+            new("infer", "boolean", no, Loc.Get("Str_AgentHub_FmCopilotInferDesc")),
+            new("mcp-servers", "object", no, Loc.Get("Str_AgentHub_FmCopilotMcpServersDesc")),
+            new("metadata", "object", no, Loc.Get("Str_AgentHub_FmCopilotMetadataDesc"))
         };
 
         var table = new System.Windows.Controls.DataGrid
@@ -919,7 +929,7 @@ public partial class AgentHubPage : WpfUserControl, INavigableView<AgentHubViewM
         cellStyle.Setters.Add(new Setter(BorderThicknessProperty, new Thickness(0)));
         table.CellStyle = cellStyle;
 
-        void AddColumn(string header, System.Windows.Controls.DataGridLength width)
+        void AddColumn(string header, string propertyPath, System.Windows.Controls.DataGridLength width)
         {
             var text = new Style(typeof(System.Windows.Controls.TextBlock));
             text.Setters.Add(new Setter(System.Windows.Controls.TextBlock.TextWrappingProperty, TextWrapping.Wrap));
@@ -927,20 +937,22 @@ public partial class AgentHubPage : WpfUserControl, INavigableView<AgentHubViewM
             text.Setters.Add(new Setter(MarginProperty, new Thickness(8, 8, 8, 8)));
             table.Columns.Add(new System.Windows.Controls.DataGridTextColumn
             {
-                Header = header, Binding = new System.Windows.Data.Binding(header), Width = width, ElementStyle = text,
+                Header = header, Binding = new System.Windows.Data.Binding(propertyPath), Width = width, ElementStyle = text,
             });
         }
-        AddColumn(nameof(FrontmatterFieldDoc.Field), new(216));
-        AddColumn(nameof(FrontmatterFieldDoc.Type), new(112));
-        AddColumn(nameof(FrontmatterFieldDoc.Required), new(80));
-        AddColumn(nameof(FrontmatterFieldDoc.Description), new(1, System.Windows.Controls.DataGridLengthUnitType.Star));
+        AddColumn(Loc.Get("Str_AgentHub_FmField"), nameof(FrontmatterFieldDoc.Field), new(216));
+        AddColumn(Loc.Get("Str_AgentHub_FmType"), nameof(FrontmatterFieldDoc.Type), new(112));
+        AddColumn(Loc.Get("Str_AgentHub_FmRequired"), nameof(FrontmatterFieldDoc.Required), new(80));
+        AddColumn(Loc.Get("Str_AgentHub_Description"), nameof(FrontmatterFieldDoc.Description), new(1, System.Windows.Controls.DataGridLengthUnitType.Star));
 
-        var dialog = new AppDialog("Frontmatter fields", owner, AppDialog.WideWidth);
+        var dialog = new AppDialog(Loc.Get("Str_AgentHub_FrontmatterFieldsTitle"), owner, AppDialog.WideWidth);
         List<FrontmatterFieldDoc>[] docs = [claudeDocs, codexDocs, copilotDocs, geminiDocs];
-        dialog.Add(DialogParts.Segments("Tool", ["Claude", "Codex", "Copilot", "Gemini"], index => table.ItemsSource = docs[index]));
+        dialog.Add(DialogParts.Segments(Loc.Get("Str_AgentHub_Tool"),
+            [Loc.Get("Str_AgentHub_CliClaude"), Loc.Get("Str_AgentHub_CliCodex"), Loc.Get("Str_AgentHub_CliCopilot"), Loc.Get("Str_AgentHub_CliGemini")],
+            index => table.ItemsSource = docs[index]));
         dialog.Fill(table, 620);
         dialog.AllowResize(640, 420);
-        dialog.AddCancel("Close");
+        dialog.AddCancel(Loc.Get("Str_Common_Close"));
         dialog.ShowDialog();
     }
 }

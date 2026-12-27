@@ -12,7 +12,9 @@ using ICSharpCode.AvalonEdit.Highlighting;
 using ICSharpCode.AvalonEdit.Highlighting.Xshd;
 using System.Text.RegularExpressions;
 using Wpf.Ui.Controls;
+using CommunityToolkit.Mvvm.Messaging;
 using Curia.Helpers;
+using Curia.Models;
 using Curia.Services;
 using Curia.Views.Controls;
 using Curia.ViewModels;
@@ -114,6 +116,16 @@ public partial class WikiPage : WpfUserControl, INavigableView<WikiViewModel>
             }
         };
         WikiQueryAnswerHost.Content = _wikiQueryAnswerViewer;
+        WeakReferenceMessenger.Default.Register<LanguageChangedMessage>(this, (_, _) => OnLanguageChanged());
+    }
+
+    private void OnLanguageChanged()
+    {
+        if (ViewModel.IsEditMode)
+            _renderDirty = true;
+        else
+            SyncRenderFromViewModel();
+        UpdateQueryAnswerView();
     }
 
     private async void OnLoaded(object sender, RoutedEventArgs e)
@@ -253,7 +265,7 @@ public partial class WikiPage : WpfUserControl, INavigableView<WikiViewModel>
                 });
                 label.Children.Add(new System.Windows.Controls.TextBlock
                 {
-                    Text = count == 0 ? "AI-generated" : $"AI-generated from {count} {(count == 1 ? "page" : "pages")}",
+                    Text = count == 0 ? Loc.Get("Str_Common_AiGenerated") : Loc.Format(count == 1 ? "Str_Wiki_AiGeneratedFromPageFormat" : "Str_Wiki_AiGeneratedFromPagesFormat", count),
                     FontSize = 12,
                     Foreground = subtext,
                     VerticalAlignment = VerticalAlignment.Center
@@ -272,7 +284,7 @@ public partial class WikiPage : WpfUserControl, INavigableView<WikiViewModel>
             // 参照ページ。1問だけなら下のボタンと同じなので出さない
             if (records.Count > 1 && record.ReferencedPages.Count > 0)
             {
-                doc.Blocks.Add(new Paragraph(new Run("References: " + string.Join(", ", record.ReferencedPages)))
+                doc.Blocks.Add(new Paragraph(new Run(Loc.Format("Str_Wiki_ReferencesLineFormat", string.Join(", ", record.ReferencedPages))))
                 {
                     FontSize = 12,
                     LineHeight = 16,
@@ -700,18 +712,18 @@ public partial class WikiPage : WpfUserControl, INavigableView<WikiViewModel>
 
     private void OnResetPromptsClick(object sender, RoutedEventArgs e)
     {
-        if (AppDialog.Confirm(Window.GetWindow(this), "Reset prompts to the defaults?",
-                "This clears the prefix and suffix of the Import, Query and Lint prompts. Nothing is saved until you choose Save prompts.",
-                "Reset", isDelete: false))
+        if (AppDialog.Confirm(Window.GetWindow(this), Loc.Get("Str_Wiki_ResetPromptsConfirmTitle"),
+                Loc.Get("Str_Wiki_ResetPromptsConfirmMessage"),
+                Loc.Get("Str_Wiki_ResetAction"), isDelete: false))
             ViewModel.ResetPromptSettingsCommand.Execute(null);
     }
 
     private void OnDeleteCategoryClick(object sender, RoutedEventArgs e)
     {
         if (sender is not FrameworkElement { Tag: string name }) return;
-        if (AppDialog.Confirm(Window.GetWindow(this), $"Delete the category \"{name}\"?",
-                "This removes the category from the wiki config and AGENTS.md. Pages in it stay on disk and become read-only.",
-                "Delete", isDelete: true))
+        if (AppDialog.Confirm(Window.GetWindow(this), Loc.Format("Str_Wiki_DeleteCategoryConfirmTitleFormat", name),
+                Loc.Get("Str_Wiki_DeleteCategoryConfirmMessage"),
+                Loc.Get("Str_Wiki_Delete"), isDelete: true))
             ViewModel.DeleteCategoryCommand.Execute(name);
     }
 
@@ -743,8 +755,8 @@ public partial class WikiPage : WpfUserControl, INavigableView<WikiViewModel>
     {
         var dlg = new Win32OpenFileDialog
         {
-            Title = "Select source files to import into Wiki",
-            Filter = "Supported files|*.md;*.txt;*.pdf;*.docx|Markdown|*.md|Text|*.txt|PDF|*.pdf|Word|*.docx|All files|*.*",
+            Title = Loc.Get("Str_Wiki_ImportDialogTitle"),
+            Filter = Loc.Get("Str_Wiki_ImportFileFilter"),
             Multiselect = true
         };
         if (dlg.ShowDialog() != true) return;
@@ -787,7 +799,7 @@ public partial class WikiPage : WpfUserControl, INavigableView<WikiViewModel>
         }
         else
         {
-            ViewModel.StatusText = "No supported files found in drop.";
+            ViewModel.StatusText = Loc.Get("Str_Wiki_UnsupportedDrop");
         }
         e.Handled = true;
     }
@@ -854,10 +866,10 @@ public partial class WikiPage : WpfUserControl, INavigableView<WikiViewModel>
             rows.Children.Add(row);
         }
 
-        AddInfo(SymbolRegular.CalendarLtr16, "Created", "created");
-        AddInfo(SymbolRegular.Edit16, "Updated", "updated");
-        AddInfo(SymbolRegular.Link16, "Sources", "sources");
-        AddInfo(SymbolRegular.Tag16, "Tags", "tags");
+        AddInfo(SymbolRegular.CalendarLtr16, Loc.Get("Str_Wiki_FrontMatterCreated"), "created");
+        AddInfo(SymbolRegular.Edit16, Loc.Get("Str_Wiki_FrontMatterUpdated"), "updated");
+        AddInfo(SymbolRegular.Link16, Loc.Get("Str_Wiki_FrontMatterSources"), "sources");
+        AddInfo(SymbolRegular.Tag16, Loc.Get("Str_Wiki_FrontMatterTags"), "tags");
 
         return new BlockUIContainer(new Border
         {

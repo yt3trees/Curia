@@ -3,6 +3,7 @@ using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
+using Curia.Helpers;
 using Wpf.Ui.Controls;
 using ButtonBase = System.Windows.Controls.Primitives.ButtonBase;
 using TextBlock = System.Windows.Controls.TextBlock;
@@ -64,11 +65,11 @@ public static class DialogParts
     }
 
     /// <summary>AI が作った内容の印。作った範囲の先頭に置く。</summary>
-    public static StackPanel AiLabel(string text = "AI-generated")
+    public static StackPanel AiLabel(string? text = null)
     {
         var icon = Icon(SymbolRegular.Sparkle16, 16);
         icon.Margin = new Thickness(0, 0, 4, 0);
-        return new StackPanel { Orientation = Orientation.Horizontal, Children = { icon, Caption(text) } };
+        return new StackPanel { Orientation = Orientation.Horizontal, Children = { icon, Caption(text ?? Loc.Get("Str_Common_AiGenerated")) } };
     }
 
     public static Border Badge(string text, string styleKey = "Badge") => Styled(new Border
@@ -290,7 +291,7 @@ public static class DialogParts
             body.Children.Add(detail);
         }
 
-        var openButton = Named(Button("Open"), $"Open {title}");
+        var openButton = Named(Button(Loc.Get("Str_Common_Open")), Loc.Format("Str_Common_OpenNamedFormat", title));
         openButton.Click += (_, _) => open();
         openButton.VerticalAlignment = VerticalAlignment.Top;
         openButton.Margin = new Thickness(16, 0, 0, 0);
@@ -313,7 +314,7 @@ public static class DialogParts
         => button.Click += (_, _) =>
         {
             System.Windows.Clipboard.SetText(text());
-            button.Content = "Copied";
+            button.Content = Loc.Get("Str_Common_Copied");
         };
 
     public static string JoinDebugLog(params (string Title, string? Text)[] sections)
@@ -328,18 +329,19 @@ public sealed class DueDateInput
 {
     private readonly System.Windows.Controls.DatePicker _picker =
         DialogParts.Styled(new System.Windows.Controls.DatePicker { Width = 160 }, "InputDatePicker");
-    private readonly System.Windows.Controls.CheckBox _setTime = DialogParts.Check("Set time");
+    private readonly System.Windows.Controls.CheckBox _setTime = DialogParts.Check(Loc.Get("Str_Common_SetTime"));
     private readonly System.Windows.Controls.ComboBox _hour =
-        DialogParts.Named(DialogParts.Combo([.. Enumerable.Range(0, 24).Select(h => h.ToString("00"))]), "Hour");
+        DialogParts.Named(DialogParts.Combo([.. Enumerable.Range(0, 24).Select(h => h.ToString("00"))]), Loc.Get("Str_Common_Hour"));
     private readonly System.Windows.Controls.ComboBox _minute =
-        DialogParts.Named(DialogParts.Combo("00", "15", "30", "45"), "Minute");
+        DialogParts.Named(DialogParts.Combo("00", "15", "30", "45"), Loc.Get("Str_Common_Minute"));
 
     public DialogField Field { get; }
 
     /// <param name="hasShortcuts">Today、Tomorrow、This Friday のボタンを出すか。</param>
-    public DueDateInput(string label = "Due date", DateTime? initial = null, bool initialHasTime = false,
+    public DueDateInput(string? label = null, DateTime? initial = null, bool initialHasTime = false,
         bool hasShortcuts = true)
     {
+        label ??= Loc.Get("Str_Common_DueDate");
         _setTime.Margin = new Thickness(16, 0, 0, 0);
         _hour.Width = _minute.Width = 80;
         _hour.SelectedIndex = 9; // 既定は 09:00
@@ -359,9 +361,9 @@ public sealed class DueDateInput
         if (hasShortcuts)
         {
             var shortcuts = DialogParts.Row(
-                Shortcut("Today", () => DateTime.Today),
-                Shortcut("Tomorrow", () => DateTime.Today.AddDays(1)),
-                Shortcut("This Friday", () => DateTime.Today.AddDays((DayOfWeek.Friday - DateTime.Today.DayOfWeek + 7) % 7)));
+                Shortcut(Loc.Get("Str_Common_Today"), () => DateTime.Today),
+                Shortcut(Loc.Get("Str_Common_Tomorrow"), () => DateTime.Today.AddDays(1)),
+                Shortcut(Loc.Get("Str_Common_ThisFriday"), () => DateTime.Today.AddDays((DayOfWeek.Friday - DateTime.Today.DayOfWeek + 7) % 7)));
             shortcuts.Margin = new Thickness(0, 8, 0, 0);
             rows.Add(shortcuts);
         }
@@ -406,7 +408,7 @@ public sealed class DueDateInput
     public bool Validate()
     {
         if (!HasTime || Date != null) return true;
-        Field.ShowError("Select a due date to set a time.");
+        Field.ShowError(Loc.Get("Str_Common_SelectDueDateFirst"));
         return false;
     }
 

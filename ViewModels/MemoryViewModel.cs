@@ -1,16 +1,55 @@
+using System.ComponentModel;
 using System.IO;
 using System.Text.RegularExpressions;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using CommunityToolkit.Mvvm.Messaging;
+using Curia.Helpers;
 using Curia.Models;
 using Curia.Services;
 
 namespace Curia.ViewModels;
 
-public partial class MemoryViewModel(ProjectDiscoveryService discovery, MemoryService service,
-    MemoryCatalogService catalog, AgentHubService hub, ConfigService config, CaptureService capture,
-    TodayQueueService? queue = null) : ObservableObject
+public partial class MemoryViewModel : ObservableObject
 {
+    private readonly ProjectDiscoveryService _discovery;
+    private readonly MemoryService _service;
+    private readonly MemoryCatalogService _catalog;
+    private readonly AgentHubService _hub;
+    private readonly ConfigService _config;
+    private readonly CaptureService _capture;
+    private readonly TodayQueueService? _queue;
+
+    public MemoryViewModel(ProjectDiscoveryService discovery, MemoryService service,
+        MemoryCatalogService catalog, AgentHubService hub, ConfigService config, CaptureService capture,
+        TodayQueueService? queue = null)
+    {
+        _discovery = discovery;
+        _service = service;
+        _catalog = catalog;
+        _hub = hub;
+        _config = config;
+        _capture = capture;
+        _queue = queue;
+        WeakReferenceMessenger.Default.Register<LanguageChangedMessage>(this, (_, _) => RefreshLocalizedTexts());
+    }
+
+    private void RefreshLocalizedTexts()
+    {
+        OnPropertyChanged(nameof(ConnectionBadgeLabel));
+        OnPropertyChanged(nameof(ReviewSectionLabel));
+        OnPropertyChanged(nameof(HandoffsTabLabel));
+        OnPropertyChanged(nameof(ProposalsTabLabel));
+        OnPropertyChanged(nameof(DuplicatesTabLabel));
+        OnPropertyChanged(nameof(ProposalSelectionHint));
+        OnPropertyChanged(nameof(SupersedesText));
+        OnPropertyChanged(nameof(ConsolidationReasonLine));
+        OnPropertyChanged(nameof(ProposalPreview));
+        OnPropertyChanged(nameof(ConsolidationPreview));
+        ProposalPreview?.RefreshAllLocalizedTexts();
+        ConsolidationPreview?.RefreshLocalizedTexts();
+    }
+
     [ObservableProperty] private List<ProjectInfo> projects = [];
     [ObservableProperty] private ProjectInfo? project;
     [ObservableProperty] private string[] streams = [];
@@ -65,9 +104,9 @@ public partial class MemoryViewModel(ProjectDiscoveryService discovery, MemorySe
     public bool IsConnectionEnabled => Snapshot?.Options.Enabled == true;
     public string ConnectionBadgeLabel => Snapshot?.Options switch
     {
-        null or { Enabled: false } => "Connection off",
-        { Intake: false, Tasks: false } => "Read-only",
-        _ => "Two-way"
+        null or { Enabled: false } => Loc.Get("Str_Memory_ConnectionOff"),
+        { Intake: false, Tasks: false } => Loc.Get("Str_Memory_ReadOnly"),
+        _ => Loc.Get("Str_Memory_TwoWay")
     };
     public bool HasUnsavedConnection
     {
@@ -99,11 +138,20 @@ public partial class MemoryViewModel(ProjectDiscoveryService discovery, MemorySe
     public int ConsolidationCount => ConsolidationCandidates.Count;
     public int ReviewBadgeCount => PendingHandoffCount + PendingProposalCount + ConsolidationCount;
 
-    public string ReviewSectionLabel => ReviewBadgeCount > 0 ? $"Review ({ReviewBadgeCount})" : "Review";
-    public string HandoffsTabLabel => PendingHandoffCount > 0 ? $"Handoffs ({PendingHandoffCount})" :
-        HandoffCount > 0 ? $"Handoffs ({HandoffCount})" : "Handoffs";
-    public string ProposalsTabLabel => PendingProposalCount > 0 ? $"Task proposals ({PendingProposalCount})" : "Task proposals";
-    public string DuplicatesTabLabel => ConsolidationCount > 0 ? $"Duplicates ({ConsolidationCount})" : "Duplicates";
+    public string ReviewSectionLabel => ReviewBadgeCount > 0
+        ? Loc.Format("Str_Memory_ReviewWithCountFormat", ReviewBadgeCount)
+        : Loc.Get("Str_Memory_Review");
+    public string HandoffsTabLabel => PendingHandoffCount > 0
+        ? Loc.Format("Str_Memory_HandoffsWithCountFormat", PendingHandoffCount)
+        : HandoffCount > 0
+            ? Loc.Format("Str_Memory_HandoffsWithCountFormat", HandoffCount)
+            : Loc.Get("Str_Memory_Handoffs");
+    public string ProposalsTabLabel => PendingProposalCount > 0
+        ? Loc.Format("Str_Memory_TaskProposalsWithCountFormat", PendingProposalCount)
+        : Loc.Get("Str_Memory_TaskProposals");
+    public string DuplicatesTabLabel => ConsolidationCount > 0
+        ? Loc.Format("Str_Memory_DuplicatesWithCountFormat", ConsolidationCount)
+        : Loc.Get("Str_Memory_Duplicates");
 
     public bool HasHandoffEntries => HandoffCount > 0;
     public bool HasNoHandoffEntries => HandoffCount == 0;
@@ -118,8 +166,10 @@ public partial class MemoryViewModel(ProjectDiscoveryService discovery, MemorySe
     public bool HasNoProposals => Proposals.Count == 0;
     public bool HasBulkResults => BulkResults.Count > 0;
     public string ProposalSelectionHint => SelectedProposals.Count == 0
-        ? "Select one or more pending proposals to preview and approve."
-        : $"{SelectedProposals.Count} pending proposal{(SelectedProposals.Count == 1 ? "" : "s")} selected.";
+        ? Loc.Get("Str_Memory_ProposalSelectHint")
+        : Loc.Format(SelectedProposals.Count == 1
+            ? "Str_Memory_ProposalSelectedOneFormat"
+            : "Str_Memory_ProposalSelectedManyFormat", SelectedProposals.Count);
 
     public bool HasConsolidationCandidates => ConsolidationCandidates.Count > 0;
     public bool HasNoConsolidationCandidates => ConsolidationCandidates.Count == 0;
@@ -132,6 +182,14 @@ public partial class MemoryViewModel(ProjectDiscoveryService discovery, MemorySe
     public bool CanPreviewConsolidation => Ready && !ConsolidationBusy && ConsolidationCandidate != null && !string.IsNullOrWhiteSpace(MergedText);
     public bool CanConfirmConsolidation => Ready && !ConsolidationBusy && ConsolidationPreview != null;
     public bool HasStatus => !string.IsNullOrWhiteSpace(Status);
+
+    public string SupersedesText => Entry?.Note.Supersedes is { Length: > 0 } text
+        ? Loc.Format("Str_Memory_SupersedesFormat", text)
+        : "";
+
+    public string ConsolidationReasonLine => ConsolidationCandidate == null
+        ? ""
+        : Loc.Format("Str_Memory_ReasonFormat", ConsolidationCandidate.Reason);
 
     public Action? ClearProposalSelection;
 
@@ -207,7 +265,7 @@ public partial class MemoryViewModel(ProjectDiscoveryService discovery, MemorySe
         if (current == null || Proposal == null) return;
         try
         {
-            var outcome = await service.DecideAsync(current, id, Proposal, action == "Approve", capture);
+            var outcome = await _service.DecideAsync(current, id, Proposal, action == "Approve", _capture);
             if (Project != current || Id != id) return;
             await ReloadAsync(false);
             if (Project == current && Id == id)
@@ -237,9 +295,9 @@ public partial class MemoryViewModel(ProjectDiscoveryService discovery, MemorySe
         var request = ++_generation;
         try
         {
-            var all = await discovery.GetProjectInfoListAsync();
+            var all = await _discovery.GetProjectInfoListAsync();
             if (request != _generation) return;
-            var hidden = config.LoadHiddenProjects();
+            var hidden = _config.LoadHiddenProjects();
             var key = target?.Path ?? Project?.Path;
             _switching = true;
             Projects = all.Where(p => !hidden.Contains(p.HiddenKey)).ToList();
@@ -324,6 +382,7 @@ public partial class MemoryViewModel(ProjectDiscoveryService discovery, MemorySe
         OnPropertyChanged(nameof(HasEntryEvidence));
         OnPropertyChanged(nameof(HasEntryNext));
         OnPropertyChanged(nameof(HasEntrySupersedes));
+        OnPropertyChanged(nameof(SupersedesText));
     }
 
     partial void OnProposalsChanged(List<ProposalReceipt> value)
@@ -359,6 +418,7 @@ public partial class MemoryViewModel(ProjectDiscoveryService discovery, MemorySe
         ConsolidationPreview = null;
         MergedText = value?.Keep.Text ?? "";
         OnPropertyChanged(nameof(HasConsolidationCandidate));
+        OnPropertyChanged(nameof(ConsolidationReasonLine));
         OnPropertyChanged(nameof(CanPreviewConsolidation));
         OnPropertyChanged(nameof(CanConfirmConsolidation));
     }
@@ -447,10 +507,10 @@ public partial class MemoryViewModel(ProjectDiscoveryService discovery, MemorySe
         var current = Project;
         if (current == null || BulkBusy) return;
         var selected = SelectedProposals.Where(p => p.State == "Pending").ToList();
-        if (selected.Count == 0) { Status = "Select one or more pending task proposals."; return; }
+        if (selected.Count == 0) { Status = Loc.Get("Str_Memory_SelectPendingProposals"); return; }
         if (selected.Count != SelectedProposals.Count || selected.Any(p => !Proposals.Contains(p)))
         {
-            Status = "Selection is stale. Refresh and select pending proposals again.";
+            Status = Loc.Get("Str_Memory_SelectionStale");
             return;
         }
         var ws = Id;
@@ -460,7 +520,7 @@ public partial class MemoryViewModel(ProjectDiscoveryService discovery, MemorySe
             var items = selected.Select(receipt => BuildPreviewItem(current, ws, scope, receipt)).ToList();
             ProposalPreview = new TaskProposalPreview(current.Path, ws, scope, items);
             BulkResults = [];
-            Status = $"Preview ready for {items.Count} pending change{(items.Count == 1 ? "" : "s")} in {scope}. Review before approving or rejecting.";
+            Status = Loc.Format(items.Count == 1 ? "Str_Memory_PreviewReadyOneFormat" : "Str_Memory_PreviewReadyManyFormat", items.Count, scope);
         }
         catch (Exception ex) { Status = ex.Message; }
     }
@@ -474,23 +534,23 @@ public partial class MemoryViewModel(ProjectDiscoveryService discovery, MemorySe
     private async Task DecideSelectedAsync(bool approve)
     {
         var preview = ProposalPreview;
-        if (preview == null) { Status = "Preview the selected changes first."; return; }
+        if (preview == null) { Status = Loc.Get("Str_Memory_PreviewFirst"); return; }
         var current = Project;
         if (current == null || BulkBusy) return;
         var ws = Id;
         if (current.Path != preview.ProjectPath || ws != preview.Workstream)
         {
-            Status = "Scope changed after preview. Preview the selected changes again.";
+            Status = Loc.Get("Str_Memory_ScopeChangedPreview");
             return;
         }
         if (!SelectionMatchesPreview(preview))
         {
-            Status = "Selection does not match the preview. Preview the selected changes again.";
+            Status = Loc.Get("Str_Memory_SelectionMismatchPreview");
             return;
         }
         if (!PreviewMatchesCurrent(preview))
         {
-            Status = "Proposals changed after preview. Preview the selected changes again.";
+            Status = Loc.Get("Str_Memory_ProposalsChangedPreview");
             return;
         }
         BulkBusy = true;
@@ -501,13 +561,13 @@ public partial class MemoryViewModel(ProjectDiscoveryService discovery, MemorySe
         var failed = 0;
         try
         {
-            Status = $"{(approve ? "Approving" : "Rejecting")} {preview.Items.Count} selected proposal(s)...";
+            Status = Loc.Format(approve ? "Str_Memory_ApprovingFormat" : "Str_Memory_RejectingFormat", preview.Items.Count);
             foreach (var item in preview.Items)
             {
                 if (Project != current || Id != ws) return;
                 string outcome;
-                try { outcome = await service.DecideAsync(current, ws, item.Receipt, approve, capture); }
-                catch (Exception ex) { outcome = "Error: " + ex.Message; }
+                try { outcome = await _service.DecideAsync(current, ws, item.Receipt, approve, _capture); }
+                catch (Exception ex) { outcome = Loc.Format("Str_Memory_ErrorFormat", ex.Message); }
                 if (Project != current || Id != ws) return;
                 results.Add($"{item.RequestId} - {item.TargetTitle}: {outcome}");
                 if (IsSuccess(outcome, approve)) succeeded++;
@@ -521,10 +581,12 @@ public partial class MemoryViewModel(ProjectDiscoveryService discovery, MemorySe
             ClearProposalSelection?.Invoke();
             await ReloadAsync(false);
             if (Project != current || Id != ws) return;
-            var verb = approve ? "Approved" : "Rejected";
+            var resultText = Loc.Format(
+                approve ? "Str_Memory_ApprovedResultFormat" : "Str_Memory_RejectedResultFormat",
+                succeeded, preview.Items.Count);
             Status = conflicts == 0 && failed == 0
-                ? $"{verb} {succeeded} of {preview.Items.Count} selected proposal(s)."
-                : $"{verb} {succeeded} of {preview.Items.Count}. {conflicts} conflict(s), {failed} failed. Review the results below.";
+                ? resultText
+                : resultText + " " + Loc.Format("Str_Memory_ResultWithIssuesFormat", conflicts, failed);
         }
         finally
         {
@@ -538,19 +600,19 @@ public partial class MemoryViewModel(ProjectDiscoveryService discovery, MemorySe
         var current = Project;
         var candidate = ConsolidationCandidate;
         if (current == null || candidate == null || ConsolidationBusy) return;
-        if (!Ready) { Status = "Memory is not ready."; return; }
-        if (string.IsNullOrWhiteSpace(MergedText)) { Status = "Enter merged text before previewing."; return; }
+        if (!Ready) { Status = Loc.Get("Str_Memory_NotReady"); return; }
+        if (string.IsNullOrWhiteSpace(MergedText)) { Status = Loc.Get("Str_Memory_EnterMergedText"); return; }
         var ws = Id;
         if (!ConsolidationCandidates.Any(c => SameCandidate(c, candidate)))
         {
-            Status = "Candidate is stale. Refresh and select it again.";
+            Status = Loc.Get("Str_Memory_CandidateStale");
             return;
         }
         var scope = ScopeLabel(current, ws);
         ConsolidationPreview = new ConsolidationMergePreview(current.Path, ws, scope, candidate, MergedText,
             candidate.Keep.Text, candidate.Fold.Text, candidate.Reason,
             EvidenceText(candidate.Keep.Note.Evidence), EvidenceText(candidate.Fold.Note.Evidence));
-        Status = $"Merge preview ready for {scope}. Confirm to combine the two records.";
+        Status = Loc.Format("Str_Memory_MergePreviewReadyFormat", scope);
     }
 
     [RelayCommand]
@@ -560,38 +622,38 @@ public partial class MemoryViewModel(ProjectDiscoveryService discovery, MemorySe
         var current = Project;
         if (current == null || preview == null || ConsolidationBusy)
         {
-            if (preview == null) Status = "Preview the merge first.";
+            if (preview == null) Status = Loc.Get("Str_Memory_PreviewMergeFirst");
             return;
         }
         var ws = Id;
         if (current.Path != preview.ProjectPath || ws != preview.Workstream)
         {
-            Status = "Scope changed after preview. Preview the merge again.";
+            Status = Loc.Get("Str_Memory_ScopeChangedMerge");
             return;
         }
         if (ConsolidationCandidate == null || !SameCandidate(ConsolidationCandidate, preview.Candidate) ||
             !ConsolidationCandidates.Any(c => SameCandidate(c, preview.Candidate)))
         {
-            Status = "Selection changed after preview. Preview the merge again.";
+            Status = Loc.Get("Str_Memory_SelectionChangedMerge");
             return;
         }
         if (!string.Equals(MergedText, preview.MergedText, StringComparison.Ordinal))
         {
-            Status = "Merged text changed after preview. Preview the merge again.";
+            Status = Loc.Get("Str_Memory_MergedTextChangedMerge");
             return;
         }
         ConsolidationBusy = true;
         try
         {
-            Status = "Merging memory records...";
-            _ = await Task.Run(() => service.Consolidate(current, ws, preview.Candidate, preview.MergedText));
+            Status = Loc.Get("Str_Memory_Merging");
+            _ = await Task.Run(() => _service.Consolidate(current, ws, preview.Candidate, preview.MergedText));
             if (Project != current || Id != ws) return;
             ConsolidationPreview = null;
             ConsolidationCandidate = null;
             MergedText = "";
             await ReloadAsync(false);
             if (Project == current && Id == ws)
-                Status = $"Merged into {preview.Candidate.Keep.Note.RequestId} and folded {preview.Candidate.Fold.Note.RequestId}.";
+                Status = Loc.Format("Str_Memory_MergedResultFormat", preview.Candidate.Keep.Note.RequestId, preview.Candidate.Fold.Note.RequestId);
         }
         catch (Exception ex) { if (Project == current && Id == ws) Status = ex.Message; }
         finally { if (Project == current && Id == ws) ConsolidationBusy = false; }
@@ -617,21 +679,21 @@ public partial class MemoryViewModel(ProjectDiscoveryService discovery, MemorySe
         if (p.Operation == "create")
         {
             found = true;
-            title = string.IsNullOrWhiteSpace(p.Title) ? "(untitled task)" : p.Title!;
-            currentDates = "(new task)";
+            title = string.IsNullOrWhiteSpace(p.Title) ? Loc.Get("Str_Memory_UntitledTask") : p.Title!;
+            currentDates = Loc.Get("Str_Memory_NewTask");
         }
         else
         {
             (title, due, at, found) = ResolveTask(project, ws, p);
-            currentDates = found ? FormatDates(due, at) : "(unknown)";
+            currentDates = found ? FormatDates(due, at) : Loc.Get("Str_Memory_Unknown");
         }
-        var targetTitle = found ? title : $"(not found: {p.Source} {p.Id})";
+        var targetTitle = found ? title : Loc.Format("Str_Memory_NotFoundFormat", p.Source, p.Id);
         var proposedDates = p.Operation switch
         {
-            "create" => string.IsNullOrWhiteSpace(p.DueOn) ? "(no due date)" : p.DueOn!,
-            "change_due" => p.Clear ? "(cleared)" : !string.IsNullOrWhiteSpace(p.DueAt) ? p.DueAt! : p.DueOn ?? "(unchanged)",
-            "complete" => found ? currentDates + " (completed; dates unchanged)" : "Completed; dates unchanged",
-            _ => "(unknown)"
+            "create" => string.IsNullOrWhiteSpace(p.DueOn) ? Loc.Get("Str_Memory_NoDueDate") : p.DueOn!,
+            "change_due" => p.Clear ? Loc.Get("Str_Memory_Cleared") : !string.IsNullOrWhiteSpace(p.DueAt) ? p.DueAt! : p.DueOn ?? Loc.Get("Str_Memory_Unchanged"),
+            "complete" => found ? Loc.Format("Str_Memory_CompletedDatesFormat", currentDates) : Loc.Get("Str_Memory_CompletedNoDates"),
+            _ => Loc.Get("Str_Memory_Unknown")
         };
         return new TaskProposalPreviewItem(p.RequestId, OperationLabel(p.Operation), scope, targetTitle,
             currentDates, proposedDates, p.Source, p.Id, receipt);
@@ -639,11 +701,11 @@ public partial class MemoryViewModel(ProjectDiscoveryService discovery, MemorySe
 
     private (string Title, string Due, string DueAt, bool Found) ResolveTask(ProjectInfo project, string ws, TaskProposal proposal)
     {
-        if (queue != null)
+        if (_queue != null)
         {
             try
             {
-                var match = queue.ParseTasksFromProject(project).FirstOrDefault(t =>
+                var match = _queue.ParseTasksFromProject(project).FirstOrDefault(t =>
                     t.Row.Source == proposal.Source && t.Row.Id == proposal.Id &&
                     (t.WorkstreamId ?? "") == ws);
                 if (match != null) return (match.Title, match.Row.Due, match.Row.DueAt, true);
@@ -662,7 +724,7 @@ public partial class MemoryViewModel(ProjectDiscoveryService discovery, MemorySe
                 var clean = TaskRow.Clean(line);
                 clean = Regex.Replace(clean, @"^\s*-\s*\[[ x]\]\s*", "");
                 clean = Regex.Replace(clean, @"^\[(?:Owner|Collab|Other)\]\s*", "");
-                return (string.IsNullOrWhiteSpace(clean) ? "(untitled task)" : clean, row.Due, row.DueAt, true);
+                return (string.IsNullOrWhiteSpace(clean) ? Loc.Get("Str_Memory_UntitledTask") : clean, row.Due, row.DueAt, true);
             }
         }
         catch { }
@@ -671,23 +733,23 @@ public partial class MemoryViewModel(ProjectDiscoveryService discovery, MemorySe
 
     private static string OperationLabel(string operation) => operation switch
     {
-        "create" => "Create task",
-        "change_due" => "Change deadline",
-        "complete" => "Complete task",
+        "create" => Loc.Get("Str_Memory_OperationCreate"),
+        "change_due" => Loc.Get("Str_Memory_OperationChangeDue"),
+        "complete" => Loc.Get("Str_Memory_OperationComplete"),
         _ => operation
     };
 
     private static string FormatDates(string due, string at)
     {
         var parts = new[] { due, at }.Where(x => !string.IsNullOrWhiteSpace(x)).ToArray();
-        return parts.Length == 0 ? "(no due date)" : string.Join(" · ", parts);
+        return parts.Length == 0 ? Loc.Get("Str_Memory_NoDueDate") : string.Join(" · ", parts);
     }
 
     private static string ScopeLabel(ProjectInfo project, string ws) =>
         string.IsNullOrEmpty(ws) ? project.DisplayName : $"{project.DisplayName} / {ws}";
 
     private static string EvidenceText(string[] evidence) =>
-        evidence.Length == 0 ? "(none)" : string.Join(", ", evidence);
+        evidence.Length == 0 ? Loc.Get("Str_Memory_None") : string.Join(", ", evidence);
 
     private static bool IsSuccess(string outcome, bool approve) =>
         approve
@@ -743,7 +805,7 @@ public partial class MemoryViewModel(ProjectDiscoveryService discovery, MemorySe
     [RelayCommand] private void Install()
     {
         if (Project == null || Snapshot == null || !Ready) return;
-        try { Status = MemoryService.Install(Project, Id, Snapshot, hub); }
+        try { Status = MemoryService.Install(Project, Id, Snapshot, _hub); }
         catch (Exception ex) { Status = ex.Message; }
     }
 
@@ -774,15 +836,15 @@ public partial class MemoryViewModel(ProjectDiscoveryService discovery, MemorySe
         }
         try
         {
-            if (p == null) { Status = "No visible project."; return; }
-            if (!passive) Status = "Reading memory…";
-            var data = await Task.Run(() => service.Refresh(p, id, save, action == "" ? null : selected, action, text), ct);
+            if (p == null) { Status = Loc.Get("Str_Memory_NoVisibleProject"); return; }
+            if (!passive) Status = Loc.Get("Str_Memory_Reading");
+            var data = await Task.Run(() => _service.Refresh(p, id, save, action == "" ? null : selected, action, text), ct);
             if (request != _generation) return;
             var pending = await Task.Run(() => MemoryService.Proposals(data), ct);
             if (request != _generation) return;
             var candidates = await Task.Run(() => MemoryService.FindCandidates(data), ct);
             if (request != _generation) return;
-            var items = await Task.Run(() => catalog.ReadAsync(p, id, data, ct), ct);
+            var items = await Task.Run(() => _catalog.ReadAsync(p, id, data, ct), ct);
             if (request != _generation) return;
             if (passive && HasReviewInteraction) { Ready = wasReady; return; }
             Snapshot = data;
@@ -798,7 +860,9 @@ public partial class MemoryViewModel(ProjectDiscoveryService discovery, MemorySe
             _all = items;
             Filter();
             Entry = null;
-            Status = data.Status + (items.Count == 0 ? " · No memory files created yet." : "");
+            Status = items.Count == 0
+                ? Loc.Format("Str_Memory_StatusNoteFormat", data.Status, Loc.Get("Str_Memory_NoFilesYet"))
+                : data.Status;
             Ready = true;
         }
         catch (OperationCanceledException) { }
@@ -807,29 +871,56 @@ public partial class MemoryViewModel(ProjectDiscoveryService discovery, MemorySe
     }
 
     public sealed record TaskProposalPreview(string ProjectPath, string Workstream, string Scope,
-        IReadOnlyList<TaskProposalPreviewItem> Items)
+        IReadOnlyList<TaskProposalPreviewItem> Items) : INotifyPropertyChanged
     {
-        public string Summary => $"Preview · Scope: {Scope} · {Items.Count} pending change{(Items.Count == 1 ? "" : "s")}";
+        public event PropertyChangedEventHandler? PropertyChanged;
+        public string Summary => Loc.Format(Items.Count == 1 ? "Str_Memory_PreviewSummaryOneFormat" : "Str_Memory_PreviewSummaryManyFormat", Scope, Items.Count);
+
+        public void RefreshAllLocalizedTexts()
+        {
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Summary)));
+            foreach (var item in Items)
+                item.RefreshLocalizedTexts();
+        }
     }
 
     public sealed record TaskProposalPreviewItem(string RequestId, string OperationLabel, string Scope,
         string TargetTitle, string CurrentDates, string ProposedDates, string Source, string Id,
-        ProposalReceipt Receipt)
+        ProposalReceipt Receipt) : INotifyPropertyChanged
     {
-        public string Label => $"{OperationLabel}: {TargetTitle}";
-        public string DatesLine => $"Dates: {CurrentDates} -> {ProposedDates}";
-        public string DetailLine => $"Scope: {Scope} · {Source} {Id} · request {RequestId}";
+        public event PropertyChangedEventHandler? PropertyChanged;
+        public string Label => Loc.Format("Str_Memory_ItemLabelFormat", OperationLabel, TargetTitle);
+        public string DatesLine => Loc.Format("Str_Memory_DatesLineFormat", CurrentDates, ProposedDates);
+        public string DetailLine => Loc.Format("Str_Memory_DetailLineFormat", Scope, Source, Id, RequestId);
+
+        public void RefreshLocalizedTexts()
+        {
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Label)));
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(DatesLine)));
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(DetailLine)));
+        }
     }
 
     public sealed record ConsolidationMergePreview(string ProjectPath, string Workstream, string Scope,
         ConsolidationCandidate Candidate, string MergedText, string KeepText, string FoldText, string Reason,
-        string KeepEvidence, string FoldEvidence)
+        string KeepEvidence, string FoldEvidence) : INotifyPropertyChanged
     {
-        public string Summary => $"Merge preview · Scope: {Scope}";
-        public string ReasonLine => $"Reason: {Reason}";
-        public string KeepLine => $"Keep {Candidate.Keep.Note.RequestId}: {KeepText}";
-        public string FoldLine => $"Fold {Candidate.Fold.Note.RequestId}: {FoldText}";
-        public string KeepEvidenceLine => $"Keep evidence: {KeepEvidence}";
-        public string FoldEvidenceLine => $"Fold evidence: {FoldEvidence}";
+        public event PropertyChangedEventHandler? PropertyChanged;
+        public string Summary => Loc.Format("Str_Memory_MergePreviewSummaryFormat", Scope);
+        public string ReasonLine => Loc.Format("Str_Memory_ReasonFormat", Reason);
+        public string KeepLine => Loc.Format("Str_Memory_KeepLineFormat", Candidate.Keep.Note.RequestId, KeepText);
+        public string FoldLine => Loc.Format("Str_Memory_FoldLineFormat", Candidate.Fold.Note.RequestId, FoldText);
+        public string KeepEvidenceLine => Loc.Format("Str_Memory_KeepEvidenceLineFormat", KeepEvidence);
+        public string FoldEvidenceLine => Loc.Format("Str_Memory_FoldEvidenceLineFormat", FoldEvidence);
+
+        public void RefreshLocalizedTexts()
+        {
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Summary)));
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(ReasonLine)));
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(KeepLine)));
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(FoldLine)));
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(KeepEvidenceLine)));
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(FoldEvidenceLine)));
+        }
     }
 }

@@ -1,0 +1,215 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:sys="clr-namespace:System;assembly=mscorlib">
+
+    <!-- ===== Shell / MainWindow ===== -->
+    <sys:String x:Key="Str_Main_AlreadyRunning">Curia is already running.</sys:String>
+
+    <!-- ===== Navigation ===== -->
+    <sys:String x:Key="Str_Nav_Dashboard">Dashboard</sys:String>
+    <sys:String x:Key="Str_Nav_Editor">Editor</sys:String>
+    <sys:String x:Key="Str_Nav_Schedule">Schedule</sys:String>
+    <sys:String x:Key="Str_Nav_Timeline">Timeline</sys:String>
+    <sys:String x:Key="Str_Nav_Memory">Memory</sys:String>
+    <sys:String x:Key="Str_Nav_Wiki">Wiki</sys:String>
+    <sys:String x:Key="Str_Nav_GitRepos">Git Repos</sys:String>
+    <sys:String x:Key="Str_Nav_AsanaSync">Asana Sync</sys:String>
+    <sys:String x:Key="Str_Nav_AgentHub">Agent Hub</sys:String>
+    <sys:String x:Key="Str_Nav_AgentChat">Agent Chat</sys:String>
+    <sys:String x:Key="Str_Nav_Setup">Setup</sys:String>
+    <sys:String x:Key="Str_Nav_Settings">Settings</sys:String>
+
+    <!-- ===== Tray ===== -->
+    <sys:String x:Key="Str_Tray_Show">Show</sys:String>
+    <sys:String x:Key="Str_Tray_QuickCapture">Quick Capture</sys:String>
+    <sys:String x:Key="Str_Tray_ProposalsFormat">Proposals ({0})</sys:String>
+    <sys:String x:Key="Str_Tray_HotkeyFormat">Hotkey: {0}</sys:String>
+    <sys:String x:Key="Str_Tray_HotkeyNone">(none)</sys:String>
+    <sys:String x:Key="Str_Tray_Exit">Exit</sys:String>
+    <sys:String x:Key="Str_Tray_Tooltip">Curia</sys:String>
+    <sys:String x:Key="Str_Tray_TooltipPendingFormat">Curia - {0} proposal(s) pending</sys:String>
+    <sys:String x:Key="Str_Tray_NewProposalTitle">New AI proposal</sys:String>
+
+    <!-- ===== Common controls / dialogs ===== -->
+    <sys:String x:Key="Str_Common_Ok">OK</sys:String>
+    <sys:String x:Key="Str_Common_Cancel">Cancel</sys:String>
+    <sys:String x:Key="Str_Common_Close">Close</sys:String>
+    <sys:String x:Key="Str_Common_CloseTooltip">Close (Esc)</sys:String>
+    <sys:String x:Key="Str_Common_Open">Open</sys:String>
+    <sys:String x:Key="Str_Common_OpenNamedFormat">Open {0}</sys:String>
+    <sys:String x:Key="Str_Common_Copied">Copied</sys:String>
+    <sys:String x:Key="Str_Common_AiGenerated">AI-generated</sys:String>
+    <sys:String x:Key="Str_Common_DiscardChangesTitle">Discard changes?</sys:String>
+    <sys:String x:Key="Str_Common_DiscardChangesMessage">What you entered will be lost.</sys:String>
+    <sys:String x:Key="Str_Common_DiscardChangesAction">Discard changes</sys:String>
+    <sys:String x:Key="Str_Common_KeepEditing">Keep editing</sys:String>
+    <sys:String x:Key="Str_Common_SetTime">Set time</sys:String>
+    <sys:String x:Key="Str_Common_Hour">Hour</sys:String>
+    <sys:String x:Key="Str_Common_Minute">Minute</sys:String>
+    <sys:String x:Key="Str_Common_Today">Today</sys:String>
+    <sys:String x:Key="Str_Common_Tomorrow">Tomorrow</sys:String>
+    <sys:String x:Key="Str_Common_ThisFriday">This Friday</sys:String>
+    <sys:String x:Key="Str_Common_DueDate">Due date</sys:String>
+    <sys:String x:Key="Str_Common_SelectDueDateFirst">Select a due date to set a time.</sys:String>
+    <sys:String x:Key="Str_Common_HotkeyInvalidKey">Use a letter, a number, F1 to F12, Space, Tab or Esc.</sys:String>
+    <sys:String x:Key="Str_Common_HotkeyNeedModifier">Add Ctrl, Alt or Win to the shortcut.</sys:String>
+    <sys:String x:Key="Str_Common_Modified">Modified</sys:String>
+    <sys:String x:Key="Str_Common_ShowTop10">Show Top 10</sys:String>
+    <sys:String x:Key="Str_Common_ShowAll">Show All</sys:String>
+    <sys:String x:Key="Str_Common_Off">Off</sys:String>
+
+    <!-- ===== Settings ===== -->
+    <sys:String x:Key="Str_Settings_Title">Settings</sys:String>
+    <sys:String x:Key="Str_Settings_SectionsAutomation">Settings sections</sys:String>
+    <sys:String x:Key="Str_Settings_SectionGeneral">General</sys:String>
+    <sys:String x:Key="Str_Settings_SectionHotkeys">Hotkeys</sys:String>
+    <sys:String x:Key="Str_Settings_SectionWorkspace">Workspace</sys:String>
+    <sys:String x:Key="Str_Settings_SectionEditorWiki">Editor and Wiki</sys:String>
+    <sys:String x:Key="Str_Settings_SectionDashboard">Dashboard</sys:String>
+    <sys:String x:Key="Str_Settings_SectionAsana">Asana</sys:String>
+    <sys:String x:Key="Str_Settings_SectionAi">AI</sys:String>
+    <sys:String x:Key="Str_Settings_SectionCalendar">Calendar</sys:String>
+    <sys:String x:Key="Str_Settings_SectionAbout">About</sys:String>
+
+    <sys:String x:Key="Str_Settings_Startup">Launch at Windows startup</sys:String>
+    <sys:String x:Key="Str_Settings_StartupHint">Creates a shortcut in the Startup folder.</sys:String>
+    <sys:String x:Key="Str_Settings_Language">Language</sys:String>
+    <sys:String x:Key="Str_Settings_LanguageHint">Language for menus and labels.</sys:String>
+
+    <sys:String x:Key="Str_Settings_HotkeySelectHint">Select, then press the new keys</sys:String>
+    <sys:String x:Key="Str_Settings_Apply">Apply</sys:String>
+    <sys:String x:Key="Str_Settings_HotkeysHint">Select a box, press the new keys, then select Apply.</sys:String>
+    <sys:String x:Key="Str_Settings_QuickCaptureHeading">Quick capture</sys:String>
+    <sys:String x:Key="Str_Settings_AppendTasks">Append new tasks to tasks.md</sys:String>
+    <sys:String x:Key="Str_Settings_AppendTasksHint">Asana Sync remains the source of truth. Applied when you save settings.</sys:String>
+
+    <sys:String x:Key="Str_Settings_LocalProjectsRoot">Local projects root</sys:String>
+    <sys:String x:Key="Str_Settings_CloudSyncRoot">Cloud sync root</sys:String>
+    <sys:String x:Key="Str_Settings_ObsidianVaultRoot">Obsidian vault root</sys:String>
+
+    <sys:String x:Key="Str_Settings_TextSizeHeading">Text size</sys:String>
+    <sys:String x:Key="Str_Settings_Editor">Editor</sys:String>
+    <sys:String x:Key="Str_Settings_EditorFontSizeHint">The Markdown editor (8 to 28)</sys:String>
+    <sys:String x:Key="Str_Settings_EditorFontSize">Editor text size</sys:String>
+    <sys:String x:Key="Str_Settings_WikiPages">Wiki pages</sys:String>
+    <sys:String x:Key="Str_Settings_WikiFontSizeHint">Wiki pages and previews (8 to 28)</sys:String>
+    <sys:String x:Key="Str_Settings_WikiFontSize">Wiki page text size</sys:String>
+    <sys:String x:Key="Str_Settings_TextColorHeading">Text color</sys:String>
+    <sys:String x:Key="Str_Settings_EditorTextColorHint">The editor and the Wiki editor</sys:String>
+    <sys:String x:Key="Str_Settings_WikiTextColorHint">Wiki pages and previews</sys:String>
+    <sys:String x:Key="Str_Settings_ColorDarker">Darker</sys:String>
+    <sys:String x:Key="Str_Settings_ColorLighter">Lighter</sys:String>
+    <sys:String x:Key="Str_Settings_ColorReset">Reset color</sys:String>
+    <sys:String x:Key="Str_Settings_DarkerEditor">Darker: Editor</sys:String>
+    <sys:String x:Key="Str_Settings_LighterEditor">Lighter: Editor</sys:String>
+    <sys:String x:Key="Str_Settings_ResetEditorColor">Reset color: Editor</sys:String>
+    <sys:String x:Key="Str_Settings_DarkerWiki">Darker: Wiki pages</sys:String>
+    <sys:String x:Key="Str_Settings_LighterWiki">Lighter: Wiki pages</sys:String>
+    <sys:String x:Key="Str_Settings_ResetWikiColor">Reset color: Wiki pages</sys:String>
+
+    <sys:String x:Key="Str_Settings_TodayQueueLimit">Today Queue limit</sys:String>
+    <sys:String x:Key="Str_Settings_TodayQueueLimitHint">Tasks to show (1 to 50)</sys:String>
+    <sys:String x:Key="Str_Settings_AutoRefresh">Auto-refresh</sys:String>
+    <sys:String x:Key="Str_Settings_AutoRefreshHint">How often the project list updates</sys:String>
+    <sys:String x:Key="Str_Settings_AutoRefresh10">10 min</sys:String>
+    <sys:String x:Key="Str_Settings_AutoRefresh15">15 min</sys:String>
+    <sys:String x:Key="Str_Settings_AutoRefresh30">30 min</sys:String>
+    <sys:String x:Key="Str_Settings_AutoRefresh60">60 min</sys:String>
+
+    <sys:String x:Key="Str_Settings_AsanaToken">Token</sys:String>
+    <sys:String x:Key="Str_Settings_AsanaTokenAutomation">Asana token</sys:String>
+    <sys:String x:Key="Str_Settings_AsanaWorkspaceGid">Workspace GID</sys:String>
+    <sys:String x:Key="Str_Settings_AsanaUserGid">User GID</sys:String>
+    <sys:String x:Key="Str_Settings_AsanaPersonalGids">Personal project GIDs</sys:String>
+    <sys:String x:Key="Str_Settings_OnePerLine">One per line</sys:String>
+    <sys:String x:Key="Str_Settings_SaveAsanaConfig">Save Asana config</sys:String>
+    <sys:String x:Key="Str_Settings_AsanaConfigHint">Saved in asana_global.json, apart from the other settings.</sys:String>
+
+    <sys:String x:Key="Str_Settings_ConnectionHeading">Connection</sys:String>
+    <sys:String x:Key="Str_Settings_Provider">Provider</sys:String>
+    <sys:String x:Key="Str_Settings_CliProviderHint">Sign in with the CLI itself. The API key is optional; keep it to switch back to an API provider quickly. Codex CLI gets the key as OPENAI_API_KEY.</sys:String>
+    <sys:String x:Key="Str_Settings_ApiKey">API key</sys:String>
+    <sys:String x:Key="Str_Settings_Model">Model</sys:String>
+    <sys:String x:Key="Str_Settings_AiLanguage">Language</sys:String>
+    <sys:String x:Key="Str_Settings_AiLanguageHint">Such as English or Japanese</sys:String>
+    <sys:String x:Key="Str_Settings_AiLanguageAutomation">Language of AI answers</sys:String>
+    <sys:String x:Key="Str_Settings_EndpointUrl">Endpoint URL</sys:String>
+    <sys:String x:Key="Str_Settings_AdvancedHeader">Advanced: API version, parameters, user profile</sys:String>
+    <sys:String x:Key="Str_Settings_ApiVersion">API version</sys:String>
+    <sys:String x:Key="Str_Settings_Parameters">Parameters</sys:String>
+    <sys:String x:Key="Str_Settings_ParametersHint">One per line, such as reasoning_effort = medium</sys:String>
+    <sys:String x:Key="Str_Settings_UserProfile">User profile</sys:String>
+    <sys:String x:Key="Str_Settings_UserProfileHint">Added to every AI request, so answers fit your work.</sys:String>
+    <sys:String x:Key="Str_Settings_TestsUseSavedConnection">The tests use the saved connection. Save your changes first.</sys:String>
+    <sys:String x:Key="Str_Settings_AgentTestFormat">Agent test: {0}</sys:String>
+    <sys:String x:Key="Str_Settings_TestAgent">Test agent</sys:String>
+    <sys:String x:Key="Str_Settings_TestAgentTooltip">Checks that Agent Chat works with this model</sys:String>
+    <sys:String x:Key="Str_Settings_TestConnection">Test connection</sys:String>
+    <sys:String x:Key="Str_Settings_SaveConnection">Save connection</sys:String>
+    <sys:String x:Key="Str_Settings_ConnectionResult">Connection result</sys:String>
+    <sys:String x:Key="Str_Settings_FeaturesHeading">Features</sys:String>
+    <sys:String x:Key="Str_Settings_AiFeatures">AI features</sys:String>
+    <sys:String x:Key="Str_Settings_AiFeaturesHint">Turn on after the connection test passes.</sys:String>
+    <sys:String x:Key="Str_Settings_SilenceAlert">Silence alert</sys:String>
+    <sys:String x:Key="Str_Settings_SilenceAlertHint">Finds neglected projects once a day and shows them on the Dashboard.</sys:String>
+    <sys:String x:Key="Str_Settings_AutoUpdateFocus">Auto-update focus</sys:String>
+    <sys:String x:Key="Str_Settings_AutoUpdateFocusHint">Adds a Dashboard action that drafts focus updates from recent activity and Asana tasks. Applied when you save settings.</sys:String>
+    <sys:String x:Key="Str_Settings_ActivityDays">Days of activity to read</sys:String>
+    <sys:String x:Key="Str_Settings_ActivityDaysHint">For focus updates (1 to 90). Applied when you save settings.</sys:String>
+    <sys:String x:Key="Str_Settings_ProposalInbox">Proposal inbox</sys:String>
+    <sys:String x:Key="Str_Settings_ProposalInboxHint">Prepares focus updates in the background and collects them for review.</sys:String>
+    <sys:String x:Key="Str_Settings_ProposalInterval">Check every (hours)</sys:String>
+    <sys:String x:Key="Str_Settings_ProposalIntervalHint">How often projects are checked (1 to 24)</sys:String>
+    <sys:String x:Key="Str_Settings_ProposalsPerDay">Proposals a day</sys:String>
+    <sys:String x:Key="Str_Settings_ProposalsPerDayHint">The most AI drafts in one day (1 to 10)</sys:String>
+    <sys:String x:Key="Str_Settings_BalloonNotification">Balloon notification</sys:String>
+    <sys:String x:Key="Str_Settings_BalloonNotificationHint">Shows a tray message for a new proposal.</sys:String>
+
+    <sys:String x:Key="Str_Settings_IcsCalendarHeading">ICS calendar</sys:String>
+    <sys:String x:Key="Str_Settings_CalendarLink">Calendar link</sys:String>
+    <sys:String x:Key="Str_Settings_CalendarLinkHint">In new Outlook, right-click a calendar, then select Sharing and permissions, then Get ICS link.</sys:String>
+    <sys:String x:Key="Str_Settings_TestUrl">Test URL</sys:String>
+    <sys:String x:Key="Str_Settings_TestUrlTooltip">Saves the link and reads this week</sys:String>
+    <sys:String x:Key="Str_Settings_ShowIcsEvents">Show ICS events in Schedule</sys:String>
+    <sys:String x:Key="Str_Settings_ShowIcsEventsHint">Read-only. Read again each time the week changes.</sys:String>
+    <sys:String x:Key="Str_Settings_ClassicOutlookHeading">Classic Outlook</sys:String>
+    <sys:String x:Key="Str_Settings_ShowOutlookEvents">Show Outlook events in Schedule</sys:String>
+    <sys:String x:Key="Str_Settings_ShowOutlookEventsHint">Needs classic Outlook for desktop, not the new app. Applied when you save settings.</sys:String>
+    <sys:String x:Key="Str_Settings_OutlookNotFound">Classic Outlook wasn’t found on this computer.</sys:String>
+
+    <sys:String x:Key="Str_Settings_SaveSettings">Save settings</sys:String>
+    <sys:String x:Key="Str_Settings_SaveBarHint">Also saves changes on other pages, except shortcuts and Asana.</sys:String>
+
+    <sys:String x:Key="Str_Settings_ShortcutShowName">Show or hide Curia</sys:String>
+    <sys:String x:Key="Str_Settings_ShortcutShowDesc">Works from any app</sys:String>
+    <sys:String x:Key="Str_Settings_ShortcutCaptureName">Quick capture</sys:String>
+    <sys:String x:Key="Str_Settings_ShortcutCaptureDesc">Opens the Quick Capture window</sys:String>
+    <sys:String x:Key="Str_Settings_ShortcutPaletteName">Command palette</sys:String>
+    <sys:String x:Key="Str_Settings_ShortcutPaletteDesc">Opens the Command Palette</sys:String>
+    <sys:String x:Key="Str_Settings_ShortcutApplied">Applied</sys:String>
+    <sys:String x:Key="Str_Settings_ShortcutUnavailableFormat">{0} doesn’t work now. Windows or another app uses it. Choose other keys.</sys:String>
+    <sys:String x:Key="Str_Settings_ShortcutConflictFormat">“{0}” already uses these keys. Choose other keys.</sys:String>
+    <sys:String x:Key="Str_Settings_ShortcutInUseFormat">Windows or another app uses {0}. {1}Choose other keys.</sys:String>
+    <sys:String x:Key="Str_Settings_ShortcutStillWorksFormat">{0} still works. </sys:String>
+
+    <sys:String x:Key="Str_Settings_AgentCompatible">Compatible</sys:String>
+    <sys:String x:Key="Str_Settings_AgentNotCompatible">Not compatible</sys:String>
+    <sys:String x:Key="Str_Settings_AgentNotChecked">Not checked for this provider/model</sys:String>
+    <sys:String x:Key="Str_Settings_AgentCheckFailed">Check failed</sys:String>
+
+    <sys:String x:Key="Str_Settings_StatusSavedFormat">Saved {0}</sys:String>
+    <sys:String x:Key="Str_Settings_StatusTesting">Testing...</sys:String>
+    <sys:String x:Key="Str_Settings_StatusOkFormat">OK: {0} ({1})</sys:String>
+    <sys:String x:Key="Str_Settings_StatusErrorFormat">Error: {0}</sys:String>
+    <sys:String x:Key="Str_Settings_StatusTestingAgent">Testing agent compatibility...</sys:String>
+    <sys:String x:Key="Str_Settings_StatusAgentPassed">Agent compatibility check passed.</sys:String>
+    <sys:String x:Key="Str_Settings_StatusAgentFailed">Agent compatibility check failed.</sys:String>
+    <sys:String x:Key="Str_Settings_StatusAgentErrorFormat">Agent compatibility error: {0}</sys:String>
+
+    <sys:String x:Key="Str_Settings_IcsEnterUrl">Enter a URL first.</sys:String>
+    <sys:String x:Key="Str_Settings_IcsFetching">Fetching...</sys:String>
+    <sys:String x:Key="Str_Settings_IcsOkEventsFormat">OK - {0} event(s) this week.</sys:String>
+    <sys:String x:Key="Str_Settings_IcsOkNoEvents">OK - No events found for this week (URL works).</sys:String>
+
+    <sys:String x:Key="Str_Settings_MissingPathsFormat">Missing required paths: {0}. Some features may not work until saved.</sys:String>
+</ResourceDictionary>

@@ -13,8 +13,8 @@
 
     <UserControl.Resources>
         <ContextMenu x:Key="PageMenu" DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}">
-            <MenuItem Header="New domain..." Command="{Binding ShowCreateDomainCommand}"/>
-            <MenuItem Header="Reload pages" Command="{Binding ReloadCategoriesCommand}"/>
+            <MenuItem Header="{DynamicResource Str_Wiki_MenuNewDomain}" Command="{Binding ShowCreateDomainCommand}"/>
+            <MenuItem Header="{DynamicResource Str_Wiki_MenuReloadPages}" Command="{Binding ReloadCategoriesCommand}"/>
         </ContextMenu>
 
         <Style x:Key="PromptBox" TargetType="TextBox" BasedOn="{StaticResource InputTextBox}">
@@ -48,21 +48,21 @@
                     <ui:Button Style="{StaticResource SecondaryButton}" Width="32" Padding="0"
                                Command="{Binding RefreshWikiCardsCommand}"
                                IsEnabled="{Binding IsLoading, Converter={StaticResource InverseBoolConverter}}"
-                               ToolTip="Refresh the wiki list" AutomationProperties.Name="Refresh the wiki list">
+                               ToolTip="{DynamicResource Str_Wiki_RefreshList}" AutomationProperties.Name="{DynamicResource Str_Wiki_RefreshList}">
                         <ui:SymbolIcon Symbol="ArrowSync20" FontSize="20" Foreground="{DynamicResource AppText}"/>
                     </ui:Button>
-                    <ui:Button Style="{StaticResource PrimaryButton}" Margin="8,0,0,0" Content="New domain"
-                               Command="{Binding ShowCreateDomainCommand}" ToolTip="Create a wiki domain in a project"/>
+                    <ui:Button Style="{StaticResource PrimaryButton}" Margin="8,0,0,0" Content="{DynamicResource Str_Wiki_NewDomain}"
+                               Command="{Binding ShowCreateDomainCommand}" ToolTip="{DynamicResource Str_Wiki_NewDomainTooltip}"/>
                 </StackPanel>
                 <StackPanel Orientation="Horizontal" Visibility="{Binding ShowWiki, Converter={StaticResource BooleanToVisibilityConverter}}">
                     <ui:Button Style="{StaticResource SecondaryButton}" Width="32" Padding="0"
                                Command="{Binding OpenFolderCommand}"
-                               ToolTip="Open folder in Explorer" AutomationProperties.Name="Open folder in Explorer">
+                               ToolTip="{DynamicResource Str_Wiki_OpenFolderTooltip}" AutomationProperties.Name="{DynamicResource Str_Wiki_OpenFolderTooltip}">
                         <ui:SymbolIcon Symbol="FolderOpen20" FontSize="20" Foreground="{DynamicResource AppText}"/>
                     </ui:Button>
                     <ui:Button Style="{StaticResource SecondaryButton}" Width="32" Padding="0" Margin="8,0,0,0"
                                Click="OnWikiTermClick"
-                               ToolTip="Open terminal. Right-click to start an AI agent" AutomationProperties.Name="Open terminal">
+                               ToolTip="{DynamicResource Str_Wiki_OpenTerminalTooltip}" AutomationProperties.Name="{DynamicResource Str_Wiki_OpenTerminal}">
                         <ui:Button.ContextMenu>
                             <ContextMenu>
                                 <MenuItem Header="Claude" Tag="claude" Click="OnWikiTermMenuAgent"/>
@@ -74,18 +74,18 @@
                         <ui:SymbolIcon Symbol="WindowConsole20" FontSize="20" Foreground="{DynamicResource AppText}"/>
                     </ui:Button>
                     <Grid Visibility="{Binding IsAiEnabled, Converter={StaticResource BooleanToVisibilityConverter}}">
-                        <ui:Button x:Name="ImportBtn" Style="{StaticResource PrimaryButton}" Margin="8,0,0,0" Content="Import source"
-                                   Click="OnImportClick" ToolTip="Turn files into wiki pages with AI. You can also drop files here"
+                        <ui:Button x:Name="ImportBtn" Style="{StaticResource PrimaryButton}" Margin="8,0,0,0" Content="{DynamicResource Str_Wiki_ImportSource}"
+                                   Click="OnImportClick" ToolTip="{DynamicResource Str_Wiki_ImportSourceTooltip}"
                                    Visibility="{Binding IsPagesTab, Converter={StaticResource BooleanToVisibilityConverter}}"/>
                     </Grid>
-                    <ui:Button Style="{StaticResource PrimaryButton}" Margin="8,0,0,0" Content="Run lint"
+                    <ui:Button Style="{StaticResource PrimaryButton}" Margin="8,0,0,0" Content="{DynamicResource Str_Wiki_RunLint}"
                                Command="{Binding RunLintCommand}"
                                IsEnabled="{Binding IsLinting, Converter={StaticResource InverseBoolConverter}}"
-                               ToolTip="Check the pages for problems"
+                               ToolTip="{DynamicResource Str_Wiki_RunLintTooltip}"
                                Visibility="{Binding IsLintTab, Converter={StaticResource BooleanToVisibilityConverter}}"/>
                     <ui:Button Style="{StaticResource IconButton}" Margin="8,0,0,0"
                                ContextMenu="{StaticResource PageMenu}" Click="OnMoreClick"
-                               ToolTip="More" AutomationProperties.Name="More actions">
+                               ToolTip="{DynamicResource Str_Wiki_More}" AutomationProperties.Name="{DynamicResource Str_Wiki_MoreActions}">
                         <ui:SymbolIcon Symbol="MoreHorizontal20" FontSize="20"/>
                     </ui:Button>
                 </StackPanel>
@@ -93,11 +93,11 @@
 
             <ui:Button Style="{StaticResource IconButton}" Margin="0,0,8,0"
                        Command="{Binding ReturnToWikiLandingCommand}"
-                       ToolTip="Back to the wiki list" AutomationProperties.Name="Back to the wiki list"
+                       ToolTip="{DynamicResource Str_Wiki_BackToList}" AutomationProperties.Name="{DynamicResource Str_Wiki_BackToList}"
                        Visibility="{Binding ShowLanding, Converter={StaticResource InverseBoolToVisConverter}}">
                 <ui:SymbolIcon Symbol="ArrowLeft20" FontSize="20"/>
             </ui:Button>
-            <TextBlock Text="Wiki" FontSize="22" LineHeight="28" FontWeight="Bold" VerticalAlignment="Center"
+            <TextBlock Text="{DynamicResource Str_Wiki_Title}" FontSize="22" LineHeight="28" FontWeight="Bold" VerticalAlignment="Center"
                        Foreground="{DynamicResource AppText}"/>
             <Grid Margin="16,0,0,0" VerticalAlignment="Center" Visibility="{Binding ShowSelectors, Converter={StaticResource BooleanToVisibilityConverter}}">
                 <Grid.ColumnDefinitions>
@@ -108,10 +108,10 @@
                 </Grid.ColumnDefinitions>
                 <ComboBox Style="{StaticResource InputComboBox}"
                           ItemsSource="{Binding Projects}" SelectedItem="{Binding SelectedProject}" DisplayMemberPath="Name"
-                          ToolTip="Project" AutomationProperties.Name="Project"/>
+                          ToolTip="{DynamicResource Str_Wiki_Project}" AutomationProperties.Name="{DynamicResource Str_Wiki_Project}"/>
                 <ComboBox Grid.Column="2" Style="{StaticResource InputComboBox}"
                           ItemsSource="{Binding Domains}" SelectedItem="{Binding SelectedDomain}"
-                          ToolTip="Domain" AutomationProperties.Name="Domain"
+                          ToolTip="{DynamicResource Str_Wiki_Domain}" AutomationProperties.Name="{DynamicResource Str_Wiki_Domain}"
                           Visibility="{Binding Domains.Count, Converter={StaticResource IntToVisibilityConverter}}"/>
             </Grid>
         </DockPanel>
@@ -120,27 +120,27 @@
         <DockPanel Grid.Row="1" Margin="24,0,24,12" Visibility="{Binding ShowWiki, Converter={StaticResource BooleanToVisibilityConverter}}">
             <Border Style="{StaticResource SegmentTrack}">
                 <StackPanel Orientation="Horizontal">
-                    <RadioButton x:Name="PagesTabBtn" Style="{StaticResource SegmentItem}" Content="Pages" IsChecked="{Binding IsPagesTab, Mode=OneWay}" Command="{Binding SwitchToPagesCommand}"/>
-                    <RadioButton x:Name="QueryTabBtn" Style="{StaticResource SegmentItem}" Content="Query" IsChecked="{Binding IsQueryTab, Mode=OneWay}" Command="{Binding SwitchToQueryCommand}"/>
-                    <RadioButton x:Name="LintTabBtn" Style="{StaticResource SegmentItem}" Content="Lint" IsChecked="{Binding IsLintTab, Mode=OneWay}" Command="{Binding SwitchToLintCommand}"/>
-                    <RadioButton x:Name="PromptsTabBtn" Style="{StaticResource SegmentItem}" Content="Prompts" IsChecked="{Binding IsPromptsTab, Mode=OneWay}" Command="{Binding SwitchToPromptsCommand}"/>
+                    <RadioButton x:Name="PagesTabBtn" Style="{StaticResource SegmentItem}" Content="{DynamicResource Str_Wiki_TabPages}" IsChecked="{Binding IsPagesTab, Mode=OneWay}" Command="{Binding SwitchToPagesCommand}"/>
+                    <RadioButton x:Name="QueryTabBtn" Style="{StaticResource SegmentItem}" Content="{DynamicResource Str_Wiki_TabQuery}" IsChecked="{Binding IsQueryTab, Mode=OneWay}" Command="{Binding SwitchToQueryCommand}"/>
+                    <RadioButton x:Name="LintTabBtn" Style="{StaticResource SegmentItem}" Content="{DynamicResource Str_Wiki_TabLint}" IsChecked="{Binding IsLintTab, Mode=OneWay}" Command="{Binding SwitchToLintCommand}"/>
+                    <RadioButton x:Name="PromptsTabBtn" Style="{StaticResource SegmentItem}" Content="{DynamicResource Str_Wiki_TabPrompts}" IsChecked="{Binding IsPromptsTab, Mode=OneWay}" Command="{Binding SwitchToPromptsCommand}"/>
                 </StackPanel>
             </Border>
             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Visibility="{Binding IsLintTab, Converter={StaticResource BooleanToVisibilityConverter}}">
                 <ToggleButton Style="{StaticResource FilterChip}" Margin="8,0,0,0" IsChecked="{Binding ShowLintHigh}"
-                              Content="{Binding LintHighCount}" ContentStringFormat="High {0}" AutomationProperties.Name="High"/>
+                              Content="{Binding LintHighLabel}" AutomationProperties.Name="{DynamicResource Str_Wiki_SeverityHigh}"/>
                 <ToggleButton Style="{StaticResource FilterChip}" Margin="8,0,0,0" IsChecked="{Binding ShowLintMedium}"
-                              Content="{Binding LintMediumCount}" ContentStringFormat="Medium {0}" AutomationProperties.Name="Medium"/>
+                              Content="{Binding LintMediumLabel}" AutomationProperties.Name="{DynamicResource Str_Wiki_SeverityMedium}"/>
                 <ToggleButton Style="{StaticResource FilterChip}" Margin="8,0,0,0" IsChecked="{Binding ShowLintLow}"
-                              Content="{Binding LintLowCount}" ContentStringFormat="Low {0}" AutomationProperties.Name="Low"/>
+                              Content="{Binding LintLowLabel}" AutomationProperties.Name="{DynamicResource Str_Wiki_SeverityLow}"/>
             </StackPanel>
             <TextBlock Text="{Binding LintLastRunText}" ToolTip="{Binding LintLastRunText}" TextTrimming="CharacterEllipsis" Margin="12,0,0,0" FontSize="12" VerticalAlignment="Center"
                        Foreground="{DynamicResource AppSubtext0}" Visibility="{Binding IsLintTab, Converter={StaticResource BooleanToVisibilityConverter}}"/>
             <StackPanel Orientation="Horizontal" Margin="12,0,0,0" VerticalAlignment="Center"
-                        ToolTip="Turn on AI features in Settings &gt; AI to import sources and ask questions"
+                        ToolTip="{DynamicResource Str_Wiki_AiOffTooltip}"
                         Visibility="{Binding IsAiEnabled, Converter={StaticResource InverseBoolToVisConverter}}">
                 <ui:SymbolIcon Symbol="Info16" FontSize="16" Foreground="{DynamicResource AppSubtext0}"/>
-                <TextBlock Text="AI is off" Margin="4,0,0,0" FontSize="12" VerticalAlignment="Center"
+                <TextBlock Text="{DynamicResource Str_Wiki_AiOff}" Margin="4,0,0,0" FontSize="12" VerticalAlignment="Center"
                            Foreground="{DynamicResource AppSubtext0}"/>
             </StackPanel>
             <TextBlock x:Name="WikiStatusText" Text="{Binding StatusText}" ToolTip="{Binding StatusText}" Margin="16,0,0,0"
@@ -160,13 +160,13 @@
                             <ColumnDefinition Width="112"/>
                             <ColumnDefinition Width="20"/>
                         </Grid.ColumnDefinitions>
-                        <TextBlock Style="{StaticResource ColumnHeaderText}" Text="Domain"/>
-                        <TextBlock Grid.Column="1" Style="{StaticResource ColumnHeaderText}" Text="Project"/>
-                        <TextBlock Grid.Column="2" Style="{StaticResource ColumnHeaderText}" Text="Pages" TextAlignment="Right"/>
-                        <TextBlock Grid.Column="3" Style="{StaticResource ColumnHeaderText}" Text="Updated" Margin="16,0,0,0"/>
+                        <TextBlock Style="{StaticResource ColumnHeaderText}" Text="{DynamicResource Str_Wiki_Domain}"/>
+                        <TextBlock Grid.Column="1" Style="{StaticResource ColumnHeaderText}" Text="{DynamicResource Str_Wiki_Project}"/>
+                        <TextBlock Grid.Column="2" Style="{StaticResource ColumnHeaderText}" Text="{DynamicResource Str_Wiki_TabPages}" TextAlignment="Right"/>
+                        <TextBlock Grid.Column="3" Style="{StaticResource ColumnHeaderText}" Text="{DynamicResource Str_Wiki_ColUpdated}" Margin="16,0,0,0"/>
                     </Grid>
                     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
-                        <ItemsControl ItemsSource="{Binding WikiCards}" AutomationProperties.Name="Wikis">
+                        <ItemsControl ItemsSource="{Binding WikiCards}" AutomationProperties.Name="{DynamicResource Str_Wiki_WikisList}">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
                                     <Button Style="{StaticResource RowButton}"
@@ -216,26 +216,26 @@
                         </Style.Triggers>
                     </Style>
                 </StackPanel.Style>
-                <TextBlock Text="No wikis yet" FontSize="17" LineHeight="24" FontWeight="SemiBold" TextAlignment="Center"
+                <TextBlock Text="{DynamicResource Str_Wiki_NoWikisTitle}" FontSize="17" LineHeight="24" FontWeight="SemiBold" TextAlignment="Center"
                            Foreground="{DynamicResource AppText}"/>
-                <TextBlock Text="Choose New domain to start a wiki in one of your projects." FontSize="14" LineHeight="20" Foreground="{DynamicResource AppSubtext0}" TextWrapping="Wrap" Margin="0,4,0,0" TextAlignment="Center"/>
+                <TextBlock Text="{DynamicResource Str_Wiki_NoWikisHint}" FontSize="14" LineHeight="20" Foreground="{DynamicResource AppSubtext0}" TextWrapping="Wrap" Margin="0,4,0,0" TextAlignment="Center"/>
             </StackPanel>
 
             <Grid Visibility="{Binding IsLoading, Converter={StaticResource BooleanToVisibilityConverter}}">
                 <Grid Background="{DynamicResource AppBase}" Margin="0,0,0,-24"/>
                 <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
                     <ui:ProgressRing Width="32" Height="32" IsIndeterminate="True"/>
-                    <TextBlock Text="Loading wikis..." Margin="0,8,0,0" FontSize="14" Foreground="{DynamicResource AppSubtext0}"/>
+                    <TextBlock Text="{DynamicResource Str_Wiki_LoadingWikis}" Margin="0,8,0,0" FontSize="14" Foreground="{DynamicResource AppSubtext0}"/>
                 </StackPanel>
             </Grid>
         </Grid>
 
         <!-- ===== Projectだけ選んだとき ===== -->
         <StackPanel Grid.Row="2" HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="400" Visibility="{Binding ShowDomainChoice, Converter={StaticResource BooleanToVisibilityConverter}}">
-            <TextBlock Text="Choose a domain" FontSize="17" LineHeight="24" FontWeight="SemiBold" TextAlignment="Center"
+            <TextBlock Text="{DynamicResource Str_Wiki_ChooseDomainTitle}" FontSize="17" LineHeight="24" FontWeight="SemiBold" TextAlignment="Center"
                        Foreground="{DynamicResource AppText}"/>
-            <TextBlock Text="Pick a domain of this project at the top, or create a new one." FontSize="14" LineHeight="20" Foreground="{DynamicResource AppSubtext0}" TextWrapping="Wrap" Margin="0,4,0,16" TextAlignment="Center"/>
-            <ui:Button Style="{StaticResource PrimaryButton}" HorizontalAlignment="Center" Content="New domain"
+            <TextBlock Text="{DynamicResource Str_Wiki_ChooseDomainHint}" FontSize="14" LineHeight="20" Foreground="{DynamicResource AppSubtext0}" TextWrapping="Wrap" Margin="0,4,0,16" TextAlignment="Center"/>
+            <ui:Button Style="{StaticResource PrimaryButton}" HorizontalAlignment="Center" Content="{DynamicResource Str_Wiki_NewDomain}"
                        Command="{Binding ShowCreateDomainCommand}"/>
         </StackPanel>
 
@@ -243,15 +243,15 @@
         <Border Grid.Row="2" Style="{StaticResource Card}" Width="400" Margin="24,0,24,24"
                 HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="{Binding ShowCreateForm, Converter={StaticResource BooleanToVisibilityConverter}}">
             <StackPanel>
-                <TextBlock Text="New wiki domain" FontSize="17" LineHeight="24" FontWeight="SemiBold" Margin="0,0,0,16"
+                <TextBlock Text="{DynamicResource Str_Wiki_NewWikiDomainTitle}" FontSize="17" LineHeight="24" FontWeight="SemiBold" Margin="0,0,0,16"
                            Foreground="{DynamicResource AppText}"/>
-                <TextBlock Style="{StaticResource FieldLabel}" Text="Project"/>
-                <ComboBox Style="{StaticResource InputComboBox}" AutomationProperties.Name="Project of the new domain"
+                <TextBlock Style="{StaticResource FieldLabel}" Text="{DynamicResource Str_Wiki_Project}"/>
+                <ComboBox Style="{StaticResource InputComboBox}" AutomationProperties.Name="{DynamicResource Str_Wiki_ProjectOfNewDomain}"
                           ItemsSource="{Binding Projects}" SelectedItem="{Binding SelectedProject}" DisplayMemberPath="Name"/>
-                <TextBlock Style="{StaticResource FieldLabel}" Margin="0,16,0,8" Text="Domain name"/>
-                <TextBox x:Name="NewDomainBox" Style="{StaticResource InputTextBox}" AutomationProperties.Name="Domain name"
+                <TextBlock Style="{StaticResource FieldLabel}" Margin="0,16,0,8" Text="{DynamicResource Str_Wiki_DomainName}"/>
+                <TextBox x:Name="NewDomainBox" Style="{StaticResource InputTextBox}" AutomationProperties.Name="{DynamicResource Str_Wiki_DomainName}"
                          Text="{Binding NewWikiDomain, UpdateSourceTrigger=PropertyChanged}"/>
-                <TextBlock Text="For example ERP, Web or Infra" Margin="0,4,0,0" FontSize="12" LineHeight="16"
+                <TextBlock Text="{DynamicResource Str_Wiki_DomainExample}" Margin="0,4,0,0" FontSize="12" LineHeight="16"
                            Foreground="{DynamicResource AppSubtext0}"/>
                 <TextBlock Text="{Binding StatusText}" Margin="0,12,0,0" FontSize="14" LineHeight="20" TextWrapping="Wrap"
                            AutomationProperties.LiveSetting="Polite">
@@ -265,9 +265,9 @@
                     </TextBlock.Style>
                 </TextBlock>
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,16,0,0">
-                    <ui:Button Style="{StaticResource SecondaryButton}" Content="Cancel" Command="{Binding CancelCreateDomainCommand}"
+                    <ui:Button Style="{StaticResource SecondaryButton}" Content="{DynamicResource Str_Common_Cancel}" Command="{Binding CancelCreateDomainCommand}"
                                Visibility="{Binding IsCreatingNewDomain, Converter={StaticResource BooleanToVisibilityConverter}}"/>
-                    <ui:Button Style="{StaticResource PrimaryButton}" Margin="8,0,0,0" Content="Create domain"
+                    <ui:Button Style="{StaticResource PrimaryButton}" Margin="8,0,0,0" Content="{DynamicResource Str_Wiki_CreateDomain}"
                                Command="{Binding InitializeWikiCommand}"/>
                 </StackPanel>
             </StackPanel>
@@ -286,7 +286,7 @@
                 <DockPanel>
                     <ui:TextBox DockPanel.Dock="Top" Style="{StaticResource InputUiTextBox}" Margin="0,0,0,8"
                                 Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}"
-                                PlaceholderText="Search pages" AutomationProperties.Name="Search pages">
+                                PlaceholderText="{DynamicResource Str_Wiki_SearchPages}" AutomationProperties.Name="{DynamicResource Str_Wiki_SearchPages}">
                         <ui:TextBox.Icon>
                             <ui:SymbolIcon Symbol="Search16" Foreground="{DynamicResource AppSubtext0}"/>
                         </ui:TextBox.Icon>
@@ -294,7 +294,7 @@
                     <Grid>
                         <TreeView x:Name="PageTreeView" ItemsSource="{Binding PageTree}"
                                   Background="Transparent" BorderThickness="0" Padding="0"
-                                  AutomationProperties.Name="Pages"
+                                  AutomationProperties.Name="{DynamicResource Str_Wiki_TabPages}"
                                   ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                                   SelectedItemChanged="OnTreeViewSelectedItemChanged">
                             <TreeView.Resources>
@@ -317,11 +317,11 @@
                                 </HierarchicalDataTemplate>
                             </TreeView.ItemTemplate>
                         </TreeView>
-                        <TextBlock Text="No pages found." FontSize="14" LineHeight="20" Foreground="{DynamicResource AppSubtext0}" TextWrapping="Wrap" Margin="8,4" Visibility="{Binding PageTree.Count, Converter={StaticResource IntToVisibilityConverter}, ConverterParameter=zero}"/>
+                        <TextBlock Text="{DynamicResource Str_Wiki_NoPagesFound}" FontSize="14" LineHeight="20" Foreground="{DynamicResource AppSubtext0}" TextWrapping="Wrap" Margin="8,4" Visibility="{Binding PageTree.Count, Converter={StaticResource IntToVisibilityConverter}, ConverterParameter=zero}"/>
                         <Grid Background="{DynamicResource AppSurface0}" Visibility="{Binding IsLoading, Converter={StaticResource BooleanToVisibilityConverter}}">
                             <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
                                 <ui:ProgressRing Width="32" Height="32" IsIndeterminate="True"/>
-                                <TextBlock Text="Loading pages..." Margin="0,8,0,0" FontSize="14" Foreground="{DynamicResource AppSubtext0}"/>
+                                <TextBlock Text="{DynamicResource Str_Wiki_LoadingPages}" Margin="0,8,0,0" FontSize="14" Foreground="{DynamicResource AppSubtext0}"/>
                             </StackPanel>
                         </Grid>
                     </Grid>
@@ -329,7 +329,7 @@
             </Border>
 
             <GridSplitter Grid.Column="1" HorizontalAlignment="Stretch" Background="Transparent"
-                          AutomationProperties.Name="Resize the page list"
+                          AutomationProperties.Name="{DynamicResource Str_Wiki_ResizePageList}"
                           FocusVisualStyle="{StaticResource FocusRingInside}"/>
 
             <Border Grid.Column="2" Style="{StaticResource Card}">
@@ -346,19 +346,19 @@
                         </DockPanel.Style>
                         <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
                             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="16,0,0,0">
-                                <TextBlock Text="Unsaved" FontSize="14" Margin="0,0,16,0" VerticalAlignment="Center"
+                                <TextBlock Text="{DynamicResource Str_Wiki_Unsaved}" FontSize="14" Margin="0,0,16,0" VerticalAlignment="Center"
                                            Foreground="{DynamicResource AppSubtext0}" Visibility="{Binding IsPageDirty, Converter={StaticResource BooleanToVisibilityConverter}}"/>
                                 <Border Style="{StaticResource SegmentTrack}">
                                     <StackPanel Orientation="Horizontal">
-                                        <RadioButton Style="{StaticResource SegmentItem}" Content="Read"
+                                        <RadioButton Style="{StaticResource SegmentItem}" Content="{DynamicResource Str_Wiki_Read}"
                                                      IsChecked="{Binding IsRenderMode, Mode=OneWay}" Command="{Binding SwitchToRenderModeCommand}"/>
-                                        <RadioButton Style="{StaticResource SegmentItem}" Content="Edit"
+                                        <RadioButton Style="{StaticResource SegmentItem}" Content="{DynamicResource Str_Wiki_Edit}"
                                                      IsChecked="{Binding IsEditMode, Mode=OneWay}" Command="{Binding SwitchToEditModeCommand}"/>
                                     </StackPanel>
                                 </Border>
-                                <ui:Button Style="{StaticResource SecondaryButton}" Margin="8,0,0,0" Content="Save"
+                                <ui:Button Style="{StaticResource SecondaryButton}" Margin="8,0,0,0" Content="{DynamicResource Str_Wiki_Save}"
                                            Command="{Binding SaveCurrentPageCommand}" IsEnabled="{Binding IsPageDirty}"
-                                           ToolTip="Save (Ctrl+S)" ToolTipService.ShowOnDisabled="True"/>
+                                           ToolTip="{DynamicResource Str_Wiki_SaveTooltip}" ToolTipService.ShowOnDisabled="True"/>
                             </StackPanel>
                             <TextBlock Text="{Binding SelectedPagePath}" ToolTip="{Binding SelectedPagePath}"
                                        FontSize="12" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
@@ -369,7 +369,7 @@
                             <ContentPresenter x:Name="WikiEditorHost" Visibility="{Binding IsEditMode, Converter={StaticResource BooleanToVisibilityConverter}}"/>
                         </Grid>
                     </DockPanel>
-                    <TextBlock Text="Select a page to read" FontSize="14" HorizontalAlignment="Center" VerticalAlignment="Center">
+                    <TextBlock Text="{DynamicResource Str_Wiki_SelectPage}" FontSize="14" HorizontalAlignment="Center" VerticalAlignment="Center">
                         <TextBlock.Style>
                             <Style TargetType="TextBlock">
                                 <Setter Property="Foreground" Value="{DynamicResource AppSubtext0}"/>
@@ -398,14 +398,14 @@
                 <!-- 質問の欄は下に固定 -->
                 <DockPanel DockPanel.Dock="Bottom" Margin="0,16,0,0" Visibility="{Binding IsAiEnabled, Converter={StaticResource BooleanToVisibilityConverter}}">
                     <ui:Button DockPanel.Dock="Right" Margin="8,0,0,0" VerticalAlignment="Bottom" MinWidth="56"
-                               Command="{Binding RunQueryCommand}" ToolTip="Ask (Enter)"
+                               Command="{Binding RunQueryCommand}" ToolTip="{DynamicResource Str_Wiki_AskTooltip}"
                                IsEnabled="{Binding IsQuerying, Converter={StaticResource InverseBoolConverter}}">
                         <ui:Button.Style>
                             <Style TargetType="ui:Button" BasedOn="{StaticResource PrimaryButton}">
-                                <Setter Property="Content" Value="Ask"/>
+                                <Setter Property="Content" Value="{DynamicResource Str_Wiki_Ask}"/>
                                 <Style.Triggers>
                                     <DataTrigger Binding="{Binding IsQuerying}" Value="True">
-                                        <Setter Property="Content" Value="Asking..."/>
+                                        <Setter Property="Content" Value="{DynamicResource Str_Wiki_Asking}"/>
                                     </DataTrigger>
                                 </Style.Triggers>
                             </Style>
@@ -414,10 +414,10 @@
                     <Grid>
                         <TextBox x:Name="QueryBox" Style="{StaticResource InputTextBox}" Height="64" TextWrapping="Wrap"
                                  VerticalContentAlignment="Stretch" VerticalScrollBarVisibility="Auto"
-                                 AutomationProperties.Name="Ask the wiki"
+                                 AutomationProperties.Name="{DynamicResource Str_Wiki_AskTheWiki}"
                                  Text="{Binding QueryText, UpdateSourceTrigger=PropertyChanged}"
                                  KeyDown="OnQueryKeyDown"/>
-                        <TextBlock Text="Ask the wiki" FontSize="14" Margin="12,5,0,0" IsHitTestVisible="False">
+                        <TextBlock Text="{DynamicResource Str_Wiki_AskTheWiki}" FontSize="14" Margin="12,5,0,0" IsHitTestVisible="False">
                             <TextBlock.Style>
                                 <Style TargetType="TextBlock">
                                     <Setter Property="Foreground" Value="{DynamicResource AppSubtext0}"/>
@@ -435,7 +435,7 @@
                 <Border DockPanel.Dock="Bottom" CornerRadius="8" Padding="12,8" Margin="0,16,0,0" Background="{DynamicResource AppSurface1}" Visibility="{Binding IsAiEnabled, Converter={StaticResource InverseBoolToVisConverter}}">
                     <DockPanel>
                         <ui:SymbolIcon Symbol="Info16" FontSize="16" Margin="0,2,8,0" VerticalAlignment="Top" Foreground="{DynamicResource AppSubtext0}"/>
-                        <TextBlock Text="AI is off. Turn it on in Settings &gt; AI to ask questions. Past answers stay here." FontSize="14" LineHeight="20" TextWrapping="Wrap" VerticalAlignment="Center"
+                        <TextBlock Text="{DynamicResource Str_Wiki_AiOffQuery}" FontSize="14" LineHeight="20" TextWrapping="Wrap" VerticalAlignment="Center"
                                    Foreground="{DynamicResource AppText}"/>
                     </DockPanel>
                 </Border>
@@ -445,10 +445,10 @@
                         <DockPanel>
                             <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8" Visibility="{Binding HasQueryAnswer, Converter={StaticResource BooleanToVisibilityConverter}}">
                                 <Grid DockPanel.Dock="Right" Margin="16,0,0,0" VerticalAlignment="Top" Visibility="{Binding IsAiEnabled, Converter={StaticResource BooleanToVisibilityConverter}}">
-                                    <ui:Button Style="{StaticResource SecondaryButton}" Content="Save as page"
+                                    <ui:Button Style="{StaticResource SecondaryButton}" Content="{DynamicResource Str_Wiki_SaveAsPage}"
                                                Visibility="{Binding CanSaveAnswer, Converter={StaticResource BooleanToVisibilityConverter}}"
                                                Command="{Binding SaveAnswerAsPageCommand}"
-                                               ToolTip="Save the last answer as a page in analysis"/>
+                                               ToolTip="{DynamicResource Str_Wiki_SaveAsPageTooltip}"/>
                                 </Grid>
                                 <TextBlock x:Name="QueryTitleText" FontSize="17" LineHeight="24" FontWeight="SemiBold" Margin="0,4,0,4"
                                            TextWrapping="Wrap" MaxHeight="48" TextTrimming="CharacterEllipsis"
@@ -458,16 +458,16 @@
                             <StackPanel DockPanel.Dock="Bottom">
                                 <StackPanel Orientation="Horizontal" Margin="0,12,0,0" Visibility="{Binding IsQuerying, Converter={StaticResource BooleanToVisibilityConverter}}">
                                     <ui:ProgressRing Width="20" Height="20" IsIndeterminate="True"/>
-                                    <TextBlock Text="Reading the wiki..." Margin="8,0,0,0" FontSize="14" VerticalAlignment="Center"
+                                    <TextBlock Text="{DynamicResource Str_Wiki_ReadingWiki}" Margin="8,0,0,0" FontSize="14" VerticalAlignment="Center"
                                                Foreground="{DynamicResource AppSubtext0}"/>
                                 </StackPanel>
                                 <Grid Visibility="{Binding HasQueryAnswer, Converter={StaticResource BooleanToVisibilityConverter}}">
                                     <DockPanel Margin="0,8,0,0"
                                                Visibility="{Binding QueryReferencedPages.Count, Converter={StaticResource IntToVisibilityConverter}}">
-                                        <TextBlock Text="References" FontSize="12" Margin="0,12,8,0" VerticalAlignment="Top"
+                                        <TextBlock Text="{DynamicResource Str_Wiki_References}" FontSize="12" Margin="0,12,8,0" VerticalAlignment="Top"
                                                    Foreground="{DynamicResource AppSubtext0}"/>
                                         <ScrollViewer MaxHeight="120" VerticalScrollBarVisibility="Auto" Focusable="False">
-                                            <ItemsControl ItemsSource="{Binding QueryReferencedPages}" AutomationProperties.Name="References">
+                                            <ItemsControl ItemsSource="{Binding QueryReferencedPages}" AutomationProperties.Name="{DynamicResource Str_Wiki_References}">
                                                 <ItemsControl.ItemsPanel>
                                                     <ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate>
                                                 </ItemsControl.ItemsPanel>
@@ -504,7 +504,7 @@
                                     </Style.Triggers>
                                 </Style>
                             </StackPanel.Style>
-                            <TextBlock Text="Ask a question about this wiki. The answer lists the pages it came from." FontSize="14" LineHeight="20" Foreground="{DynamicResource AppSubtext0}" TextWrapping="Wrap" TextAlignment="Center"/>
+                            <TextBlock Text="{DynamicResource Str_Wiki_QueryHint}" FontSize="14" LineHeight="20" Foreground="{DynamicResource AppSubtext0}" TextWrapping="Wrap" TextAlignment="Center"/>
                         </StackPanel>
                     </Grid>
                 </Border>
@@ -516,16 +516,16 @@
                         <ui:Button DockPanel.Dock="Right" Style="{StaticResource IconButton}"
                                    Command="{Binding ResetConversationCommand}"
                                    IsEnabled="{Binding IsQuerying, Converter={StaticResource InverseBoolConverter}}"
-                                   ToolTip="New conversation" AutomationProperties.Name="New conversation">
+                                   ToolTip="{DynamicResource Str_Wiki_NewConversation}" AutomationProperties.Name="{DynamicResource Str_Wiki_NewConversation}">
                             <ui:SymbolIcon Symbol="ChatAdd20" FontSize="20"/>
                         </ui:Button>
-                        <TextBlock Text="History" Margin="8,0,0,0" FontSize="14" LineHeight="20" FontWeight="SemiBold" VerticalAlignment="Center"
+                        <TextBlock Text="{DynamicResource Str_Wiki_History}" Margin="8,0,0,0" FontSize="14" LineHeight="20" FontWeight="SemiBold" VerticalAlignment="Center"
                                    Foreground="{DynamicResource AppText}"/>
                     </DockPanel>
                     <ui:Button DockPanel.Dock="Bottom" Style="{StaticResource SecondaryButton}" HorizontalAlignment="Left" Margin="8"
-                               Content="Load more" Command="{Binding LoadMoreHistoryCommand}" Visibility="{Binding HasMoreHistory, Converter={StaticResource BooleanToVisibilityConverter}}"/>
+                               Content="{DynamicResource Str_Wiki_LoadMore}" Command="{Binding LoadMoreHistoryCommand}" Visibility="{Binding HasMoreHistory, Converter={StaticResource BooleanToVisibilityConverter}}"/>
                     <Grid>
-                        <ListBox x:Name="HistoryList" Style="{StaticResource PickList}" Padding="0" AutomationProperties.Name="History"
+                        <ListBox x:Name="HistoryList" Style="{StaticResource PickList}" Padding="0" AutomationProperties.Name="{DynamicResource Str_Wiki_History}"
                                  ItemsSource="{Binding QueryHistory}" SelectedItem="{Binding SelectedQueryRecord}">
                             <ListBox.ItemTemplate>
                                 <DataTemplate>
@@ -545,7 +545,7 @@
                                     <Setter Property="ContextMenu">
                                         <Setter.Value>
                                             <ContextMenu>
-                                                <MenuItem Header="Delete"
+                                                <MenuItem Header="{DynamicResource Str_Wiki_Delete}"
                                                           Command="{Binding PlacementTarget.Tag, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
                                                           CommandParameter="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource AncestorType=ContextMenu}}"/>
                                             </ContextMenu>
@@ -554,7 +554,7 @@
                                 </Style>
                             </ListBox.ItemContainerStyle>
                         </ListBox>
-                        <TextBlock Text="Questions you ask appear here." FontSize="14" LineHeight="20" Foreground="{DynamicResource AppSubtext0}" TextWrapping="Wrap" Margin="8,0" Visibility="{Binding QueryHistory.Count, Converter={StaticResource IntToVisibilityConverter}, ConverterParameter=zero}"/>
+                        <TextBlock Text="{DynamicResource Str_Wiki_NoHistoryHint}" FontSize="14" LineHeight="20" Foreground="{DynamicResource AppSubtext0}" TextWrapping="Wrap" Margin="8,0" Visibility="{Binding QueryHistory.Count, Converter={StaticResource IntToVisibilityConverter}, ConverterParameter=zero}"/>
                     </Grid>
                 </DockPanel>
             </Border>
@@ -569,9 +569,9 @@
                         <ColumnDefinition Width="120"/>
                         <ColumnDefinition Width="*"/>
                     </Grid.ColumnDefinitions>
-                    <TextBlock Style="{StaticResource ColumnHeaderText}" Text="Severity"/>
-                    <TextBlock Grid.Column="1" Style="{StaticResource ColumnHeaderText}" Text="Category"/>
-                    <TextBlock Grid.Column="2" Style="{StaticResource ColumnHeaderText}" Text="Issue"/>
+                    <TextBlock Style="{StaticResource ColumnHeaderText}" Text="{DynamicResource Str_Wiki_ColSeverity}"/>
+                    <TextBlock Grid.Column="1" Style="{StaticResource ColumnHeaderText}" Text="{DynamicResource Str_Wiki_ColCategory}"/>
+                    <TextBlock Grid.Column="2" Style="{StaticResource ColumnHeaderText}" Text="{DynamicResource Str_Wiki_ColIssue}"/>
                 </Grid>
                 <Border DockPanel.Dock="Bottom" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource AppBorderSubtle}" Padding="16,12"
                         Visibility="{Binding LintIssues.Count, Converter={StaticResource IntToVisibilityConverter}, ConverterParameter=zero}">
@@ -582,7 +582,7 @@
                     </StackPanel>
                 </Border>
                 <ListBox x:Name="LintList" ItemsSource="{Binding LintIssues}" Background="Transparent" BorderThickness="0" Padding="0"
-                         AutomationProperties.Name="Issues" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                         AutomationProperties.Name="{DynamicResource Str_Wiki_IssuesList}" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
                     <ListBox.ItemContainerStyle>
                         <Style TargetType="ListBoxItem" BasedOn="{StaticResource TableRow}">
                             <Setter Property="Height" Value="Auto"/>
@@ -637,12 +637,12 @@
             </Grid.ColumnDefinitions>
 
             <ListBox x:Name="PromptList" Style="{StaticResource PickList}" Background="Transparent" Padding="0" SelectedIndex="0"
-                     AutomationProperties.Name="Prompt settings" ItemContainerStyle="{StaticResource PromptRow}">
-                <ListBoxItem Content="Wiki schema"/>
-                <ListBoxItem Content="Import"/>
-                <ListBoxItem Content="Query"/>
-                <ListBoxItem Content="Lint"/>
-                <ListBoxItem Content="Categories"/>
+                     AutomationProperties.Name="{DynamicResource Str_Wiki_PromptSettings}" ItemContainerStyle="{StaticResource PromptRow}">
+                <ListBoxItem Content="{DynamicResource Str_Wiki_PromptWikiSchema}"/>
+                <ListBoxItem Content="{DynamicResource Str_Wiki_PromptImport}"/>
+                <ListBoxItem Content="{DynamicResource Str_Wiki_PromptQuery}"/>
+                <ListBoxItem Content="{DynamicResource Str_Wiki_PromptLint}"/>
+                <ListBoxItem Content="{DynamicResource Str_Wiki_PromptCategories}"/>
             </ListBox>
 
             <Border Grid.Column="2" Style="{StaticResource Card}">
@@ -657,7 +657,7 @@
                     <Border DockPanel.Dock="Top" CornerRadius="8" Padding="12,8" Margin="0,0,0,12" Background="{DynamicResource AppSurface1}" Visibility="{Binding IsAiEnabled, Converter={StaticResource InverseBoolToVisConverter}}">
                         <DockPanel>
                             <ui:SymbolIcon Symbol="Info16" FontSize="16" Margin="0,2,8,0" VerticalAlignment="Top" Foreground="{DynamicResource AppSubtext0}"/>
-                            <TextBlock Text="AI is off. You can still edit these prompts. To run Import, Query and Lint with AI, turn it on in Settings &gt; AI." FontSize="14" LineHeight="20" TextWrapping="Wrap" VerticalAlignment="Center"
+                            <TextBlock Text="{DynamicResource Str_Wiki_AiOffPrompts}" FontSize="14" LineHeight="20" TextWrapping="Wrap" VerticalAlignment="Center"
                                        Foreground="{DynamicResource AppText}"/>
                         </DockPanel>
                     </Border>
@@ -673,20 +673,20 @@
                                     </Style.Triggers>
                                 </Style>
                             </DockPanel.Style>
-                            <TextBlock DockPanel.Dock="Top" Text="Wiki schema" FontSize="17" LineHeight="24" FontWeight="SemiBold"
+                            <TextBlock DockPanel.Dock="Top" Text="{DynamicResource Str_Wiki_PromptWikiSchema}" FontSize="17" LineHeight="24" FontWeight="SemiBold"
                                        Foreground="{DynamicResource AppText}"/>
-                            <TextBlock DockPanel.Dock="Top" Text="Added to the Import and Query system prompts." Margin="0,4,0,12"
+                            <TextBlock DockPanel.Dock="Top" Text="{DynamicResource Str_Wiki_SchemaHint}" Margin="0,4,0,12"
                                        FontSize="14" LineHeight="20" TextWrapping="Wrap" Foreground="{DynamicResource AppSubtext0}"/>
                             <DockPanel DockPanel.Dock="Bottom" Margin="0,16,0,0">
-                                <ui:Button DockPanel.Dock="Right" Style="{StaticResource PrimaryButton}" Margin="16,0,0,0" Content="Save schema"
-                                           Command="{Binding SaveWikiSchemaCommand}" ToolTip="Save (Ctrl+S)"/>
-                                <TextBlock DockPanel.Dock="Right" Text="Unsaved" FontSize="14" VerticalAlignment="Center"
+                                <ui:Button DockPanel.Dock="Right" Style="{StaticResource PrimaryButton}" Margin="16,0,0,0" Content="{DynamicResource Str_Wiki_SaveSchema}"
+                                           Command="{Binding SaveWikiSchemaCommand}" ToolTip="{DynamicResource Str_Wiki_SaveTooltip}"/>
+                                <TextBlock DockPanel.Dock="Right" Text="{DynamicResource Str_Wiki_Unsaved}" FontSize="14" VerticalAlignment="Center"
                                            Foreground="{DynamicResource AppSubtext0}" Visibility="{Binding IsWikiSchemaDirty, Converter={StaticResource BooleanToVisibilityConverter}}"/>
                                 <TextBlock Text="{Binding WikiSchemaStatusText}" ToolTip="{Binding WikiSchemaStatusText}" FontSize="12"
                                            TextTrimming="CharacterEllipsis" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite"
                                            Foreground="{DynamicResource AppSubtext0}"/>
                             </DockPanel>
-                            <TextBox x:Name="WikiSchemaTextBox" Style="{StaticResource PromptBox}" AutomationProperties.Name="Wiki schema"
+                            <TextBox x:Name="WikiSchemaTextBox" Style="{StaticResource PromptBox}" AutomationProperties.Name="{DynamicResource Str_Wiki_PromptWikiSchema}"
                                      FontFamily="JetBrains Mono, Cascadia Mono, Consolas"
                                      Text="{Binding WikiSchemaContent, UpdateSourceTrigger=PropertyChanged}"
                                      PreviewKeyDown="OnWikiSchemaKeyDown"/>
@@ -702,17 +702,17 @@
                                     </Style.Triggers>
                                 </Style>
                             </DockPanel.Style>
-                            <TextBlock DockPanel.Dock="Top" Text="Import prompts" FontSize="17" LineHeight="24" FontWeight="SemiBold" Margin="0,0,0,12"
+                            <TextBlock DockPanel.Dock="Top" Text="{DynamicResource Str_Wiki_ImportPrompts}" FontSize="17" LineHeight="24" FontWeight="SemiBold" Margin="0,0,0,12"
                                        Foreground="{DynamicResource AppText}"/>
                             <DockPanel DockPanel.Dock="Bottom" Margin="0,16,0,0">
-                                <ui:Button DockPanel.Dock="Right" Style="{StaticResource PrimaryButton}" Margin="8,0,0,0" Content="Save prompts"
+                                <ui:Button DockPanel.Dock="Right" Style="{StaticResource PrimaryButton}" Margin="8,0,0,0" Content="{DynamicResource Str_Wiki_SavePrompts}"
                                            Command="{Binding SavePromptSettingsCommand}"
                                            IsEnabled="{Binding IsPromptReadOnly, Converter={StaticResource InverseBoolConverter}}"
-                                           ToolTip="Saves the Import, Query and Lint prompts"/>
-                                <ui:Button DockPanel.Dock="Right" Style="{StaticResource SecondaryButton}" Margin="16,0,0,0" Content="Reset to defaults"
+                                           ToolTip="{DynamicResource Str_Wiki_SavePromptsTooltip}"/>
+                                <ui:Button DockPanel.Dock="Right" Style="{StaticResource SecondaryButton}" Margin="16,0,0,0" Content="{DynamicResource Str_Wiki_ResetPrompts}"
                                            Click="OnResetPromptsClick"
                                            IsEnabled="{Binding IsPromptReadOnly, Converter={StaticResource InverseBoolConverter}}"
-                                           ToolTip="Clears the prefix and suffix of Import, Query and Lint. Nothing is saved until you choose Save prompts"/>
+                                           ToolTip="{DynamicResource Str_Wiki_ResetPromptsTooltip}"/>
                                 <TextBlock Text="{Binding PromptStatusText}" ToolTip="{Binding PromptStatusText}" FontSize="12" LineHeight="16"
                                            TextWrapping="Wrap" MaxHeight="32" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
                                            AutomationProperties.LiveSetting="Polite"
@@ -721,19 +721,19 @@
                             <!-- 余白 4 は欄のフォーカス枠の分 -->
                             <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False" Margin="-4,0">
                                 <StackPanel Margin="4,0,4,4">
-                                    <TextBlock Style="{StaticResource FieldLabel}" Text="System prefix"/>
-                                    <TextBox Style="{StaticResource PromptBox}" Height="96" AutomationProperties.Name="System prefix"
+                                    <TextBlock Style="{StaticResource FieldLabel}" Text="{DynamicResource Str_Wiki_SystemPrefix}"/>
+                                    <TextBox Style="{StaticResource PromptBox}" Height="96" AutomationProperties.Name="{DynamicResource Str_Wiki_SystemPrefix}"
                                              Text="{Binding PromptImportSystemPrefix, UpdateSourceTrigger=PropertyChanged}"
                                              IsReadOnly="{Binding IsPromptReadOnly}"/>
                                     <StackPanel Orientation="Horizontal" Margin="0,16,0,8">
                                         <ui:SymbolIcon Symbol="LockClosed16" FontSize="16" Margin="0,0,4,0" Foreground="{DynamicResource AppSubtext0}"/>
-                                        <TextBlock Style="{StaticResource FieldLabel}" Margin="0" Text="Default system prompt (read-only)"/>
+                                        <TextBlock Style="{StaticResource FieldLabel}" Margin="0" Text="{DynamicResource Str_Wiki_DefaultSystemPrompt}"/>
                                     </StackPanel>
-                                    <TextBox Style="{StaticResource PromptBox}" Height="160" AutomationProperties.Name="Default system prompt"
-                                             ToolTip="Generated when the prompt runs"
+                                    <TextBox Style="{StaticResource PromptBox}" Height="160" AutomationProperties.Name="{DynamicResource Str_Wiki_DefaultSystemPromptName}"
+                                             ToolTip="{DynamicResource Str_Wiki_DefaultSystemPromptTooltip}"
                                              Text="{Binding DefaultImportSystemPrompt, Mode=OneWay}" IsReadOnly="True"/>
-                                    <TextBlock Style="{StaticResource FieldLabel}" Margin="0,16,0,8" Text="System suffix"/>
-                                    <TextBox Style="{StaticResource PromptBox}" Height="96" AutomationProperties.Name="System suffix"
+                                    <TextBlock Style="{StaticResource FieldLabel}" Margin="0,16,0,8" Text="{DynamicResource Str_Wiki_SystemSuffix}"/>
+                                    <TextBox Style="{StaticResource PromptBox}" Height="96" AutomationProperties.Name="{DynamicResource Str_Wiki_SystemSuffix}"
                                              Text="{Binding PromptImportSystemSuffix, UpdateSourceTrigger=PropertyChanged}"
                                              IsReadOnly="{Binding IsPromptReadOnly}"/>
                                 </StackPanel>
@@ -750,17 +750,17 @@
                                     </Style.Triggers>
                                 </Style>
                             </DockPanel.Style>
-                            <TextBlock DockPanel.Dock="Top" Text="Query prompts" FontSize="17" LineHeight="24" FontWeight="SemiBold" Margin="0,0,0,12"
+                            <TextBlock DockPanel.Dock="Top" Text="{DynamicResource Str_Wiki_QueryPrompts}" FontSize="17" LineHeight="24" FontWeight="SemiBold" Margin="0,0,0,12"
                                        Foreground="{DynamicResource AppText}"/>
                             <DockPanel DockPanel.Dock="Bottom" Margin="0,16,0,0">
-                                <ui:Button DockPanel.Dock="Right" Style="{StaticResource PrimaryButton}" Margin="8,0,0,0" Content="Save prompts"
+                                <ui:Button DockPanel.Dock="Right" Style="{StaticResource PrimaryButton}" Margin="8,0,0,0" Content="{DynamicResource Str_Wiki_SavePrompts}"
                                            Command="{Binding SavePromptSettingsCommand}"
                                            IsEnabled="{Binding IsPromptReadOnly, Converter={StaticResource InverseBoolConverter}}"
-                                           ToolTip="Saves the Import, Query and Lint prompts"/>
-                                <ui:Button DockPanel.Dock="Right" Style="{StaticResource SecondaryButton}" Margin="16,0,0,0" Content="Reset to defaults"
+                                           ToolTip="{DynamicResource Str_Wiki_SavePromptsTooltip}"/>
+                                <ui:Button DockPanel.Dock="Right" Style="{StaticResource SecondaryButton}" Margin="16,0,0,0" Content="{DynamicResource Str_Wiki_ResetPrompts}"
                                            Click="OnResetPromptsClick"
                                            IsEnabled="{Binding IsPromptReadOnly, Converter={StaticResource InverseBoolConverter}}"
-                                           ToolTip="Clears the prefix and suffix of Import, Query and Lint. Nothing is saved until you choose Save prompts"/>
+                                           ToolTip="{DynamicResource Str_Wiki_ResetPromptsTooltip}"/>
                                 <TextBlock Text="{Binding PromptStatusText}" ToolTip="{Binding PromptStatusText}" FontSize="12" LineHeight="16"
                                            TextWrapping="Wrap" MaxHeight="32" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
                                            AutomationProperties.LiveSetting="Polite"
@@ -769,19 +769,19 @@
                             <!-- 余白 4 は欄のフォーカス枠の分 -->
                             <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False" Margin="-4,0">
                                 <StackPanel Margin="4,0,4,4">
-                                    <TextBlock Style="{StaticResource FieldLabel}" Text="System prefix"/>
-                                    <TextBox Style="{StaticResource PromptBox}" Height="96" AutomationProperties.Name="System prefix"
+                                    <TextBlock Style="{StaticResource FieldLabel}" Text="{DynamicResource Str_Wiki_SystemPrefix}"/>
+                                    <TextBox Style="{StaticResource PromptBox}" Height="96" AutomationProperties.Name="{DynamicResource Str_Wiki_SystemPrefix}"
                                              Text="{Binding PromptQuerySystemPrefix, UpdateSourceTrigger=PropertyChanged}"
                                              IsReadOnly="{Binding IsPromptReadOnly}"/>
                                     <StackPanel Orientation="Horizontal" Margin="0,16,0,8">
                                         <ui:SymbolIcon Symbol="LockClosed16" FontSize="16" Margin="0,0,4,0" Foreground="{DynamicResource AppSubtext0}"/>
-                                        <TextBlock Style="{StaticResource FieldLabel}" Margin="0" Text="Default system prompt (read-only)"/>
+                                        <TextBlock Style="{StaticResource FieldLabel}" Margin="0" Text="{DynamicResource Str_Wiki_DefaultSystemPrompt}"/>
                                     </StackPanel>
-                                    <TextBox Style="{StaticResource PromptBox}" Height="160" AutomationProperties.Name="Default system prompt"
-                                             ToolTip="Generated when the prompt runs"
+                                    <TextBox Style="{StaticResource PromptBox}" Height="160" AutomationProperties.Name="{DynamicResource Str_Wiki_DefaultSystemPromptName}"
+                                             ToolTip="{DynamicResource Str_Wiki_DefaultSystemPromptTooltip}"
                                              Text="{Binding DefaultQuerySystemPrompt, Mode=OneWay}" IsReadOnly="True"/>
-                                    <TextBlock Style="{StaticResource FieldLabel}" Margin="0,16,0,8" Text="System suffix"/>
-                                    <TextBox Style="{StaticResource PromptBox}" Height="96" AutomationProperties.Name="System suffix"
+                                    <TextBlock Style="{StaticResource FieldLabel}" Margin="0,16,0,8" Text="{DynamicResource Str_Wiki_SystemSuffix}"/>
+                                    <TextBox Style="{StaticResource PromptBox}" Height="96" AutomationProperties.Name="{DynamicResource Str_Wiki_SystemSuffix}"
                                              Text="{Binding PromptQuerySystemSuffix, UpdateSourceTrigger=PropertyChanged}"
                                              IsReadOnly="{Binding IsPromptReadOnly}"/>
                                 </StackPanel>
@@ -798,17 +798,17 @@
                                     </Style.Triggers>
                                 </Style>
                             </DockPanel.Style>
-                            <TextBlock DockPanel.Dock="Top" Text="Lint prompts" FontSize="17" LineHeight="24" FontWeight="SemiBold" Margin="0,0,0,12"
+                            <TextBlock DockPanel.Dock="Top" Text="{DynamicResource Str_Wiki_LintPrompts}" FontSize="17" LineHeight="24" FontWeight="SemiBold" Margin="0,0,0,12"
                                        Foreground="{DynamicResource AppText}"/>
                             <DockPanel DockPanel.Dock="Bottom" Margin="0,16,0,0">
-                                <ui:Button DockPanel.Dock="Right" Style="{StaticResource PrimaryButton}" Margin="8,0,0,0" Content="Save prompts"
+                                <ui:Button DockPanel.Dock="Right" Style="{StaticResource PrimaryButton}" Margin="8,0,0,0" Content="{DynamicResource Str_Wiki_SavePrompts}"
                                            Command="{Binding SavePromptSettingsCommand}"
                                            IsEnabled="{Binding IsPromptReadOnly, Converter={StaticResource InverseBoolConverter}}"
-                                           ToolTip="Saves the Import, Query and Lint prompts"/>
-                                <ui:Button DockPanel.Dock="Right" Style="{StaticResource SecondaryButton}" Margin="16,0,0,0" Content="Reset to defaults"
+                                           ToolTip="{DynamicResource Str_Wiki_SavePromptsTooltip}"/>
+                                <ui:Button DockPanel.Dock="Right" Style="{StaticResource SecondaryButton}" Margin="16,0,0,0" Content="{DynamicResource Str_Wiki_ResetPrompts}"
                                            Click="OnResetPromptsClick"
                                            IsEnabled="{Binding IsPromptReadOnly, Converter={StaticResource InverseBoolConverter}}"
-                                           ToolTip="Clears the prefix and suffix of Import, Query and Lint. Nothing is saved until you choose Save prompts"/>
+                                           ToolTip="{DynamicResource Str_Wiki_ResetPromptsTooltip}"/>
                                 <TextBlock Text="{Binding PromptStatusText}" ToolTip="{Binding PromptStatusText}" FontSize="12" LineHeight="16"
                                            TextWrapping="Wrap" MaxHeight="32" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
                                            AutomationProperties.LiveSetting="Polite"
@@ -817,19 +817,19 @@
                             <!-- 余白 4 は欄のフォーカス枠の分 -->
                             <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False" Margin="-4,0">
                                 <StackPanel Margin="4,0,4,4">
-                                    <TextBlock Style="{StaticResource FieldLabel}" Text="System prefix"/>
-                                    <TextBox Style="{StaticResource PromptBox}" Height="96" AutomationProperties.Name="System prefix"
+                                    <TextBlock Style="{StaticResource FieldLabel}" Text="{DynamicResource Str_Wiki_SystemPrefix}"/>
+                                    <TextBox Style="{StaticResource PromptBox}" Height="96" AutomationProperties.Name="{DynamicResource Str_Wiki_SystemPrefix}"
                                              Text="{Binding PromptLintSystemPrefix, UpdateSourceTrigger=PropertyChanged}"
                                              IsReadOnly="{Binding IsPromptReadOnly}"/>
                                     <StackPanel Orientation="Horizontal" Margin="0,16,0,8">
                                         <ui:SymbolIcon Symbol="LockClosed16" FontSize="16" Margin="0,0,4,0" Foreground="{DynamicResource AppSubtext0}"/>
-                                        <TextBlock Style="{StaticResource FieldLabel}" Margin="0" Text="Default system prompt (read-only)"/>
+                                        <TextBlock Style="{StaticResource FieldLabel}" Margin="0" Text="{DynamicResource Str_Wiki_DefaultSystemPrompt}"/>
                                     </StackPanel>
-                                    <TextBox Style="{StaticResource PromptBox}" Height="160" AutomationProperties.Name="Default system prompt"
-                                             ToolTip="Generated when the prompt runs"
+                                    <TextBox Style="{StaticResource PromptBox}" Height="160" AutomationProperties.Name="{DynamicResource Str_Wiki_DefaultSystemPromptName}"
+                                             ToolTip="{DynamicResource Str_Wiki_DefaultSystemPromptTooltip}"
                                              Text="{Binding DefaultLintSystemPrompt, Mode=OneWay}" IsReadOnly="True"/>
-                                    <TextBlock Style="{StaticResource FieldLabel}" Margin="0,16,0,8" Text="System suffix"/>
-                                    <TextBox Style="{StaticResource PromptBox}" Height="96" AutomationProperties.Name="System suffix"
+                                    <TextBlock Style="{StaticResource FieldLabel}" Margin="0,16,0,8" Text="{DynamicResource Str_Wiki_SystemSuffix}"/>
+                                    <TextBox Style="{StaticResource PromptBox}" Height="96" AutomationProperties.Name="{DynamicResource Str_Wiki_SystemSuffix}"
                                              Text="{Binding PromptLintSystemSuffix, UpdateSourceTrigger=PropertyChanged}"
                                              IsReadOnly="{Binding IsPromptReadOnly}"/>
                                 </StackPanel>
@@ -850,13 +850,13 @@
                                 <StackPanel.Width>
                                     <Binding Path="ViewportWidth" RelativeSource="{RelativeSource AncestorType=ScrollViewer}"/>
                                 </StackPanel.Width>
-                                <TextBlock Text="Categories" FontSize="17" LineHeight="24" FontWeight="SemiBold" Margin="0,0,0,12"
+                                <TextBlock Text="{DynamicResource Str_Wiki_PromptCategories}" FontSize="17" LineHeight="24" FontWeight="SemiBold" Margin="0,0,0,12"
                                            Foreground="{DynamicResource AppText}"/>
                                 <Border CornerRadius="8" Padding="12,8" Margin="0,0,0,12" Background="{DynamicResource SoftYellowBg}" Visibility="{Binding IsWikiReadOnly, Converter={StaticResource BooleanToVisibilityConverter}}">
                                     <DockPanel>
                                         <ui:SymbolIcon Symbol="Warning16" FontSize="16" Margin="0,2,8,0" VerticalAlignment="Top" Foreground="{DynamicResource AppPeach}"/>
                                         <ui:Button DockPanel.Dock="Right" Style="{StaticResource SecondaryButton}" Margin="12,0,0,0" VerticalAlignment="Top"
-                                                   Content="Reload" Command="{Binding ReloadCategoriesCommand}"/>
+                                                   Content="{DynamicResource Str_Wiki_Reload}" Command="{Binding ReloadCategoriesCommand}"/>
                                         <TextBlock Text="{Binding WikiReadOnlyReason}" FontSize="14" LineHeight="20" TextWrapping="Wrap" VerticalAlignment="Center"
                                                    Foreground="{DynamicResource AppText}"/>
                                     </DockPanel>
@@ -865,19 +865,19 @@
                                     <DockPanel>
                                         <ui:SymbolIcon Symbol="Warning16" FontSize="16" Margin="0,2,8,0" VerticalAlignment="Top" Foreground="{DynamicResource AppPeach}"/>
                                         <ui:Button DockPanel.Dock="Right" Style="{StaticResource SecondaryButton}" Margin="12,0,0,0" VerticalAlignment="Top"
-                                                   Content="Repair" Command="{Binding RepairAgentsMdCommand}"/>
+                                                   Content="{DynamicResource Str_Wiki_Repair}" Command="{Binding RepairAgentsMdCommand}"/>
                                         <TextBlock Text="{Binding AgentsMdCategoryWarning}" FontSize="14" LineHeight="20" TextWrapping="Wrap" VerticalAlignment="Center"
                                                    Foreground="{DynamicResource AppText}"/>
                                     </DockPanel>
                                 </Border>
-                                <ItemsControl x:Name="CategoryList" ItemsSource="{Binding DefinedCategories}" AutomationProperties.Name="Categories">
+                                <ItemsControl x:Name="CategoryList" ItemsSource="{Binding DefinedCategories}" AutomationProperties.Name="{DynamicResource Str_Wiki_PromptCategories}">
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate>
                                             <Border Height="40" BorderThickness="0,0,0,1" BorderBrush="{DynamicResource AppBorderSubtle}">
                                                 <DockPanel>
-                                                    <ui:Button DockPanel.Dock="Right" Style="{StaticResource DeleteButton}" VerticalAlignment="Center" Content="Delete"
+                                                    <ui:Button DockPanel.Dock="Right" Style="{StaticResource DeleteButton}" VerticalAlignment="Center" Content="{DynamicResource Str_Wiki_Delete}"
                                                                Click="OnDeleteCategoryClick" Tag="{Binding Name}" Visibility="{Binding IsDeletable, Converter={StaticResource BooleanToVisibilityConverter}}"/>
-                                                    <TextBlock DockPanel.Dock="Right" Text="Built-in" FontSize="14" VerticalAlignment="Center"
+                                                    <TextBlock DockPanel.Dock="Right" Text="{DynamicResource Str_Wiki_BuiltIn}" FontSize="14" VerticalAlignment="Center"
                                                                Foreground="{DynamicResource AppSubtext0}" Visibility="{Binding IsDeletable, Converter={StaticResource InverseBoolToVisConverter}}"/>
                                                     <TextBlock Text="{Binding Name}" ToolTip="{Binding Name}" FontSize="14" VerticalAlignment="Center"
                                                                Margin="0,0,16,0" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource AppText}"/>
@@ -886,12 +886,12 @@
                                         </DataTemplate>
                                     </ItemsControl.ItemTemplate>
                                 </ItemsControl>
-                                <ItemsControl ItemsSource="{Binding UndefinedCategories}" AutomationProperties.Name="Categories not in the config">
+                                <ItemsControl ItemsSource="{Binding UndefinedCategories}" AutomationProperties.Name="{DynamicResource Str_Wiki_CategoriesNotInConfigList}">
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate>
                                             <Border Height="40" BorderThickness="0,0,0,1" BorderBrush="{DynamicResource AppBorderSubtle}">
                                                 <DockPanel>
-                                                    <TextBlock DockPanel.Dock="Right" Text="Not in the config, read-only" FontSize="14" VerticalAlignment="Center"
+                                                    <TextBlock DockPanel.Dock="Right" Text="{DynamicResource Str_Wiki_NotInConfigReadOnly}" FontSize="14" VerticalAlignment="Center"
                                                                Foreground="{DynamicResource AppSubtext0}"/>
                                                     <TextBlock Text="{Binding}" ToolTip="{Binding}" FontSize="14" VerticalAlignment="Center"
                                                                Margin="0,0,16,0" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource AppText}"/>
@@ -901,11 +901,11 @@
                                     </ItemsControl.ItemTemplate>
                                 </ItemsControl>
                                 <StackPanel Margin="0,24,0,0" Visibility="{Binding IsWikiReadOnly, Converter={StaticResource InverseBoolToVisConverter}}">
-                                    <TextBlock Style="{StaticResource FieldLabel}" Text="New category"/>
+                                    <TextBlock Style="{StaticResource FieldLabel}" Text="{DynamicResource Str_Wiki_NewCategory}"/>
                                     <StackPanel Orientation="Horizontal">
-                                        <TextBox Style="{StaticResource InputTextBox}" Width="240" AutomationProperties.Name="New category"
+                                        <TextBox Style="{StaticResource InputTextBox}" Width="240" AutomationProperties.Name="{DynamicResource Str_Wiki_NewCategory}"
                                                  Text="{Binding NewCategoryName, UpdateSourceTrigger=PropertyChanged}"/>
-                                        <ui:Button Style="{StaticResource SecondaryButton}" Margin="8,0,0,0" Content="Add category"
+                                        <ui:Button Style="{StaticResource SecondaryButton}" Margin="8,0,0,0" Content="{DynamicResource Str_Wiki_AddCategory}"
                                                    Command="{Binding AddCategoryCommand}"/>
                                     </StackPanel>
                                 </StackPanel>
@@ -924,7 +924,7 @@
                 <DockPanel>
                     <ui:ProgressRing Width="20" Height="20" Margin="0,2,12,0" VerticalAlignment="Top" IsIndeterminate="True"/>
                     <StackPanel>
-                        <TextBlock Text="Importing source" FontSize="14" LineHeight="20" FontWeight="SemiBold"
+                        <TextBlock Text="{DynamicResource Str_Wiki_ImportingSource}" FontSize="14" LineHeight="20" FontWeight="SemiBold"
                                    Foreground="{DynamicResource AppText}"/>
                         <TextBlock Text="{Binding StatusText}" Margin="0,4,0,0" FontSize="14" LineHeight="20" TextWrapping="Wrap"
                                    AutomationProperties.LiveSetting="Polite" Foreground="{DynamicResource AppSubtext0}"/>

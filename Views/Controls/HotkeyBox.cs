@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Input;
+using Curia.Helpers;
 using WpfKey = System.Windows.Input.Key;
 using WpfKeyEventArgs = System.Windows.Input.KeyEventArgs;
 
@@ -75,13 +76,13 @@ public class HotkeyBox : System.Windows.Controls.TextBox
         };
         if (name == null)
         {
-            Rejected?.Invoke(this, "Use a letter, a number, F1 to F12, Space, Tab or Esc.");
+            Rejected?.Invoke(this, Loc.Get("Str_Common_HotkeyInvalidKey"));
             return;
         }
         // 修飾キーがないと、ふだんの入力を奪ってしまう
         if (!strong && key is < WpfKey.F1 or > WpfKey.F12)
         {
-            Rejected?.Invoke(this, "Add Ctrl, Alt or Win to the shortcut.");
+            Rejected?.Invoke(this, Loc.Get("Str_Common_HotkeyNeedModifier"));
             return;
         }
 

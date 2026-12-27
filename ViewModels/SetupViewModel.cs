@@ -8,6 +8,7 @@ using System.Windows;
 using System.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using CommunityToolkit.Mvvm.Messaging;
 using Curia.Helpers;
 using Curia.Models;
 using Curia.Services;
@@ -26,8 +27,15 @@ public partial class WorkstreamManageItem : ObservableObject
     [ObservableProperty]
     private bool isClosed;
 
-    public string StatusText => IsClosed ? "Closed" : "Active";
+    public string StatusText => IsClosed ? Loc.Get("Str_Setup_Closed") : Loc.Get("Str_Setup_Active");
+    public string LabelAutomationName => Loc.Format("Str_Setup_LabelOfFormat", Id);
     partial void OnIsClosedChanged(bool value) => OnPropertyChanged(nameof(StatusText));
+
+    public void RefreshLocalizedText()
+    {
+        OnPropertyChanged(nameof(StatusText));
+        OnPropertyChanged(nameof(LabelAutomationName));
+    }
 }
 
 public partial class SetupViewModel : ObservableObject
@@ -143,7 +151,7 @@ public partial class SetupViewModel : ObservableObject
     private void ConfigureMemory(string? scope)
     {
         var target = scope == null ? LastSetup : GetManageProject();
-        if (target == null) { AppendOutput("Select a unique project or open Memory directly."); return; }
+        if (target == null) { AppendOutput(Loc.Get("Str_Setup_SelectUniqueProject")); return; }
         OpenMemory?.Invoke(target, scope);
     }
 
@@ -152,7 +160,7 @@ public partial class SetupViewModel : ObservableObject
         foreach (var ws in project.Workstreams.Select(w => w.Id).Prepend(""))
             _memory.Disconnect(project, ws);
         LastSetup = null;
-        AppendOutput("Memory connections disabled. Reconnect from Memory after moving the project.");
+        AppendOutput(Loc.Get("Str_Setup_MemoryDisabled"));
     }
 
     public SetupViewModel(
@@ -162,6 +170,10 @@ public partial class SetupViewModel : ObservableObject
         _memory = memory;
         _discoveryService = discoveryService;
         _contextCompressionLayerService = contextCompressionLayerService;
+        WeakReferenceMessenger.Default.Register<LanguageChangedMessage>(this, (_, _) =>
+        {
+            foreach (var item in ManageWorkstreams) item.RefreshLocalizedText();
+        });
     }
 
     /// <summary>プロジェクト名リストを非同期で読み込む。ページ表示時に呼ぶ。</summary>
@@ -197,15 +209,15 @@ public partial class SetupViewModel : ObservableObject
     {
         if (string.IsNullOrWhiteSpace(NewProjectName))
         {
-            AppendOutput("[ERROR] Please enter a project name.");
+            AppendOutput(Loc.Get("Str_Setup_ErrorEnterProjectName"));
             return;
         }
         // LoadProjectNamesAsync が ProjectNames.Clear() を呼ぶと ComboBox 双方向バインディングで
         // NewProjectName がリセットされる。async 処理前にスナップショットを取る。
         if (NewAlsoRunAiContext && NewAiContextResetSkills
-            && !AppDialog.Confirm(AppDialog.FindOwner(), "Restore the bundled project-context files?",
-                $"The project-context skill in “{NewProjectName}” is overwritten with the version in Curia. Your edits to those files are lost. Other skills stay as they are.",
-                "Set up and restore", isDelete: true)) return;
+            && !AppDialog.Confirm(AppDialog.FindOwner(), Loc.Get("Str_Setup_RestoreContextTitle"),
+                Loc.Format("Str_Setup_RestoreContextMessageFormat", NewProjectName),
+                Loc.Get("Str_Setup_SetUpAndRestore"), isDelete: true)) return;
 
         LastSetup = null;
         var projectName = NewProjectName;
@@ -234,11 +246,11 @@ public partial class SetupViewModel : ObservableObject
                 await LoadProjectNamesAsync();
 
                 LastSetup = _projectInfos.FirstOrDefault(p => p.Name == projectName && p.Tier == tier && p.Category == category);
-                AppendOutput("Configure optional sharing in Memory. Existing permissions are unchanged.");
+                AppendOutput(Loc.Get("Str_Setup_ConfigureSharingHint"));
                 if (alsoRunAiContext)
                 {
                     AppendOutput("");
-                    AppendOutput("[AI Context Setup] Starting native C# context setup...");
+                    AppendOutput(Loc.Get("Str_Setup_AiContextStarting"));
                     var contextResult = await _contextCompressionLayerService.SetupForProjectAsync(
                         projectName,
                         tier,
@@ -254,13 +266,13 @@ public partial class SetupViewModel : ObservableObject
 
                     if (!contextResult.Success)
                     {
-                        AppendOutput($"[ERROR] {contextResult.Message}");
+                        AppendOutput(Loc.Format("Str_Setup_ErrorFormat", contextResult.Message));
                     }
                 }
             }
             else
             {
-                AppendOutput($"[ERROR] {result.Message}");
+                AppendOutput(Loc.Format("Str_Setup_ErrorFormat", result.Message));
             }
         });
     }
@@ -270,21 +282,21 @@ public partial class SetupViewModel : ObservableObject
     {
         if (string.IsNullOrWhiteSpace(CheckProjectName))
         {
-            AppendOutput("[ERROR] Please select or enter a project name.");
+            AppendOutput(Loc.Get("Str_Setup_ErrorSelectOrEnterProject"));
             return;
         }
 
         var project = _projectInfos.FirstOrDefault(p => p.Name == CheckProjectName);
         if (project == null)
         {
-            AppendOutput($"[ERROR] Project '{CheckProjectName}' not found.");
+            AppendOutput(Loc.Format("Str_Setup_ErrorProjectNotFoundFormat", CheckProjectName));
             return;
         }
 
         await RunScript(async () =>
         {
-            AppendOutput($"Checking project: {project.DisplayName}...");
-            AppendOutput($"Path: {project.Path}");
+            AppendOutput(Loc.Format("Str_Setup_CheckingProjectFormat", project.DisplayName));
+            AppendOutput(Loc.Format("Str_Setup_PathFormat", project.Path));
             AppendOutput(new string('-', 32));
 
             var result = await _discoveryService.CheckProjectAsync(project);
@@ -303,11 +315,11 @@ public partial class SetupViewModel : ObservableObject
 
             AppendOutput(new string('-', 32));
             if (result.HasError)
-                AppendOutput("Result: FAILED (Critical issues found)");
+                AppendOutput(Loc.Get("Str_Setup_ResultFailed"));
             else if (result.HasWarning)
-                AppendOutput("Result: PASSED with Warnings");
+                AppendOutput(Loc.Get("Str_Setup_ResultWarnings"));
             else
-                AppendOutput("Result: PASSED");
+                AppendOutput(Loc.Get("Str_Setup_ResultPassed"));
         });
     }
 
@@ -322,20 +334,20 @@ public partial class SetupViewModel : ObservableObject
     {
         if (string.IsNullOrWhiteSpace(ArchiveProjectName))
         {
-            AppendOutput("[ERROR] Please select or enter a project name.");
+            AppendOutput(Loc.Get("Str_Setup_ErrorSelectOrEnterProject"));
             return;
         }
 
         var project = _projectInfos.FirstOrDefault(p => p.Name == ArchiveProjectName);
         if (project == null)
         {
-            AppendOutput($"[ERROR] Project '{ArchiveProjectName}' not found.");
+            AppendOutput(Loc.Format("Str_Setup_ErrorProjectNotFoundFormat", ArchiveProjectName));
             return;
         }
 
         var moves = _discoveryService.GetProjectMoves(project, toTier: null);
-        if (!dryRun && !AppDialog.Confirm(AppDialog.FindOwner(), $"Archive “{project.Name}”?",
-                DescribeMoves(moves) + "\n\nIt leaves the Dashboard, and its Memory connections are turned off. Curia has no command to bring it back.", "Archive project", isDelete: false)) return;
+        if (!dryRun && !AppDialog.Confirm(AppDialog.FindOwner(), Loc.Format("Str_Setup_ArchiveConfirmTitleFormat", project.Name),
+                DescribeMoves(moves) + "\n\n" + Loc.Get("Str_Setup_ArchiveConfirmSuffix"), Loc.Get("Str_Setup_ArchiveProjectAction"), isDelete: false)) return;
 
         await RunScript(async () =>
         {
@@ -348,12 +360,12 @@ public partial class SetupViewModel : ObservableObject
 
             if (!result.Success)
             {
-                AppendOutput($"[ERROR] {result.Message}");
+                AppendOutput(Loc.Format("Str_Setup_ErrorFormat", result.Message));
             }
             else if (dryRun)
             {
-                foreach (var (from, to) in moves) AppendOutput($"Would move {from}\n  to {to}");
-                AppendOutput("Nothing was changed.");
+                foreach (var (from, to) in moves) AppendOutput(Loc.Format("Str_Setup_WouldMoveFormat", from, to));
+                AppendOutput(Loc.Get("Str_Setup_NothingChanged"));
             }
             else
             {
@@ -375,21 +387,21 @@ public partial class SetupViewModel : ObservableObject
     {
         if (string.IsNullOrWhiteSpace(ConvertProjectName))
         {
-            AppendOutput("[ERROR] Please select or enter a project name.");
+            AppendOutput(Loc.Get("Str_Setup_ErrorSelectOrEnterProject"));
             return;
         }
 
         var project = _projectInfos.FirstOrDefault(p => p.Name == ConvertProjectName);
         if (project == null)
         {
-            AppendOutput($"[ERROR] Project '{ConvertProjectName}' not found.");
+            AppendOutput(Loc.Format("Str_Setup_ErrorProjectNotFoundFormat", ConvertProjectName));
             return;
         }
 
         var toTier = ConvertTargetTier;
         var moves = _discoveryService.GetProjectMoves(project, toTier);
-        if (!dryRun && !AppDialog.Confirm(AppDialog.FindOwner(), $"Convert “{project.Name}” to {toTier}?",
-                DescribeMoves(moves) + "\n\nIts links are made again, and its Memory connections are turned off.", "Convert tier", isDelete: false)) return;
+        if (!dryRun && !AppDialog.Confirm(AppDialog.FindOwner(), Loc.Format("Str_Setup_ConvertConfirmTitleFormat", project.Name, toTier),
+                DescribeMoves(moves) + "\n\n" + Loc.Get("Str_Setup_ConvertConfirmSuffix"), Loc.Get("Str_Setup_ConvertTierAction"), isDelete: false)) return;
 
         await RunScript(async () =>
         {
@@ -402,12 +414,12 @@ public partial class SetupViewModel : ObservableObject
 
             if (!result.Success)
             {
-                AppendOutput($"[ERROR] {result.Message}");
+                AppendOutput(Loc.Format("Str_Setup_ErrorFormat", result.Message));
             }
             else if (dryRun)
             {
-                foreach (var (from, to) in moves) AppendOutput($"Would move {from}\n  to {to}");
-                AppendOutput("Nothing was changed.");
+                foreach (var (from, to) in moves) AppendOutput(Loc.Format("Str_Setup_WouldMoveFormat", from, to));
+                AppendOutput(Loc.Get("Str_Setup_NothingChanged"));
             }
             else
             {
@@ -430,21 +442,21 @@ public partial class SetupViewModel : ObservableObject
         var project = GetManageProject();
         if (project == null)
         {
-            AppendOutput("[ERROR] Please select a project in the Workstreams tab.");
+            AppendOutput(Loc.Get("Str_Setup_ErrorSelectProjectWorkstreams"));
             return;
         }
 
         var rawId = NewWorkstreamId.Trim();
         if (string.IsNullOrWhiteSpace(rawId))
         {
-            AppendOutput("[ERROR] Please enter a Workstream ID.");
+            AppendOutput(Loc.Get("Str_Setup_ErrorEnterWorkstreamId"));
             return;
         }
 
         var normalizedId = NormalizeWorkstreamId(rawId);
         if (string.IsNullOrWhiteSpace(normalizedId))
         {
-            AppendOutput("[ERROR] Workstream ID must contain letters or numbers.");
+            AppendOutput(Loc.Get("Str_Setup_ErrorWorkstreamIdChars"));
             return;
         }
 
@@ -454,7 +466,7 @@ public partial class SetupViewModel : ObservableObject
             var wsDir = Path.Combine(wsRoot, normalizedId);
             if (Directory.Exists(wsDir))
             {
-                AppendOutput($"[WARN] Workstream '{normalizedId}' already exists.");
+                AppendOutput(Loc.Format("Str_Setup_WarnWorkstreamExistsFormat", normalizedId));
                 return;
             }
 
@@ -484,11 +496,11 @@ public partial class SetupViewModel : ObservableObject
             if (!string.IsNullOrWhiteSpace(label))
                 await UpsertWorkstreamLabelAsync(wsRoot, normalizedId, label, _cts!.Token);
 
-            AppendOutput($"[OK] Created workstream '{normalizedId}'.");
-            AppendOutput($"  - Context: {wsDir}");
-            AppendOutput($"  - Shared:  {sharedWorkDir}");
+            AppendOutput(Loc.Format("Str_Setup_CreatedWorkstreamFormat", normalizedId));
+            AppendOutput("  - " + Loc.Format("Str_Setup_OutputContextFormat", wsDir));
+            AppendOutput("  - " + Loc.Format("Str_Setup_OutputSharedFormat", sharedWorkDir));
             if (obsidianWsDir != null)
-                AppendOutput($"  - Obsidian: {obsidianWsDir}");
+                AppendOutput("  - " + Loc.Format("Str_Setup_OutputObsidianFormat", obsidianWsDir));
 
             NewWorkstreamId = "";
             NewWorkstreamLabel = "";
@@ -498,7 +510,7 @@ public partial class SetupViewModel : ObservableObject
 
             if (File.Exists(focusFile))
             {
-                AppendOutput("[OK] Opening current_focus.md in Editor...");
+                AppendOutput(Loc.Get("Str_Setup_OpeningFocus"));
                 OnOpenWorkstreamFocusInEditor?.Invoke(project, focusFile);
             }
         });
@@ -510,10 +522,10 @@ public partial class SetupViewModel : ObservableObject
         if (item == null) return;
 
         var confirmed = item.IsClosed
-            ? AppDialog.Confirm(AppDialog.FindOwner(), $"Reopen “{item.Id}”?",
-                "It appears on the Dashboard again.", "Reopen workstream", isDelete: false)
-            : AppDialog.Confirm(AppDialog.FindOwner(), $"Close “{item.Id}”?",
-                "Files stay in place. Memory sharing stops until you reconnect.", "Close workstream", isDelete: false);
+            ? AppDialog.Confirm(AppDialog.FindOwner(), Loc.Format("Str_Setup_ReopenConfirmTitleFormat", item.Id),
+                Loc.Get("Str_Setup_ReopenConfirmMessage"), Loc.Get("Str_Setup_ReopenWorkstreamAction"), isDelete: false)
+            : AppDialog.Confirm(AppDialog.FindOwner(), Loc.Format("Str_Setup_CloseConfirmTitleFormat", item.Id),
+                Loc.Get("Str_Setup_CloseConfirmMessage"), Loc.Get("Str_Setup_CloseWorkstreamAction"), isDelete: false);
         if (!confirmed) return;
 
         await RunScript(async () =>
@@ -524,15 +536,15 @@ public partial class SetupViewModel : ObservableObject
                 if (File.Exists(marker))
                     File.Delete(marker);
                 item.IsClosed = false;
-                AppendOutput($"[OK] Reopened workstream '{item.Id}'.");
+                AppendOutput(Loc.Format("Str_Setup_ReopenedWorkstreamFormat", item.Id));
             }
             else
             {
-                var owner = GetManageProject() ?? throw new IOException("Select a unique project.");
+                var owner = GetManageProject() ?? throw new IOException(Loc.Get("Str_Setup_ProjectNotUnique"));
                 _memory.Disconnect(owner, item.Id);
                 await File.WriteAllTextAsync(marker, "", Encoding.UTF8, _cts!.Token);
                 item.IsClosed = true;
-                AppendOutput($"[OK] Closed workstream '{item.Id}'.");
+                AppendOutput(Loc.Format("Str_Setup_ClosedWorkstreamFormat", item.Id));
             }
 
             _discoveryService.InvalidateCache();
@@ -546,7 +558,7 @@ public partial class SetupViewModel : ObservableObject
         var project = GetManageProject();
         if (project == null)
         {
-            AppendOutput("[ERROR] Please select a project in the Workstreams tab.");
+            AppendOutput(Loc.Get("Str_Setup_ErrorSelectProjectWorkstreams"));
             return;
         }
 
@@ -585,7 +597,7 @@ public partial class SetupViewModel : ObservableObject
             }
 
             await SaveWorkstreamLabelMapAsync(wsRoot, map, _cts!.Token);
-            AppendOutput("[OK] Saved workstream labels.");
+            AppendOutput(Loc.Get("Str_Setup_SavedWorkstreamLabels"));
 
             _discoveryService.InvalidateCache();
             await LoadManageWorkstreamsAsync();
@@ -660,12 +672,12 @@ public partial class SetupViewModel : ObservableObject
             OnPropertyChanged(nameof(HasBoxOnlyProjects));
 
             AppendOutput(candidates.Count == 0
-                ? "[Detect from BOX] No BOX-only projects found."
-                : $"[Detect from BOX] Found {candidates.Count} project(s). Select one to auto-fill.");
+                ? Loc.Get("Str_Setup_NoBoxProjects")
+                : Loc.Format("Str_Setup_BoxProjectsFoundFormat", candidates.Count));
         }
         catch (Exception ex)
         {
-            AppendOutput($"[ERROR] Detect from BOX: {ex.Message}");
+            AppendOutput(Loc.Format("Str_Setup_DetectBoxErrorFormat", ex.Message));
         }
         finally
         {
@@ -830,11 +842,11 @@ public partial class SetupViewModel : ObservableObject
         }
         catch (OperationCanceledException)
         {
-            AppendOutput("[Cancelled]");
+            AppendOutput(Loc.Get("Str_Setup_Cancelled"));
         }
         catch (Exception ex)
         {
-            AppendOutput($"[ERROR] {ex.Message}");
+            AppendOutput(Loc.Format("Str_Setup_ErrorFormat", ex.Message));
         }
         finally
         {
@@ -846,8 +858,8 @@ public partial class SetupViewModel : ObservableObject
     }
 
     private static string DescribeMoves(IReadOnlyList<(string From, string To)> moves) => moves.Count == 0
-        ? "No folders were found to move."
-        : string.Join("\n\n", moves.Select(m => $"From {m.From}\nto {m.To}"));
+        ? Loc.Get("Str_Setup_NoFoldersToMove")
+        : string.Join("\n\n", moves.Select(m => Loc.Format("Str_Setup_FromToFormat", m.From, m.To)));
 
     private void AppendOutput(string line)
     {

@@ -15,6 +15,7 @@ using DiffPlex;
 using DiffPlex.DiffBuilder;
 using DiffPlex.DiffBuilder.Model;
 using Wpf.Ui.Controls;
+using Curia.Helpers;
 using Curia.ViewModels;
 using Curia.Views;
 using Curia.Views.Controls;
@@ -315,7 +316,7 @@ public partial class EditorPage : WpfUserControl, INavigableView<EditorViewModel
         var selectedNode = FileTreeView.SelectedItem as FileTreeNode;
         if (!ViewModel.CanAddObsidianNote(selectedNode))
         {
-            _toastService.ShowError("The note wasn’t added. Select a folder or file under obsidian_notes first.");
+            _toastService.ShowError(Loc.Get("Str_Editor_ObsidianAddInvalidLocation"));
             return;
         }
 
@@ -325,7 +326,7 @@ public partial class EditorPage : WpfUserControl, INavigableView<EditorViewModel
         var result = await ViewModel.CreateObsidianNoteAsync(selectedNode, fileName);
         if (!result.Ok)
         {
-            _toastService.ShowError($"The note wasn’t created. {result.Error}");
+            _toastService.ShowError(Loc.Format("Str_Editor_NoteCreateFailedFormat", result.Error));
         }
     }
 
@@ -334,14 +335,14 @@ public partial class EditorPage : WpfUserControl, INavigableView<EditorViewModel
         var selectedNode = FileTreeView.SelectedItem as FileTreeNode;
         if (ViewModel.CanDeleteObsidianNote(selectedNode))
         {
-            if (!AppDialog.Confirm(Window.GetWindow(this), $"Delete “{selectedNode!.Name}”?",
-                    "The note is removed from your Obsidian vault. This can’t be undone.",
-                    "Delete note", isDelete: true)) return;
+            if (!AppDialog.Confirm(Window.GetWindow(this), Loc.Format("Str_Editor_DeleteTitleFormat", selectedNode!.Name),
+                    Loc.Get("Str_Editor_DeleteNoteMessage"),
+                    Loc.Get("Str_Editor_DeleteNoteAction"), isDelete: true)) return;
 
             var result = ViewModel.DeleteObsidianNote(selectedNode);
             if (!result.Ok)
             {
-                _toastService.ShowError($"“{selectedNode.Name}” wasn’t deleted. {result.Error}");
+                _toastService.ShowError(Loc.Format("Str_Editor_DeleteFailedFormat", selectedNode.Name, result.Error));
             }
             return;
         }
@@ -352,7 +353,7 @@ public partial class EditorPage : WpfUserControl, INavigableView<EditorViewModel
             return;
         }
 
-        _toastService.ShowError("Only notes under obsidian_notes and decision logs can be deleted here.");
+        _toastService.ShowError(Loc.Get("Str_Editor_DeleteNotAllowed"));
     }
 
     private static bool CanDeleteDecisionLog(FileTreeNode? node)
@@ -450,11 +451,11 @@ public partial class EditorPage : WpfUserControl, INavigableView<EditorViewModel
         var folders = await Task.Run(() => FindWorkFolders());
         if (folders.Count == 0)
         {
-            menu.Items.Add(new System.Windows.Controls.MenuItem { Header = "No work folders found", IsEnabled = false });
+            menu.Items.Add(new System.Windows.Controls.MenuItem { Header = Loc.Get("Str_Editor_NoWorkFolders"), IsEnabled = false });
             return;
         }
 
-        var header = new System.Windows.Controls.MenuItem { Header = "Insert Work Folder Path", IsEnabled = false };
+        var header = new System.Windows.Controls.MenuItem { Header = Loc.Get("Str_Editor_InsertWorkFolderPath"), IsEnabled = false };
         menu.Items.Add(header);
         menu.Items.Add(new Separator());
 
@@ -621,7 +622,7 @@ public partial class EditorPage : WpfUserControl, INavigableView<EditorViewModel
             if (snapshots.Count == 0)
             {
                 ViewModel.IsDiffViewActive = false;
-                _toastService.ShowError("There is nothing to compare yet. focus_history has no snapshots; one is saved when you save this file.");
+                _toastService.ShowError(Loc.Get("Str_Editor_DiffNoSnapshots"));
                 return;
             }
 
@@ -635,7 +636,7 @@ public partial class EditorPage : WpfUserControl, INavigableView<EditorViewModel
             ViewModel.NotifyTextChanged(_editor.Text);
             var previous = File.ReadAllText(selected);
             var current = ViewModel.EditorText ?? "";
-            var headerText = $"Diff: current_focus.md  vs  {Path.GetFileName(selected)}";
+            var headerText = Loc.Format("Str_Editor_DiffHeaderFocusFormat", Path.GetFileName(selected));
             RenderDiff(previous, current, headerText);
         }
         else
@@ -647,11 +648,11 @@ public partial class EditorPage : WpfUserControl, INavigableView<EditorViewModel
             if (current == previous)
             {
                 ViewModel.IsDiffViewActive = false;
-                _toastService.ShowError("There is nothing to compare. This file has no unsaved changes.");
+                _toastService.ShowError(Loc.Get("Str_Editor_DiffNoUnsavedChanges"));
                 return;
             }
 
-            var headerText = $"Diff: unsaved changes  vs  saved ({fileName})";
+            var headerText = Loc.Format("Str_Editor_DiffHeaderUnsavedFormat", fileName);
             RenderDiff(previous, current, headerText);
         }
     }
@@ -722,8 +723,8 @@ public partial class EditorPage : WpfUserControl, INavigableView<EditorViewModel
 
     private string? ShowSnapshotPickerDialog(List<string> snapshots)
     {
-        var dialog = new AppDialog("Compare with a snapshot", Window.GetWindow(this)) { Subtitle = "current_focus.md" };
-        var list = dialog.Add(DialogParts.PickList("Snapshots"));
+        var dialog = new AppDialog(Loc.Get("Str_Editor_SnapshotPickerTitle"), Window.GetWindow(this)) { Subtitle = "current_focus.md" };
+        var list = dialog.Add(DialogParts.PickList(Loc.Get("Str_Editor_SnapshotPickerLabel")));
         foreach (var path in snapshots)
             list.Items.Add(DialogParts.PickItem(Path.GetFileNameWithoutExtension(path), path));
 
@@ -739,7 +740,7 @@ public partial class EditorPage : WpfUserControl, INavigableView<EditorViewModel
             result = path;
             dialog.Accept();
         }
-        dialog.AddAction("Compare", DialogAction.Primary, isDefault: true).Click += (_, _) => Pick();
+        dialog.AddAction(Loc.Get("Str_Editor_CompareAction"), DialogAction.Primary, isDefault: true).Click += (_, _) => Pick();
         dialog.AddCancel();
         DialogParts.PickOnDoubleClick(list, Pick);
         dialog.Loaded += (_, _) => DialogParts.FocusSelected(list);
@@ -783,9 +784,9 @@ public partial class EditorPage : WpfUserControl, INavigableView<EditorViewModel
     // -------------------------------------------------------------------------
     private Task<(bool ok, string? wsId)> ShowWorkstreamSelectionDialogAsync(List<Curia.Models.WorkstreamInfo> workstreams)
     {
-        var dialog = new AppDialog("Update focus for", Window.GetWindow(this));
-        var list = dialog.Add(DialogParts.PickList("Workstreams"));
-        list.Items.Add(DialogParts.PickItem("Whole project"));
+        var dialog = new AppDialog(Loc.Get("Str_Editor_WorkstreamDialogTitle"), Window.GetWindow(this));
+        var list = dialog.Add(DialogParts.PickList(Loc.Get("Str_Editor_WorkstreamListLabel")));
+        list.Items.Add(DialogParts.PickItem(Loc.Get("Str_Editor_WholeProject")));
         foreach (var workstream in workstreams)
             list.Items.Add(DialogParts.PickItem(
                 string.IsNullOrWhiteSpace(workstream.Label) ? workstream.Id : workstream.Label, workstream.Id));
@@ -798,7 +799,7 @@ public partial class EditorPage : WpfUserControl, INavigableView<EditorViewModel
             result = (true, item.Tag as string);
             dialog.Accept();
         }
-        dialog.AddAction("Continue", DialogAction.Primary, isDefault: true).Click += (_, _) => Pick();
+        dialog.AddAction(Loc.Get("Str_Editor_ContinueAction"), DialogAction.Primary, isDefault: true).Click += (_, _) => Pick();
         dialog.AddCancel();
         DialogParts.PickOnDoubleClick(list, Pick);
         dialog.Loaded += (_, _) => DialogParts.FocusSelected(list);
@@ -811,13 +812,13 @@ public partial class EditorPage : WpfUserControl, INavigableView<EditorViewModel
         Func<string, string, Task<string>> refineFunc)
     {
         var backupInfo = proposal.BackupStatus == Curia.Models.BackupStatus.Created
-            ? $"Backup created: {System.IO.Path.GetFileName(proposal.BackupPath)}"
-            : "Backup already exists (skipped)";
+            ? Loc.Format("Str_Editor_BackupCreatedFormat", System.IO.Path.GetFileName(proposal.BackupPath))
+            : Loc.Get("Str_Editor_BackupSkipped");
 
         return ProposalReviewDialog.ShowAsync(
             Window.GetWindow(this),
             proposal,
-            titleText:  "Update focus",
+            titleText:  Loc.Get("Str_Editor_UpdateFocus"),
             extraInfo:  backupInfo,
             refineFunc: refineFunc);
     }
@@ -825,12 +826,12 @@ public partial class EditorPage : WpfUserControl, INavigableView<EditorViewModel
 
     private Task<string?> ShowNewDecisionLogDialog()
     {
-        return Task.FromResult(AskForName("New decision log", "File name (the date is added for you)", "Create log"));
+        return Task.FromResult(AskForName(Loc.Get("Str_Editor_NewDecisionLogTitle"), Loc.Get("Str_Editor_NewDecisionLogLabel"), Loc.Get("Str_Editor_CreateLogAction")));
     }
 
     private Task<string?> ShowNewObsidianNoteDialog()
     {
-        return Task.FromResult(AskForName("Add an Obsidian note", "File name (.md is optional)", "Add note"));
+        return Task.FromResult(AskForName(Loc.Get("Str_Editor_AddObsidianNoteTitle"), Loc.Get("Str_Editor_AddObsidianNoteLabel"), Loc.Get("Str_Editor_AddNoteAction")));
     }
 
     private string? AskForName(string title, string label, string actionLabel)
@@ -842,7 +843,7 @@ public partial class EditorPage : WpfUserControl, INavigableView<EditorViewModel
         {
             if (string.IsNullOrWhiteSpace(input.Text))
             {
-                field.ShowError("Enter a file name.");
+                field.ShowError(Loc.Get("Str_Editor_EnterFileName"));
                 field.FocusInput();
                 return;
             }
@@ -861,37 +862,40 @@ public partial class EditorPage : WpfUserControl, INavigableView<EditorViewModel
         List<Curia.Models.DetectedDecision> candidates, string? prefillText = null)
     {
         Curia.Models.AiDecisionLogInputResult? result = null;
-        var dialog = new AppDialog("New decision log", Window.GetWindow(this), AppDialog.ReadWidth);
+        var dialog = new AppDialog(Loc.Get("Str_Editor_NewDecisionLogTitle"), Window.GetWindow(this), AppDialog.ReadWidth);
 
         var inputBox = DialogParts.TextArea(96, prefillText ?? "");
-        var inputField = dialog.Add(new DialogField("What was decided?", inputBox));
+        var inputField = dialog.Add(new DialogField(Loc.Get("Str_Editor_WhatWasDecided"), inputBox));
 
         // ---- Status ----
         var confirmedRadio = new System.Windows.Controls.RadioButton
         {
-            Content = "Confirmed", IsChecked = true, FontSize = 14, Margin = new Thickness(0, 0, 16, 0)
+            Content = Loc.Get("Str_Editor_StatusConfirmed"), IsChecked = true, FontSize = 14, Margin = new Thickness(0, 0, 16, 0)
         };
-        var tentativeRadio = new System.Windows.Controls.RadioButton { Content = "Tentative", FontSize = 14 };
-        dialog.Add(new DialogField("Status", confirmedRadio,
+        var tentativeRadio = new System.Windows.Controls.RadioButton { Content = Loc.Get("Str_Editor_StatusTentative"), FontSize = 14 };
+        dialog.Add(new DialogField(Loc.Get("Str_Editor_StatusLabel"), confirmedRadio,
             new StackPanel { Orientation = Orientation.Horizontal, Children = { confirmedRadio, tentativeRadio } }));
 
         // ---- Trigger ----
-        var triggerCombo = DialogParts.Combo("Solo decision", "AI session", "Meeting");
+        var triggerCombo = DialogParts.Combo(
+            new System.Windows.Controls.ComboBoxItem { Content = Loc.Get("Str_Editor_TriggerSolo"), Tag = "Solo decision" },
+            new System.Windows.Controls.ComboBoxItem { Content = Loc.Get("Str_Editor_TriggerAiSession"), Tag = "AI session" },
+            new System.Windows.Controls.ComboBoxItem { Content = Loc.Get("Str_Editor_TriggerMeeting"), Tag = "Meeting" });
         triggerCombo.Width = 240;
         triggerCombo.HorizontalAlignment = System.Windows.HorizontalAlignment.Left;
-        dialog.Add(new DialogField("Trigger", triggerCombo));
+        dialog.Add(new DialogField(Loc.Get("Str_Editor_TriggerLabel"), triggerCombo));
 
         // ---- 添付ファイル ----
         var attachedFiles = new List<string>();
         var attachedList = new StackPanel();
-        var attachButton = DialogParts.Button("Attach files...");
+        var attachButton = DialogParts.Button(Loc.Get("Str_Editor_AttachFiles"));
         attachButton.HorizontalAlignment = System.Windows.HorizontalAlignment.Left;
-        dialog.Add(new DialogField("Files (optional)", attachButton, attachButton, attachedList));
+        dialog.Add(new DialogField(Loc.Get("Str_Editor_FilesOptional"), attachButton, attachButton, attachedList));
         attachButton.Click += (_, _) =>
         {
             var picker = new Microsoft.Win32.OpenFileDialog
             {
-                Filter = "Text/Markdown (*.txt;*.md)|*.txt;*.md",
+                Filter = Loc.Get("Str_Editor_FileFilterTextMarkdown"),
                 Multiselect = true
             };
             if (picker.ShowDialog() != true) return;
@@ -903,7 +907,7 @@ public partial class EditorPage : WpfUserControl, INavigableView<EditorViewModel
 
                 var name = DialogParts.Text(Path.GetFileName(file));
                 name.ToolTip = file;
-                var remove = DialogParts.IconButton(Wpf.Ui.Controls.SymbolRegular.Dismiss20, $"Remove {name.Text}");
+                var remove = DialogParts.IconButton(Wpf.Ui.Controls.SymbolRegular.Dismiss20, Loc.Format("Str_Editor_RemoveAttachmentFormat", name.Text));
                 var row = DialogParts.WithTrailing(name, remove);
                 row.Margin = new Thickness(0, 4, 0, 0);
                 remove.Click += (_, _) =>
@@ -920,12 +924,13 @@ public partial class EditorPage : WpfUserControl, INavigableView<EditorViewModel
         var candidateChecks = new List<(System.Windows.Controls.CheckBox Check, Curia.Models.DetectedDecision Candidate)>();
         if (candidates.Count > 0)
         {
-            dialog.Add(DialogParts.AiLabel("Detected by AI from recent changes"));
+            dialog.Add(DialogParts.AiLabel(Loc.Get("Str_Editor_DetectedByAi")));
             foreach (var candidate in candidates)
             {
                 var check = DialogParts.Check("", candidate.IsSelected);
-                check.Content = DialogParts.Text(
-                    candidate.Summary + (candidate.Status == "tentative" ? " (tentative)" : ""));
+                check.Content = DialogParts.Text(candidate.Status == "tentative"
+                    ? Loc.Format("Str_Editor_CandidateTentativeFormat", candidate.Summary)
+                    : candidate.Summary);
                 check.Click += (_, _) => inputField.ClearError();
                 candidateChecks.Add((check, candidate));
                 dialog.Add(check, gap: 8);
@@ -933,8 +938,8 @@ public partial class EditorPage : WpfUserControl, INavigableView<EditorViewModel
         }
 
         // ---- ボタン ----
-        var generateButton = dialog.AddAction("Generate draft", DialogAction.Primary);
-        var blankButton = dialog.AddAction("Use blank template", DialogAction.Secondary);
+        var generateButton = dialog.AddAction(Loc.Get("Str_Editor_GenerateDraft"), DialogAction.Primary);
+        var blankButton = dialog.AddAction(Loc.Get("Str_Editor_UseBlankTemplate"), DialogAction.Secondary);
         dialog.AddCancel();
         DialogParts.PressOnCtrlEnter(inputBox, generateButton);
         inputBox.TextChanged += (_, _) => inputField.ClearError();
@@ -945,8 +950,8 @@ public partial class EditorPage : WpfUserControl, INavigableView<EditorViewModel
             if (string.IsNullOrWhiteSpace(inputBox.Text) && selected.Count == 0)
             {
                 inputField.ShowError(candidates.Count > 0
-                    ? "Enter the decision, or select one below."
-                    : "Enter the decision.");
+                    ? Loc.Get("Str_Editor_DecisionRequiredWithCandidates")
+                    : Loc.Get("Str_Editor_DecisionRequired"));
                 inputField.FocusInput();
                 return;
             }
@@ -957,7 +962,7 @@ public partial class EditorPage : WpfUserControl, INavigableView<EditorViewModel
                 UseBlankTemplate   = false,
                 UserInput          = inputBox.Text.Trim(),
                 Status             = confirmedRadio.IsChecked == true ? "Confirmed" : "Tentative",
-                Trigger            = triggerCombo.SelectedItem as string ?? "Solo decision",
+                Trigger            = (triggerCombo.SelectedItem as System.Windows.Controls.ComboBoxItem)?.Tag as string ?? "Solo decision",
                 SelectedCandidates = selected,
                 AttachedFilePaths  = [..attachedFiles],
             };
@@ -985,27 +990,27 @@ public partial class EditorPage : WpfUserControl, INavigableView<EditorViewModel
         var tcs = new TaskCompletionSource<(bool save, string? content, string? fileName, bool removeTension)>();
         var currentContent = draft.DraftContent;
 
-        var dialog = new AppDialog("Review decision log", Window.GetWindow(this), AppDialog.WideWidth);
+        var dialog = new AppDialog(Loc.Get("Str_Editor_ReviewDecisionLogTitle"), Window.GetWindow(this), AppDialog.WideWidth);
         dialog.Add(DialogParts.AiLabel());
 
         var fileNameBox = DialogParts.Input(draft.SuggestedFileName);
         var extension = DialogParts.Text(".md", "AppSubtext0");
-        dialog.Add(new DialogField("File name", fileNameBox, DialogParts.WithTrailing(fileNameBox, extension)), gap: 12);
+        dialog.Add(new DialogField(Loc.Get("Str_Editor_FileNameLabel"), fileNameBox, DialogParts.WithTrailing(fileNameBox, extension)), gap: 12);
 
         var viewer = ProposalReviewDialog.CreateViewer(currentContent, _markdownDefinition);
         viewer.ShowLineNumbers = true;
         dialog.Fill(ProposalReviewDialog.WrapViewer(viewer), 680);
         dialog.AllowResize(520, 440);
 
-        var saveButton = dialog.AddAction("Save log", DialogAction.Secondary);
+        var saveButton = dialog.AddAction(Loc.Get("Str_Editor_SaveLogAction"), DialogAction.Secondary);
         dialog.AddCancel();
-        dialog.AddHelper("View debug").Click += (_, _) => AppDialog.ForText(dialog, "AI debug log",
+        dialog.AddHelper(Loc.Get("Str_Editor_ViewDebug")).Click += (_, _) => AppDialog.ForText(dialog, Loc.Get("Str_Editor_AiDebugLogTitle"),
             DialogParts.JoinDebugLog(
-                ("SYSTEM PROMPT", draft.DebugSystemPrompt),
-                ("USER PROMPT", draft.DebugUserPrompt),
-                ("RESPONSE", draft.DebugResponse)), wrap: true).ShowDialog();
+                (Loc.Get("Str_Editor_DebugSystemPrompt"), draft.DebugSystemPrompt),
+                (Loc.Get("Str_Editor_DebugUserPrompt"), draft.DebugUserPrompt),
+                (Loc.Get("Str_Editor_DebugResponse"), draft.DebugResponse)), wrap: true).ShowDialog();
 
-        ProposalReviewDialog.AddRefineRow(dialog, "Ask for a change, for example “add more detail to Why”", saveButton,
+        ProposalReviewDialog.AddRefineRow(dialog, Loc.Get("Str_Editor_RefinePlaceholder"), saveButton,
             async instructions => viewer.Text = currentContent = await refineFunc(currentContent, instructions));
 
         // 解決した項目がある場合だけ、open_issues.md から外すかを選べる
@@ -1013,7 +1018,7 @@ public partial class EditorPage : WpfUserControl, INavigableView<EditorViewModel
         if (!string.IsNullOrWhiteSpace(draft.ResolvedTension))
         {
             removeTension = dialog.AddBelow(DialogParts.Check(""));
-            removeTension.Content = DialogParts.Text($"Remove the resolved item from open_issues.md: “{draft.ResolvedTension}”");
+            removeTension.Content = DialogParts.Text(Loc.Format("Str_Editor_RemoveResolvedItemFormat", draft.ResolvedTension));
         }
 
         saveButton.Click += (_, _) =>
@@ -1041,7 +1046,7 @@ public partial class EditorPage : WpfUserControl, INavigableView<EditorViewModel
         List<Curia.Models.WorkstreamInfo> workstreams)
     {
         Curia.Models.MeetingNotesInputResult? result = null;
-        var dialog = new AppDialog("Import meeting notes", Window.GetWindow(this), AppDialog.ReadWidth)
+        var dialog = new AppDialog(Loc.Get("Str_Editor_ImportMeetingNotesTitle"), Window.GetWindow(this), AppDialog.ReadWidth)
         {
             Subtitle = project.Name,
         };
@@ -1049,21 +1054,21 @@ public partial class EditorPage : WpfUserControl, INavigableView<EditorViewModel
         System.Windows.Controls.ComboBox? workstreamCombo = null;
         if (workstreams.Count > 0)
         {
-            workstreamCombo = DialogParts.Combo(new ComboBoxItem { Content = "General" });
+            workstreamCombo = DialogParts.Combo(new ComboBoxItem { Content = Loc.Get("Str_Editor_General") });
             foreach (var workstream in workstreams)
                 workstreamCombo.Items.Add(new ComboBoxItem { Content = workstream.Label, Tag = workstream.Id });
-            dialog.Add(new DialogField("Workstream", workstreamCombo));
+            dialog.Add(new DialogField(Loc.Get("Str_Editor_WorkstreamLabel"), workstreamCombo));
         }
         else
         {
-            dialog.Add(DialogParts.Caption("Workstream: General"));
+            dialog.Add(DialogParts.Caption(Loc.Get("Str_Editor_WorkstreamGeneralCaptionFormat")));
         }
 
         var notesBox = DialogParts.TextArea(200);
-        var notesField = dialog.Add(new DialogField("Meeting notes", notesBox));
-        dialog.Add(DialogParts.Caption("AI finds decisions, next actions and open questions. You review them before anything is saved."), gap: 4);
+        var notesField = dialog.Add(new DialogField(Loc.Get("Str_Editor_MeetingNotesLabel"), notesBox));
+        dialog.Add(DialogParts.Caption(Loc.Get("Str_Editor_MeetingNotesHint")), gap: 4);
 
-        var analyzeButton = dialog.AddAction("Analyze notes", DialogAction.Primary);
+        var analyzeButton = dialog.AddAction(Loc.Get("Str_Editor_AnalyzeNotes"), DialogAction.Primary);
         dialog.AddCancel();
         dialog.AskBeforeDiscard(() => !string.IsNullOrWhiteSpace(notesBox.Text));
         DialogParts.PressOnCtrlEnter(notesBox, analyzeButton);
@@ -1073,7 +1078,7 @@ public partial class EditorPage : WpfUserControl, INavigableView<EditorViewModel
         {
             if (string.IsNullOrWhiteSpace(notesBox.Text))
             {
-                notesField.ShowError("Paste or type the notes first.");
+                notesField.ShowError(Loc.Get("Str_Editor_PasteNotesFirst"));
                 notesField.FocusInput();
                 return;
             }
@@ -1142,7 +1147,7 @@ public partial class EditorPage : WpfUserControl, INavigableView<EditorViewModel
         var tensionCount  = analysisResult.Tensions.OpenQuestions.Count + analysisResult.Tensions.Concerns.Count;
         var taskCount     = analysisResult.AsanaTasks.Tasks.Count;
 
-        var dialog = new AppDialog("Review meeting notes", Window.GetWindow(this), AppDialog.WideWidth)
+        var dialog = new AppDialog(Loc.Get("Str_Editor_ReviewMeetingNotesTitle"), Window.GetWindow(this), AppDialog.WideWidth)
         {
             Subtitle = $"{project.Name} · {DateTime.Now.ToString("MMM d, yyyy", System.Globalization.CultureInfo.InvariantCulture)}",
         };
@@ -1166,7 +1171,7 @@ public partial class EditorPage : WpfUserControl, INavigableView<EditorViewModel
         // ---- Decisions ----
         var decisionsPage = new StackPanel();
         if (decisionCount == 0)
-            decisionsPage.Children.Add(DialogParts.Text("No decisions were found in the notes.", "AppSubtext0"));
+            decisionsPage.Children.Add(DialogParts.Text(Loc.Get("Str_Editor_NoDecisionsFound"), "AppSubtext0"));
         foreach (var decision in analysisResult.Decisions)
         {
             var check = DialogParts.Check("", decision.IsSelected);
@@ -1178,14 +1183,14 @@ public partial class EditorPage : WpfUserControl, INavigableView<EditorViewModel
             var draftPanel = ProposalReviewDialog.WrapViewer(
                 MarkdownViewer(Curia.Services.MeetingNotesService.BuildDecisionLogContent(decision), 200));
             draftPanel.Visibility = Visibility.Collapsed;
-            var toggle = DialogParts.Named(DialogParts.Button("Show draft", "TextButton"), $"Show draft of {decision.Title}");
+            var toggle = DialogParts.Named(DialogParts.Button(Loc.Get("Str_Editor_ShowDraft"), "TextButton"), Loc.Format("Str_Editor_ShowDraftOfFormat", decision.Title));
             toggle.HorizontalAlignment = System.Windows.HorizontalAlignment.Left;
             toggle.Margin = new Thickness(16, 0, 0, 4);
             toggle.Click += (_, _) =>
             {
                 var show = draftPanel.Visibility != Visibility.Visible;
                 draftPanel.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
-                toggle.Content = show ? "Hide draft" : "Show draft";
+                toggle.Content = show ? Loc.Get("Str_Editor_HideDraft") : Loc.Get("Str_Editor_ShowDraft");
             };
             decisionsPage.Children.Add(row);
             decisionsPage.Children.Add(toggle);
@@ -1194,7 +1199,7 @@ public partial class EditorPage : WpfUserControl, INavigableView<EditorViewModel
 
         // ---- Focus ----
         var focusPage = new DockPanel();
-        var focusCheck = GroupCheck("Update current_focus.md", analysisResult.FocusUpdate.IsSelected, focusCount > 0,
+        var focusCheck = GroupCheck(Loc.Get("Str_Editor_UpdateCurrentFocus"), analysisResult.FocusUpdate.IsSelected, focusCount > 0,
             selected => analysisResult.FocusUpdate.IsSelected = selected);
         focusCheck.Margin = new Thickness(0, 0, 0, 8);
         DockPanel.SetDock(focusCheck, Dock.Top);
@@ -1207,23 +1212,23 @@ public partial class EditorPage : WpfUserControl, INavigableView<EditorViewModel
         }
         else
         {
-            var none = DialogParts.Text(focusCount == 0 ? "No focus updates were found in the notes." : "", "AppSubtext0");
+            var none = DialogParts.Text(focusCount == 0 ? Loc.Get("Str_Editor_NoFocusUpdatesFound") : "", "AppSubtext0");
             none.VerticalAlignment = VerticalAlignment.Top;
             focusPage.Children.Add(none);
         }
 
         // ---- Open issues ----
         var issuesPage = new StackPanel();
-        issuesPage.Children.Add(GroupCheck("Add to open_issues.md", analysisResult.Tensions.IsSelected,
+        issuesPage.Children.Add(GroupCheck(Loc.Get("Str_Editor_AddToOpenIssues"), analysisResult.Tensions.IsSelected,
             analysisResult.Tensions.HasItems, selected => analysisResult.Tensions.IsSelected = selected));
         if (!analysisResult.Tensions.HasItems)
         {
-            issuesPage.Children.Add(DialogParts.Text("No open issues were found in the notes.", "AppSubtext0"));
+            issuesPage.Children.Add(DialogParts.Text(Loc.Get("Str_Editor_NoOpenIssuesFound"), "AppSubtext0"));
         }
         else
         {
             if (string.IsNullOrWhiteSpace(analysisResult.Tensions.CurrentContent))
-                issuesPage.Children.Add(DialogParts.Caption("open_issues.md doesn’t exist yet. It will be created."));
+                issuesPage.Children.Add(DialogParts.Caption(Loc.Get("Str_Editor_OpenIssuesNotExist")));
             if (!string.IsNullOrWhiteSpace(analysisResult.Tensions.AppendContent))
             {
                 var panel = ProposalReviewDialog.WrapViewer(MarkdownViewer(analysisResult.Tensions.AppendContent, 320));
@@ -1234,7 +1239,7 @@ public partial class EditorPage : WpfUserControl, INavigableView<EditorViewModel
 
         // ---- Asana tasks (タスクごとのプロジェクト/セクション/期限設定) ----
         var tasksPage = new StackPanel();
-        tasksPage.Children.Add(GroupCheck("Add to tasks.md", analysisResult.AsanaTasks.IsSelected,
+        tasksPage.Children.Add(GroupCheck(Loc.Get("Str_Editor_AddToTasksMd"), analysisResult.AsanaTasks.IsSelected,
             analysisResult.AsanaTasks.HasItems, selected => analysisResult.AsanaTasks.IsSelected = selected));
 
         // セクションを async でロード・キャッシュするローカル関数
@@ -1252,7 +1257,7 @@ public partial class EditorPage : WpfUserControl, INavigableView<EditorViewModel
                                       Curia.Models.MeetingAsanaTask t)
         {
             secCb.Items.Clear();
-            secCb.Items.Add(new Curia.Models.AsanaSectionMeta { Gid = "", Name = "(none)" });
+            secCb.Items.Add(new Curia.Models.AsanaSectionMeta { Gid = "", Name = Loc.Get("Str_Editor_NoneOption") });
             foreach (var sec in sections) secCb.Items.Add(sec);
             secCb.IsEnabled = true;
 
@@ -1272,7 +1277,7 @@ public partial class EditorPage : WpfUserControl, INavigableView<EditorViewModel
         }
 
         if (!analysisResult.AsanaTasks.HasItems)
-            tasksPage.Children.Add(DialogParts.Text("No tasks were found in the notes.", "AppSubtext0"));
+            tasksPage.Children.Add(DialogParts.Text(Loc.Get("Str_Editor_NoTasksFound"), "AppSubtext0"));
 
         foreach (var task in analysisResult.AsanaTasks.Tasks)
         {
@@ -1301,14 +1306,14 @@ public partial class EditorPage : WpfUserControl, INavigableView<EditorViewModel
             var due = new DueDateInput(hasShortcuts: false);
 
             details.Children.Add(DialogParts.Columns(
-                new DialogField("Project", projectCombo), new DialogField("Section", sectionCombo)));
+                new DialogField(Loc.Get("Str_Editor_Project"), projectCombo), new DialogField(Loc.Get("Str_Editor_SectionField"), sectionCombo)));
             due.Field.Margin = new Thickness(0, 12, 0, 0);
             details.Children.Add(due.Field);
 
             if (asanaProjectMetas.Count == 0)
             {
                 // Asana の設定がないと、プロジェクトも期限も使われない
-                projectCombo.Items.Add(new Curia.Models.AsanaProjectMeta { Gid = "", Name = "No Asana config" });
+                projectCombo.Items.Add(new Curia.Models.AsanaProjectMeta { Gid = "", Name = Loc.Get("Str_Editor_NoAsanaConfig") });
                 projectCombo.SelectedIndex = 0;
                 projectCombo.IsEnabled = false;
                 due.Field.IsEnabled = false;
@@ -1324,7 +1329,7 @@ public partial class EditorPage : WpfUserControl, INavigableView<EditorViewModel
                     || string.IsNullOrEmpty(selected.Gid))
                 {
                     sectionCombo.Items.Clear();
-                    sectionCombo.Items.Add(new Curia.Models.AsanaSectionMeta { Gid = "", Name = "(none)" });
+                    sectionCombo.Items.Add(new Curia.Models.AsanaSectionMeta { Gid = "", Name = Loc.Get("Str_Editor_NoneOption") });
                     sectionCombo.SelectedIndex = 0;
                     sectionCombo.IsEnabled = false;
                     task.ProjectGid  = "";
@@ -1338,7 +1343,7 @@ public partial class EditorPage : WpfUserControl, INavigableView<EditorViewModel
 
                 sectionCombo.IsEnabled = false;
                 sectionCombo.Items.Clear();
-                sectionCombo.Items.Add(new Curia.Models.AsanaSectionMeta { Gid = "", Name = "Loading..." });
+                sectionCombo.Items.Add(new Curia.Models.AsanaSectionMeta { Gid = "", Name = Loc.Get("Str_Editor_Loading") });
                 sectionCombo.SelectedIndex = 0;
 
                 var sections = await LoadSectionsAsync(selected.Gid);
@@ -1386,19 +1391,19 @@ public partial class EditorPage : WpfUserControl, INavigableView<EditorViewModel
         FrameworkElement[] pages =
             [DialogParts.Scroll(decisionsPage), focusPage, DialogParts.Scroll(issuesPage), DialogParts.Scroll(tasksPage)];
         var host = new Decorator { Child = pages[0] };
-        dialog.Add(DialogParts.Segments("Sections",
-            [$"Decisions ({decisionCount})", $"Focus ({focusCount})", $"Open issues ({tensionCount})", $"Asana tasks ({taskCount})"],
+        dialog.Add(DialogParts.Segments(Loc.Get("Str_Editor_SectionsAutomation"),
+            [Loc.Format("Str_Editor_TabDecisionsFormat", decisionCount), Loc.Format("Str_Editor_TabFocusFormat", focusCount), Loc.Format("Str_Editor_TabOpenIssuesFormat", tensionCount), Loc.Format("Str_Editor_TabAsanaTasksFormat", taskCount)],
             index => host.Child = pages[index]), gap: 12);
         dialog.Fill(host, 680);
         dialog.AllowResize(560, 440);
 
-        var applyButton = dialog.AddAction("Apply selected", DialogAction.Secondary);
+        var applyButton = dialog.AddAction(Loc.Get("Str_Editor_ApplySelected"), DialogAction.Secondary);
         dialog.AddCancel();
-        dialog.AddHelper("View debug").Click += (_, _) => AppDialog.ForText(dialog, "AI debug log",
+        dialog.AddHelper(Loc.Get("Str_Editor_ViewDebug")).Click += (_, _) => AppDialog.ForText(dialog, Loc.Get("Str_Editor_AiDebugLogTitle"),
             DialogParts.JoinDebugLog(
-                ("SYSTEM PROMPT", analysisResult.DebugSystemPrompt),
-                ("USER PROMPT", analysisResult.DebugUserPrompt),
-                ("RESPONSE", analysisResult.DebugResponse)), wrap: false).Show();
+                (Loc.Get("Str_Editor_DebugSystemPrompt"), analysisResult.DebugSystemPrompt),
+                (Loc.Get("Str_Editor_DebugUserPrompt"), analysisResult.DebugUserPrompt),
+                (Loc.Get("Str_Editor_DebugResponse"), analysisResult.DebugResponse)), wrap: false).Show();
 
         applyButton.Click += (_, _) =>
         {

@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Controls;
+using Curia.Helpers;
 using Curia.Views.Controls;
 
 namespace Curia.Views;
@@ -12,7 +13,10 @@ internal static class ImportPromptDialog
     /// <returns>(ok: trueならImport続行, supplementaryPrompt: 入力テキスト)</returns>
     public static (bool ok, string supplementaryPrompt) Show(Window owner, string[] files)
     {
-        var dialog = new AppDialog(files.Length == 1 ? "Import 1 file" : $"Import {files.Length} files", owner);
+        var title = files.Length == 1
+            ? Loc.Get("Str_ImportPrompt_TitleOne")
+            : Loc.Format("Str_ImportPrompt_TitleManyFormat", files.Length);
+        var dialog = new AppDialog(title, owner);
 
         var names = new StackPanel();
         foreach (var file in files)
@@ -28,9 +32,9 @@ internal static class ImportPromptDialog
         dialog.Add(DialogParts.Panel(list));
 
         var promptBox = DialogParts.TextArea(88);
-        dialog.Add(new DialogField("Additional instructions (optional)", promptBox));
+        dialog.Add(new DialogField(Loc.Get("Str_ImportPrompt_AdditionalInstructions"), promptBox));
 
-        var importButton = dialog.AddAction("Import", DialogAction.Primary, isDefault: true);
+        var importButton = dialog.AddAction(Loc.Get("Str_ImportPrompt_Import"), DialogAction.Primary, isDefault: true);
         importButton.Click += (_, _) => dialog.Accept();
         dialog.AddCancel();
         DialogParts.PressOnCtrlEnter(promptBox, importButton);

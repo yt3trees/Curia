@@ -43,7 +43,7 @@
                                    Visibility="{Binding HasAction, Converter={StaticResource BooleanToVisibilityConverter}}" />
                         <ui:Button Grid.Column="3" Style="{StaticResource IconButton}"
                                    Margin="4,0,0,0" VerticalAlignment="Top"
-                                   ToolTip="Close" AutomationProperties.Name="Close"
+                                   ToolTip="{DynamicResource Str_Common_Close}" AutomationProperties.Name="{DynamicResource Str_Common_Close}"
                                    IsEnabled="{Binding CanAct}"
                                    Click="OnCloseClick">
                             <ui:SymbolIcon Symbol="Dismiss20" FontSize="20" />

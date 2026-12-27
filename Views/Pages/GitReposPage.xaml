@@ -44,30 +44,30 @@
         <!-- ===== 上の帯 ===== -->
         <DockPanel Margin="24,0">
             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="8,0,0,0">
-                <ui:Button Style="{StaticResource SecondaryButton}" Content="Copy clone script"
+                <ui:Button Style="{StaticResource SecondaryButton}" Content="{DynamicResource Str_GitRepos_CopyCloneScript}"
                            Command="{Binding CopyCloneScriptCommand}"
                            IsEnabled="{Binding IsScanning, Converter={StaticResource InverseBoolConverter}}"
-                           ToolTip="Copy a script that clones every repository in the list"/>
-                <ui:Button Style="{StaticResource PrimaryButton}" Content="Scan" Margin="8,0,0,0"
+                           ToolTip="{DynamicResource Str_GitRepos_CopyCloneScriptTooltip}"/>
+                <ui:Button Style="{StaticResource PrimaryButton}" Content="{DynamicResource Str_GitRepos_Scan}" Margin="8,0,0,0"
                            Command="{Binding ScanCommand}"
                            IsEnabled="{Binding IsScanning, Converter={StaticResource InverseBoolConverter}}"
-                           ToolTip="Find the repositories in development/source"/>
+                           ToolTip="{DynamicResource Str_GitRepos_ScanTooltip}"/>
                 <ui:Button Style="{StaticResource IconButton}" Margin="8,0,0,0" Click="OnMoreClick"
-                           ToolTip="More" AutomationProperties.Name="More">
+                           ToolTip="{DynamicResource Str_GitRepos_More}" AutomationProperties.Name="{DynamicResource Str_GitRepos_More}">
                     <ui:Button.ContextMenu>
                         <ContextMenu DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}">
-                            <MenuItem Header="Save to cloud" Command="{Binding SaveToCloudCommand}"
+                            <MenuItem Header="{DynamicResource Str_GitRepos_SaveToCloud}" Command="{Binding SaveToCloudCommand}"
                                       IsEnabled="{Binding IsScanning, Converter={StaticResource InverseBoolConverter}}"
-                                      ToolTip="Save the list to shared/git_repos.json"/>
-                            <MenuItem Header="Load from cloud" Command="{Binding LoadFromCloudCommand}"
+                                      ToolTip="{DynamicResource Str_GitRepos_SaveToCloudTooltip}"/>
+                            <MenuItem Header="{DynamicResource Str_GitRepos_LoadFromCloud}" Command="{Binding LoadFromCloudCommand}"
                                       IsEnabled="{Binding IsScanning, Converter={StaticResource InverseBoolConverter}}"
-                                      ToolTip="Load the list from shared/git_repos.json"/>
+                                      ToolTip="{DynamicResource Str_GitRepos_LoadFromCloudTooltip}"/>
                         </ContextMenu>
                     </ui:Button.ContextMenu>
                     <ui:SymbolIcon Symbol="MoreHorizontal20" FontSize="20" Foreground="{DynamicResource AppSubtext0}"/>
                 </ui:Button>
             </StackPanel>
-            <TextBlock DockPanel.Dock="Left" Text="Git Repos" FontSize="22" FontWeight="Bold" LineHeight="28"
+            <TextBlock DockPanel.Dock="Left" Text="{DynamicResource Str_GitRepos_Title}" FontSize="22" FontWeight="Bold" LineHeight="28"
                        Foreground="{DynamicResource AppText}" VerticalAlignment="Center" Margin="0,0,16,0"/>
             <Grid HorizontalAlignment="Right" VerticalAlignment="Center">
                 <Border Width="200"/>
@@ -75,8 +75,8 @@
                           ItemsSource="{Binding Projects}"
                           SelectedItem="{Binding SelectedProject}"
                           DisplayMemberPath="DisplayName"
-                          AutomationProperties.Name="Project"/>
-                <TextBlock Text="Choose a project" IsHitTestVisible="False" FontSize="14"
+                          AutomationProperties.Name="{DynamicResource Str_GitRepos_Project}"/>
+                <TextBlock Text="{DynamicResource Str_GitRepos_ChooseProject}" IsHitTestVisible="False" FontSize="14"
                            Foreground="{DynamicResource AppSubtext0}" VerticalAlignment="Center" Margin="12,0,32,0"
                            TextTrimming="CharacterEllipsis">
                     <TextBlock.Style>
@@ -113,7 +113,7 @@
                         </Style>
                     </DataGrid.RowStyle>
                     <DataGrid.Columns>
-                        <DataGridTemplateColumn Header="Repository" Width="180" MinWidth="120" SortMemberPath="RepoName"
+                        <DataGridTemplateColumn Header="{DynamicResource Str_GitRepos_ColRepository}" Width="180" MinWidth="120" SortMemberPath="RepoName"
                                                 ClipboardContentBinding="{Binding RepoName}"
                                                 CellStyle="{StaticResource FirstRepoCell}">
                             <DataGridTemplateColumn.HeaderStyle>
@@ -132,9 +132,9 @@
                                 </DataTemplate>
                             </DataGridTemplateColumn.CellTemplate>
                         </DataGridTemplateColumn>
-                        <DataGridTemplateColumn Header="Project" Visibility="Collapsed" SortMemberPath="ProjectName"
+                        <DataGridTemplateColumn Header="{DynamicResource Str_GitRepos_Project}" Visibility="Collapsed" SortMemberPath="ProjectName"
                                                 ClipboardContentBinding="{Binding ProjectName}"/>
-                        <DataGridTextColumn Header="Remote" Binding="{Binding RemoteText}" Width="*" MinWidth="56"
+                        <DataGridTextColumn Header="{DynamicResource Str_GitRepos_ColRemote}" Binding="{Binding RemoteText}" Width="*" MinWidth="56"
                                             SortMemberPath="RemoteOrigin" ClipboardContentBinding="{Binding RemoteOrigin}">
                             <DataGridTextColumn.ElementStyle>
                                 <Style TargetType="TextBlock" BasedOn="{StaticResource CellText}">
@@ -142,14 +142,14 @@
                                 </Style>
                             </DataGridTextColumn.ElementStyle>
                         </DataGridTextColumn>
-                        <DataGridTextColumn Header="Branch" Binding="{Binding Branch}" Width="130" MinWidth="72">
+                        <DataGridTextColumn Header="{DynamicResource Str_GitRepos_ColBranch}" Binding="{Binding Branch}" Width="130" MinWidth="72">
                             <DataGridTextColumn.ElementStyle>
                                 <Style TargetType="TextBlock" BasedOn="{StaticResource CellText}">
                                     <Setter Property="ToolTip" Value="{Binding Branch}"/>
                                 </Style>
                             </DataGridTextColumn.ElementStyle>
                         </DataGridTextColumn>
-                        <DataGridTextColumn Header="Last commit" Binding="{Binding LastCommitText}" Width="104" MinWidth="100"
+                        <DataGridTextColumn Header="{DynamicResource Str_GitRepos_ColLastCommit}" Binding="{Binding LastCommitText}" Width="104" MinWidth="100"
                                             SortMemberPath="LastCommitDate" ClipboardContentBinding="{Binding LastCommitDate}">
                             <DataGridTextColumn.ElementStyle>
                                 <Style TargetType="TextBlock" BasedOn="{StaticResource CellText}">
@@ -164,18 +164,18 @@
                                         <ui:Button Style="{StaticResource IconButton}"
                                                    Command="{Binding DataContext.OpenRepoFolderCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"
                                                    CommandParameter="{Binding}"
-                                                   ToolTip="Open folder in Explorer" AutomationProperties.Name="Open folder in Explorer">
+                                                   ToolTip="{DynamicResource Str_GitRepos_OpenFolderTooltip}" AutomationProperties.Name="{DynamicResource Str_GitRepos_OpenFolderTooltip}">
                                             <ui:SymbolIcon Symbol="FolderOpen20" FontSize="20" Foreground="{DynamicResource AppSubtext0}"/>
                                         </ui:Button>
                                         <ui:Button Style="{StaticResource IconButton}"
                                                    Command="{Binding DataContext.OpenRepoTerminalCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"
                                                    CommandParameter="{Binding}"
-                                                   ToolTip="Open terminal" AutomationProperties.Name="Open terminal">
+                                                   ToolTip="{DynamicResource Str_GitRepos_OpenTerminal}" AutomationProperties.Name="{DynamicResource Str_GitRepos_OpenTerminal}">
                                             <ui:SymbolIcon Symbol="WindowConsole20" FontSize="20" Foreground="{DynamicResource AppSubtext0}"/>
                                         </ui:Button>
                                         <ui:Button Style="{StaticResource IconButton}"
                                                    Click="OnShowGitLog" Tag="{Binding}"
-                                                   ToolTip="Show git log" AutomationProperties.Name="Show git log">
+                                                   ToolTip="{DynamicResource Str_GitRepos_ShowGitLog}" AutomationProperties.Name="{DynamicResource Str_GitRepos_ShowGitLog}">
                                             <ui:SymbolIcon Symbol="History20" FontSize="20" Foreground="{DynamicResource AppSubtext0}"/>
                                         </ui:Button>
                                     </StackPanel>
@@ -202,9 +202,9 @@
                         </Style.Triggers>
                     </Style>
                 </StackPanel.Style>
-                <TextBlock Text="No repositories in the list" FontSize="17" FontWeight="SemiBold" LineHeight="24"
+                <TextBlock Text="{DynamicResource Str_GitRepos_EmptyTitle}" FontSize="17" FontWeight="SemiBold" LineHeight="24"
                            Foreground="{DynamicResource AppText}" HorizontalAlignment="Center"/>
-                <TextBlock Text="Choose a project and select Scan. Repositories in development/source appear here."
+                <TextBlock Text="{DynamicResource Str_GitRepos_EmptyHint}"
                            FontSize="14" LineHeight="20" TextWrapping="Wrap" TextAlignment="Center"
                            Foreground="{DynamicResource AppSubtext0}" Margin="0,4,0,0"/>
             </StackPanel>
@@ -213,7 +213,7 @@
             <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center"
                         Visibility="{Binding IsScanning, Converter={StaticResource BooleanToVisibilityConverter}}">
                 <ui:ProgressRing IsIndeterminate="True" Width="32" Height="32"/>
-                <TextBlock Text="Scanning..." FontSize="14" LineHeight="20" Margin="0,8,0,0"
+                <TextBlock Text="{DynamicResource Str_GitRepos_Scanning}" FontSize="14" LineHeight="20" Margin="0,8,0,0"
                            Foreground="{DynamicResource AppSubtext0}" HorizontalAlignment="Center"/>
             </StackPanel>
         </Grid>

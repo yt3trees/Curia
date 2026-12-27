@@ -2,6 +2,8 @@ using System.Collections.ObjectModel;
 using System.Diagnostics;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using CommunityToolkit.Mvvm.Messaging;
+using Curia.Helpers;
 using Curia.Models;
 using Curia.Services;
 
@@ -52,6 +54,8 @@ public partial class PomodoroViewModel : ObservableObject, IDisposable
 
         _pomodoroService.Tick += OnTick;
         _pomodoroService.SessionCompleted += OnSessionCompletedInternal;
+        WeakReferenceMessenger.Default.Register<LanguageChangedMessage>(this,
+            (_, _) => _ = RefreshTodaySummaryAsync());
     }
 
     public async Task InitAsync()
@@ -158,7 +162,9 @@ public partial class PomodoroViewModel : ObservableObject, IDisposable
         {
             var summary = await _pomodoroService.GetDaySummaryAsync(DateTime.Today);
             TodaySummary = summary != null
-                ? $"{summary.CompletedSessions} sessions / {summary.TotalFocusMinutes} min"
+                ? (summary.CompletedSessions == 1
+                    ? Loc.Format("Str_Pomodoro_TodaySummarySingleFormat", summary.TotalFocusMinutes)
+                    : Loc.Format("Str_Pomodoro_TodaySummaryFormat", summary.CompletedSessions, summary.TotalFocusMinutes))
                 : "";
         }
         catch (Exception ex)

@@ -1,4 +1,5 @@
 using System.Windows;
+using Curia.Helpers;
 using Curia.Services;
 using Curia.Views.Controls;
 
@@ -15,24 +16,25 @@ public class PomodoroCompleteWindow : AppDialog
     public Action? OnBreakRequested { get; set; }
 
     public PomodoroCompleteWindow(PomodoroService pomodoroService, PomodoroSession session, Window owner)
-        : base("Session finished", owner)
+        : base(Loc.Get("Str_PomodoroDlg_CompleteTitle"), owner)
     {
         _pomodoroService = pomodoroService;
         _session = session;
         Topmost = true;
         WindowStartupLocation = WindowStartupLocation.Manual;
-        Subtitle = $"{session.TaskTitle ?? session.ProjectName} · {session.DurationMinutes} min";
+        Subtitle = Loc.Format("Str_PomodoroDlg_CompleteSubtitleFormat",
+            session.TaskTitle ?? session.ProjectName, session.DurationMinutes);
 
         var noteBox = DialogParts.TextArea(56);
-        Add(new DialogField("What did you finish?", noteBox));
+        Add(new DialogField(Loc.Get("Str_PomodoroDlg_FinishLabel"), noteBox));
 
-        var saveButton = AddAction("Save note", DialogAction.Primary);
+        var saveButton = AddAction(Loc.Get("Str_PomodoroDlg_SaveNote"), DialogAction.Primary);
         saveButton.Click += (_, _) => Save(noteBox.Text.Trim());
-        AddAction("Take a break", DialogAction.Secondary).Click += (_, _) =>
+        AddAction(Loc.Get("Str_PomodoroDlg_TakeBreak"), DialogAction.Secondary).Click += (_, _) =>
         {
             Save(noteBox.Text.Trim(), () => OnBreakRequested?.Invoke());
         };
-        AddCancel("Skip");
+        AddCancel(Loc.Get("Str_PomodoroDlg_Skip"));
         DialogParts.PressOnCtrlEnter(this, saveButton);
 
         Loaded += (_, _) =>

@@ -9,6 +9,7 @@ using ICSharpCode.AvalonEdit.Rendering;
 using DiffPlex;
 using DiffPlex.DiffBuilder;
 using DiffPlex.DiffBuilder.Model;
+using Curia.Helpers;
 using Curia.Models;
 using Curia.Views.Controls;
 
@@ -52,23 +53,23 @@ internal static class ProposalReviewDialog
         dialog.AllowResize(520, 400);
 
         // 適用と却下は同じ強さにし、画面から判断を誘わない
-        var applyButton = dialog.AddAction("Apply", DialogAction.Secondary);
+        var applyButton = dialog.AddAction(Loc.Get("Str_Proposal_Apply"), DialogAction.Secondary);
         applyButton.Click += (_, _) => Complete(true, currentProposed);
         if (onReject != null)
-            dialog.AddAction("Reject", DialogAction.Secondary).Click += (_, _) =>
+            dialog.AddAction(Loc.Get("Str_Proposal_Reject"), DialogAction.Secondary).Click += (_, _) =>
             {
                 onReject();
                 Complete(false, null);
             };
-        dialog.AddCancel(onReject != null ? "Decide later" : "Cancel");
-        dialog.AddHelper("View debug").Click += (_, _) => AppDialog.ForText(dialog, "AI debug log",
+        dialog.AddCancel(onReject != null ? Loc.Get("Str_Proposal_DecideLater") : Loc.Get("Str_Common_Cancel"));
+        dialog.AddHelper(Loc.Get("Str_Proposal_ViewDebug")).Click += (_, _) => AppDialog.ForText(dialog, Loc.Get("Str_Proposal_DebugLogTitle"),
             DialogParts.JoinDebugLog(
-                ("SYSTEM PROMPT", proposal.DebugSystemPrompt),
-                ("USER PROMPT", proposal.DebugUserPrompt),
-                ("RESPONSE", proposal.DebugResponse)), wrap: false).ShowDialog();
+                (Loc.Get("Str_Proposal_DebugSystemPrompt"), proposal.DebugSystemPrompt),
+                (Loc.Get("Str_Proposal_DebugUserPrompt"), proposal.DebugUserPrompt),
+                (Loc.Get("Str_Proposal_DebugResponse"), proposal.DebugResponse)), wrap: false).ShowDialog();
 
         if (refineFunc != null)
-            AddRefineRow(dialog, "Ask for a change, for example “make it shorter”", applyButton, async instructions =>
+            AddRefineRow(dialog, Loc.Get("Str_Proposal_RefinePlaceholder"), applyButton, async instructions =>
             {
                 currentProposed = await refineFunc(currentProposed, instructions);
                 diff.Show(proposal.CurrentContent, currentProposed);
@@ -98,8 +99,8 @@ internal static class ProposalReviewDialog
     {
         var input = DialogParts.Named(
             DialogParts.Styled(new Wpf.Ui.Controls.TextBox { PlaceholderText = example }, "InputUiTextBox"),
-            "Ask for a change");
-        var button = DialogParts.Button("Refine");
+            Loc.Get("Str_Proposal_RefineLabel"));
+        var button = DialogParts.Button(Loc.Get("Str_Proposal_Refine"));
         var status = DialogParts.Caption("");
         status.Visibility = Visibility.Collapsed;
         void SetStatus(string text)
@@ -118,28 +119,28 @@ internal static class ProposalReviewDialog
             dialog.ShowError("");
             if (instructions.Length == 0)
             {
-                SetStatus("Enter what to change first.");
+                SetStatus(Loc.Get("Str_Proposal_ErrorEnterChange"));
                 input.Focus();
                 return;
             }
 
             input.IsEnabled = button.IsEnabled = applyButton.IsEnabled = false;
-            button.Content = "Refining...";
+            button.Content = Loc.Get("Str_Proposal_Refining");
             SetStatus("");
             try
             {
                 await refine(instructions);
                 input.Clear();
-                SetStatus("Updated with your request.");
+                SetStatus(Loc.Get("Str_Proposal_Updated"));
             }
             catch (Exception ex)
             {
-                dialog.ShowError($"The change wasn’t made. {ex.Message}");
+                dialog.ShowError(Loc.Format("Str_Proposal_ErrorRefineFailedFormat", ex.Message));
             }
             finally
             {
                 input.IsEnabled = button.IsEnabled = applyButton.IsEnabled = true;
-                button.Content = "Refine";
+                button.Content = Loc.Get("Str_Proposal_Refine");
             }
         };
     }

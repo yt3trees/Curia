@@ -3,6 +3,11 @@ using CommunityToolkit.Mvvm.Messaging.Messages;
 namespace Curia.Models;
 
 /// <summary>
+/// UI の表示言語が切り替わったときのメッセージ。
+/// </summary>
+public sealed record LanguageChangedMessage(string Language);
+
+/// <summary>
 /// ステータスバーの表示内容を更新するためのメッセージ。
 /// </summary>
 public class StatusUpdateMessage(string project, string file, string encoding, bool isDirty)

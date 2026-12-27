@@ -4,6 +4,9 @@ using System.Drawing;
 using System.Windows;
 using System.Windows.Interop;
 using System.Windows.Media.Imaging;
+using CommunityToolkit.Mvvm.Messaging;
+using Curia.Helpers;
+using Curia.Models;
 using WinForms = System.Windows.Forms;
 
 namespace Curia.Services;
@@ -11,12 +14,21 @@ namespace Curia.Services;
 public class TrayService : IDisposable
 {
     private WinForms.NotifyIcon? _notifyIcon;
+    private WinForms.ToolStripMenuItem? _showMenuItem;
+    private WinForms.ToolStripMenuItem? _quickCaptureMenuItem;
     private WinForms.ToolStripMenuItem? _hotkeyMenuItem;
     private WinForms.ToolStripMenuItem? _proposalsMenuItem;
+    private WinForms.ToolStripMenuItem? _exitMenuItem;
+    private string _hotkeyDisplayText = "";
     private Icon? _currentIcon;
     private IntPtr _currentIconHandle;
     private int _badgeCount;
     private bool _disposed;
+
+    public TrayService()
+    {
+        WeakReferenceMessenger.Default.Register<LanguageChangedMessage>(this, (_, _) => RefreshLocalizedTexts());
+    }
 
     public Action? OnActivated { get; set; }
     public Action? OnCaptureActivated { get; set; }
@@ -32,38 +44,39 @@ public class TrayService : IDisposable
         _notifyIcon = new WinForms.NotifyIcon
         {
             Icon = _currentIcon,
-            Text = "Curia",
+            Text = Loc.Get("Str_Tray_Tooltip"),
             Visible = true,
         };
 
         var contextMenu = new WinForms.ContextMenuStrip();
 
-        var showItem = new WinForms.ToolStripMenuItem("Show");
-        showItem.Click += (_, _) => OnActivated?.Invoke();
-        contextMenu.Items.Add(showItem);
+        _showMenuItem = new WinForms.ToolStripMenuItem(Loc.Get("Str_Tray_Show"));
+        _showMenuItem.Click += (_, _) => OnActivated?.Invoke();
+        contextMenu.Items.Add(_showMenuItem);
 
-        var quickCaptureItem = new WinForms.ToolStripMenuItem("Quick Capture");
-        quickCaptureItem.Click += (_, _) => OnCaptureActivated?.Invoke();
-        contextMenu.Items.Add(quickCaptureItem);
+        _quickCaptureMenuItem = new WinForms.ToolStripMenuItem(Loc.Get("Str_Tray_QuickCapture"));
+        _quickCaptureMenuItem.Click += (_, _) => OnCaptureActivated?.Invoke();
+        contextMenu.Items.Add(_quickCaptureMenuItem);
 
-        _proposalsMenuItem = new WinForms.ToolStripMenuItem("Proposals (0)") { Enabled = false };
+        _proposalsMenuItem = new WinForms.ToolStripMenuItem(Loc.Format("Str_Tray_ProposalsFormat", 0)) { Enabled = false };
         _proposalsMenuItem.Click += (_, _) => OnProposalsActivated?.Invoke();
         contextMenu.Items.Add(_proposalsMenuItem);
 
         contextMenu.Items.Add(new WinForms.ToolStripSeparator());
 
-        _hotkeyMenuItem = new WinForms.ToolStripMenuItem("Hotkey: (none)") { Enabled = false };
+        _hotkeyMenuItem = new WinForms.ToolStripMenuItem(
+            Loc.Format("Str_Tray_HotkeyFormat", Loc.Get("Str_Tray_HotkeyNone"))) { Enabled = false };
         contextMenu.Items.Add(_hotkeyMenuItem);
 
         contextMenu.Items.Add(new WinForms.ToolStripSeparator());
 
-        var exitItem = new WinForms.ToolStripMenuItem("Exit");
-        exitItem.Click += (_, _) =>
+        _exitMenuItem = new WinForms.ToolStripMenuItem(Loc.Get("Str_Tray_Exit"));
+        _exitMenuItem.Click += (_, _) =>
         {
             Dispose();
             System.Windows.Application.Current.Shutdown();
         };
-        contextMenu.Items.Add(exitItem);
+        contextMenu.Items.Add(_exitMenuItem);
 
         _notifyIcon.ContextMenuStrip = contextMenu;
         _notifyIcon.MouseClick += (_, e) =>
@@ -75,8 +88,36 @@ public class TrayService : IDisposable
 
     public void UpdateHotkeyDisplay(string hotkeyText)
     {
+        _hotkeyDisplayText = hotkeyText;
         if (_hotkeyMenuItem != null)
-            _hotkeyMenuItem.Text = $"Hotkey: {hotkeyText}";
+        {
+            var display = string.IsNullOrEmpty(hotkeyText) ? Loc.Get("Str_Tray_HotkeyNone") : hotkeyText;
+            _hotkeyMenuItem.Text = Loc.Format("Str_Tray_HotkeyFormat", display);
+        }
+    }
+
+    private void RefreshLocalizedTexts()
+    {
+        if (Application.Current?.Dispatcher is { } dispatcher && !dispatcher.CheckAccess())
+        {
+            dispatcher.Invoke(RefreshLocalizedTexts);
+            return;
+        }
+        if (_disposed || _notifyIcon == null) return;
+
+        if (_showMenuItem != null) _showMenuItem.Text = Loc.Get("Str_Tray_Show");
+        if (_quickCaptureMenuItem != null) _quickCaptureMenuItem.Text = Loc.Get("Str_Tray_QuickCapture");
+        if (_exitMenuItem != null) _exitMenuItem.Text = Loc.Get("Str_Tray_Exit");
+        if (_proposalsMenuItem != null)
+            _proposalsMenuItem.Text = Loc.Format("Str_Tray_ProposalsFormat", _badgeCount);
+        if (_hotkeyMenuItem != null)
+        {
+            var display = string.IsNullOrEmpty(_hotkeyDisplayText) ? Loc.Get("Str_Tray_HotkeyNone") : _hotkeyDisplayText;
+            _hotkeyMenuItem.Text = Loc.Format("Str_Tray_HotkeyFormat", display);
+        }
+        _notifyIcon.Text = _badgeCount > 0
+            ? Loc.Format("Str_Tray_TooltipPendingFormat", _badgeCount)
+            : Loc.Get("Str_Tray_Tooltip");
     }
 
     /// <summary>
@@ -92,11 +133,13 @@ public class TrayService : IDisposable
 
         SwapIcon(CreateTrayIcon(count));
         _notifyIcon.Icon = _currentIcon;
-        _notifyIcon.Text = count > 0 ? $"Curia - {count} proposal(s) pending" : "Curia";
+        _notifyIcon.Text = count > 0
+            ? Loc.Format("Str_Tray_TooltipPendingFormat", count)
+            : Loc.Get("Str_Tray_Tooltip");
 
         if (_proposalsMenuItem != null)
         {
-            _proposalsMenuItem.Text = $"Proposals ({count})";
+            _proposalsMenuItem.Text = Loc.Format("Str_Tray_ProposalsFormat", count);
             _proposalsMenuItem.Enabled = count > 0;
         }
     }
@@ -110,6 +153,7 @@ public class TrayService : IDisposable
     {
         if (_disposed) return;
         _disposed = true;
+        WeakReferenceMessenger.Default.Unregister<LanguageChangedMessage>(this);
 
         if (_notifyIcon != null)
         {

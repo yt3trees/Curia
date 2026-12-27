@@ -5,6 +5,7 @@ using System.IO;
 using System.Text.RegularExpressions;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using CommunityToolkit.Mvvm.Messaging;
 using Curia.Helpers;
 using Curia.Models;
 using Curia.Services;
@@ -32,12 +33,30 @@ public partial class TimelineEntryItem : ObservableObject
     public string GapText => GapDays switch
     {
         <= 0 => "",
-        1    => "1 day without entries above",
-        _    => $"{GapDays} days without entries above",
+        1    => Loc.Get("Str_Timeline_GapOneDay"),
+        _    => Loc.Format("Str_Timeline_GapDaysFormat", GapDays),
     };
-    public string DateText => Date.ToString(
-        Date.Year == DateTime.Today.Year ? "MMM d, ddd" : "MMM d, yyyy, ddd", CultureInfo.InvariantCulture);
-    public string OpenButtonLabel => EntryType == "Work" ? "Open in Explorer" : "Open in editor";
+    public string DateText
+    {
+        get
+        {
+            if (Loc.CurrentLanguage == "ja")
+            {
+                var ja = CultureInfo.GetCultureInfo("ja-JP");
+                return Date.ToString(Date.Year == DateTime.Today.Year ? "M月d日 (ddd)" : "yyyy年M月d日 (ddd)", ja);
+            }
+            return Date.ToString(Date.Year == DateTime.Today.Year ? "MMM d, ddd" : "MMM d, yyyy, ddd", CultureInfo.InvariantCulture);
+        }
+    }
+    public string EntryTypeLabel => EntryType switch
+    {
+        "Focus"    => Loc.Get("Str_Timeline_FilterFocus"),
+        "Decision" => Loc.Get("Str_Timeline_FilterDecision"),
+        "Work"     => Loc.Get("Str_Timeline_FilterWork"),
+        "Pomodoro" => Loc.Get("Str_Timeline_FilterPomodoro"),
+        _          => EntryType,
+    };
+    public string OpenButtonLabel => EntryType == "Work" ? Loc.Get("Str_Timeline_OpenInExplorer") : Loc.Get("Str_Timeline_OpenInEditor");
 }
 
 public class TimelineHeatmapCellItem
@@ -48,7 +67,14 @@ public class TimelineHeatmapCellItem
     public int Count { get; init; }
     public string ToolTipText { get; init; } = "";
     public string DominantType { get; init; } = "";  // "Focus" | "Decision" | "Work" | "Pomodoro"
-    public string TypeInitial => DominantType.Length > 0 ? DominantType[..1] : "";
+    public string TypeInitial => DominantType switch
+    {
+        "Focus"    => Loc.Get("Str_Timeline_InitialFocus"),
+        "Decision" => Loc.Get("Str_Timeline_InitialDecision"),
+        "Work"     => Loc.Get("Str_Timeline_InitialWork"),
+        "Pomodoro" => Loc.Get("Str_Timeline_InitialPomodoro"),
+        _          => "",
+    };
     public int FocusCount { get; init; }
     public int DecisionCount { get; init; }
     public int WorkCount { get; init; }
@@ -94,6 +120,7 @@ public partial class TimelineViewModel : ObservableObject
     private bool showHidden = false;
 
     public int HiddenCount => _allProjects.Count(p => _hiddenKeys.Contains(p.HiddenKey));
+    public string HiddenMenuLabel => Loc.Format("Str_Timeline_ShowHiddenProjectsFormat", HiddenCount);
 
     [ObservableProperty]
     private ProjectInfo? selectedProject;
@@ -115,16 +142,16 @@ public partial class TimelineViewModel : ObservableObject
     private bool isGraphLoading;
 
     [ObservableProperty]
-    private string statsText = "Loading...";
+    private string statsText = "";
 
     [ObservableProperty]
     private string graphStatsText = "";
 
     [ObservableProperty]
-    private string graphEmptyText = "No timeline events found for this range.";
+    private string graphEmptyText = "";
 
     [ObservableProperty]
-    private string selectedGraphScope = "All projects";
+    private string selectedGraphScope = "";
 
     [ObservableProperty]
     private bool showFocus = true;
@@ -162,7 +189,9 @@ public partial class TimelineViewModel : ObservableObject
     public ObservableCollection<TimelineEntryItem> Entries { get; } = [];
     public ObservableCollection<TimelineHeatmapBucketItem> HeatmapBuckets { get; } = [];
     public ObservableCollection<TimelineHeatmapRowItem> HeatmapRows { get; } = [];
-    public ObservableCollection<string> GraphScopes { get; } = ["All projects", "Selected project"];
+    public ObservableCollection<string> GraphScopes { get; } = [];
+    private string _graphScopeAllLabel = "";
+    private string _graphScopeSelectedLabel = "";
 
     /// <summary>エントリクリック時のコールバック (ProjectInfo, filePath)</summary>
     public Action<ProjectInfo, string>? OnOpenFileInEditor;
@@ -174,6 +203,44 @@ public partial class TimelineViewModel : ObservableObject
     {
         _discoveryService = discoveryService;
         _configService = configService;
+
+        _graphScopeAllLabel = Loc.Get("Str_Timeline_ScopeAllProjects");
+        _graphScopeSelectedLabel = Loc.Get("Str_Timeline_ScopeSelectedProject");
+        GraphScopes.Add(_graphScopeAllLabel);
+        GraphScopes.Add(_graphScopeSelectedLabel);
+        selectedGraphScope = _graphScopeAllLabel;
+        statsText = Loc.Get("Str_Timeline_Loading");
+        graphEmptyText = Loc.Get("Str_Timeline_NoEventsForRange");
+
+        WeakReferenceMessenger.Default.Register<LanguageChangedMessage>(this, (_, _) => RefreshLocalizedText());
+    }
+
+    private void RefreshLocalizedText()
+    {
+        var wasSelectedScope = SelectedGraphScope == _graphScopeSelectedLabel;
+        _graphScopeAllLabel = Loc.Get("Str_Timeline_ScopeAllProjects");
+        _graphScopeSelectedLabel = Loc.Get("Str_Timeline_ScopeSelectedProject");
+        if (GraphScopes.Count >= 2)
+        {
+            GraphScopes[0] = _graphScopeAllLabel;
+            GraphScopes[1] = _graphScopeSelectedLabel;
+        }
+        else
+        {
+            GraphScopes.Clear();
+            GraphScopes.Add(_graphScopeAllLabel);
+            GraphScopes.Add(_graphScopeSelectedLabel);
+        }
+
+        var newScope = wasSelectedScope ? _graphScopeSelectedLabel : _graphScopeAllLabel;
+        if (SelectedGraphScope != newScope)
+            SelectedGraphScope = newScope;
+        else
+            _ = LoadHeatmapAsync();
+
+        ApplyProjectFilter();
+        OnPropertyChanged(nameof(HiddenMenuLabel));
+        ApplyEntryFilters();
     }
 
     /// <summary>ページ表示時に呼ぶ。プロジェクトリストを読み込む。</summary>
@@ -188,6 +255,7 @@ public partial class TimelineViewModel : ObservableObject
             _allProjects = infos;
             ApplyProjectFilter();
             OnPropertyChanged(nameof(HiddenCount));
+            OnPropertyChanged(nameof(HiddenMenuLabel));
         }
         catch (Exception ex)
         {
@@ -206,12 +274,14 @@ public partial class TimelineViewModel : ObservableObject
     {
         await InitAsync();
         if (_initializationError != null)
-            throw new InvalidOperationException("Timeline initialization failed.", _initializationError);
+            throw new InvalidOperationException(Loc.Get("Str_Timeline_InitFailed"), _initializationError);
     });
 
     partial void OnShowHiddenChanged(bool value)
     {
         ApplyProjectFilter();
+        OnPropertyChanged(nameof(HiddenCount));
+        OnPropertyChanged(nameof(HiddenMenuLabel));
         _ = LoadHeatmapAsync();
     }
 
@@ -224,7 +294,7 @@ public partial class TimelineViewModel : ObservableObject
 
         _isRebuildingChoices = true;
         ProjectChoices.Clear();
-        ProjectChoices.Add(new TimelineProjectChoice("All projects", null));
+        ProjectChoices.Add(new TimelineProjectChoice(Loc.Get("Str_Timeline_AllProjects"), null));
         foreach (var p in Projects) ProjectChoices.Add(new TimelineProjectChoice(p.DisplayName, p));
         _isRebuildingChoices = false;
 
@@ -264,12 +334,13 @@ public partial class TimelineViewModel : ObservableObject
     public async Task LoadEntriesAsync()
     {
         Entries.Clear();
-        StatsText = "Loading...";
+        StatsText = Loc.Get("Str_Timeline_Loading");
         IsLoading = true;
 
         var projectList = Projects.ToList();
         var selectedProject = SelectedProject;
         var daysBack = DaysBack;
+        var bgText = TimelineText.Capture();
 
         try
         {
@@ -280,12 +351,12 @@ public partial class TimelineViewModel : ObservableObject
 
                 if (selectedProject != null)
                 {
-                    raw.AddRange(BuildRawEntries(selectedProject, cutoff));
+                    raw.AddRange(BuildRawEntries(selectedProject, cutoff, bgText));
                 }
                 else
                 {
                     foreach (var p in projectList)
-                        raw.AddRange(BuildRawEntries(p, cutoff));
+                        raw.AddRange(BuildRawEntries(p, cutoff, bgText));
                 }
                 return raw;
             });
@@ -295,7 +366,7 @@ public partial class TimelineViewModel : ObservableObject
         catch (Exception ex)
         {
             Debug.WriteLine($"[Timeline] LoadEntriesAsync failed: {ex}");
-            StatsText = $"Couldn’t load the entries: {ex.Message}";
+            StatsText = Loc.Format("Str_Timeline_LoadEntriesErrorFormat", ex.Message);
         }
         finally
         {
@@ -357,7 +428,7 @@ public partial class TimelineViewModel : ObservableObject
 
         if (rawList.Count == 0)
         {
-            StatsText = "0 entries";
+            StatsText = Loc.Get("Str_Timeline_ZeroEntries");
             return;
         }
 
@@ -367,16 +438,27 @@ public partial class TimelineViewModel : ObservableObject
         int workCount     = rawList.Count(e => e.Type == "Work");
         var uniqueDays    = rawList.Select(e => e.Date.Date).Distinct().Count();
         var en = CultureInfo.InvariantCulture;
-        var newest = rawList.First().Date.ToString("MMM d, yyyy", en);
-        var oldest = rawList.Last().Date.ToString("MMM d, yyyy", en);
+        var newest = FormatLongDate(rawList.First().Date);
+        var oldest = FormatLongDate(rawList.Last().Date);
 
-        StatsText = $"{Plural(rawList.Count, "entry", "entries")} in {Plural(uniqueDays, "day", "days")}" +
-                    $" · Focus {focusCount}, Decision {decisionCount}, Work {workCount}, Pomodoro {pomodoroCount}" +
-                    $" · {oldest} – {newest}" +
-                    (DaysBack > 0 ? $" · Active on {(uniqueDays * 100.0 / DaysBack).ToString("F1", en)}% of days" : "");
+        var entriesText = FormatCount(rawList.Count, "Str_Timeline_EntryCountOneFormat", "Str_Timeline_EntryCountManyFormat");
+        var daysText = FormatCount(uniqueDays, "Str_Timeline_DayCountOneFormat", "Str_Timeline_DayCountManyFormat");
+        var activeSuffix = DaysBack > 0
+            ? " " + Loc.Format("Str_Timeline_ActiveDaysSuffixFormat", (uniqueDays * 100.0 / DaysBack).ToString("F1", en))
+            : "";
+
+        StatsText = Loc.Format(
+            "Str_Timeline_StatsFormat",
+            entriesText, daysText, focusCount, decisionCount, workCount, pomodoroCount, oldest, newest, activeSuffix);
     }
 
-    private static string Plural(int count, string one, string many) => $"{count} {(count == 1 ? one : many)}";
+    private static string FormatCount(int count, string oneFormatKey, string manyFormatKey)
+        => Loc.Format(count == 1 ? oneFormatKey : manyFormatKey, count);
+
+    private static string FormatLongDate(DateTime date)
+        => Loc.CurrentLanguage == "ja"
+            ? date.ToString("yyyy/M/d", CultureInfo.InvariantCulture)
+            : date.ToString("MMM d, yyyy", CultureInfo.InvariantCulture);
 
     public async Task LoadHeatmapAsync()
     {
@@ -389,11 +471,11 @@ public partial class TimelineViewModel : ObservableObject
         HeatmapBuckets.Clear();
         HeatmapRows.Clear();
         GraphStatsText = "";
-        GraphEmptyText = "No timeline events found for this range.";
+        GraphEmptyText = Loc.Get("Str_Timeline_NoEventsForRange");
 
         if (Projects.Count == 0)
         {
-            GraphEmptyText = "No projects available.";
+            GraphEmptyText = Loc.Get("Str_Timeline_NoProjectsAvailable");
             return;
         }
 
@@ -401,11 +483,14 @@ public partial class TimelineViewModel : ObservableObject
         try
         {
             var snapshot = Projects.ToList();
+            var selectedOnly = SelectedGraphScope == _graphScopeSelectedLabel;
+            var bgText = TimelineText.Capture();
             var result = await Task.Run(() => BuildHeatmap(
                 snapshot,
                 SelectedProject,
                 DaysBack,
-                SelectedGraphScope), cts.Token);
+                selectedOnly,
+                bgText), cts.Token);
 
             if (cts.IsCancellationRequested)
                 return;
@@ -425,7 +510,7 @@ public partial class TimelineViewModel : ObservableObject
         catch (Exception ex)
         {
             Debug.WriteLine($"[Timeline] LoadHeatmapAsync failed: {ex}");
-            GraphEmptyText = $"Couldn’t load the graph: {ex.Message}";
+            GraphEmptyText = Loc.Format("Str_Timeline_LoadGraphErrorFormat", ex.Message);
         }
         finally
         {
@@ -465,7 +550,7 @@ public partial class TimelineViewModel : ObservableObject
         }
         catch (Exception ex)
         {
-            entry.ExpandedContent = $"Couldn’t load the file: {ex.Message}";
+            entry.ExpandedContent = Loc.Format("Str_Timeline_LoadFileErrorFormat", ex.Message);
         }
         entry.IsExpanded = true;
     }
@@ -525,9 +610,10 @@ public partial class TimelineViewModel : ObservableObject
         IReadOnlyList<ProjectInfo> allProjects,
         ProjectInfo? selectedProject,
         int daysBack,
-        string graphScope)
+        bool selectedOnly,
+        TimelineText text)
     {
-        var scopeProjects = graphScope == "Selected project" && selectedProject != null
+        var scopeProjects = selectedOnly && selectedProject != null
             ? new List<ProjectInfo> { selectedProject }
             : [.. allProjects];
 
@@ -535,7 +621,7 @@ public partial class TimelineViewModel : ObservableObject
         {
             return new TimelineHeatmapBuildResult
             {
-                EmptyText = "No project selected.",
+                EmptyText = text.NoProjectSelected,
             };
         }
 
@@ -545,13 +631,13 @@ public partial class TimelineViewModel : ObservableObject
 
         var rawEntries = new List<TimelineRawEntry>();
         foreach (var project in scopeProjects)
-            rawEntries.AddRange(BuildRawEntries(project, cutoff));
+            rawEntries.AddRange(BuildRawEntries(project, cutoff, text));
 
         if (rawEntries.Count == 0)
         {
             return new TimelineHeatmapBuildResult
             {
-                EmptyText = "No timeline events found for this range.",
+                EmptyText = text.NoEvents,
             };
         }
 
@@ -626,7 +712,7 @@ public partial class TimelineViewModel : ObservableObject
                         else                                     dominantType = "Work";
                     }
 
-                    var day = bucket.Date.ToString("MMM d, yyyy", CultureInfo.InvariantCulture);
+                    var day = text.FormatLongDate(bucket.Date);
                     row.Cells.Add(new TimelineHeatmapCellItem
                     {
                         ProjectHiddenKey = project.HiddenKey,
@@ -638,9 +724,13 @@ public partial class TimelineViewModel : ObservableObject
                         DecisionCount    = decision,
                         WorkCount        = work,
                         ToolTipText      = count > 0
-                            ? $"{project.DisplayName}\n{day}: {Plural(count, "entry", "entries")}\nFocus {focus}, Decision {decision}, Work {work}, Pomodoro {pomodoro}" +
-                              (focus + decision > 0 ? "\nSelect to open the file" : "")
-                            : $"{project.DisplayName}\n{day}: no entries",
+                            ? string.Format(text.CellEntriesFormat,
+                                project.DisplayName,
+                                day,
+                                text.Count(count, text.EntryOneFormat, text.EntryManyFormat),
+                                focus, decision, work, pomodoro,
+                                focus + decision > 0 ? "\n" + text.SelectToOpen : "")
+                            : string.Format(text.CellNoEntriesFormat, project.DisplayName, day),
                     });
                 }
 
@@ -648,15 +738,17 @@ public partial class TimelineViewModel : ObservableObject
             })
             .ToList();
 
-        var stats = $"{Plural(rawEntries.Count, "entry", "entries")} in {Plural(rows.Count, "project", "projects")}" +
-                    $" · {Plural(buckets.Count, "day", "days")} · Up to {maxCount} a day in one project";
+        var entriesText = text.Count(rawEntries.Count, text.EntryOneFormat, text.EntryManyFormat);
+        var projectsText = text.Count(rows.Count, text.ProjectOneFormat, text.ProjectManyFormat);
+        var daysText = text.Count(buckets.Count, text.DayOneFormat, text.DayManyFormat);
+        var stats = string.Format(text.GraphStatsFormat, entriesText, projectsText, daysText, maxCount);
 
         return new TimelineHeatmapBuildResult
         {
             Buckets = buckets,
             Rows = rows,
             Stats = stats,
-            EmptyText = "No timeline events found for this range.",
+            EmptyText = text.NoEvents,
         };
     }
 
@@ -664,7 +756,7 @@ public partial class TimelineViewModel : ObservableObject
     private static string BuildShortBucketLabel(DateTime date, int index)
         => index % 5 == 0 ? date.ToString("M/d", CultureInfo.InvariantCulture) : "";
 
-    private static List<TimelineRawEntry> BuildRawEntries(ProjectInfo project, DateTime cutoff)
+    private static List<TimelineRawEntry> BuildRawEntries(ProjectInfo project, DateTime cutoff, TimelineText text)
     {
         var histDir = Path.Combine(project.AiContextContentPath, "focus_history");
         var logDir = Path.Combine(project.AiContextContentPath, "decision_log");
@@ -751,7 +843,7 @@ public partial class TimelineViewModel : ObservableObject
                         Path             = file,
                         Type             = "Pomodoro",
                         Topic            = "",
-                        PreviewText      = GetPomodoroPreview(file),
+                        PreviewText      = GetPomodoroPreview(file, text),
                         ProjectName      = project.Name,
                         ProjectHiddenKey = project.HiddenKey,
                     });
@@ -762,7 +854,7 @@ public partial class TimelineViewModel : ObservableObject
         return rawEntries;
     }
 
-    private static string GetPomodoroPreview(string filePath)
+    private static string GetPomodoroPreview(string filePath, TimelineText text)
     {
         try
         {
@@ -774,11 +866,11 @@ public partial class TimelineViewModel : ObservableObject
                 var m = Regex.Match(line, @"(\d+)min");
                 if (m.Success) totalMin += int.Parse(m.Groups[1].Value);
             }
-            return $"{completed} sessions / {totalMin} min";
+            return string.Format(text.PomodoroPreviewFormat, completed, totalMin);
         }
         catch
         {
-            return "(No preview)";
+            return text.NoPreview;
         }
     }
 
@@ -920,6 +1012,54 @@ public partial class TimelineViewModel : ObservableObject
         public List<TimelineHeatmapBucketItem> Buckets { get; init; } = [];
         public List<TimelineHeatmapRowItem> Rows { get; init; } = [];
         public string Stats { get; init; } = "";
-        public string EmptyText { get; init; } = "No timeline events found for this range.";
+        public string EmptyText { get; init; } = "";
+    }
+
+    /// <summary>
+    /// Strings captured on the UI thread before background work so that
+    /// resource lookups never run off the dispatcher thread.
+    /// </summary>
+    private sealed class TimelineText
+    {
+        public string PomodoroPreviewFormat { get; init; } = "";
+        public string NoPreview { get; init; } = "";
+        public string EntryOneFormat { get; init; } = "";
+        public string EntryManyFormat { get; init; } = "";
+        public string ProjectOneFormat { get; init; } = "";
+        public string ProjectManyFormat { get; init; } = "";
+        public string DayOneFormat { get; init; } = "";
+        public string DayManyFormat { get; init; } = "";
+        public string GraphStatsFormat { get; init; } = "";
+        public string CellEntriesFormat { get; init; } = "";
+        public string CellNoEntriesFormat { get; init; } = "";
+        public string SelectToOpen { get; init; } = "";
+        public string NoProjectSelected { get; init; } = "";
+        public string NoEvents { get; init; } = "";
+
+        public static TimelineText Capture() => new()
+        {
+            PomodoroPreviewFormat = Loc.Get("Str_Timeline_PomodoroPreviewFormat"),
+            NoPreview = Loc.Get("Str_Timeline_NoPreview"),
+            EntryOneFormat = Loc.Get("Str_Timeline_EntryCountOneFormat"),
+            EntryManyFormat = Loc.Get("Str_Timeline_EntryCountManyFormat"),
+            ProjectOneFormat = Loc.Get("Str_Timeline_ProjectCountOneFormat"),
+            ProjectManyFormat = Loc.Get("Str_Timeline_ProjectCountManyFormat"),
+            DayOneFormat = Loc.Get("Str_Timeline_DayCountOneFormat"),
+            DayManyFormat = Loc.Get("Str_Timeline_DayCountManyFormat"),
+            GraphStatsFormat = Loc.Get("Str_Timeline_GraphStatsFormat"),
+            CellEntriesFormat = Loc.Get("Str_Timeline_CellEntriesFormat"),
+            CellNoEntriesFormat = Loc.Get("Str_Timeline_CellNoEntriesFormat"),
+            SelectToOpen = Loc.Get("Str_Timeline_SelectToOpen"),
+            NoProjectSelected = Loc.Get("Str_Timeline_NoProjectSelected"),
+            NoEvents = Loc.Get("Str_Timeline_NoEventsForRange"),
+        };
+
+        public string Count(int count, string oneFormat, string manyFormat)
+            => string.Format(count == 1 ? oneFormat : manyFormat, count);
+
+        public string FormatLongDate(DateTime date)
+            => Loc.CurrentLanguage == "ja"
+                ? date.ToString("yyyy/M/d", CultureInfo.InvariantCulture)
+                : date.ToString("MMM d, yyyy", CultureInfo.InvariantCulture);
     }
 }

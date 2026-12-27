@@ -14,6 +14,7 @@ using CommunityToolkit.Mvvm.Input;
 using CommunityToolkit.Mvvm.Messaging;
 using Wpf.Ui;
 using Wpf.Ui.Controls;
+using Curia.Helpers;
 using Curia.Models;
 using Curia.Services;
 using Curia.Views.Pages;
@@ -72,6 +73,13 @@ public partial class CommandPaletteViewModel : ObservableObject
         IsAiEnabled = _configService.LoadSettings().AiEnabled;
         WeakReferenceMessenger.Default.Register<AiEnabledChangedMessage>(this,
             (_, msg) => IsAiEnabled = msg.Enabled);
+        WeakReferenceMessenger.Default.Register<LanguageChangedMessage>(this, (_, _) =>
+        {
+            _commandsBuiltTime = DateTime.MinValue;
+            _allCommands = BuildStaticCommands();
+            UpdateFilter();
+            _ = RebuildWithProjectsAsync();
+        });
     }
 
     /// <summary>
@@ -142,22 +150,22 @@ public partial class CommandPaletteViewModel : ObservableObject
     private List<CommandItem> BuildStaticCommands()
     {
         var commands = new List<CommandItem>();
-        AddTabCommand(commands, "Dashboard", typeof(DashboardPage), "Ctrl+1");
-        AddTabCommand(commands, "Editor", typeof(EditorPage), "Ctrl+2");
-        AddTabCommand(commands, "Timeline", typeof(TimelinePage), "Ctrl+4");
-        AddTabCommand(commands, "Memory", typeof(MemoryPage));
-        AddTabCommand(commands, "Wiki", typeof(WikiPage), "Ctrl+5");
-        AddTabCommand(commands, "Git Repos", typeof(GitReposPage), "Ctrl+6");
-        AddTabCommand(commands, "Asana Sync", typeof(AsanaSyncPage), "Ctrl+7");
-        AddTabCommand(commands, "Agent Hub", typeof(AgentHubPage), "Ctrl+8");
-        AddTabCommand(commands, "Setup", typeof(SetupPage));
-        AddTabCommand(commands, "Settings", typeof(SettingsPage), "Ctrl+9");
+        AddTabCommand(commands, Loc.Get("Str_Palette_TabDashboard"), typeof(DashboardPage), "Ctrl+1");
+        AddTabCommand(commands, Loc.Get("Str_Palette_TabEditor"), typeof(EditorPage), "Ctrl+2");
+        AddTabCommand(commands, Loc.Get("Str_Palette_TabTimeline"), typeof(TimelinePage), "Ctrl+4");
+        AddTabCommand(commands, Loc.Get("Str_Palette_TabMemory"), typeof(MemoryPage));
+        AddTabCommand(commands, Loc.Get("Str_Palette_TabWiki"), typeof(WikiPage), "Ctrl+5");
+        AddTabCommand(commands, Loc.Get("Str_Palette_TabGitRepos"), typeof(GitReposPage), "Ctrl+6");
+        AddTabCommand(commands, Loc.Get("Str_Palette_TabAsanaSync"), typeof(AsanaSyncPage), "Ctrl+7");
+        AddTabCommand(commands, Loc.Get("Str_Palette_TabAgentHub"), typeof(AgentHubPage), "Ctrl+8");
+        AddTabCommand(commands, Loc.Get("Str_Palette_TabSetup"), typeof(SetupPage));
+        AddTabCommand(commands, Loc.Get("Str_Palette_TabSettings"), typeof(SettingsPage), "Ctrl+9");
 
         commands.Add(new CommandItem
         {
-            Label    = "Add Task",
+            Label    = Loc.Get("Str_Palette_AddTask"),
             Category = "task",
-            Display  = "[+]  Add Task",
+            Display  = "[+]  " + Loc.Get("Str_Palette_AddTask"),
             Action   = (w) => w.ShowAddTaskDialog()
         });
 
@@ -183,9 +191,9 @@ public partial class CommandPaletteViewModel : ObservableObject
             // > check ProjectName
             commands.Add(new CommandItem
             {
-                Label = $"check {localName}",
+                Label = Loc.Format("Str_Palette_CmdCheckFormat", localName),
                 Category = "project",
-                Display = $"[>]  check {displayName}",
+                Display = "[>]  " + Loc.Format("Str_Palette_CmdCheckFormat", displayName),
                 Action = (w) => {
                     _setupViewModel.SelectedTabIndex = 1; // Check tab
                     _setupViewModel.CheckProjectName = proj.Name;
@@ -196,27 +204,27 @@ public partial class CommandPaletteViewModel : ObservableObject
             // > edit ProjectName
             commands.Add(new CommandItem
             {
-                Label = $"edit {localName}",
+                Label = Loc.Format("Str_Palette_CmdEditFormat", localName),
                 Category = "project",
-                Display = $"[>]  edit {displayName}",
+                Display = "[>]  " + Loc.Format("Str_Palette_CmdEditFormat", displayName),
                 Action = (w) => w.NavigateToEditor(proj)
             });
 
             // > term ProjectName
             commands.Add(new CommandItem
             {
-                Label = $"term {localName}",
+                Label = Loc.Format("Str_Palette_CmdTermFormat", localName),
                 Category = "project",
-                Display = $"[>]  term {displayName}",
+                Display = "[>]  " + Loc.Format("Str_Palette_CmdTermFormat", displayName),
                 Action = (w) => OpenTerminalAtPath(localPath)
             });
 
             // > dir ProjectName (root)
             commands.Add(new CommandItem
             {
-                Label = $"dir {localName}",
+                Label = Loc.Format("Str_Palette_CmdDirFormat", localName),
                 Category = "dir",
-                Display = $"[dir]  {displayName}",
+                Display = "[dir]  " + Loc.Format("Str_Palette_CmdDirFormat", displayName),
                 Action = (_) => { if (Directory.Exists(localPath)) OpenExplorer(localPath); }
             });
 
@@ -235,7 +243,7 @@ public partial class CommandPaletteViewModel : ObservableObject
                 var capturedPath = folderPath;
                 commands.Add(new CommandItem
                 {
-                    Label = $"dir {tag} {localName}",
+                    Label = Loc.Format("Str_Palette_CmdDirSubfolderFormat", tag, localName),
                     Category = "dir",
                     Display = $"[dir]  {tag} / {displayName}",
                     Action = (_) => OpenExplorer(capturedPath)
@@ -254,9 +262,9 @@ public partial class CommandPaletteViewModel : ObservableObject
             // > timeline ProjectName
             commands.Add(new CommandItem
             {
-                Label = $"timeline {localName}",
+                Label = Loc.Format("Str_Palette_CmdTimelineFormat", localName),
                 Category = "project",
-                Display = $"[>]  timeline {displayName}",
+                Display = "[>]  " + Loc.Format("Str_Palette_CmdTimelineFormat", displayName),
                 Action = (w) => {
                     var match = _timelineViewModel.Projects.FirstOrDefault(p => p.HiddenKey == proj.HiddenKey);
                     if (match != null)
@@ -270,9 +278,9 @@ public partial class CommandPaletteViewModel : ObservableObject
             // > resume ProjectName
             commands.Add(new CommandItem
             {
-                Label = $"resume {localName}",
+                Label = Loc.Format("Str_Palette_CmdResumeFormat", localName),
                 Category = "project",
-                Display = $"[>]  resume {displayName}",
+                Display = "[>]  " + Loc.Format("Str_Palette_CmdResumeFormat", displayName),
                 Action = async (w) => {
                     var feature = await ShowResumeDialogAsync(localName);
                     if (!string.IsNullOrWhiteSpace(feature)) {
@@ -284,9 +292,9 @@ public partial class CommandPaletteViewModel : ObservableObject
             // + add task ProjectName
             commands.Add(new CommandItem
             {
-                Label    = $"add task {localName}",
+                Label    = Loc.Format("Str_Palette_CmdAddTaskFormat", localName),
                 Category = "task",
-                Display  = $"[+]  add task {displayName}",
+                Display  = "[+]  " + Loc.Format("Str_Palette_CmdAddTaskFormat", displayName),
                 Action   = (w) => w.ShowAddTaskDialog(localName)
             });
         }
@@ -429,22 +437,22 @@ public partial class CommandPaletteViewModel : ObservableObject
     {
         var inputControl = new Wpf.Ui.Controls.TextBox
         {
-            PlaceholderText = "Feature name (e.g. fix-bug-123)",
+            PlaceholderText = Loc.Get("Str_Palette_ResumePlaceholder"),
             Margin = new Thickness(0, 8, 0, 0)
         };
 
         var dialog = new Wpf.Ui.Controls.ContentDialog
         {
-            Title = $"Resume {projectName}",
+            Title = Loc.Format("Str_Palette_ResumeTitleFormat", projectName),
             Content = new StackPanel
             {
                 Children = {
-                    new TextBlock { Text = "Enter feature name to create a new work directory:", Foreground = (System.Windows.Media.Brush)Application.Current.Resources["AppText"] },
+                    new TextBlock { Text = Loc.Get("Str_Palette_ResumePrompt"), Foreground = (System.Windows.Media.Brush)Application.Current.Resources["AppText"] },
                     inputControl
                 }
             },
-            PrimaryButtonText = "OK",
-            CloseButtonText = "Cancel",
+            PrimaryButtonText = Loc.Get("Str_Common_Ok"),
+            CloseButtonText = Loc.Get("Str_Common_Cancel"),
             DefaultButton = Wpf.Ui.Controls.ContentDialogButton.Primary
         };
 

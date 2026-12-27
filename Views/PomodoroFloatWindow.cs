@@ -1,7 +1,10 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using CommunityToolkit.Mvvm.Messaging;
 using Wpf.Ui.Controls;
+using Curia.Helpers;
+using Curia.Models;
 using Curia.Services;
 using Curia.Views.Controls;
 
@@ -15,6 +18,8 @@ public class PomodoroFloatWindow : Window
     private readonly System.Windows.Controls.TextBlock _nameText = DialogParts.Text("", "AppSubtext0");
     private readonly SymbolIcon _pauseIcon;
     private readonly Wpf.Ui.Controls.Button _pauseButton;
+    private readonly Wpf.Ui.Controls.Button _stopButton;
+    private readonly Wpf.Ui.Controls.Button _hideButton;
 
     /// <summary>中止ボタン押下時に呼ばれるコールバック (DashboardPage が処理)。</summary>
     public Action? OnStopRequested { get; set; }
@@ -23,7 +28,7 @@ public class PomodoroFloatWindow : Window
     {
         _service = service;
 
-        Title              = "Focus session";
+        Title              = Loc.Get("Str_PomodoroDlg_FloatTitle");
         WindowStyle        = WindowStyle.None;
         ResizeMode         = ResizeMode.NoResize;
         SizeToContent      = SizeToContent.WidthAndHeight;
@@ -45,13 +50,13 @@ public class PomodoroFloatWindow : Window
         _nameText.TextTrimming = TextTrimming.CharacterEllipsis;
         ShowName();
 
-        _pauseButton = DialogParts.IconButton(SymbolRegular.Pause20, "Pause");
+        _pauseButton = DialogParts.IconButton(SymbolRegular.Pause20, Loc.Get("Str_PomodoroDlg_Pause"));
         _pauseIcon = (SymbolIcon)_pauseButton.Content;
         _pauseButton.Click += (_, _) => OnPauseClick();
-        var stopButton = DialogParts.IconButton(SymbolRegular.Stop20, "Stop session");
-        stopButton.Click += (_, _) => OnStopRequested?.Invoke();
-        var hideButton = DialogParts.IconButton(SymbolRegular.Subtract20, "Hide. Select the timer in the toolbar to show it again");
-        hideButton.Click += (_, _) => Hide();
+        _stopButton = DialogParts.IconButton(SymbolRegular.Stop20, Loc.Get("Str_PomodoroDlg_StopSession"));
+        _stopButton.Click += (_, _) => OnStopRequested?.Invoke();
+        _hideButton = DialogParts.IconButton(SymbolRegular.Subtract20, Loc.Get("Str_PomodoroDlg_HideTooltip"));
+        _hideButton.Click += (_, _) => Hide();
 
         foreach (var text in new[] { _timerText, _nameText })
         {
@@ -61,7 +66,7 @@ public class PomodoroFloatWindow : Window
         var row = new StackPanel
         {
             Orientation = Orientation.Horizontal,
-            Children = { _timerText, _nameText, _pauseButton, stopButton, hideButton },
+            Children = { _timerText, _nameText, _pauseButton, _stopButton, _hideButton },
         };
         var card = new Border
         {
@@ -81,6 +86,24 @@ public class PomodoroFloatWindow : Window
         Content = card;
         Loaded  += (_, _) => PositionBottomRight();
         KeyDown += (_, e) => { if (e.Key == Key.Escape) Hide(); };
+        WeakReferenceMessenger.Default.Register<LanguageChangedMessage>(this, (_, _) => RefreshLocalizedTexts());
+        Closed += (_, _) => WeakReferenceMessenger.Default.Unregister<LanguageChangedMessage>(this);
+    }
+
+    private void RefreshLocalizedTexts()
+    {
+        Title = Loc.Get("Str_PomodoroDlg_FloatTitle");
+
+        var stopLabel = Loc.Get("Str_PomodoroDlg_StopSession");
+        _stopButton.ToolTip = stopLabel;
+        DialogParts.Named(_stopButton, stopLabel);
+
+        var hideLabel = Loc.Get("Str_PomodoroDlg_HideTooltip");
+        _hideButton.ToolTip = hideLabel;
+        DialogParts.Named(_hideButton, hideLabel);
+
+        ShowName();
+        SetPauseButton(isPaused: _service.State == PomodoroState.Paused);
     }
 
     private void OnPauseClick()
@@ -111,14 +134,14 @@ public class PomodoroFloatWindow : Window
     private void ShowName()
     {
         _nameText.Text = _service.State == PomodoroState.Break
-            ? "Break"
+            ? Loc.Get("Str_PomodoroDlg_Break")
             : _service.CurrentSession?.TaskTitle ?? _service.CurrentSession?.ProjectName ?? "";
         _nameText.ToolTip = _nameText.Text;
     }
 
     private void SetPauseButton(bool isPaused)
     {
-        var name = isPaused ? "Resume" : "Pause";
+        var name = Loc.Get(isPaused ? "Str_PomodoroDlg_Resume" : "Str_PomodoroDlg_Pause");
         _pauseIcon.Symbol = isPaused ? SymbolRegular.Play20 : SymbolRegular.Pause20;
         _pauseButton.ToolTip = name;
         DialogParts.Named(_pauseButton, name);

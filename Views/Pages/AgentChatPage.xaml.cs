@@ -6,6 +6,7 @@ using System.Windows.Media;
 using Curia.ViewModels;
 using Curia.Services.Agent;
 using Curia.Models;
+using Curia.Helpers;
 using Curia.Views;
 using Wpf.Ui.Controls;
 using WpfUserControl = System.Windows.Controls.UserControl;
@@ -55,7 +56,7 @@ public partial class AgentChatPage : WpfUserControl, INavigableView<AgentChatVie
             return await ProposalReviewDialog.ShowAsync(
                 owner,
                 result,
-                "Review focus update",
+                Loc.Get("Str_AgentChat_ReviewFocusUpdate"),
                 extraInfo: result.Summary,
                 refineFunc: refine);
         }).Task.Unwrap();
@@ -66,7 +67,7 @@ public partial class AgentChatPage : WpfUserControl, INavigableView<AgentChatVie
             return await ProposalReviewDialog.ShowAsync(
                 owner,
                 proposal,
-                "Review decision log",
+                Loc.Get("Str_AgentChat_ReviewDecisionLog"),
                 extraInfo: proposal.Summary,
                 refineFunc: refine);
         }).Task.Unwrap();

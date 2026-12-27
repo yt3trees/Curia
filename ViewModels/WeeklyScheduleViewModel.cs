@@ -1,6 +1,8 @@
 using System.Collections.ObjectModel;
+using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using CommunityToolkit.Mvvm.Messaging;
 using Curia.Models;
 using Curia.Helpers;
 using Curia.Services;
@@ -56,6 +58,8 @@ public partial class WeeklyScheduleViewModel : ObservableObject
     private readonly AsyncInitializationGate _initialization = new();
     private int _loadVersion;
     private Exception? _initializationError;
+    private int? _lastBlockCount;
+    private int? _lastCalendarCount;
 
     public WeeklyScheduleViewModel(
         ScheduleService scheduleService,
@@ -74,6 +78,24 @@ public partial class WeeklyScheduleViewModel : ObservableObject
 
         WeekStart = GetMondayOf(DateTime.Today);
         UpdateWeekRangeText();
+        WeakReferenceMessenger.Default.Register<LanguageChangedMessage>(this, (_, _) => RefreshLocalizedText());
+    }
+
+    private void RefreshLocalizedText()
+    {
+        UpdateWeekRangeText();
+        if (_lastBlockCount.HasValue)
+            StatusText = BuildStatusText(_lastBlockCount.Value, _lastCalendarCount ?? 0);
+        else if (IsLoading)
+            StatusText = Loc.Get("Str_Schedule_Loading");
+    }
+
+    private static string BuildStatusText(int blockCount, int calendarCount)
+    {
+        var text = Loc.Format("Str_Schedule_StatusScheduledFormat", blockCount);
+        if (calendarCount > 0)
+            text += Loc.Format("Str_Schedule_StatusFromCalendarSuffixFormat", calendarCount);
+        return text;
     }
 
     [RelayCommand]
@@ -105,7 +127,7 @@ public partial class WeeklyScheduleViewModel : ObservableObject
         var weekStart = WeekStart;
         var loadVersion = Interlocked.Increment(ref _loadVersion);
         IsLoading = true;
-        StatusText = "Loading...";
+        StatusText = Loc.Get("Str_Schedule_Loading");
         try
         {
             // タスクはキャッシュが有効な間は再取得しない (週切り替えでは変わらないため)
@@ -224,8 +246,9 @@ public partial class WeeklyScheduleViewModel : ObservableObject
                 OutlookEvents.Clear();
                 foreach (var ev in outlookEvents) OutlookEvents.Add(ev);
 
-                StatusText = $"{blocksInWeek.Count} scheduled" +
-                             (outlookEvents.Count > 0 ? $", {outlookEvents.Count} from calendar" : "");
+                _lastBlockCount = blocksInWeek.Count;
+                _lastCalendarCount = outlookEvents.Count;
+                StatusText = BuildStatusText(blocksInWeek.Count, outlookEvents.Count);
             });
         }
         catch (Exception ex)
@@ -233,7 +256,9 @@ public partial class WeeklyScheduleViewModel : ObservableObject
             if (loadVersion == _loadVersion)
             {
                 _initializationError = ex;
-                StatusText = $"Couldn’t load the week: {ex.Message}";
+                _lastBlockCount = null;
+                _lastCalendarCount = null;
+                StatusText = Loc.Format("Str_Schedule_LoadWeekErrorFormat", ex.Message);
             }
         }
         finally
@@ -248,7 +273,7 @@ public partial class WeeklyScheduleViewModel : ObservableObject
         _initializationError = null;
         await LoadWeekAsync();
         if (_initializationError != null)
-            throw new InvalidOperationException("Schedule initialization failed.", _initializationError);
+            throw new InvalidOperationException(Loc.Get("Str_Schedule_InitFailed"), _initializationError);
     });
 
     // --- ブロック追加 ---
@@ -356,7 +381,19 @@ public partial class WeeklyScheduleViewModel : ObservableObject
     private void UpdateWeekRangeText()
     {
         var weekEnd = WeekStart.AddDays(6);
-        var en = System.Globalization.CultureInfo.InvariantCulture;
+        if (Loc.CurrentLanguage == "ja")
+        {
+            var ja = CultureInfo.GetCultureInfo("ja-JP");
+            var jaFrom = WeekStart.ToString(WeekStart.Year == weekEnd.Year ? "M月d日" : "yyyy年M月d日", ja);
+            var jaTo = WeekStart.Year != weekEnd.Year
+                ? weekEnd.ToString("yyyy年M月d日", ja)
+                : WeekStart.Month != weekEnd.Month
+                    ? weekEnd.ToString("M月d日", ja)
+                    : weekEnd.ToString("d日", ja);
+            WeekRangeText = $"{jaFrom} – {jaTo}";
+            return;
+        }
+        var en = CultureInfo.InvariantCulture;
         var from = WeekStart.ToString(WeekStart.Year == weekEnd.Year ? "MMM d" : "MMM d, yyyy", en);
         var to = weekEnd.ToString(WeekStart.Month == weekEnd.Month ? "d, yyyy" : "MMM d, yyyy", en);
         WeekRangeText = $"{from} – {to}";

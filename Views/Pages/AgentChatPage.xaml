@@ -40,14 +40,14 @@
         <!-- ===== 上の帯 ===== -->
         <DockPanel Margin="24,0">
             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-                <ui:Button Style="{StaticResource SecondaryButton}" Content="Tools" Command="{Binding ToggleToolsPanelCommand}"
-                           ToolTip="See what the agent can do"/>
-                <ui:Button Style="{StaticResource SecondaryButton}" Margin="8,0,0,0" Content="History" Command="{Binding ToggleHistoryPanelCommand}"
-                           ToolTip="Open or delete past chats"/>
-                <ui:Button Style="{StaticResource SecondaryButton}" Margin="8,0,0,0" Content="New chat" Command="{Binding NewSessionCommand}"
+                <ui:Button Style="{StaticResource SecondaryButton}" Content="{DynamicResource Str_AgentChat_Tools}" Command="{Binding ToggleToolsPanelCommand}"
+                           ToolTip="{DynamicResource Str_AgentChat_ToolsTooltip}"/>
+                <ui:Button Style="{StaticResource SecondaryButton}" Margin="8,0,0,0" Content="{DynamicResource Str_AgentChat_History}" Command="{Binding ToggleHistoryPanelCommand}"
+                           ToolTip="{DynamicResource Str_AgentChat_HistoryTooltip}"/>
+                <ui:Button Style="{StaticResource SecondaryButton}" Margin="8,0,0,0" Content="{DynamicResource Str_AgentChat_NewChat}" Command="{Binding NewSessionCommand}"
                            IsEnabled="{Binding IsRunning, Converter={StaticResource InverseBoolConverter}}"/>
             </StackPanel>
-            <TextBlock Text="Agent Chat" FontSize="22" FontWeight="Bold" LineHeight="28" TextTrimming="CharacterEllipsis"
+            <TextBlock Text="{DynamicResource Str_AgentChat_Title}" FontSize="22" FontWeight="Bold" LineHeight="28" TextTrimming="CharacterEllipsis"
                        Foreground="{DynamicResource AppText}" VerticalAlignment="Center"/>
         </DockPanel>
 
@@ -77,7 +77,7 @@
                                     <StackPanel Margin="0,8" Visibility="{Binding IsAssistant, Converter={StaticResource BooleanToVisibilityConverter}}">
                                         <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
                                             <ui:SymbolIcon Symbol="Sparkle16" FontSize="16" Foreground="{DynamicResource AppSubtext0}"/>
-                                            <TextBlock Text="Agent" FontSize="12" LineHeight="16" Margin="4,0,0,0" VerticalAlignment="Center"
+                                            <TextBlock Text="{DynamicResource Str_AgentChat_AgentLabel}" FontSize="12" LineHeight="16" Margin="4,0,0,0" VerticalAlignment="Center"
                                                        Foreground="{DynamicResource AppSubtext0}"/>
                                         </StackPanel>
                                         <markdig:MarkdownViewer Markdown="{Binding Text, NotifyOnTargetUpdated=True}" Foreground="{DynamicResource AppText}" Background="Transparent"
@@ -111,16 +111,16 @@
                                             <TextBlock Text="{Binding Text}" FontSize="14" LineHeight="20" TextWrapping="Wrap" Margin="0,0,0,8" Foreground="{DynamicResource AppText}"
                                                        Visibility="{Binding IsToolCall, Converter={StaticResource BooleanToVisibilityConverter}}"/>
                                             <StackPanel Visibility="{Binding HasToolArguments, Converter={StaticResource BooleanToVisibilityConverter}}">
-                                                <TextBlock Style="{StaticResource PartLabel}" Text="Arguments"/>
+                                                <TextBlock Style="{StaticResource PartLabel}" Text="{DynamicResource Str_AgentChat_Arguments}"/>
                                                 <TextBox Style="{StaticResource ReadOnlyTextBox}" Background="Transparent" Padding="0" IsTabStop="False" TextWrapping="Wrap" MaxHeight="240"
                                      Text="{Binding ToolArgumentsDisplay, Mode=OneWay}"/>
                                             </StackPanel>
                                             <StackPanel Margin="0,8,0,0" Visibility="{Binding HasToolResult, Converter={StaticResource BooleanToVisibilityConverter}}">
-                                                <TextBlock Style="{StaticResource PartLabel}" Text="Result"/>
+                                                <TextBlock Style="{StaticResource PartLabel}" Text="{DynamicResource Str_AgentChat_Result}"/>
                                                 <TextBox Style="{StaticResource ReadOnlyTextBox}" Background="Transparent" Padding="0" IsTabStop="False" TextWrapping="Wrap" MaxHeight="240"
                                      Text="{Binding ToolResultDisplay, Mode=OneWay}"/>
                                             </StackPanel>
-                                            <TextBlock Text="No arguments or result to show. Restored chats don’t keep them." FontSize="12" LineHeight="16" TextWrapping="Wrap"
+                                            <TextBlock Text="{DynamicResource Str_AgentChat_NoToolDetails}" FontSize="12" LineHeight="16" TextWrapping="Wrap"
                                                        Foreground="{DynamicResource AppSubtext0}"
                                                        Visibility="{Binding HasNoToolDetails, Converter={StaticResource BooleanToVisibilityConverter}}"/>
                                         </StackPanel>
@@ -134,9 +134,9 @@
                                             <TextBlock Text="{Binding ApprovalTarget}" FontSize="14" LineHeight="20" TextWrapping="Wrap" MaxHeight="120" TextTrimming="CharacterEllipsis"
                                                        Foreground="{DynamicResource AppSubtext0}"
                                                        Visibility="{Binding ApprovalTarget, Converter={StaticResource NullOrEmptyToVisConverter}}"/>
-                                            <Expander Style="{StaticResource FoldRow}" Background="{DynamicResource AppSurface1}" Margin="0,12,0,0" AutomationProperties.Name="Details">
+                                            <Expander Style="{StaticResource FoldRow}" Background="{DynamicResource AppSurface1}" Margin="0,12,0,0" AutomationProperties.Name="{DynamicResource Str_AgentChat_Details}">
                                                 <Expander.Header>
-                                                    <TextBlock Text="Details" FontSize="14" Foreground="{DynamicResource AppText}"/>
+                                                    <TextBlock Text="{DynamicResource Str_AgentChat_Details}" FontSize="14" Foreground="{DynamicResource AppText}"/>
                                                 </Expander.Header>
                                                 <StackPanel>
                                                     <TextBlock Style="{StaticResource PartLabel}" Text="{Binding ToolCall.Tool}"/>
@@ -146,12 +146,12 @@
                                      Text="{Binding ToolArgumentsDisplay, Mode=OneWay}"/>
                                                 </StackPanel>
                                             </Expander>
-                                            <CheckBox Style="{StaticResource InputCheckBox}" Margin="0,12,0,0" Content="Approve this tool automatically in this chat"
+                                            <CheckBox Style="{StaticResource InputCheckBox}" Margin="0,12,0,0" Content="{DynamicResource Str_AgentChat_AutoApprove}"
                                                       IsChecked="{Binding AutoApproveForSession}"/>
                                             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,8,0,0">
-                                                <ui:Button Style="{StaticResource SecondaryButton}" Content="Approve" CommandParameter="{Binding}"
+                                                <ui:Button Style="{StaticResource SecondaryButton}" Content="{DynamicResource Str_AgentChat_Approve}" CommandParameter="{Binding}"
                                                            Command="{Binding DataContext.ApproveCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"/>
-                                                <ui:Button Style="{StaticResource SecondaryButton}" Content="Reject" Margin="8,0,0,0" CommandParameter="{Binding}"
+                                                <ui:Button Style="{StaticResource SecondaryButton}" Content="{DynamicResource Str_AgentChat_Reject}" Margin="8,0,0,0" CommandParameter="{Binding}"
                                                            Command="{Binding DataContext.RejectCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"/>
                                             </StackPanel>
                                         </StackPanel>
@@ -184,17 +184,17 @@
 
                 <!-- 空の状態 -->
                 <StackPanel MaxWidth="400" Margin="24" VerticalAlignment="Center" Visibility="{Binding IsEmptyChat, Converter={StaticResource BooleanToVisibilityConverter}}">
-                    <TextBlock Text="Ask about your work" FontSize="17" FontWeight="SemiBold" LineHeight="24" TextAlignment="Center"
+                    <TextBlock Text="{DynamicResource Str_AgentChat_EmptyTitle}" FontSize="17" FontWeight="SemiBold" LineHeight="24" TextAlignment="Center"
                                Foreground="{DynamicResource AppText}"/>
-                    <TextBlock Text="The agent can read your tasks, schedule and projects. It asks you before it changes anything."
+                    <TextBlock Text="{DynamicResource Str_AgentChat_EmptySubtitle}"
                                FontSize="14" LineHeight="20" TextWrapping="Wrap" TextAlignment="Center" Margin="0,4,0,0" Foreground="{DynamicResource AppSubtext0}"/>
                 </StackPanel>
                 <Border MaxWidth="432" Margin="24" Padding="16" CornerRadius="12" VerticalAlignment="Center" Background="{DynamicResource AppBase}"
                         Visibility="{Binding CanUseAgent, Converter={StaticResource InverseBoolToVisConverter}}">
                     <StackPanel>
-                        <TextBlock Text="Agent Chat isn’t ready" FontSize="17" FontWeight="SemiBold" LineHeight="24" TextAlignment="Center"
+                        <TextBlock Text="{DynamicResource Str_AgentChat_NotReadyTitle}" FontSize="17" FontWeight="SemiBold" LineHeight="24" TextAlignment="Center"
                                    Foreground="{DynamicResource AppText}"/>
-                        <TextBlock Text="In Settings, turn on AI and run Test agent." FontSize="14" LineHeight="20" TextWrapping="Wrap"
+                        <TextBlock Text="{DynamicResource Str_AgentChat_NotReadySubtitle}" FontSize="14" LineHeight="20" TextWrapping="Wrap"
                                    TextAlignment="Center" Margin="0,4,0,0" Foreground="{DynamicResource AppSubtext0}"/>
                     </StackPanel>
                 </Border>
@@ -204,10 +204,10 @@
                     <DockPanel Margin="0,0,0,8">
                         <ui:Button DockPanel.Dock="Left" Style="{StaticResource SecondaryButton}" Command="{Binding RunMorningPreparationCommand}"
                                    IsEnabled="{Binding IsRunning, Converter={StaticResource InverseBoolConverter}}"
-                                   ToolTip="Summarize today’s schedule and tasks" AutomationProperties.Name="Morning preparation">
+                                   ToolTip="{DynamicResource Str_AgentChat_MorningPrepTooltip}" AutomationProperties.Name="{DynamicResource Str_AgentChat_MorningPreparation}">
                             <StackPanel Orientation="Horizontal">
                                 <ui:SymbolIcon Symbol="WeatherSunny16" FontSize="16" Margin="0,0,4,0" Foreground="{DynamicResource AppBlue}"/>
-                                <TextBlock Text="Morning preparation" VerticalAlignment="Center"/>
+                                <TextBlock Text="{DynamicResource Str_AgentChat_MorningPreparation}" VerticalAlignment="Center"/>
                             </StackPanel>
                         </ui:Button>
                         <ui:ProgressRing DockPanel.Dock="Left" IsIndeterminate="True" Width="16" Height="16" Margin="16,0,0,0"
@@ -217,17 +217,17 @@
                     </DockPanel>
                     <DockPanel>
                         <Grid DockPanel.Dock="Right" Margin="8,0,0,0" VerticalAlignment="Bottom">
-                            <ui:Button Style="{StaticResource PrimaryButton}" Content="Send" Command="{Binding SendCommand}" ToolTip="Send (Ctrl+Enter)"
+                            <ui:Button Style="{StaticResource PrimaryButton}" Content="{DynamicResource Str_AgentChat_Send}" Command="{Binding SendCommand}" ToolTip="{DynamicResource Str_AgentChat_SendTooltip}"
                                        Visibility="{Binding IsRunning, Converter={StaticResource InverseBoolToVisConverter}}"/>
-                            <ui:Button Style="{StaticResource SecondaryButton}" Content="Stop" Command="{Binding CancelCommand}"
+                            <ui:Button Style="{StaticResource SecondaryButton}" Content="{DynamicResource Str_AgentChat_Stop}" Command="{Binding CancelCommand}"
                                        Visibility="{Binding IsRunning, Converter={StaticResource BooleanToVisibilityConverter}}"/>
                         </Grid>
                         <Grid>
                             <TextBox Style="{StaticResource MultilineTextBox}" FontSize="15" TextWrapping="Wrap" MinHeight="64" MaxHeight="280"
                                      Text="{Binding InputText, UpdateSourceTrigger=PropertyChanged}" KeyDown="OnInputKeyDown"
                                      IsEnabled="{Binding IsRunning, Converter={StaticResource InverseBoolConverter}}"
-                                     AutomationProperties.Name="Message"/>
-                            <TextBlock Text="Message (Ctrl+Enter to send)" FontSize="15" Margin="12,6" IsHitTestVisible="False" Foreground="{DynamicResource AppSubtext0}"
+                                     AutomationProperties.Name="{DynamicResource Str_AgentChat_Message}"/>
+                            <TextBlock Text="{DynamicResource Str_AgentChat_MessagePlaceholder}" FontSize="15" Margin="12,6" IsHitTestVisible="False" Foreground="{DynamicResource AppSubtext0}"
                                        Visibility="{Binding InputText, Converter={StaticResource EmptyToVisible}}"/>
                         </Grid>
                     </DockPanel>
@@ -241,10 +241,10 @@
                 <DockPanel>
                     <DockPanel DockPanel.Dock="Top" Margin="16,12,8,8">
                         <ui:Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Command="{Binding ToggleToolsPanelCommand}"
-                                   ToolTip="Close" AutomationProperties.Name="Close tools">
+                                   ToolTip="{DynamicResource Str_Common_Close}" AutomationProperties.Name="{DynamicResource Str_AgentChat_CloseTools}">
                             <ui:SymbolIcon Symbol="Dismiss20" FontSize="20" Foreground="{DynamicResource AppSubtext0}"/>
                         </ui:Button>
-                        <TextBlock Text="{Binding ToolCount, StringFormat='Tools {0}'}" FontSize="17" FontWeight="SemiBold" LineHeight="24" VerticalAlignment="Center"
+                        <TextBlock Text="{Binding ToolsHeader}" FontSize="17" FontWeight="SemiBold" LineHeight="24" VerticalAlignment="Center"
                                    Foreground="{DynamicResource AppText}"/>
                     </DockPanel>
                     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
@@ -262,9 +262,9 @@
                                             </DockPanel>
                                             <TextBlock Text="{Binding Description}" FontSize="12" LineHeight="16" TextWrapping="Wrap" Margin="0,4,0,8"
                                                        Foreground="{DynamicResource AppSubtext0}"/>
-                                            <Expander Style="{StaticResource FoldRow}" Background="{DynamicResource AppSurface1}" AutomationProperties.Name="Parameters (JSON)">
+                                            <Expander Style="{StaticResource FoldRow}" Background="{DynamicResource AppSurface1}" AutomationProperties.Name="{DynamicResource Str_AgentChat_ParametersJson}">
                                                 <Expander.Header>
-                                                    <TextBlock Text="Parameters (JSON)" FontSize="14" Foreground="{DynamicResource AppText}"/>
+                                                    <TextBlock Text="{DynamicResource Str_AgentChat_ParametersJson}" FontSize="14" Foreground="{DynamicResource AppText}"/>
                                                 </Expander.Header>
                                                 <TextBox Style="{StaticResource ReadOnlyTextBox}" Background="Transparent" Padding="0" IsTabStop="False" TextWrapping="Wrap" MaxHeight="240"
                                      Text="{Binding ParametersSchema, Mode=OneWay}"/>
@@ -286,13 +286,13 @@
                 <DockPanel>
                     <DockPanel DockPanel.Dock="Top" Margin="16,12,8,8">
                         <ui:Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Command="{Binding ToggleHistoryPanelCommand}"
-                                   ToolTip="Close" AutomationProperties.Name="Close history">
+                                   ToolTip="{DynamicResource Str_Common_Close}" AutomationProperties.Name="{DynamicResource Str_AgentChat_CloseHistory}">
                             <ui:SymbolIcon Symbol="Dismiss20" FontSize="20" Foreground="{DynamicResource AppSubtext0}"/>
                         </ui:Button>
-                        <TextBlock Text="History" FontSize="17" FontWeight="SemiBold" LineHeight="24" VerticalAlignment="Center" Foreground="{DynamicResource AppText}"/>
+                        <TextBlock Text="{DynamicResource Str_AgentChat_History}" FontSize="17" FontWeight="SemiBold" LineHeight="24" VerticalAlignment="Center" Foreground="{DynamicResource AppText}"/>
                     </DockPanel>
                     <Grid>
-                        <TextBlock Text="No chats yet." FontSize="14" LineHeight="20" Margin="16,0" Foreground="{DynamicResource AppSubtext0}"
+                        <TextBlock Text="{DynamicResource Str_AgentChat_NoChats}" FontSize="14" LineHeight="20" Margin="16,0" Foreground="{DynamicResource AppSubtext0}"
                                    Visibility="{Binding Sessions.Count, Converter={StaticResource IntToVisibilityConverter}, ConverterParameter=zero}"/>
                         <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                             <ItemsControl ItemsSource="{Binding Sessions}" Focusable="False" Margin="0,0,0,8"
@@ -310,7 +310,7 @@
                                             </Button>
                                             <ui:Button Style="{StaticResource IconButton}" HorizontalAlignment="Right" Margin="0,0,16,0" CommandParameter="{Binding}"
                                                        Command="{Binding DataContext.DeleteSessionCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
-                                                       ToolTip="Delete this chat" AutomationProperties.Name="Delete this chat">
+                                                       ToolTip="{DynamicResource Str_AgentChat_DeleteChat}" AutomationProperties.Name="{DynamicResource Str_AgentChat_DeleteChat}">
                                                 <ui:SymbolIcon Symbol="Delete20" FontSize="20" Foreground="{DynamicResource AppSubtext0}"/>
                                             </ui:Button>
                                         </Grid>

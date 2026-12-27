@@ -89,11 +89,13 @@ public partial class SettingsPage : WpfUserControl, INavigableView<SettingsViewM
     private static readonly HashSet<string> SectionsWithSave = ["Hotkeys", "Workspace", "Editor and Wiki", "Dashboard", "AI", "Calendar"];
 
     public void ShowSection(string name)
-        => Sections.SelectedItem = Sections.Items.OfType<ListBoxItem>().FirstOrDefault(i => (string)i.Content == name) ?? Sections.SelectedItem;
+        => Sections.SelectedItem = Sections.Items.OfType<ListBoxItem>()
+            .FirstOrDefault(i => string.Equals(i.Tag as string, name, StringComparison.OrdinalIgnoreCase)) ?? Sections.SelectedItem;
 
     private void OnSectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (Sections.SelectedItem is not ListBoxItem { Content: string name }) return;
+        if (Sections.SelectedItem is not ListBoxItem item) return;
+        var name = item.Tag as string ?? "";
         for (var i = 0; i < Panels.Children.Count; i++)
             Panels.Children[i].Visibility = i == Sections.SelectedIndex ? Visibility.Visible : Visibility.Collapsed;
         ContentScroll.ScrollToTop();

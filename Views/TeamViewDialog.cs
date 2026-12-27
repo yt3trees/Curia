@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Windows;
 using System.Windows.Controls;
 using Wpf.Ui.Controls;
+using Curia.Helpers;
 using Curia.Models;
 using Curia.Services;
 using Curia.Views.Controls;
@@ -20,15 +21,15 @@ internal static class TeamViewDialog
         TeamTaskParser teamTaskParser)
     {
         var teamTasksFilePath = System.IO.Path.Combine(obsidianProjectPath, "team-tasks.md");
-        var dialog = new AppDialog("Team", owner, AppDialog.WideWidth) { Subtitle = projectName };
+        var dialog = new AppDialog(Loc.Get("Str_TeamView_Title"), owner, AppDialog.WideWidth) { Subtitle = projectName };
 
         var status = dialog.Add(DialogParts.Caption(""));
         var members = new WrapPanel();
         dialog.Fill(DialogParts.Scroll(members), 640);
         dialog.AllowResize(560, 400);
 
-        var syncButton = dialog.AddAction("Sync now", DialogAction.Secondary);
-        dialog.AddCancel("Close");
+        var syncButton = dialog.AddAction(Loc.Get("Str_TeamView_SyncNow"), DialogAction.Secondary);
+        dialog.AddCancel(Loc.Get("Str_Common_Close"));
 
         void ShowTasks()
         {
@@ -36,17 +37,18 @@ internal static class TeamViewDialog
             members.Children.Clear();
             foreach (var card in cards) members.Children.Add(BuildMemberCard(card));
 
-            status.Text = cards.Count > 0 ? $"Last synced: {lastSync ?? "-"}"
-                : System.IO.File.Exists(teamTasksFilePath) ? $"No open tasks. Last synced: {lastSync ?? "-"}"
-                : "Not synced yet. Select Sync now to get the tasks from Asana.";
+            var syncedAt = lastSync ?? "-";
+            status.Text = cards.Count > 0 ? Loc.Format("Str_TeamView_LastSyncedFormat", syncedAt)
+                : System.IO.File.Exists(teamTasksFilePath) ? Loc.Format("Str_TeamView_NoOpenTasksFormat", syncedAt)
+                : Loc.Get("Str_TeamView_NotSynced");
         }
 
         async Task RunSyncAsync()
         {
             syncButton.IsEnabled = false;
-            syncButton.Content = "Syncing...";
+            syncButton.Content = Loc.Get("Str_TeamView_Syncing");
             dialog.ShowError("");
-            status.Text = "Syncing...";
+            status.Text = Loc.Get("Str_TeamView_Syncing");
             try
             {
                 await Task.Run(async () =>
@@ -61,12 +63,12 @@ internal static class TeamViewDialog
             catch (Exception ex)
             {
                 ShowTasks();
-                dialog.ShowError($"The team tasks weren’t synced. {ex.Message}");
+                dialog.ShowError(Loc.Format("Str_TeamView_SyncFailedFormat", ex.Message));
             }
             finally
             {
                 syncButton.IsEnabled = true;
-                syncButton.Content = "Sync now";
+                syncButton.Content = Loc.Get("Str_TeamView_SyncNow");
             }
         }
 
@@ -85,7 +87,7 @@ internal static class TeamViewDialog
         };
 
         // タスクを Asana プロジェクトごとにグループ化して表示
-        foreach (var group in member.Tasks.GroupBy(t => string.IsNullOrWhiteSpace(t.ProjectTag) ? "(no project)" : t.ProjectTag))
+        foreach (var group in member.Tasks.GroupBy(t => string.IsNullOrWhiteSpace(t.ProjectTag) ? Loc.Get("Str_TeamView_NoProject") : t.ProjectTag))
         {
             var header = OneLine(DialogParts.Caption(group.Key));
             header.Margin = new Thickness(0, 12, 0, 0);
@@ -110,7 +112,9 @@ internal static class TeamViewDialog
             due.Children.Add(warning);
         }
         due.Children.Add(DialogParts.Caption(
-            task.IsOverdue ? $"Overdue: {task.DueDisplay}" : $"Due: {task.DueDisplay}",
+            task.IsOverdue
+                ? Loc.Format("Str_TeamView_OverdueFormat", task.DueDisplay)
+                : Loc.Format("Str_TeamView_DueFormat", task.DueDisplay),
             task.IsOverdue ? "AppRed" : "AppSubtext0"));
 
         var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { OneLine(DialogParts.Text(task.Name)), due } };
@@ -120,8 +124,8 @@ internal static class TeamViewDialog
             return text;
         }
 
-        var open = DialogParts.IconButton(SymbolRegular.Open20, "Open in Asana");
-        System.Windows.Automation.AutomationProperties.SetName(open, $"Open {task.Name} in Asana");
+        var open = DialogParts.IconButton(SymbolRegular.Open20, Loc.Get("Str_TeamView_OpenInAsana"));
+        System.Windows.Automation.AutomationProperties.SetName(open, Loc.Format("Str_TeamView_OpenInAsanaNamedFormat", task.Name));
         open.Click += (_, _) =>
         {
             try { Process.Start(new ProcessStartInfo(task.AsanaUrl) { UseShellExecute = true }); }

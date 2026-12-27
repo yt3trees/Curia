@@ -12,7 +12,7 @@
 
     <UserControl.Resources>
         <ContextMenu x:Key="PageMenu" DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}">
-            <MenuItem Header="{Binding HiddenCount}" HeaderStringFormat="Show hidden projects ({0})"
+            <MenuItem Header="{Binding HiddenMenuLabel}"
                       IsCheckable="True" IsChecked="{Binding ShowHidden}"/>
         </ContextMenu>
 
@@ -43,7 +43,7 @@
                             </Grid.ColumnDefinitions>
                             <StackPanel Orientation="Horizontal">
                                 <ui:SymbolIcon Style="{StaticResource TypeIcon}"/>
-                                <TextBlock Text="{Binding EntryType}" FontSize="14" Margin="8,0,0,0"
+                                <TextBlock Text="{Binding EntryTypeLabel}" FontSize="14" Margin="8,0,0,0"
                                            Foreground="{DynamicResource AppText}" VerticalAlignment="Center"/>
                             </StackPanel>
                             <TextBlock Grid.Column="1" Text="{Binding ProjectName}" ToolTip="{Binding ProjectName}"
@@ -160,27 +160,27 @@
 
         <!-- ===== 上の帯 ===== -->
         <Grid Margin="24,0">
-            <TextBlock Text="Timeline" FontSize="22" FontWeight="Bold" LineHeight="28"
+            <TextBlock Text="{DynamicResource Str_Timeline_Title}" FontSize="22" FontWeight="Bold" LineHeight="28"
                        Foreground="{DynamicResource AppText}" VerticalAlignment="Center"/>
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
                 <ComboBox Style="{StaticResource InputComboBox}" Width="200"
-                          AutomationProperties.Name="Project" ToolTip="Project"
+                          AutomationProperties.Name="{DynamicResource Str_Timeline_Project}" ToolTip="{DynamicResource Str_Timeline_Project}"
                           ItemsSource="{Binding ProjectChoices}"
                           SelectedItem="{Binding SelectedProjectChoice}"
                           DisplayMemberPath="Label"/>
-                <Border Style="{StaticResource SegmentTrack}" Margin="8,0,0,0" AutomationProperties.Name="Period">
+                <Border Style="{StaticResource SegmentTrack}" Margin="8,0,0,0" AutomationProperties.Name="{DynamicResource Str_Timeline_Period}">
                     <StackPanel Orientation="Horizontal">
-                        <RadioButton Style="{StaticResource SegmentItem}" Content="30 days" Tag="30"
+                        <RadioButton Style="{StaticResource SegmentItem}" Content="{DynamicResource Str_Timeline_Period30}" Tag="30"
                                      IsChecked="{Binding IsPeriod30, Mode=OneWay}" Click="OnPeriodClick"/>
-                        <RadioButton Style="{StaticResource SegmentItem}" Content="90 days" Tag="90"
+                        <RadioButton Style="{StaticResource SegmentItem}" Content="{DynamicResource Str_Timeline_Period90}" Tag="90"
                                      IsChecked="{Binding IsPeriod90, Mode=OneWay}" Click="OnPeriodClick"/>
-                        <RadioButton Style="{StaticResource SegmentItem}" Content="All" Tag="0"
+                        <RadioButton Style="{StaticResource SegmentItem}" Content="{DynamicResource Str_Timeline_PeriodAll}" Tag="0"
                                      IsChecked="{Binding IsPeriodAll, Mode=OneWay}" Click="OnPeriodClick"/>
                     </StackPanel>
                 </Border>
                 <ui:Button Style="{StaticResource IconButton}" Margin="8,0,0,0"
                            ContextMenu="{StaticResource PageMenu}" Click="OnMoreClick"
-                           ToolTip="More actions" AutomationProperties.Name="More actions">
+                           ToolTip="{DynamicResource Str_Timeline_MoreActions}" AutomationProperties.Name="{DynamicResource Str_Timeline_MoreActions}">
                     <ui:SymbolIcon Symbol="MoreHorizontal20"/>
                 </ui:Button>
             </StackPanel>
@@ -190,10 +190,10 @@
         <DockPanel Grid.Row="1" Margin="24,0,24,12" LastChildFill="True">
             <Border Style="{StaticResource SegmentTrack}" VerticalAlignment="Top">
                 <StackPanel Orientation="Horizontal">
-                    <RadioButton Style="{StaticResource SegmentItem}" Content="Entries"
+                    <RadioButton Style="{StaticResource SegmentItem}" Content="{DynamicResource Str_Timeline_ViewEntries}"
                                  IsChecked="{Binding IsGraphView, Mode=OneWay, Converter={StaticResource InverseBoolConverter}}"
                                  Click="OnShowEntriesClick"/>
-                    <RadioButton Style="{StaticResource SegmentItem}" Content="Graph"
+                    <RadioButton Style="{StaticResource SegmentItem}" Content="{DynamicResource Str_Timeline_ViewGraph}"
                                  IsChecked="{Binding IsGraphView, Mode=OneWay}"
                                  Click="OnShowGraphClick"/>
                 </StackPanel>
@@ -201,20 +201,20 @@
 
             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal"
                         Visibility="{Binding IsGraphView, Converter={StaticResource BooleanToVisibilityConverter}}">
-                <TextBlock Text="Scope" FontSize="14" Foreground="{DynamicResource AppSubtext0}"
+                <TextBlock Text="{DynamicResource Str_Timeline_Scope}" FontSize="14" Foreground="{DynamicResource AppSubtext0}"
                            VerticalAlignment="Center" Margin="0,0,8,0"/>
                 <ComboBox Style="{StaticResource InputComboBox}" Width="160"
-                          AutomationProperties.Name="Scope"
+                          AutomationProperties.Name="{DynamicResource Str_Timeline_Scope}"
                           ItemsSource="{Binding GraphScopes}"
                           SelectedItem="{Binding SelectedGraphScope}"/>
             </StackPanel>
 
             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal"
                         Visibility="{Binding IsGraphView, Converter={StaticResource InverseBoolToVisConverter}}">
-                <ToggleButton Style="{StaticResource FilterChip}" Content="Focus" IsChecked="{Binding ShowFocus}"/>
-                <ToggleButton Style="{StaticResource FilterChip}" Content="Decision" IsChecked="{Binding ShowDecision}" Margin="8,0,0,0"/>
-                <ToggleButton Style="{StaticResource FilterChip}" Content="Work" IsChecked="{Binding ShowWork}" Margin="8,0,0,0"/>
-                <ToggleButton Style="{StaticResource FilterChip}" Content="Pomodoro" IsChecked="{Binding ShowPomodoro}" Margin="8,0,0,0"/>
+                <ToggleButton Style="{StaticResource FilterChip}" Content="{DynamicResource Str_Timeline_FilterFocus}" IsChecked="{Binding ShowFocus}"/>
+                <ToggleButton Style="{StaticResource FilterChip}" Content="{DynamicResource Str_Timeline_FilterDecision}" IsChecked="{Binding ShowDecision}" Margin="8,0,0,0"/>
+                <ToggleButton Style="{StaticResource FilterChip}" Content="{DynamicResource Str_Timeline_FilterWork}" IsChecked="{Binding ShowWork}" Margin="8,0,0,0"/>
+                <ToggleButton Style="{StaticResource FilterChip}" Content="{DynamicResource Str_Timeline_FilterPomodoro}" IsChecked="{Binding ShowPomodoro}" Margin="8,0,0,0"/>
             </StackPanel>
 
             <Grid Margin="8,0,16,0">
@@ -224,7 +224,7 @@
             </Grid.ColumnDefinitions>
             <ui:TextBox Style="{StaticResource InputUiTextBox}"
                         Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}"
-                        PlaceholderText="Search entries" AutomationProperties.Name="Search entries"
+                        PlaceholderText="{DynamicResource Str_Timeline_SearchEntries}" AutomationProperties.Name="{DynamicResource Str_Timeline_SearchEntries}"
                         Visibility="{Binding IsGraphView, Converter={StaticResource InverseBoolToVisConverter}}">
                 <ui:TextBox.Icon>
                     <ui:SymbolIcon Symbol="Search16" Foreground="{DynamicResource AppSubtext0}"/>
@@ -275,7 +275,7 @@
                 </ListBox>
             </Border>
 
-            <TextBlock Text="No entries here. Try a longer period, more types, or a different search."
+            <TextBlock Text="{DynamicResource Str_Timeline_NoEntries}"
                        FontSize="14" LineHeight="20" TextWrapping="Wrap"
                        Foreground="{DynamicResource AppSubtext0}"
                        HorizontalAlignment="Center" VerticalAlignment="Center">
@@ -316,7 +316,7 @@
                         <ColumnDefinition Width="*"/>
                     </Grid.ColumnDefinitions>
 
-                    <TextBlock Text="Project" FontSize="12" Foreground="{DynamicResource AppSubtext0}"/>
+                    <TextBlock Text="{DynamicResource Str_Timeline_Project}" FontSize="12" Foreground="{DynamicResource AppSubtext0}"/>
 
                     <ScrollViewer x:Name="HeatmapHeaderScrollViewer" Grid.Column="1"
                                   HorizontalScrollBarVisibility="Hidden"
@@ -391,22 +391,22 @@
                     <!-- 凡例 -->
                     <WrapPanel Grid.Row="2" Grid.ColumnSpan="2" Margin="0,16,0,0">
                         <Border Style="{StaticResource LegendCell}" Background="{DynamicResource SoftBlueBg}">
-                            <TextBlock Style="{StaticResource LegendLetter}" Text="F"/>
+                            <TextBlock Style="{StaticResource LegendLetter}" Text="{DynamicResource Str_Timeline_InitialFocus}"/>
                         </Border>
-                        <TextBlock Style="{StaticResource LegendText}" Text="Focus"/>
+                        <TextBlock Style="{StaticResource LegendText}" Text="{DynamicResource Str_Timeline_FilterFocus}"/>
                         <Border Style="{StaticResource LegendCell}" Background="{DynamicResource color.accentFill}">
-                            <TextBlock Style="{StaticResource LegendLetter}" Text="D" Foreground="{DynamicResource color.onFill}"/>
+                            <TextBlock Style="{StaticResource LegendLetter}" Text="{DynamicResource Str_Timeline_InitialDecision}" Foreground="{DynamicResource color.onFill}"/>
                         </Border>
-                        <TextBlock Style="{StaticResource LegendText}" Text="Decision"/>
+                        <TextBlock Style="{StaticResource LegendText}" Text="{DynamicResource Str_Timeline_FilterDecision}"/>
                         <Border Style="{StaticResource LegendCell}">
-                            <TextBlock Style="{StaticResource LegendLetter}" Text="W"/>
+                            <TextBlock Style="{StaticResource LegendLetter}" Text="{DynamicResource Str_Timeline_InitialWork}"/>
                         </Border>
-                        <TextBlock Style="{StaticResource LegendText}" Text="Work"/>
+                        <TextBlock Style="{StaticResource LegendText}" Text="{DynamicResource Str_Timeline_FilterWork}"/>
                         <Border Style="{StaticResource LegendCell}">
-                            <TextBlock Style="{StaticResource LegendLetter}" Text="P"/>
+                            <TextBlock Style="{StaticResource LegendLetter}" Text="{DynamicResource Str_Timeline_InitialPomodoro}"/>
                         </Border>
-                        <TextBlock Style="{StaticResource LegendText}" Text="Pomodoro only"/>
-                        <TextBlock Style="{StaticResource LegendText}" Text="Select a cell to open that day"
+                        <TextBlock Style="{StaticResource LegendText}" Text="{DynamicResource Str_Timeline_LegendPomodoroOnly}"/>
+                        <TextBlock Style="{StaticResource LegendText}" Text="{DynamicResource Str_Timeline_LegendSelectCell}"
                                    Foreground="{DynamicResource AppSubtext0}"/>
                     </WrapPanel>
                 </Grid>

@@ -25,7 +25,7 @@ public class InverseBoolConverter : IValueConverter
 public class DirtyConverter : IValueConverter
 {
     public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
-        => value is bool b && b ? "Modified" : "";
+        => value is bool b && b ? Loc.Get("Str_Common_Modified") : "";
 
     public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture)
         => throw new NotImplementedException();
@@ -36,7 +36,7 @@ public class DirtyConverter : IValueConverter
 public class ShowAllLabelConverter : IValueConverter
 {
     public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
-        => value is bool b && b ? "Show Top 10" : "Show All";
+        => value is bool b && b ? Loc.Get("Str_Common_ShowTop10") : Loc.Get("Str_Common_ShowAll");
 
     public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture)
         => throw new NotImplementedException();

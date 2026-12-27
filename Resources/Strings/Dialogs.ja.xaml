@@ -1,0 +1,167 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:sys="clr-namespace:System;assembly=mscorlib">
+
+    <!-- ===== Quick capture ===== -->
+    <sys:String x:Key="Str_Capture_Title">クイックキャプチャ</sys:String>
+    <sys:String x:Key="Str_Capture_LabelNote">メモ</sys:String>
+    <sys:String x:Key="Str_Capture_LabelCategory">カテゴリ</sys:String>
+    <sys:String x:Key="Str_Capture_LabelProject">プロジェクト</sys:String>
+    <sys:String x:Key="Str_Capture_LabelAsanaProject">Asana プロジェクト</sys:String>
+    <sys:String x:Key="Str_Capture_LabelSectionOptional">セクション (任意)</sys:String>
+    <sys:String x:Key="Str_Capture_LabelSummary">要約</sys:String>
+    <sys:String x:Key="Str_Capture_LabelRequestToAsana">Asana へのリクエスト</sys:String>
+    <sys:String x:Key="Str_Capture_LabelTaskNameRequired">タスク名 (必須)</sys:String>
+    <sys:String x:Key="Str_Capture_LabelDueDateOptional">期限 (任意)</sys:String>
+    <sys:String x:Key="Str_Capture_AsanaNotConfiguredNote">Asana が設定されていません。タスクは tasks.md にローカル保存されます。</sys:String>
+    <sys:String x:Key="Str_Capture_LocalTaskNote">タスクは tasks.md にローカル保存されます。</sys:String>
+    <sys:String x:Key="Str_Capture_Classifying">分類中...</sys:String>
+    <sys:String x:Key="Str_Capture_DraftingChange">変更の下書きを作成中...</sys:String>
+
+    <sys:String x:Key="Str_Capture_ButtonCapture">キャプチャ</sys:String>
+    <sys:String x:Key="Str_Capture_ButtonRoute">振り分け</sys:String>
+    <sys:String x:Key="Str_Capture_ButtonBack">戻る</sys:String>
+    <sys:String x:Key="Str_Capture_ButtonBackToEdit">編集に戻る</sys:String>
+    <sys:String x:Key="Str_Capture_ButtonSaveAsMemo">メモとして保存</sys:String>
+    <sys:String x:Key="Str_Capture_ButtonCreateTask">タスクを作成</sys:String>
+    <sys:String x:Key="Str_Capture_ButtonOpenFile">ファイルを開く</sys:String>
+    <sys:String x:Key="Str_Capture_ButtonOpenInAsana">Asana で開く</sys:String>
+    <sys:String x:Key="Str_Capture_ButtonNewCapture">新規キャプチャ</sys:String>
+    <sys:String x:Key="Str_Capture_ButtonApproveAndCreate">承認して作成</sys:String>
+    <sys:String x:Key="Str_Capture_ButtonTryAgain">再試行</sys:String>
+
+    <sys:String x:Key="Str_Capture_ErrorEmptyInput">キャプチャする内容を入力してください。</sys:String>
+    <sys:String x:Key="Str_Capture_ErrorSelectProject">プロジェクトを選択してください。</sys:String>
+    <sys:String x:Key="Str_Capture_ErrorSelectAsanaProject">Asana プロジェクトを選択してください。</sys:String>
+    <sys:String x:Key="Str_Capture_ErrorEnterTaskName">タスク名を入力してください。</sys:String>
+    <sys:String x:Key="Str_Capture_ErrorSectionCleared">選択したプロジェクトにセクションがなかったため、選択を解除しました。</sys:String>
+    <sys:String x:Key="Str_Capture_ErrorProjectNotFound">プロジェクトが見つかりませんでした。別のプロジェクトを選択してください。</sys:String>
+    <sys:String x:Key="Str_Capture_AiClassifyFailedFormat">AI で分類できませんでした。カテゴリを自分で選んでください。{0}</sys:String>
+    <sys:String x:Key="Str_Capture_ErrorSaveNoteFormat">メモを保存できませんでした。{0}</sys:String>
+    <sys:String x:Key="Str_Capture_DraftFailedFormat">変更の下書きを作成できませんでした。{0}</sys:String>
+    <sys:String x:Key="Str_Capture_OpenIssuesUpdateFailedFormat">open_issues.md を更新できませんでした。{0}</sys:String>
+    <sys:String x:Key="Str_Capture_ErrorTaskNotCreatedFormat">タスクを作成できませんでした。{0}</sys:String>
+    <sys:String x:Key="Str_Capture_ErrorAsanaTaskNotCreatedFormat">Asana でタスクを作成できませんでした。{0}</sys:String>
+    <sys:String x:Key="Str_Capture_ErrorMemoNotSavedFormat">メモも保存できませんでした。{0}</sys:String>
+    <sys:String x:Key="Str_Capture_NoAsanaProjectError">このプロジェクトにはまだ Asana プロジェクトがありません。Asana 同期ページで追加してください。</sys:String>
+
+    <sys:String x:Key="Str_Capture_SecretTitle">機密情報が含まれている可能性があります</sys:String>
+    <sys:String x:Key="Str_Capture_SecretMessage">API キー、トークン、またはパスワードが含まれているようです。AI に送信され、ファイルに保存される可能性があります。</sys:String>
+    <sys:String x:Key="Str_Capture_SecretCaptureAnyway">このままキャプチャ</sys:String>
+
+    <sys:String x:Key="Str_Capture_AddedToOpenIssuesFormat">{0}/open_issues.md に追加しました</sys:String>
+    <sys:String x:Key="Str_Capture_RequestSectionFormat">// セクション: {0} ({1})</sys:String>
+    <sys:String x:Key="Str_Capture_AutoDetect">自動検出</sys:String>
+    <sys:String x:Key="Str_Capture_NotSpecified">(未指定)</sys:String>
+    <sys:String x:Key="Str_Capture_SelectProjectFirst">(先にプロジェクトを選択)</sys:String>
+    <sys:String x:Key="Str_Capture_NoAsanaConfig">Asana 設定なし</sys:String>
+    <sys:String x:Key="Str_Capture_None">(なし)</sys:String>
+
+    <!-- ===== Decision log viewer ===== -->
+    <sys:String x:Key="Str_DecisionLog_Title">意思決定ログ</sys:String>
+    <sys:String x:Key="Str_DecisionLog_FilterPlaceholder">キーワードで絞り込み</sys:String>
+    <sys:String x:Key="Str_DecisionLog_Empty">意思決定ログはまだありません。エディターページから作成してください。</sys:String>
+    <sys:String x:Key="Str_DecisionLog_SummaryOneFormat">{0} 件の意思決定、新しい順</sys:String>
+    <sys:String x:Key="Str_DecisionLog_SummaryManyFormat">{0} 件の意思決定、新しい順</sys:String>
+    <sys:String x:Key="Str_DecisionLog_SummaryMatchFormat">{1} 件中 {0} 件の意思決定が一致</sys:String>
+    <sys:String x:Key="Str_DecisionLog_Untitled">無題</sys:String>
+    <sys:String x:Key="Str_DecisionLog_ChosenFormat">採用: {0}</sys:String>
+    <sys:String x:Key="Str_DecisionLog_WhyFormat">理由: {0}</sys:String>
+    <sys:String x:Key="Str_DecisionLog_OpenInEditor">エディターで開く</sys:String>
+    <sys:String x:Key="Str_DecisionLog_OpenInEditorNamedFormat">エディターで {0} を開く</sys:String>
+
+    <!-- ===== Import prompt ===== -->
+    <sys:String x:Key="Str_ImportPrompt_TitleOne">1 件のファイルをインポート</sys:String>
+    <sys:String x:Key="Str_ImportPrompt_TitleManyFormat">{0} 件のファイルをインポート</sys:String>
+    <sys:String x:Key="Str_ImportPrompt_AdditionalInstructions">追加の指示 (任意)</sys:String>
+    <sys:String x:Key="Str_ImportPrompt_Import">インポート</sys:String>
+
+    <!-- ===== Meeting notes follow-up ===== -->
+    <sys:String x:Key="Str_MeetingFollowup_Title">会議メモを記録</sys:String>
+    <sys:String x:Key="Str_MeetingFollowup_LabelMeetingNotes">会議メモ</sys:String>
+    <sys:String x:Key="Str_MeetingFollowup_AnalyzeNotes">メモを分析</sys:String>
+    <sys:String x:Key="Str_MeetingFollowup_ApplyAll">すべて適用</sys:String>
+    <sys:String x:Key="Str_MeetingFollowup_Analyzing">AI で分析中...</sys:String>
+    <sys:String x:Key="Str_MeetingFollowup_Applying">適用中...</sys:String>
+    <sys:String x:Key="Str_MeetingFollowup_Canceled">キャンセルしました。</sys:String>
+    <sys:String x:Key="Str_MeetingFollowup_ErrorEmptyNotes">先にメモを貼り付けるか入力してください。</sys:String>
+    <sys:String x:Key="Str_MeetingFollowup_ErrorLinkedProjectNotFound">リンクされたプロジェクトが見つかりませんでした。スケジュールを更新して再試行してください。</sys:String>
+    <sys:String x:Key="Str_MeetingFollowup_AnalyzeFailedFormat">メモを分析できませんでした。{0}</sys:String>
+    <sys:String x:Key="Str_MeetingFollowup_SectionDecisions">意思決定</sys:String>
+    <sys:String x:Key="Str_MeetingFollowup_SectionFocusUpdates">フォーカスの更新</sys:String>
+    <sys:String x:Key="Str_MeetingFollowup_SectionOpenQuestions">未解決の質問と懸念</sys:String>
+    <sys:String x:Key="Str_MeetingFollowup_SectionAsanaTasks">Asana タスク</sys:String>
+    <sys:String x:Key="Str_MeetingFollowup_NothingToApply">メモに適用できる内容は見つかりませんでした。</sys:String>
+    <sys:String x:Key="Str_MeetingFollowup_AsanaCommentNote">要約はリンクされた Asana タスクのコメントにも追加されます。</sys:String>
+    <sys:String x:Key="Str_MeetingFollowup_AppliedWithComment">適用しました。Asana にコメントを追加しました。</sys:String>
+    <sys:String x:Key="Str_MeetingFollowup_Applied">プロジェクトのファイルに適用しました。</sys:String>
+    <sys:String x:Key="Str_MeetingFollowup_ButtonApplied">適用済み</sys:String>
+    <sys:String x:Key="Str_MeetingFollowup_ErrorCommentFailedFormat">Asana にコメントを追加できませんでした。{0}</sys:String>
+    <sys:String x:Key="Str_MeetingFollowup_ApplyFailedFormat">一部の内容を適用できませんでした。{0}</sys:String>
+    <sys:String x:Key="Str_MeetingFollowup_CommentHeader">会議メモの要約 (Curia 経由)</sys:String>
+    <sys:String x:Key="Str_MeetingFollowup_CommentDecisions">意思決定:</sys:String>
+    <sys:String x:Key="Str_MeetingFollowup_CommentNextActions">次のアクション:</sys:String>
+    <sys:String x:Key="Str_MeetingFollowup_CommentOpenQuestions">未解決の質問:</sys:String>
+
+    <!-- ===== Pomodoro dialogs and floating window ===== -->
+    <sys:String x:Key="Str_PomodoroDlg_StartTitle">フォーカスセッションを開始</sys:String>
+    <sys:String x:Key="Str_PomodoroDlg_Duration25">25 分</sys:String>
+    <sys:String x:Key="Str_PomodoroDlg_Duration50">50 分</sys:String>
+    <sys:String x:Key="Str_PomodoroDlg_Custom">カスタム</sys:String>
+    <sys:String x:Key="Str_PomodoroDlg_LabelProject">プロジェクト</sys:String>
+    <sys:String x:Key="Str_PomodoroDlg_LabelTask">タスク</sys:String>
+    <sys:String x:Key="Str_PomodoroDlg_TypeManually">手入力</sys:String>
+    <sys:String x:Key="Str_PomodoroDlg_PickFromList">一覧から選択</sys:String>
+    <sys:String x:Key="Str_PomodoroDlg_LabelTaskOptional">タスク (任意)</sys:String>
+    <sys:String x:Key="Str_PomodoroDlg_CustomMinutes">カスタム分数</sys:String>
+    <sys:String x:Key="Str_PomodoroDlg_MinutesUnit">分</sys:String>
+    <sys:String x:Key="Str_PomodoroDlg_LabelDuration">時間</sys:String>
+    <sys:String x:Key="Str_PomodoroDlg_StartSession">セッションを開始</sys:String>
+    <sys:String x:Key="Str_PomodoroDlg_None">(なし)</sys:String>
+
+    <sys:String x:Key="Str_PomodoroDlg_CompleteTitle">セッション完了</sys:String>
+    <sys:String x:Key="Str_PomodoroDlg_CompleteSubtitleFormat">{0} · {1} 分</sys:String>
+    <sys:String x:Key="Str_PomodoroDlg_FinishLabel">何を完了しましたか？</sys:String>
+    <sys:String x:Key="Str_PomodoroDlg_SaveNote">メモを保存</sys:String>
+    <sys:String x:Key="Str_PomodoroDlg_TakeBreak">休憩する</sys:String>
+    <sys:String x:Key="Str_PomodoroDlg_Skip">スキップ</sys:String>
+
+    <sys:String x:Key="Str_PomodoroDlg_FloatTitle">フォーカスセッション</sys:String>
+    <sys:String x:Key="Str_PomodoroDlg_Pause">一時停止</sys:String>
+    <sys:String x:Key="Str_PomodoroDlg_Resume">再開</sys:String>
+    <sys:String x:Key="Str_PomodoroDlg_StopSession">セッションを停止</sys:String>
+    <sys:String x:Key="Str_PomodoroDlg_HideTooltip">非表示にします。再度表示するにはツールバーのタイマーを選択してください</sys:String>
+    <sys:String x:Key="Str_PomodoroDlg_Break">休憩</sys:String>
+
+    <!-- ===== Proposal review ===== -->
+    <sys:String x:Key="Str_Proposal_ReviewOpenIssue">オープン課題をレビュー</sys:String>
+    <sys:String x:Key="Str_Proposal_Apply">適用</sys:String>
+    <sys:String x:Key="Str_Proposal_Reject">却下</sys:String>
+    <sys:String x:Key="Str_Proposal_DecideLater">後で決める</sys:String>
+    <sys:String x:Key="Str_Proposal_ViewDebug">デバッグを表示</sys:String>
+    <sys:String x:Key="Str_Proposal_DebugLogTitle">AI デバッグログ</sys:String>
+    <sys:String x:Key="Str_Proposal_DebugSystemPrompt">システムプロンプト</sys:String>
+    <sys:String x:Key="Str_Proposal_DebugUserPrompt">ユーザープロンプト</sys:String>
+    <sys:String x:Key="Str_Proposal_DebugResponse">レスポンス</sys:String>
+    <sys:String x:Key="Str_Proposal_RefinePlaceholder">変更を依頼 (例: 「もっと短く」)</sys:String>
+    <sys:String x:Key="Str_Proposal_RefineLabel">変更を依頼</sys:String>
+    <sys:String x:Key="Str_Proposal_Refine">修正</sys:String>
+    <sys:String x:Key="Str_Proposal_Refining">修正中...</sys:String>
+    <sys:String x:Key="Str_Proposal_ErrorEnterChange">先に変更内容を入力してください。</sys:String>
+    <sys:String x:Key="Str_Proposal_Updated">依頼どおりに更新しました。</sys:String>
+    <sys:String x:Key="Str_Proposal_ErrorRefineFailedFormat">変更できませんでした。{0}</sys:String>
+
+    <!-- ===== Team view ===== -->
+    <sys:String x:Key="Str_TeamView_Title">チーム</sys:String>
+    <sys:String x:Key="Str_TeamView_SyncNow">今すぐ同期</sys:String>
+    <sys:String x:Key="Str_TeamView_LastSyncedFormat">最終同期: {0}</sys:String>
+    <sys:String x:Key="Str_TeamView_NoOpenTasksFormat">未完了のタスクはありません。最終同期: {0}</sys:String>
+    <sys:String x:Key="Str_TeamView_NotSynced">まだ同期されていません。「今すぐ同期」を選択して Asana からタスクを取得してください。</sys:String>
+    <sys:String x:Key="Str_TeamView_Syncing">同期中...</sys:String>
+    <sys:String x:Key="Str_TeamView_SyncFailedFormat">チームのタスクを同期できませんでした。{0}</sys:String>
+    <sys:String x:Key="Str_TeamView_NoProject">(プロジェクトなし)</sys:String>
+    <sys:String x:Key="Str_TeamView_OverdueFormat">期限切れ: {0}</sys:String>
+    <sys:String x:Key="Str_TeamView_DueFormat">期限: {0}</sys:String>
+    <sys:String x:Key="Str_TeamView_OpenInAsana">Asana で開く</sys:String>
+    <sys:String x:Key="Str_TeamView_OpenInAsanaNamedFormat">Asana で {0} を開く</sys:String>
+</ResourceDictionary>

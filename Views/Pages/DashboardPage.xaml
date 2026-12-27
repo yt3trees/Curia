@@ -20,58 +20,58 @@
         <!-- ===== Menus. One instance each, shared by every row ===== -->
 
         <ContextMenu x:Key="PageMenu" DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}">
-            <MenuItem Header="Refresh" Click="OnRefreshClick" />
+            <MenuItem Header="{DynamicResource Str_Dashboard_Refresh}" Click="OnRefreshClick" />
             <MenuItem Header="{Binding AutoRefreshLabel}" SubmenuOpened="OnAutoRefreshMenuOpened">
-                <MenuItem Header="Off" Tag="0" Click="OnAutoRefreshMenuClick" />
-                <MenuItem Header="10 min" Tag="10" Click="OnAutoRefreshMenuClick" />
-                <MenuItem Header="15 min" Tag="15" Click="OnAutoRefreshMenuClick" />
-                <MenuItem Header="30 min" Tag="30" Click="OnAutoRefreshMenuClick" />
-                <MenuItem Header="60 min" Tag="60" Click="OnAutoRefreshMenuClick" />
+                <MenuItem Header="{DynamicResource Str_Common_Off}" Tag="0" Click="OnAutoRefreshMenuClick" />
+                <MenuItem Header="{DynamicResource Str_Dashboard_AutoRefresh10}" Tag="10" Click="OnAutoRefreshMenuClick" />
+                <MenuItem Header="{DynamicResource Str_Dashboard_AutoRefresh15}" Tag="15" Click="OnAutoRefreshMenuClick" />
+                <MenuItem Header="{DynamicResource Str_Dashboard_AutoRefresh30}" Tag="30" Click="OnAutoRefreshMenuClick" />
+                <MenuItem Header="{DynamicResource Str_Dashboard_AutoRefresh60}" Tag="60" Click="OnAutoRefreshMenuClick" />
             </MenuItem>
             <MenuItem Header="{Binding HiddenMenuLabel}" IsChecked="{Binding ShowHidden, Mode=OneWay}"
                       Click="OnToggleShowHidden" />
             <Separator />
-            <MenuItem Header="Capture log" Click="OnShowCaptureLogClick" />
-            <MenuItem Header="Proposal scan log" Click="OnOpenProposalScanLogClick" />
-            <MenuItem Header="Scan proposals now" Click="OnProposalScanForceClick" Visibility="{Binding Data.IsAiEnabled, Source={StaticResource PageProxy}, Converter={StaticResource BooleanToVisibilityConverter}}" />
+            <MenuItem Header="{DynamicResource Str_Dashboard_CaptureLog}" Click="OnShowCaptureLogClick" />
+            <MenuItem Header="{DynamicResource Str_Dashboard_ProposalScanLog}" Click="OnOpenProposalScanLogClick" />
+            <MenuItem Header="{DynamicResource Str_Dashboard_ScanProposalsNow}" Click="OnProposalScanForceClick" Visibility="{Binding Data.IsAiEnabled, Source={StaticResource PageProxy}, Converter={StaticResource BooleanToVisibilityConverter}}" />
         </ContextMenu>
 
         <ContextMenu x:Key="PinsMenu" DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}">
-            <MenuItem Header="Clear pinned folders" Click="OnClearPinnedFolders" />
+            <MenuItem Header="{DynamicResource Str_Dashboard_ClearPinnedFolders}" Click="OnClearPinnedFolders" />
         </ContextMenu>
 
         <ContextMenu x:Key="PinMenu" DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}">
-            <MenuItem Header="Open folder" Click="OnOpenPinnedFolderClick" />
+            <MenuItem Header="{DynamicResource Str_Dashboard_OpenFolder}" Click="OnOpenPinnedFolderClick" />
             <Separator />
-            <MenuItem Header="Share to remote" Click="OnSharePinClick"
-                      ToolTip="Register this pin in the project's shared folder so other PCs can import it"
+            <MenuItem Header="{DynamicResource Str_Dashboard_ShareToRemote}" Click="OnSharePinClick"
+                      ToolTip="{DynamicResource Str_Dashboard_ShareToRemoteTooltip}"
                       Visibility="{Binding IsShared, Converter={StaticResource InverseBoolToVisConverter}}" />
-            <MenuItem Header="Remove from remote" Click="OnUnsharePinClick"
-                      ToolTip="Remove this pin from the project's shared folder (local pin is kept)"
+            <MenuItem Header="{DynamicResource Str_Dashboard_RemoveFromRemote}" Click="OnUnsharePinClick"
+                      ToolTip="{DynamicResource Str_Dashboard_RemoveFromRemoteTooltip}"
                       Visibility="{Binding IsShared, Converter={StaticResource BooleanToVisibilityConverter}}" />
             <Separator />
-            <MenuItem Header="Unpin" Click="OnUnpinFromMenuClick" />
+            <MenuItem Header="{DynamicResource Str_Dashboard_Unpin}" Click="OnUnpinFromMenuClick" />
         </ContextMenu>
 
         <ContextMenu x:Key="FolderMenu" DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}">
-            <MenuItem Header="Open in VS Code" Click="OnDirMenuVSCode" />
-            <MenuItem Header="Open __work root" Click="OnDirMenuWorkRoot" />
-            <MenuItem Header="Create today's work folder..." Click="OnDirMenuCreateTodayGeneralWork" />
+            <MenuItem Header="{DynamicResource Str_Dashboard_OpenInVSCode}" Click="OnDirMenuVSCode" />
+            <MenuItem Header="{DynamicResource Str_Dashboard_OpenWorkRoot}" Click="OnDirMenuWorkRoot" />
+            <MenuItem Header="{DynamicResource Str_Dashboard_CreateTodayWorkFolder}" Click="OnDirMenuCreateTodayGeneralWork" />
             <Separator />
-            <MenuItem Header="Pin a work folder..." Click="OnDirMenuPinGeneralWorkFolder" />
+            <MenuItem Header="{DynamicResource Str_Dashboard_PinWorkFolderMenu}" Click="OnDirMenuPinGeneralWorkFolder" />
         </ContextMenu>
 
         <ContextMenu x:Key="TerminalMenu" DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}">
-            <MenuItem Header="Claude"  Tag="claude"  Click="OnTermMenuAgent" />
-            <MenuItem Header="Gemini"  Tag="gemini"  Click="OnTermMenuAgent" />
-            <MenuItem Header="Codex"   Tag="codex"   Click="OnTermMenuAgent" />
-            <MenuItem Header="Copilot" Tag="copilot" Click="OnTermMenuAgent" />
+            <MenuItem Header="{DynamicResource Str_Dashboard_AgentClaude}"  Tag="claude"  Click="OnTermMenuAgent" />
+            <MenuItem Header="{DynamicResource Str_Dashboard_AgentGemini}"  Tag="gemini"  Click="OnTermMenuAgent" />
+            <MenuItem Header="{DynamicResource Str_Dashboard_AgentCodex}"   Tag="codex"   Click="OnTermMenuAgent" />
+            <MenuItem Header="{DynamicResource Str_Dashboard_AgentCopilot}" Tag="copilot" Click="OnTermMenuAgent" />
         </ContextMenu>
 
         <ContextMenu x:Key="ProjectMenu" DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}">
-            <MenuItem Header="Context briefing (AI)" Click="OnBriefingClickAsync" Visibility="{Binding Data.IsAiEnabled, Source={StaticResource PageProxy}, Converter={StaticResource BooleanToVisibilityConverter}}" />
-            <MenuItem Header="Update focus (AI)" Click="OnAutoUpdateFocusClickAsync"
-                      ToolTip="Update focus from recent activity and Asana"
+            <MenuItem Header="{DynamicResource Str_Dashboard_ContextBriefing}" Click="OnBriefingClickAsync" Visibility="{Binding Data.IsAiEnabled, Source={StaticResource PageProxy}, Converter={StaticResource BooleanToVisibilityConverter}}" />
+            <MenuItem Header="{DynamicResource Str_Dashboard_UpdateFocus}" Click="OnAutoUpdateFocusClickAsync"
+                      ToolTip="{DynamicResource Str_Dashboard_UpdateFocusTooltip}"
                       IsEnabled="{Binding IsAutoUpdatingFocus, Converter={StaticResource InverseBoolConverter}}">
                 <MenuItem.Style>
                     <Style TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}">
@@ -90,62 +90,62 @@
                 </MenuItem.Style>
             </MenuItem>
             <Separator Visibility="{Binding Data.IsAiEnabled, Source={StaticResource PageProxy}, Converter={StaticResource BooleanToVisibilityConverter}}" />
-            <MenuItem Header="Memory" Click="OnMemoryClick" />
-            <MenuItem Header="Decisions" Click="OnProjectDecisionLogClick" />
-            <MenuItem Header="Uncommitted changes" Click="OnUncommittedBadgeClick"
+            <MenuItem Header="{DynamicResource Str_Dashboard_Memory}" Click="OnMemoryClick" />
+            <MenuItem Header="{DynamicResource Str_Dashboard_Decisions}" Click="OnProjectDecisionLogClick" />
+            <MenuItem Header="{DynamicResource Str_Dashboard_UncommittedChanges}" Click="OnUncommittedBadgeClick"
                       Visibility="{Binding HasUncommittedChanges, Converter={StaticResource BooleanToVisibilityConverter}}" />
-            <MenuItem Header="Team View" Click="OnTeamViewClick"
+            <MenuItem Header="{DynamicResource Str_Dashboard_TeamView}" Click="OnTeamViewClick"
                       Visibility="{Binding HasTeamView, Converter={StaticResource BooleanToVisibilityConverter}}" />
             <Separator />
-            <MenuItem Header="Open in VS Code" Click="OnDirMenuVSCode" />
-            <MenuItem Header="Open __work root" Click="OnDirMenuWorkRoot" />
-            <MenuItem Header="Create today's work folder..." Click="OnDirMenuCreateTodayGeneralWork" />
-            <MenuItem Header="Open terminal with">
-                <MenuItem Header="Claude"  Tag="claude"  Click="OnTermMenuAgent" />
-                <MenuItem Header="Gemini"  Tag="gemini"  Click="OnTermMenuAgent" />
-                <MenuItem Header="Codex"   Tag="codex"   Click="OnTermMenuAgent" />
-                <MenuItem Header="Copilot" Tag="copilot" Click="OnTermMenuAgent" />
+            <MenuItem Header="{DynamicResource Str_Dashboard_OpenInVSCode}" Click="OnDirMenuVSCode" />
+            <MenuItem Header="{DynamicResource Str_Dashboard_OpenWorkRoot}" Click="OnDirMenuWorkRoot" />
+            <MenuItem Header="{DynamicResource Str_Dashboard_CreateTodayWorkFolder}" Click="OnDirMenuCreateTodayGeneralWork" />
+            <MenuItem Header="{DynamicResource Str_Dashboard_OpenTerminalWith}">
+                <MenuItem Header="{DynamicResource Str_Dashboard_AgentClaude}"  Tag="claude"  Click="OnTermMenuAgent" />
+                <MenuItem Header="{DynamicResource Str_Dashboard_AgentGemini}"  Tag="gemini"  Click="OnTermMenuAgent" />
+                <MenuItem Header="{DynamicResource Str_Dashboard_AgentCodex}"   Tag="codex"   Click="OnTermMenuAgent" />
+                <MenuItem Header="{DynamicResource Str_Dashboard_AgentCopilot}" Tag="copilot" Click="OnTermMenuAgent" />
             </MenuItem>
             <Separator />
-            <MenuItem Header="Pin a work folder..." Click="OnDirMenuPinGeneralWorkFolder" />
-            <MenuItem Header="Pin a folder by path..." Click="OnPinGeneralWorkFolderByPathClick" />
+            <MenuItem Header="{DynamicResource Str_Dashboard_PinWorkFolderMenu}" Click="OnDirMenuPinGeneralWorkFolder" />
+            <MenuItem Header="{DynamicResource Str_Dashboard_PinFolderByPath}" Click="OnPinGeneralWorkFolderByPathClick" />
             <Separator />
-            <MenuItem Header="Hide project" Click="OnHideProject"
+            <MenuItem Header="{DynamicResource Str_Dashboard_HideProject}" Click="OnHideProject"
                       Visibility="{Binding IsHidden, Converter={StaticResource InverseBoolToVisConverter}}" />
-            <MenuItem Header="Show project" Click="OnUnhideProject"
+            <MenuItem Header="{DynamicResource Str_Dashboard_ShowProject}" Click="OnUnhideProject"
                       Visibility="{Binding IsHidden, Converter={StaticResource BooleanToVisibilityConverter}}" />
         </ContextMenu>
 
         <ContextMenu x:Key="WorkstreamFolderMenu">
-            <MenuItem Header="Create today's work folder..." Click="OnCreateWorkstreamTodayFolderClick" />
+            <MenuItem Header="{DynamicResource Str_Dashboard_CreateTodayWorkFolder}" Click="OnCreateWorkstreamTodayFolderClick" />
         </ContextMenu>
 
         <ContextMenu x:Key="WorkstreamPinMenu">
-            <MenuItem Header="Pin a folder by path..." Click="OnPinWorkstreamFolderByPathClick" />
+            <MenuItem Header="{DynamicResource Str_Dashboard_PinFolderByPath}" Click="OnPinWorkstreamFolderByPathClick" />
         </ContextMenu>
 
         <ContextMenu x:Key="TodayMenu" DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}">
             <!-- Choices are filled in when it opens -->
-            <MenuItem Header="Workstream" SubmenuOpened="OnWorkstreamMenuOpened">
-                <MenuItem Header="All Workstreams" />
+            <MenuItem Header="{DynamicResource Str_Dashboard_Workstream}" SubmenuOpened="OnWorkstreamMenuOpened">
+                <MenuItem Header="{DynamicResource Str_Dashboard_AllWorkstreams}" />
             </MenuItem>
             <MenuItem Header="{Binding ShowAllButtonLabel}" Command="{Binding ToggleShowAllCommand}" />
-            <MenuItem Header="Unsnooze all" Click="OnUnsnoozeAllClick" IsEnabled="{Binding HasSnoozed}" />
+            <MenuItem Header="{DynamicResource Str_Dashboard_UnsnoozeAll}" Click="OnUnsnoozeAllClick" IsEnabled="{Binding HasSnoozed}" />
             <Separator />
-            <MenuItem Header="Refresh" Click="OnTodayQueueRefreshClick" />
-            <MenuItem Header="Check for quiet projects now" Click="OnSilenceAlertForceRefreshClick" Visibility="{Binding Data.IsAiEnabled, Source={StaticResource PageProxy}, Converter={StaticResource BooleanToVisibilityConverter}}" />
+            <MenuItem Header="{DynamicResource Str_Dashboard_Refresh}" Click="OnTodayQueueRefreshClick" />
+            <MenuItem Header="{DynamicResource Str_Dashboard_CheckQuietProjectsNow}" Click="OnSilenceAlertForceRefreshClick" Visibility="{Binding Data.IsAiEnabled, Source={StaticResource PageProxy}, Converter={StaticResource BooleanToVisibilityConverter}}" />
         </ContextMenu>
 
         <ContextMenu x:Key="TaskMenu" DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}">
-            <MenuItem Header="Mark as done" Click="OnTodayQueueDoneClick"
+            <MenuItem Header="{DynamicResource Str_Dashboard_MarkAsDone}" Click="OnTodayQueueDoneClick"
                       Visibility="{Binding CanComplete, Converter={StaticResource BooleanToVisibilityConverter}}" />
-            <MenuItem Header="Snooze until tomorrow" Click="OnTodayQueueSnoozeClick" />
-            <MenuItem Header="Check again on (private)..." Click="OnCheckAgainClick"/>
-            <MenuItem Header="Rename task..." Click="OnRenameTaskClick" IsEnabled="{Binding CanComplete}"/>
-            <MenuItem Header="Open in Asana" Click="OnTodayQueueOpenAsana"
+            <MenuItem Header="{DynamicResource Str_Dashboard_SnoozeUntilTomorrow}" Click="OnTodayQueueSnoozeClick" />
+            <MenuItem Header="{DynamicResource Str_Dashboard_CheckAgainOn}" Click="OnCheckAgainClick"/>
+            <MenuItem Header="{DynamicResource Str_Dashboard_RenameTask}" Click="OnRenameTaskClick" IsEnabled="{Binding CanComplete}"/>
+            <MenuItem Header="{DynamicResource Str_Dashboard_OpenInAsana}" Click="OnTodayQueueOpenAsana"
                       Visibility="{Binding HasAsanaUrl, Converter={StaticResource BooleanToVisibilityConverter}}" />
             <Separator />
-            <MenuItem Header="Change due date..." Click="OnTodayQueueChangeDueDateClick" />
+            <MenuItem Header="{DynamicResource Str_Dashboard_ChangeDueDate}" Click="OnTodayQueueChangeDueDateClick" />
         </ContextMenu>
 
         <!-- ===== A cell or a line of text that can be pressed. Looks like plain text until hover ===== -->
@@ -197,7 +197,7 @@
                                 <ui:SymbolIcon x:Name="Chevron" DockPanel.Dock="Right" Symbol="ChevronDown16" FontSize="16"
                                                VerticalAlignment="Center" Margin="4,0,0,0"
                                                Foreground="{DynamicResource AppText}" />
-                                <TextBlock x:Name="Action" DockPanel.Dock="Right" Text="Review" VerticalAlignment="Center"
+                                <TextBlock x:Name="Action" DockPanel.Dock="Right" Text="{DynamicResource Str_Dashboard_Review}" VerticalAlignment="Center"
                                            Margin="8,0,0,0" Foreground="{DynamicResource AppBlue}" />
                                 <ContentPresenter VerticalAlignment="Center"
                                                   TextElement.Foreground="{TemplateBinding Foreground}" />
@@ -206,7 +206,7 @@
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsChecked" Value="True">
                                 <Setter TargetName="Chevron" Property="Symbol" Value="ChevronUp16" />
-                                <Setter TargetName="Action" Property="Text" Value="Close" />
+                                <Setter TargetName="Action" Property="Text" Value="{DynamicResource Str_Common_Close}" />
                             </Trigger>
                             <Trigger Property="IsMouseOver" Value="True">
                                 <Setter TargetName="State" Property="Background" Value="{DynamicResource AppGhostHover}" />
@@ -282,14 +282,14 @@
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                         <TextBlock Text="{Binding Label}" FontSize="14" ToolTip="{Binding Label}"
                                    TextTrimming="CharacterEllipsis" Foreground="{DynamicResource AppText}" />
-                        <TextBlock Text=" · Closed" FontSize="12" VerticalAlignment="Center"
+                        <TextBlock Text="{DynamicResource Str_Dashboard_ClosedSuffix}" FontSize="12" VerticalAlignment="Center" Margin="4,0,0,0"
                                    Foreground="{DynamicResource AppSubtext0}"
                                    Visibility="{Binding IsClosed, Converter={StaticResource BooleanToVisibilityConverter}}" />
                     </StackPanel>
                     <Button Grid.Column="1" Style="{StaticResource CellButton}" Height="32" Margin="8,0,0,0"
                             Click="OnOpenWorkstreamFocusClick"
-                            ToolTip="Open current_focus.md in Editor"
-                            AutomationProperties.Name="Open current_focus.md of this workstream">
+                            ToolTip="{DynamicResource Str_Dashboard_OpenFocusTooltip}"
+                            AutomationProperties.Name="{DynamicResource Str_Dashboard_OpenWorkstreamFocusAutomation}">
                         <StackPanel Orientation="Horizontal">
                             <ui:SymbolIcon Symbol="Warning16" FontSize="16" Margin="-16,0,4,0" VerticalAlignment="Center"
                                            Foreground="{DynamicResource AppYellow}"
@@ -302,22 +302,22 @@
                             HorizontalContentAlignment="Left" FontSize="12"
                             Foreground="{DynamicResource AppSubtext0}"
                             Tag="{Binding}" Click="OnWorkstreamDecisionLogClick"
-                            ToolTip="View decisions" Content="{Binding DecisionText}" />
+                            ToolTip="{DynamicResource Str_Dashboard_ViewDecisions}" Content="{Binding DecisionText}" />
                     <StackPanel Grid.Column="3" Orientation="Horizontal" Margin="8,0,0,0">
                         <ui:Button Style="{StaticResource IconButton}" Click="OnOpenWorkstreamWorkRootClick"
                                    ContextMenu="{StaticResource WorkstreamFolderMenu}"
-                                   ToolTip="Open work folder. Right-click for more"
-                                   AutomationProperties.Name="Open work folder">
+                                   ToolTip="{DynamicResource Str_Dashboard_OpenWorkFolderTooltip}"
+                                   AutomationProperties.Name="{DynamicResource Str_Dashboard_OpenWorkFolder}">
                             <ui:SymbolIcon Symbol="FolderOpen20" FontSize="20" />
                         </ui:Button>
                         <ui:Button Style="{StaticResource IconButton}" Click="OnPinWorkstreamFolderClick"
                                    ContextMenu="{StaticResource WorkstreamPinMenu}"
-                                   ToolTip="Pin a work folder. Right-click to pin by path"
-                                   AutomationProperties.Name="Pin a work folder">
+                                   ToolTip="{DynamicResource Str_Dashboard_PinWorkFolderTooltip}"
+                                   AutomationProperties.Name="{DynamicResource Str_Dashboard_PinWorkFolder}">
                             <ui:SymbolIcon Symbol="Pin20" FontSize="20" />
                         </ui:Button>
                         <ui:Button Style="{StaticResource IconButton}" Tag="{Binding}" Click="OnWorkstreamTeamViewClick"
-                                   ToolTip="Team View" AutomationProperties.Name="Team View"
+                                   ToolTip="{DynamicResource Str_Dashboard_TeamView}" AutomationProperties.Name="{DynamicResource Str_Dashboard_TeamView}"
                                    Visibility="{Binding HasTeamView, Converter={StaticResource BooleanToVisibilityConverter}}">
                             <ui:SymbolIcon Symbol="People20" FontSize="20" />
                         </ui:Button>
@@ -355,7 +355,7 @@
                         <ui:Button Style="{StaticResource IconButton}" Margin="-8,0,-4,0" HorizontalAlignment="Left"
                                    Click="OnToggleWorkstream"
                                    Visibility="{Binding HasWorkstreams, Converter={StaticResource BooleanToVisibilityConverter}}"
-                                   ToolTip="Workstreams" AutomationProperties.Name="Workstreams">
+                                   ToolTip="{DynamicResource Str_Dashboard_Workstreams}" AutomationProperties.Name="{DynamicResource Str_Dashboard_Workstreams}">
                             <ui:SymbolIcon FontSize="16">
                                 <ui:SymbolIcon.Style>
                                     <Style TargetType="ui:SymbolIcon">
@@ -380,7 +380,7 @@
                                     ToolTip="{Binding SubToolTip}">
                                 <DockPanel>
                                     <ui:SymbolIcon x:Name="HiddenIcon" Symbol="EyeOff16" FontSize="16" Margin="0,0,4,0"
-                                                   Foreground="{DynamicResource AppSubtext0}" ToolTip="Hidden"
+                                                   Foreground="{DynamicResource AppSubtext0}" ToolTip="{DynamicResource Str_Dashboard_Hidden}"
                                                    Visibility="{Binding IsHidden, Converter={StaticResource BooleanToVisibilityConverter}}" />
                                     <ui:SymbolIcon x:Name="SubIcon" FontSize="16" Margin="0,0,4,0" Visibility="Collapsed" />
                                     <TextBlock x:Name="SubText" Text="{Binding SubText}" FontSize="12" LineHeight="16"
@@ -392,7 +392,7 @@
 
                         <Button x:Name="FocusCell" Grid.Column="2" Style="{StaticResource CellButton}" Height="32" Margin="8,0,0,0"
                                 Tag="{Binding}" Click="OnOpenFocusClick"
-                                ToolTip="Open current_focus.md in Editor"
+                                ToolTip="{DynamicResource Str_Dashboard_OpenFocusTooltip}"
                                 AutomationProperties.Name="{Binding FocusName}">
                             <StackPanel Orientation="Horizontal">
                                 <ui:SymbolIcon Symbol="Warning16" FontSize="16" Margin="-16,0,4,0" VerticalAlignment="Center"
@@ -402,12 +402,12 @@
                             </StackPanel>
                         </Button>
                         <ui:ProgressRing x:Name="FocusRingBusy" Grid.Column="2" IsIndeterminate="True" Width="16" Height="16"
-                                         HorizontalAlignment="Right" ToolTip="Updating focus"
+                                         HorizontalAlignment="Right" ToolTip="{DynamicResource Str_Dashboard_UpdatingFocus}"
                                          Visibility="{Binding IsAutoUpdatingFocus, Converter={StaticResource BooleanToVisibilityConverter}}" />
 
                         <Button Grid.Column="3" Style="{StaticResource CellButton}" Height="32" Margin="8,0,0,0"
                                 Tag="{Binding}" Click="OnOpenSummaryClick"
-                                ToolTip="Open project_summary.md in Editor"
+                                ToolTip="{DynamicResource Str_Dashboard_OpenSummaryTooltip}"
                                 AutomationProperties.Name="{Binding SummaryName}">
                             <TextBlock Text="{Binding SummaryAgeText}" Typography.NumeralAlignment="Tabular" />
                         </Button>
@@ -415,7 +415,7 @@
                         <Button Grid.Column="4" Style="{StaticResource CellButton}" Height="32" Margin="8,0,0,0"
                                 HorizontalContentAlignment="Stretch"
                                 Tag="{Binding}" Click="OnActivityBarClick"
-                                ToolTip="Open Timeline" AutomationProperties.Name="{Binding ActivityName}">
+                                ToolTip="{DynamicResource Str_Dashboard_OpenTimeline}" AutomationProperties.Name="{Binding ActivityName}">
                             <ItemsControl ItemsSource="{Binding ActivityDays}" Focusable="False">
                                 <ItemsControl.ItemsPanel>
                                     <ItemsPanelTemplate>
@@ -439,19 +439,19 @@
                         <StackPanel Grid.Column="5" Orientation="Horizontal" Margin="8,0,0,0">
                             <ui:Button Style="{StaticResource IconButton}" Tag="{Binding}" Click="OnOpenDirClick"
                                        ContextMenu="{StaticResource FolderMenu}"
-                                       ToolTip="Open folder. Right-click for more"
-                                       AutomationProperties.Name="Open folder">
+                                       ToolTip="{DynamicResource Str_Dashboard_OpenFolderTooltip}"
+                                       AutomationProperties.Name="{DynamicResource Str_Dashboard_OpenFolder}">
                                 <ui:SymbolIcon Symbol="FolderOpen20" FontSize="20" />
                             </ui:Button>
                             <ui:Button Style="{StaticResource IconButton}" Tag="{Binding}" Click="OnTermClick"
                                        ContextMenu="{StaticResource TerminalMenu}"
-                                       ToolTip="Open terminal. Right-click to start an AI agent"
-                                       AutomationProperties.Name="Open terminal">
+                                       ToolTip="{DynamicResource Str_Dashboard_OpenTerminalTooltip}"
+                                       AutomationProperties.Name="{DynamicResource Str_Dashboard_OpenTerminal}">
                                 <ui:SymbolIcon Symbol="WindowConsole20" FontSize="20" />
                             </ui:Button>
                             <ui:Button Style="{StaticResource IconButton}" Click="OnMoreClick"
                                        ContextMenu="{StaticResource ProjectMenu}"
-                                       ToolTip="More" AutomationProperties.Name="More actions">
+                                       ToolTip="{DynamicResource Str_Dashboard_More}" AutomationProperties.Name="{DynamicResource Str_Dashboard_MoreActions}">
                                 <ui:SymbolIcon Symbol="MoreHorizontal20" FontSize="20" />
                             </ui:Button>
                         </StackPanel>
@@ -513,7 +513,7 @@
                                    TextTrimming="CharacterEllipsis" Foreground="{DynamicResource AppText}" />
                         <ui:SymbolIcon Symbol="Cloud16" FontSize="16" Margin="4,0,0,0"
                                        Foreground="{DynamicResource AppSubtext0}"
-                                       ToolTip="Shared to remote (available on other PCs)"
+                                       ToolTip="{DynamicResource Str_Dashboard_SharedToRemoteTooltip}"
                                        Visibility="{Binding IsShared, Converter={StaticResource BooleanToVisibilityConverter}}" />
                     </StackPanel>
                 </ui:Button>
@@ -522,7 +522,7 @@
                 <DataTrigger Binding="{Binding FolderExists}" Value="False">
                     <Setter TargetName="PinIcon" Property="Symbol" Value="Warning20" />
                     <Setter TargetName="PinIcon" Property="Foreground" Value="{DynamicResource AppYellow}" />
-                    <Setter TargetName="PinIcon" Property="ToolTip" Value="This folder no longer exists" />
+                    <Setter TargetName="PinIcon" Property="ToolTip" Value="{DynamicResource Str_Dashboard_FolderNoLongerExists}" />
                     <Setter TargetName="PinText" Property="Foreground" Value="{DynamicResource AppSubtext0}" />
                 </DataTrigger>
             </DataTemplate.Triggers>
@@ -539,7 +539,7 @@
                 <ui:Button x:Name="DoneButton" Style="{StaticResource IconButton}"
                            Tag="{Binding}" Click="OnTodayQueueDoneClick"
                            Visibility="{Binding CanComplete, Converter={StaticResource BooleanToVisibilityConverter}}"
-                           ToolTip="Mark as done" AutomationProperties.Name="Mark as done">
+                           ToolTip="{DynamicResource Str_Dashboard_MarkAsDone}" AutomationProperties.Name="{DynamicResource Str_Dashboard_MarkAsDone}">
                     <ui:SymbolIcon x:Name="DoneIcon" Symbol="Circle20" FontSize="20" />
                 </ui:Button>
                 <ui:ProgressRing x:Name="BusyRing" IsIndeterminate="True" Width="16" Height="16" Visibility="Collapsed" />
@@ -554,12 +554,12 @@
                            Foreground="{DynamicResource AppSubtext0}" />
                 <StackPanel x:Name="RowButtons" Grid.Column="2" Orientation="Horizontal" Visibility="Collapsed">
                     <ui:Button Style="{StaticResource IconButton}" Tag="{Binding}" Click="OnTodayQueueSnoozeClick"
-                               ToolTip="Snooze until tomorrow" AutomationProperties.Name="Snooze until tomorrow">
+                               ToolTip="{DynamicResource Str_Dashboard_SnoozeUntilTomorrow}" AutomationProperties.Name="{DynamicResource Str_Dashboard_SnoozeUntilTomorrow}">
                         <ui:SymbolIcon Symbol="AlertSnooze20" FontSize="20" />
                     </ui:Button>
                     <ui:Button Style="{StaticResource IconButton}" Tag="{Binding}" Click="OnTodayQueueOpenAsana"
                                Visibility="{Binding HasAsanaUrl, Converter={StaticResource BooleanToVisibilityConverter}}"
-                               ToolTip="Open in Asana" AutomationProperties.Name="Open in Asana">
+                               ToolTip="{DynamicResource Str_Dashboard_OpenInAsana}" AutomationProperties.Name="{DynamicResource Str_Dashboard_OpenInAsana}">
                         <ui:SymbolIcon Symbol="Open20" FontSize="20" />
                     </ui:Button>
                 </StackPanel>
@@ -603,18 +603,18 @@
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
-            <TextBlock Text="Dashboard" FontSize="22" FontWeight="Bold" LineHeight="28"
+            <TextBlock Text="{DynamicResource Str_Dashboard_Title}" FontSize="22" FontWeight="Bold" LineHeight="28"
                        VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
                        Foreground="{DynamicResource AppText}" />
             <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
                 <ui:Button x:Name="PomodoroInterruptBtn" Style="{StaticResource IconButton}"
-                           ToolTip="Stop current pomodoro session" AutomationProperties.Name="Stop current pomodoro session"
+                           ToolTip="{DynamicResource Str_Dashboard_StopPomodoro}" AutomationProperties.Name="{DynamicResource Str_Dashboard_StopPomodoro}"
                            Click="OnPomodoroInterruptClick" Visibility="Collapsed">
                     <ui:SymbolIcon Symbol="Stop20" FontSize="20" />
                 </ui:Button>
                 <ui:Button x:Name="PomodoroBtn" Style="{StaticResource SecondaryButton}" Margin="8,0,0,0"
-                           ToolTip="Pomodoro timer. Click to start, pause, or stop"
-                           AutomationProperties.Name="Pomodoro timer"
+                           ToolTip="{DynamicResource Str_Dashboard_PomodoroTooltip}"
+                           AutomationProperties.Name="{DynamicResource Str_Dashboard_PomodoroTimer}"
                            Click="OnPomodoroClick">
                     <StackPanel Orientation="Horizontal">
                         <ui:SymbolIcon x:Name="PomodoroIcon" Symbol="Timer20" FontSize="20" Margin="0,0,8,0" />
@@ -622,17 +622,17 @@
                                    Typography.NumeralAlignment="Tabular" />
                     </StackPanel>
                 </ui:Button>
-                <ui:Button Style="{StaticResource SecondaryButton}" Margin="8,0,0,0" Content="Plan my day"
-                           ToolTip="AI makes a time-blocked plan from project signals and task priorities"
+                <ui:Button Style="{StaticResource SecondaryButton}" Margin="8,0,0,0" Content="{DynamicResource Str_Dashboard_PlanMyDay}"
+                           ToolTip="{DynamicResource Str_Dashboard_PlanMyDayTooltip}"
                            Click="OnTimeBlockClickAsync"
                            Visibility="{Binding IsAiEnabled, Converter={StaticResource BooleanToVisibilityConverter}}" />
-                <ui:Button Style="{StaticResource PrimaryButton}" Margin="8,0,0,0" Content="What’s next"
-                           ToolTip="AI looks at all projects and suggests what to do first"
+                <ui:Button Style="{StaticResource PrimaryButton}" Margin="8,0,0,0" Content="{DynamicResource Str_Dashboard_WhatsNext}"
+                           ToolTip="{DynamicResource Str_Dashboard_WhatsNextTooltip}"
                            Click="OnWhatsNextClickAsync"
                            Visibility="{Binding IsAiEnabled, Converter={StaticResource BooleanToVisibilityConverter}}" />
                 <ui:Button x:Name="PageMoreBtn" Style="{StaticResource IconButton}" Margin="8,0,0,0"
                            ContextMenu="{StaticResource PageMenu}" Click="OnMoreClick"
-                           ToolTip="More" AutomationProperties.Name="More actions">
+                           ToolTip="{DynamicResource Str_Dashboard_More}" AutomationProperties.Name="{DynamicResource Str_Dashboard_MoreActions}">
                     <ui:SymbolIcon Symbol="MoreHorizontal20" FontSize="20" />
                 </ui:Button>
             </StackPanel>
@@ -664,7 +664,7 @@
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
-                    <TextBlock Text="Projects" FontSize="17" FontWeight="SemiBold" LineHeight="24"
+                    <TextBlock Text="{DynamicResource Str_Dashboard_Projects}" FontSize="17" FontWeight="SemiBold" LineHeight="24"
                                VerticalAlignment="Center" Foreground="{DynamicResource AppText}" />
                     <Border Grid.Column="1" Style="{StaticResource SegmentTrack}">
                         <StackPanel Orientation="Horizontal">
@@ -673,13 +673,13 @@
                                          IsChecked="{Binding ShowNeedsAttentionOnly, Mode=TwoWay, Converter={StaticResource InverseBoolConverter}}" />
                             <RadioButton GroupName="ProjectView" Style="{StaticResource SegmentItem}"
                                          Content="{Binding NeedsAttentionLabel}"
-                                         ToolTip="A broken link, uncommitted changes, or focus not updated for 15 days or more"
+                                         ToolTip="{DynamicResource Str_Dashboard_NeedsAttentionTooltip}"
                                          IsChecked="{Binding ShowNeedsAttentionOnly, Mode=TwoWay}" />
                         </StackPanel>
                     </Border>
                     <ui:Button Grid.Column="2" Style="{StaticResource IconButton}" Margin="8,0,0,0"
                                ContextMenu="{StaticResource PinsMenu}" Click="OnMoreClick"
-                               ToolTip="Pinned folders" AutomationProperties.Name="Pinned folder actions"
+                               ToolTip="{DynamicResource Str_Dashboard_PinnedFolders}" AutomationProperties.Name="{DynamicResource Str_Dashboard_PinnedFolderActions}"
                                Visibility="{Binding HasPinnedFolders, Converter={StaticResource BooleanToVisibilityConverter}}">
                         <ui:SymbolIcon Symbol="MoreHorizontal20" FontSize="20" />
                     </ui:Button>
@@ -700,7 +700,7 @@
                             <ui:Button Style="{StaticResource TextButton}" HorizontalAlignment="Left" Margin="0,0,0,8"
                                        Content="{Binding RemotePinImportLabel}"
                                        Click="OnImportRemotePinsClick"
-                                       ToolTip="Pin folders shared from another PC"
+                                       ToolTip="{DynamicResource Str_Dashboard_ImportRemotePinsTooltip}"
                                        Visibility="{Binding HasRemotePinCandidates, Converter={StaticResource BooleanToVisibilityConverter}}">
                                 <ui:Button.Icon>
                                     <ui:SymbolIcon Symbol="CloudArrowDown20" FontSize="20" />
@@ -719,13 +719,13 @@
                                         <ColumnDefinition Width="98" />
                                         <ColumnDefinition Width="104" />
                                     </Grid.ColumnDefinitions>
-                                    <TextBlock Grid.Column="1" Style="{StaticResource ColumnHeaderText}" Text="Project" />
-                                    <TextBlock Grid.Column="2" Style="{StaticResource ColumnHeaderText}" Text="Focus" TextAlignment="Right"
-                                               ToolTip="Days since current_focus.md was updated" />
-                                    <TextBlock Grid.Column="3" Style="{StaticResource ColumnHeaderText}" Text="Summary" TextAlignment="Right"
-                                               ToolTip="Days since project_summary.md was updated" />
-                                    <TextBlock Grid.Column="4" Style="{StaticResource ColumnHeaderText}" Text="30 days" Margin="8,0,0,0"
-                                               ToolTip="Days with a focus update or a decision" />
+                                    <TextBlock Grid.Column="1" Style="{StaticResource ColumnHeaderText}" Text="{DynamicResource Str_Dashboard_ColumnProject}" />
+                                    <TextBlock Grid.Column="2" Style="{StaticResource ColumnHeaderText}" Text="{DynamicResource Str_Dashboard_ColumnFocus}" TextAlignment="Right"
+                                               ToolTip="{DynamicResource Str_Dashboard_FocusColumnTooltip}" />
+                                    <TextBlock Grid.Column="3" Style="{StaticResource ColumnHeaderText}" Text="{DynamicResource Str_Dashboard_ColumnSummary}" TextAlignment="Right"
+                                               ToolTip="{DynamicResource Str_Dashboard_SummaryColumnTooltip}" />
+                                    <TextBlock Grid.Column="4" Style="{StaticResource ColumnHeaderText}" Text="{DynamicResource Str_Dashboard_Column30Days}" Margin="8,0,0,0"
+                                               ToolTip="{DynamicResource Str_Dashboard_ActivityColumnTooltip}" />
                                 </Grid>
                                 <ItemsControl ItemsSource="{Binding Projects}" ItemTemplate="{StaticResource ProjectRow}" Focusable="False" />
                                 <TextBlock Text="{Binding ProjectsMessage}" Margin="28,16" FontSize="14" LineHeight="20"
@@ -741,7 +741,7 @@
                         Visibility="{Binding IsLoading, Converter={StaticResource BooleanToVisibilityConverter}}">
                     <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
                         <ui:ProgressRing IsIndeterminate="True" Width="32" Height="32" />
-                        <TextBlock Text="Loading projects..." Margin="0,12,0,0" FontSize="14"
+                        <TextBlock Text="{DynamicResource Str_Dashboard_LoadingProjects}" Margin="0,12,0,0" FontSize="14"
                                    Foreground="{DynamicResource AppText}" HorizontalAlignment="Center" />
                     </StackPanel>
                 </Border>
@@ -762,7 +762,7 @@
                             <ColumnDefinition Width="Auto" />
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
-                        <TextBlock Text="Today" FontSize="17" FontWeight="SemiBold" LineHeight="24"
+                        <TextBlock Text="{DynamicResource Str_Common_Today}" FontSize="17" FontWeight="SemiBold" LineHeight="24"
                                    VerticalAlignment="Center" Foreground="{DynamicResource AppText}"
                                    ToolTip="{Binding TodayQueueStatus}" />
                         <ComboBox Grid.Column="1" Style="{StaticResource InputComboBox}" Width="152"
@@ -770,16 +770,16 @@
                                   ItemsSource="{Binding ProjectFilterItems}"
                                   SelectedItem="{Binding SelectedProjectFilter, Mode=TwoWay}"
                                   ToolTip="{Binding SelectedProjectFilter}"
-                                  AutomationProperties.Name="Filter by project" />
+                                  AutomationProperties.Name="{DynamicResource Str_Dashboard_FilterByProject}" />
                         <ui:Button Grid.Column="2" Style="{StaticResource IconButton}" Margin="8,0,0,0"
                                    Background="{DynamicResource AppPillSurface}" Foreground="{DynamicResource AppText}"
                                    Click="OnAddTaskClick"
-                                   ToolTip="Add a new task" AutomationProperties.Name="Add a new task">
+                                   ToolTip="{DynamicResource Str_Dashboard_AddNewTask}" AutomationProperties.Name="{DynamicResource Str_Dashboard_AddNewTask}">
                             <ui:SymbolIcon Symbol="Add20" FontSize="20" />
                         </ui:Button>
                         <ui:Button x:Name="TodayMoreBtn" Grid.Column="3" Style="{StaticResource IconButton}" Margin="8,0,0,0"
                                    ContextMenu="{StaticResource TodayMenu}" Click="OnMoreClick"
-                                   ToolTip="More" AutomationProperties.Name="More Today actions">
+                                   ToolTip="{DynamicResource Str_Dashboard_More}" AutomationProperties.Name="{DynamicResource Str_Dashboard_MoreTodayActions}">
                             <ui:SymbolIcon Symbol="MoreHorizontal20" FontSize="20" />
                         </ui:Button>
                     </Grid>
@@ -809,8 +809,8 @@
                                 <TextBlock Grid.Column="1" Text="{Binding SelectedWorkstreamFilter}" Margin="8,0"
                                            VerticalAlignment="Center" TextTrimming="CharacterEllipsis" FontSize="14"
                                            Foreground="{DynamicResource AppText}" />
-                                <ui:Button Grid.Column="2" Style="{StaticResource TextButton}" Padding="8,0" Content="Clear"
-                                           ToolTip="Show all workstreams" Click="OnClearWorkstreamFilterClick" />
+                                <ui:Button Grid.Column="2" Style="{StaticResource TextButton}" Padding="8,0" Content="{DynamicResource Str_Dashboard_Clear}"
+                                           ToolTip="{DynamicResource Str_Dashboard_ShowAllWorkstreams}" Click="OnClearWorkstreamFilterClick" />
                             </Grid>
 
                             <!-- Focus update proposals -->
@@ -842,9 +842,9 @@
                                                                Foreground="{DynamicResource AppSubtext0}" />
                                                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,8,0,0">
                                                         <ui:Button Style="{StaticResource SecondaryButton}" Background="{DynamicResource AppSurface2}"
-                                                                   Content="Reject" Tag="{Binding}" Click="OnProposalRejectClickAsync" />
+                                                                   Content="{DynamicResource Str_Dashboard_Reject}" Tag="{Binding}" Click="OnProposalRejectClickAsync" />
                                                         <ui:Button Style="{StaticResource SecondaryButton}" Background="{DynamicResource AppSurface2}"
-                                                                   Margin="8,0,0,0" Content="Review" Tag="{Binding}" Click="OnProposalReviewClickAsync" />
+                                                                   Margin="8,0,0,0" Content="{DynamicResource Str_Dashboard_Review}" Tag="{Binding}" Click="OnProposalReviewClickAsync" />
                                                     </StackPanel>
                                                 </StackPanel>
                                             </Border>
@@ -879,12 +879,12 @@
                                                     <TextBlock Text="{Binding Reason}" FontSize="12" LineHeight="16" TextWrapping="Wrap"
                                                                Margin="0,4,0,0" Foreground="{DynamicResource AppSubtext0}" />
                                                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,8,0,0">
-                                                        <ui:Button Style="{StaticResource TextButton}" Content="Dismiss"
+                                                        <ui:Button Style="{StaticResource TextButton}" Content="{DynamicResource Str_Dashboard_Dismiss}"
                                                                    Tag="{Binding}" Click="OnSilenceAlertDismissClick" />
-                                                        <ui:Button Style="{StaticResource TextButton}" Content="Snooze"
+                                                        <ui:Button Style="{StaticResource TextButton}" Content="{DynamicResource Str_Dashboard_Snooze}"
                                                                    Tag="{Binding}" Click="OnSilenceAlertSnoozeClick" />
                                                         <ui:Button Style="{StaticResource SecondaryButton}" Background="{DynamicResource AppSurface2}"
-                                                                   Margin="8,0,0,0" Content="Open" Tag="{Binding}" Click="OnSilenceAlertOpenClick" />
+                                                                   Margin="8,0,0,0" Content="{DynamicResource Str_Common_Open}" Tag="{Binding}" Click="OnSilenceAlertOpenClick" />
                                                     </StackPanel>
                                                 </StackPanel>
                                             </Border>
@@ -898,7 +898,7 @@
                                      ItemContainerStyle="{StaticResource TodayRow}" ItemTemplate="{StaticResource TaskRow}"
                                      IsSynchronizedWithCurrentItem="False"
                                      KeyboardNavigation.TabNavigation="Continue"
-                                     AutomationProperties.Name="Today tasks">
+                                     AutomationProperties.Name="{DynamicResource Str_Dashboard_TodayTasks}">
                                 <ListBox.Template>
                                     <ControlTemplate TargetType="ListBox">
                                         <ItemsPresenter />
@@ -955,8 +955,8 @@
                                 <ui:SymbolIcon Symbol="AlertSnooze20" FontSize="20" Foreground="{DynamicResource AppSubtext0}" />
                                 <TextBlock Grid.Column="1" Text="{Binding SnoozeSummary}" Margin="8,0" FontSize="14"
                                            VerticalAlignment="Center" Foreground="{DynamicResource AppSubtext0}" />
-                                <ui:Button Grid.Column="2" Style="{StaticResource TextButton}" Content="Unsnooze all"
-                                           ToolTip="Unsnooze all tasks" Click="OnUnsnoozeAllClick" />
+                                <ui:Button Grid.Column="2" Style="{StaticResource TextButton}" Content="{DynamicResource Str_Dashboard_UnsnoozeAll}"
+                                           ToolTip="{DynamicResource Str_Dashboard_UnsnoozeAllTooltip}" Click="OnUnsnoozeAllClick" />
                             </Grid>
                         </StackPanel>
                     </ScrollViewer>

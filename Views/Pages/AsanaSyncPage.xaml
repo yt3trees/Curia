@@ -95,21 +95,21 @@
 
         <!-- ===== 上の帯 ===== -->
         <DockPanel Margin="24,0">
-            <ui:Button DockPanel.Dock="Right" Style="{StaticResource PrimaryButton}" Content="Sync now" Margin="8,0,0,0"
+            <ui:Button DockPanel.Dock="Right" Style="{StaticResource PrimaryButton}" Content="{DynamicResource Str_Asana_SyncNow}" Margin="8,0,0,0"
                        VerticalAlignment="Center" Command="{Binding SyncCommand}"
                        IsEnabled="{Binding IsSyncing, Converter={StaticResource InverseBoolConverter}}"/>
             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center"
                         Visibility="{Binding IsSyncing, Converter={StaticResource BooleanToVisibilityConverter}}">
                 <ui:ProgressRing IsIndeterminate="True" Width="16" Height="16"/>
-                <TextBlock Text="Syncing..." FontSize="14" Margin="8,0,0,0" VerticalAlignment="Center"
+                <TextBlock Text="{DynamicResource Str_Asana_Syncing}" FontSize="14" Margin="8,0,0,0" VerticalAlignment="Center"
                            Foreground="{DynamicResource AppSubtext0}"/>
             </StackPanel>
-            <TextBlock DockPanel.Dock="Right" Text="{Binding LastSyncTime, StringFormat='Last sync {0}'}"
+            <TextBlock DockPanel.Dock="Right" Text="{Binding LastSyncDisplay}"
                        ToolTip="{Binding LastSyncToolTip}"
                        FontSize="14" Typography.NumeralAlignment="Tabular" VerticalAlignment="Center"
                        Foreground="{DynamicResource AppSubtext0}"
                        Visibility="{Binding IsSyncing, Converter={StaticResource InverseBoolToVisConverter}}"/>
-            <TextBlock Text="Asana Sync" FontSize="22" FontWeight="Bold" LineHeight="28"
+            <TextBlock Text="{DynamicResource Str_Asana_Title}" FontSize="22" FontWeight="Bold" LineHeight="28"
                        Foreground="{DynamicResource AppText}" VerticalAlignment="Center"/>
         </DockPanel>
 
@@ -133,26 +133,26 @@
                             <Border Height="48" BorderBrush="{DynamicResource AppBorderSubtle}" BorderThickness="0,0,0,1">
                                 <DockPanel>
                                     <ui:ToggleSwitch DockPanel.Dock="Right" IsChecked="{Binding ScheduleEnabled}" VerticalAlignment="Center"
-                                                     AutomationProperties.Name="Auto sync"/>
-                                    <TextBlock Text="Auto sync" FontSize="14" Foreground="{DynamicResource AppText}" VerticalAlignment="Center"/>
+                                                     AutomationProperties.Name="{DynamicResource Str_Asana_AutoSync}"/>
+                                    <TextBlock Text="{DynamicResource Str_Asana_AutoSync}" FontSize="14" Foreground="{DynamicResource AppText}" VerticalAlignment="Center"/>
                                 </DockPanel>
                             </Border>
                             <Border Height="48" BorderBrush="{DynamicResource AppBorderSubtle}" BorderThickness="0,0,0,1">
                                 <DockPanel>
                                     <TextBox DockPanel.Dock="Right" Style="{StaticResource InputTextBox}" Width="80" VerticalAlignment="Center"
                                              Text="{Binding IntervalMin, UpdateSourceTrigger=PropertyChanged}"
-                                             AutomationProperties.Name="Interval (minutes)"/>
-                                    <TextBlock Text="Interval (minutes)" FontSize="14" Foreground="{DynamicResource AppText}" VerticalAlignment="Center"/>
+                                             AutomationProperties.Name="{DynamicResource Str_Asana_IntervalMinutes}"/>
+                                    <TextBlock Text="{DynamicResource Str_Asana_IntervalMinutes}" FontSize="14" Foreground="{DynamicResource AppText}" VerticalAlignment="Center"/>
                                 </DockPanel>
                             </Border>
                             <Border Height="48" BorderBrush="{DynamicResource AppBorderSubtle}">
                                 <DockPanel>
                                     <ui:ToggleSwitch DockPanel.Dock="Right" IsChecked="{Binding SkipHiddenProjects}" VerticalAlignment="Center"
-                                                     AutomationProperties.Name="Skip hidden projects"/>
-                                    <TextBlock Text="Skip hidden projects" FontSize="14" Foreground="{DynamicResource AppText}" VerticalAlignment="Center"/>
+                                                     AutomationProperties.Name="{DynamicResource Str_Asana_SkipHidden}"/>
+                                    <TextBlock Text="{DynamicResource Str_Asana_SkipHidden}" FontSize="14" Foreground="{DynamicResource AppText}" VerticalAlignment="Center"/>
                                 </DockPanel>
                             </Border>
-                            <ui:Button Style="{StaticResource SecondaryButton}" Content="Save schedule" Margin="0,8,0,0" HorizontalAlignment="Left"
+                            <ui:Button Style="{StaticResource SecondaryButton}" Content="{DynamicResource Str_Asana_SaveSchedule}" Margin="0,8,0,0" HorizontalAlignment="Left"
                                        Command="{Binding SaveScheduleCommand}"/>
                     </StackPanel>
                 </Border>
@@ -160,13 +160,13 @@
                 <Border Grid.Row="2" Style="{StaticResource Card}" Padding="16,8,8,8">
                     <DockPanel>
                         <DockPanel DockPanel.Dock="Top" Margin="0,0,0,4">
-                            <ui:Button DockPanel.Dock="Right" Style="{StaticResource TextButton}" Content="Clear"
-                                       Command="{Binding ClearOutputCommand}" ToolTip="Clear the log"/>
-                            <TextBlock Text="Log" FontSize="17" FontWeight="SemiBold" LineHeight="24"
+                            <ui:Button DockPanel.Dock="Right" Style="{StaticResource TextButton}" Content="{DynamicResource Str_Asana_Clear}"
+                                       Command="{Binding ClearOutputCommand}" ToolTip="{DynamicResource Str_Asana_ClearLogTooltip}"/>
+                            <TextBlock Text="{DynamicResource Str_Asana_Log}" FontSize="17" FontWeight="SemiBold" LineHeight="24"
                                        Foreground="{DynamicResource AppText}" VerticalAlignment="Center"/>
                         </DockPanel>
                         <Grid>
-                            <TextBlock Text="Nothing yet. Select Sync now, and the progress appears here."
+                            <TextBlock Text="{DynamicResource Str_Asana_EmptyLog}"
                                        FontSize="14" LineHeight="20" TextWrapping="Wrap"
                                        Foreground="{DynamicResource AppSubtext0}" Margin="0,0,8,0"
                                        Visibility="{Binding LogEntries.Count, Converter={StaticResource IntToVisibilityConverter}, ConverterParameter=zero}"/>
@@ -181,17 +181,17 @@
             </Grid>
 
             <GridSplitter Grid.Column="1" HorizontalAlignment="Stretch" Background="Transparent"
-                          AutomationProperties.Name="Resize the project settings"
+                          AutomationProperties.Name="{DynamicResource Str_Asana_ResizeSettings}"
                           FocusVisualStyle="{StaticResource FocusRingInside}"/>
 
             <!-- ===== 右: asana_config.json ===== -->
             <Border Grid.Column="2" Style="{StaticResource Card}" Padding="0">
                 <DockPanel>
-                    <TextBlock DockPanel.Dock="Top" Text="Project settings" FontSize="17" FontWeight="SemiBold" LineHeight="24"
+                    <TextBlock DockPanel.Dock="Top" Text="{DynamicResource Str_Asana_ProjectSettings}" FontSize="17" FontWeight="SemiBold" LineHeight="24"
                                Foreground="{DynamicResource AppText}" Margin="16,16,16,8"/>
                     <DockPanel DockPanel.Dock="Bottom" Margin="16,12,16,16">
-                        <ui:Button DockPanel.Dock="Right" Style="{StaticResource SecondaryButton}" Content="Save settings" Margin="8,0,0,0"
-                                   Command="{Binding SaveAsanaConfigCommand}" ToolTip="Save to asana_config.json"/>
+                        <ui:Button DockPanel.Dock="Right" Style="{StaticResource SecondaryButton}" Content="{DynamicResource Str_Asana_SaveSettings}" Margin="8,0,0,0"
+                                   Command="{Binding SaveAsanaConfigCommand}" ToolTip="{DynamicResource Str_Asana_SaveSettingsTooltip}"/>
                         <Grid VerticalAlignment="Center">
                             <TextBlock Text="{Binding AsanaConfigStatus}" ToolTip="{Binding AsanaConfigStatus}"
                                        FontSize="12" LineHeight="16" TextTrimming="CharacterEllipsis"
@@ -213,51 +213,51 @@
                     </DockPanel>
                     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                         <StackPanel Margin="16,0,16,4">
-                                <TextBlock Style="{StaticResource FieldLabel}" Text="Project"/>
+                                <TextBlock Style="{StaticResource FieldLabel}" Text="{DynamicResource Str_Asana_Project}"/>
                                 <DockPanel>
-                                    <ui:Button DockPanel.Dock="Right" Style="{StaticResource SecondaryButton}" Content="Load" Margin="8,0,0,0"
-                                               Command="{Binding LoadAsanaConfigCommand}" ToolTip="Load the saved settings of this project"/>
+                                    <ui:Button DockPanel.Dock="Right" Style="{StaticResource SecondaryButton}" Content="{DynamicResource Str_Asana_Load}" Margin="8,0,0,0"
+                                               Command="{Binding LoadAsanaConfigCommand}" ToolTip="{DynamicResource Str_Asana_LoadTooltip}"/>
                                     <ComboBox Style="{StaticResource InputComboBox}"
                                               ItemsSource="{Binding Projects}" SelectedItem="{Binding SelectedProject}"
-                                              DisplayMemberPath="DisplayName" AutomationProperties.Name="Project"/>
+                                              DisplayMemberPath="DisplayName" AutomationProperties.Name="{DynamicResource Str_Asana_Project}"/>
                                 </DockPanel>
-                                <TextBlock Style="{StaticResource FieldLabel}" Margin="0,16,0,8" Text="Asana project GIDs"/>
+                                <TextBlock Style="{StaticResource FieldLabel}" Margin="0,16,0,8" Text="{DynamicResource Str_Asana_ProjectGids}"/>
                                 <TextBox Style="{StaticResource MultilineTextBox}" Height="64"
                                          Text="{Binding AsanaConfigGids, UpdateSourceTrigger=PropertyChanged}"
-                                         AutomationProperties.Name="Asana project GIDs"/>
-                                <TextBlock Style="{StaticResource FieldHint}" Text="One per line"/>
-                                <TextBlock Style="{StaticResource FieldLabel}" Margin="0,16,0,8" Text="Workstream map"/>
+                                         AutomationProperties.Name="{DynamicResource Str_Asana_ProjectGids}"/>
+                                <TextBlock Style="{StaticResource FieldHint}" Text="{DynamicResource Str_Asana_OnePerLine}"/>
+                                <TextBlock Style="{StaticResource FieldLabel}" Margin="0,16,0,8" Text="{DynamicResource Str_Asana_WorkstreamMap}"/>
                                 <TextBox Style="{StaticResource MultilineTextBox}" Height="64"
                                          Text="{Binding AsanaConfigWorkstreamMap, UpdateSourceTrigger=PropertyChanged}"
-                                         AutomationProperties.Name="Workstream map"/>
-                                <TextBlock Style="{StaticResource FieldHint}" Text="gid=workstream-id, one per line"/>
-                                <TextBlock Style="{StaticResource FieldLabel}" Margin="0,16,0,8" Text="Workstream field"/>
+                                         AutomationProperties.Name="{DynamicResource Str_Asana_WorkstreamMap}"/>
+                                <TextBlock Style="{StaticResource FieldHint}" Text="{DynamicResource Str_Asana_WorkstreamMapHint}"/>
+                                <TextBlock Style="{StaticResource FieldLabel}" Margin="0,16,0,8" Text="{DynamicResource Str_Asana_WorkstreamField}"/>
                                 <TextBox Style="{StaticResource InputTextBox}"
                                          Text="{Binding AsanaConfigWorkstreamFieldName, UpdateSourceTrigger=PropertyChanged}"
-                                         AutomationProperties.Name="Workstream field"/>
-                                <TextBlock Style="{StaticResource FieldLabel}" Margin="0,16,0,8" Text="Project aliases"/>
+                                         AutomationProperties.Name="{DynamicResource Str_Asana_WorkstreamField}"/>
+                                <TextBlock Style="{StaticResource FieldLabel}" Margin="0,16,0,8" Text="{DynamicResource Str_Asana_ProjectAliases}"/>
                                 <TextBox Style="{StaticResource MultilineTextBox}" Height="64"
                                          Text="{Binding AsanaConfigAliases, UpdateSourceTrigger=PropertyChanged}"
-                                         AutomationProperties.Name="Project aliases"/>
-                                <TextBlock Style="{StaticResource FieldHint}" Text="One per line"/>
+                                         AutomationProperties.Name="{DynamicResource Str_Asana_ProjectAliases}"/>
+                                <TextBlock Style="{StaticResource FieldHint}" Text="{DynamicResource Str_Asana_OnePerLine}"/>
                                 <Border Margin="0,12,0,0">
                                     <DockPanel Height="40">
                                         <ui:ToggleSwitch DockPanel.Dock="Right" IsChecked="{Binding TeamViewEnabled}" VerticalAlignment="Center"
-                                                         AutomationProperties.Name="Team View"/>
-                                        <TextBlock Text="Team View" FontSize="14" Foreground="{DynamicResource AppText}" VerticalAlignment="Center"/>
+                                                         AutomationProperties.Name="{DynamicResource Str_Asana_TeamView}"/>
+                                        <TextBlock Text="{DynamicResource Str_Asana_TeamView}" FontSize="14" Foreground="{DynamicResource AppText}" VerticalAlignment="Center"/>
                                     </DockPanel>
                                 </Border>
                                 <StackPanel Visibility="{Binding TeamViewEnabled, Converter={StaticResource BooleanToVisibilityConverter}}">
-                                <TextBlock Style="{StaticResource FieldLabel}" Margin="0,8,0,8" Text="Team GIDs for all workstreams"/>
+                                <TextBlock Style="{StaticResource FieldLabel}" Margin="0,8,0,8" Text="{DynamicResource Str_Asana_TeamGidsAll}"/>
                                 <TextBox Style="{StaticResource MultilineTextBox}" Height="64"
                                          Text="{Binding TeamViewProjectGids, UpdateSourceTrigger=PropertyChanged}"
-                                         AutomationProperties.Name="Team GIDs for all workstreams"/>
-                                <TextBlock Style="{StaticResource FieldHint}" Text="One per line"/>
-                                <TextBlock Style="{StaticResource FieldLabel}" Margin="0,16,0,8" Text="Team GIDs per workstream"/>
+                                         AutomationProperties.Name="{DynamicResource Str_Asana_TeamGidsAll}"/>
+                                <TextBlock Style="{StaticResource FieldHint}" Text="{DynamicResource Str_Asana_OnePerLine}"/>
+                                <TextBlock Style="{StaticResource FieldLabel}" Margin="0,16,0,8" Text="{DynamicResource Str_Asana_TeamGidsPerWorkstream}"/>
                                 <TextBox Style="{StaticResource MultilineTextBox}" Height="64"
                                          Text="{Binding TeamViewWorkstreamGids, UpdateSourceTrigger=PropertyChanged}"
-                                         AutomationProperties.Name="Team GIDs per workstream"/>
-                                <TextBlock Style="{StaticResource FieldHint}" Text="workstream-id=gid1,gid2, one per line"/>
+                                         AutomationProperties.Name="{DynamicResource Str_Asana_TeamGidsPerWorkstream}"/>
+                                <TextBlock Style="{StaticResource FieldHint}" Text="{DynamicResource Str_Asana_TeamGidsHint}"/>
                                 </StackPanel>
                         </StackPanel>
                     </ScrollViewer>

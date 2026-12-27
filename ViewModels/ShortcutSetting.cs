@@ -12,8 +12,8 @@ public partial class ShortcutSetting(
     Func<AppSettings, HotkeyConfig> read,
     Action<AppSettings, HotkeyConfig> write) : ObservableObject
 {
-    public string Name { get; } = name;
-    public string Description { get; } = description;
+    public string Name { get; private set; } = name;
+    public string Description { get; private set; } = description;
     public Action<string, string> Register { get; } = register;
     public Func<bool> IsRegistered { get; } = isRegistered;
     public Func<AppSettings, HotkeyConfig> Read { get; } = read;
@@ -28,10 +28,41 @@ public partial class ShortcutSetting(
     [ObservableProperty]
     private bool noteIsError;
 
+    private Func<string>? _noteFactory;
+
     public void SetNote(string text, bool isError)
     {
+        _noteFactory = null;
         NoteIsError = isError;
         Note = text;
+    }
+
+    /// <summary>言語切り替え時に作り直せる、ローカライズ済みのメモを設定する。</summary>
+    public void SetLocalizedNote(Func<string> textFactory, bool isError)
+    {
+        _noteFactory = textFactory;
+        NoteIsError = isError;
+        Note = textFactory();
+    }
+
+    public void RefreshLocalizedText(string localizedName, string localizedDescription)
+    {
+        if (Name != localizedName)
+        {
+            Name = localizedName;
+            OnPropertyChanged(nameof(Name));
+        }
+        if (Description != localizedDescription)
+        {
+            Description = localizedDescription;
+            OnPropertyChanged(nameof(Description));
+        }
+    }
+
+    public void RefreshLocalizedNote()
+    {
+        if (_noteFactory != null)
+            Note = _noteFactory();
     }
 
     public static string Join(HotkeyConfig config)

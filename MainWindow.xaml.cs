@@ -5,6 +5,7 @@ using CommunityToolkit.Mvvm.Messaging;
 using Microsoft.Extensions.DependencyInjection;
 using Wpf.Ui;
 using Wpf.Ui.Controls;
+using Curia.Helpers;
 using Curia.Models;
 using Curia.Services;
 using Curia.ViewModels;
@@ -82,7 +83,7 @@ public partial class MainWindow : FluentWindow
             {
                 _trayService.UpdateBadge(msg.PendingCount);
                 if (msg.AddedItem is { } added && _configService.LoadSettings().ProposalBalloonEnabled)
-                    _trayService.ShowBalloonTip("New AI proposal", $"{added.ProjectName}: {added.SummaryFirstLine}");
+                    _trayService.ShowBalloonTip(Loc.Get("Str_Tray_NewProposalTitle"), $"{added.ProjectName}: {added.SummaryFirstLine}");
             });
         });
         // 最大化ボタン (wpf-ui TitleBar) を横取りして CloakAndMaximize 経由にする

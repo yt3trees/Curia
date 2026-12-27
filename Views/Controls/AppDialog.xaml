@@ -38,7 +38,7 @@
                     </StackPanel>
                     <ui:Button x:Name="CloseButton" Grid.Column="1" Style="{StaticResource IconButton}"
                                VerticalAlignment="Top" Click="OnCloseClick"
-                               ToolTip="Close (Esc)" AutomationProperties.Name="Close">
+                               ToolTip="{DynamicResource Str_Common_CloseTooltip}" AutomationProperties.Name="{DynamicResource Str_Common_Close}">
                         <ui:SymbolIcon Symbol="Dismiss20" FontSize="20" />
                     </ui:Button>
                 </Grid>

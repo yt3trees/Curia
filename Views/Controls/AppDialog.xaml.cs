@@ -4,6 +4,7 @@ using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Threading;
+using Curia.Helpers;
 
 namespace Curia.Views.Controls;
 
@@ -97,9 +98,9 @@ public partial class AppDialog : Window
     }
 
     /// <summary>やめるボタン。右端に置き、Esc でも押される。</summary>
-    public Wpf.Ui.Controls.Button AddCancel(string label = "Cancel")
+    public Wpf.Ui.Controls.Button AddCancel(string? label = null)
     {
-        var button = CreateButton(label, "SecondaryButton");
+        var button = CreateButton(label ?? Loc.Get("Str_Common_Cancel"), "SecondaryButton");
         button.IsCancel = true;
         // ShowDialog で開いた窓は IsCancel が閉じる。ここでも閉じると Closing が 2 回起きる
         button.Click += (_, _) => { if (!_isModal) Close(); };
@@ -167,8 +168,8 @@ public partial class AppDialog : Window
         => Closing += (_, e) =>
         {
             if (_accepted || !hasInput()) return;
-            e.Cancel = !Confirm(this, "Discard changes?", "What you entered will be lost.",
-                "Discard changes", isDelete: true, cancelLabel: "Keep editing");
+            e.Cancel = !Confirm(this, Loc.Get("Str_Common_DiscardChangesTitle"), Loc.Get("Str_Common_DiscardChangesMessage"),
+                Loc.Get("Str_Common_DiscardChangesAction"), isDelete: true, cancelLabel: Loc.Get("Str_Common_KeepEditing"));
         };
 
     /// <summary>1 つの欄に属さない失敗をボタンの上に出す。空なら消す。</summary>
@@ -182,8 +183,9 @@ public partial class AppDialog : Window
     /// 形 A：確認。最初のフォーカスは Cancel で、Enter では実行しない。
     /// </summary>
     public static bool Confirm(Window? owner, string title, string message, string actionLabel,
-        bool isDelete, string cancelLabel = "Cancel")
+        bool isDelete, string? cancelLabel = null)
     {
+        cancelLabel ??= Loc.Get("Str_Common_Cancel");
         var dialog = new AppDialog(title, owner) { ShowsCloseButton = false, Topmost = owner?.Topmost == true };
         dialog.Add(new TextBlock
         {
@@ -219,7 +221,7 @@ public partial class AppDialog : Window
         var box = dialog.Fill(DialogParts.ReadOnlyText(text, wrap), 500);
         if (scrollToEnd) box.Loaded += (_, _) => box.ScrollToEnd();
         dialog.AllowResize(NarrowWidth, 300);
-        dialog.AddCancel("Close");
+        dialog.AddCancel(Loc.Get("Str_Common_Close"));
         return dialog;
     }
 

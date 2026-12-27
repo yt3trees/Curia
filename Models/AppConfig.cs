@@ -50,6 +50,8 @@ public class WindowPlacement
 /// </summary>
 public class AppSettings
 {
+    /// <summary>UI language: "en" or "ja". Unknown values fall back to "en".</summary>
+    public string Language { get; set; } = "en";
     public bool DashboardTodayQueueVisible { get; set; } = true;
     public int DashboardTodayQueueLimit { get; set; } = 5;
     public int DashboardAutoRefreshMinutes { get; set; } = 0;

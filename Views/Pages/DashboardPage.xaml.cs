@@ -9,6 +9,7 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using Wpf.Ui.Controls;
+using Curia.Helpers;
 using Curia.Models;
 using Curia.Services;
 using Curia.ViewModels;
@@ -193,17 +194,17 @@ public partial class DashboardPage : WpfUserControl, INavigableView<DashboardVie
     {
         string? result = null;
         // メインウィンドウがオフスクリーン (トレイ収納中) のときは画面の中央に出す
-        var dialog = new AppDialog("How did the session end?", owner.Left > -10000 ? owner : null)
+        var dialog = new AppDialog(Loc.Get("Str_Dashboard_PomodoroEndTitle"), owner.Left > -10000 ? owner : null)
         {
             ShowsCloseButton = false,
         };
-        dialog.Add(DialogParts.Text("Finished early saves it as done with the time you spent. Interrupted saves it as not finished."));
+        dialog.Add(DialogParts.Text(Loc.Get("Str_Dashboard_PomodoroEndMessage")));
 
         void AddChoice(string label, DialogAction kind, string value)
             => dialog.AddAction(label, kind).Click += (_, _) => { result = value; dialog.Accept(); };
-        AddChoice("Finished early", DialogAction.Primary, "early");
-        AddChoice("Interrupted", DialogAction.Secondary, "interrupt");
-        var cancel = dialog.AddCancel("Keep going");
+        AddChoice(Loc.Get("Str_Dashboard_FinishedEarly"), DialogAction.Primary, "early");
+        AddChoice(Loc.Get("Str_Dashboard_Interrupted"), DialogAction.Secondary, "interrupt");
+        var cancel = dialog.AddCancel(Loc.Get("Str_Dashboard_KeepGoing"));
         dialog.Loaded += (_, _) => cancel.Focus();
         dialog.ShowDialog();
         return result;
@@ -303,7 +304,7 @@ public partial class DashboardPage : WpfUserControl, INavigableView<DashboardVie
     }
 
     private void OnClearWorkstreamFilterClick(object sender, RoutedEventArgs e)
-        => ViewModel.SelectedWorkstreamFilter = "All Workstreams";
+        => ViewModel.SelectedWorkstreamFilter = ViewModel.AllWorkstreamsFilterLabel;
 
     // ボタン (Tag) とメニュー (DataContext) のどちらから呼ばれても、行の中身を取り出す
     private static ProjectCardViewModel? GetCard(object sender)
@@ -323,7 +324,7 @@ public partial class DashboardPage : WpfUserControl, INavigableView<DashboardVie
     {
         if (GetCard(sender) is not { } card || card.IsHidden) return;
         ViewModel.HideProject(card);
-        _toastService.ShowSuccess($"“{card.Info.Name}” is hidden", "Undo", toast =>
+        _toastService.ShowSuccess(Loc.Format("Str_Dashboard_ProjectHiddenToast", card.Info.Name), Loc.Get("Str_Dashboard_Undo"), toast =>
         {
             ViewModel.UnhideProject(card);
             _toastService.Close(toast);
@@ -435,7 +436,7 @@ public partial class DashboardPage : WpfUserControl, INavigableView<DashboardVie
             var refineHistory = new List<(string instruction, string result)>();
 
             var (apply, content) = await Views.ProposalReviewDialog.ShowAsync(
-                owner, result, $"Focus update for {card.DisplayName}",
+                owner, result, Loc.Format("Str_Dashboard_FocusUpdateDialogTitle", card.DisplayName),
                 refineFunc: async (_, instructions) =>
                     await ViewModel.RefineAutoUpdateFocusProposalAsync(result, instructions, refineHistory, cts.Token));
 
@@ -447,7 +448,7 @@ public partial class DashboardPage : WpfUserControl, INavigableView<DashboardVie
         catch (OperationCanceledException) { }
         catch (Exception ex)
         {
-            _toastService.ShowError($"The focus for “{card.DisplayName}” wasn’t updated. {ex.Message}");
+            _toastService.ShowError(Loc.Format("Str_Dashboard_FocusUpdateErrorFormat", card.DisplayName, ex.Message));
         }
         finally
         {
@@ -482,19 +483,19 @@ public partial class DashboardPage : WpfUserControl, INavigableView<DashboardVie
         catch (Exception ex)
         {
             Debug.WriteLine($"[Dashboard] Reject proposal failed: {ex}");
-            _toastService.ShowError("The proposal couldn’t be rejected. Try again.");
+            _toastService.ShowError(Loc.Get("Str_Dashboard_RejectProposalError"));
         }
     }
 
     private async Task RejectProposalWithUndoAsync(ProposalItem item)
     {
         await ViewModel.RejectProposalAsync(item);
-        _toastService.ShowSuccess($"Rejected the focus update for “{item.ProjectName}”", "Undo", async toast =>
+        _toastService.ShowSuccess(Loc.Format("Str_Dashboard_ProposalRejectedToastFormat", item.ProjectName), Loc.Get("Str_Dashboard_Undo"), async toast =>
         {
             if (await ViewModel.RestoreProposalAsync(item))
                 _toastService.Close(toast);
             else
-                _toastService.Update(toast, ToastKind.Error, "The file changed, so the proposal wasn’t restored.");
+                _toastService.Update(toast, ToastKind.Error, Loc.Get("Str_Dashboard_ProposalRestoreFailed"));
         });
     }
 
@@ -507,7 +508,7 @@ public partial class DashboardPage : WpfUserControl, INavigableView<DashboardVie
             if (ProposalInboxService.IsStale(item))
             {
                 await ViewModel.ExpireProposalAsync(item);
-                _toastService.ShowError($"The proposal for “{item.ProjectName}” expired because the file changed after it was made.");
+                _toastService.ShowError(Loc.Format("Str_Dashboard_ProposalExpiredToastFormat", item.ProjectName));
                 return;
             }
 
@@ -515,7 +516,7 @@ public partial class DashboardPage : WpfUserControl, INavigableView<DashboardVie
             bool rejected = false;
             var (apply, content) = await Views.ProposalReviewDialog.ShowAsync(
                 owner, result, item.Title,
-                extraInfo: $"Created {item.CreatedAgoText}",
+                extraInfo: Loc.Format("Str_Dashboard_CreatedFormat", item.CreatedAgoText),
                 onReject: () => rejected = true);
 
             if (rejected)
@@ -531,7 +532,7 @@ public partial class DashboardPage : WpfUserControl, INavigableView<DashboardVie
         }
         catch (Exception ex)
         {
-            _toastService.ShowError($"The proposal for “{item.ProjectName}” wasn’t applied. {ex.Message}");
+            _toastService.ShowError(Loc.Format("Str_Dashboard_ProposalApplyErrorFormat", item.ProjectName, ex.Message));
         }
     }
 
@@ -645,14 +646,28 @@ public partial class DashboardPage : WpfUserControl, INavigableView<DashboardVie
         {
             get
             {
-                var parts = new List<string> { $"{TotalCount} changes" };
-                if (StagedCount > 0) parts.Add($"staged {StagedCount}");
-                if (ModifiedCount > 0) parts.Add($"modified {ModifiedCount}");
-                if (UntrackedCount > 0) parts.Add($"untracked {UntrackedCount}");
-                if (ConflictCount > 0) parts.Add($"conflicts {ConflictCount}");
+                var parts = new List<string> { Loc.Format("Str_Dashboard_RepoChangesFormat", TotalCount) };
+                if (StagedCount > 0) parts.Add(Loc.Format("Str_Dashboard_RepoSuffixStagedFormat", StagedCount));
+                if (ModifiedCount > 0) parts.Add(Loc.Format("Str_Dashboard_RepoSuffixModifiedFormat", ModifiedCount));
+                if (UntrackedCount > 0) parts.Add(Loc.Format("Str_Dashboard_RepoSuffixUntrackedFormat", UntrackedCount));
+                if (ConflictCount > 0) parts.Add(Loc.Format("Str_Dashboard_RepoSuffixConflictsFormat", ConflictCount));
                 return string.Join(" · ", parts);
             }
         }
+    }
+
+    private sealed class RepoStatusLocalization
+    {
+        public string CleanNow { get; init; } = "";
+        public string GitStatusErrorFormat { get; init; } = "";
+        public string GitStatusExceptionFormat { get; init; } = "";
+
+        public static RepoStatusLocalization Capture() => new()
+        {
+            CleanNow = Loc.Get("Str_Dashboard_CleanNow"),
+            GitStatusErrorFormat = Loc.Get("Str_Dashboard_GitStatusErrorFormat"),
+            GitStatusExceptionFormat = Loc.Get("Str_Dashboard_GitStatusExceptionFormat"),
+        };
     }
 
     private async void OnShowCaptureLogClick(object sender, RoutedEventArgs e)
@@ -673,8 +688,8 @@ public partial class DashboardPage : WpfUserControl, INavigableView<DashboardVie
             entries = ParseCaptureLog(content);
         }
 
-        var dialog = new AppDialog("Capture log", Window.GetWindow(this), AppDialog.ReadWidth);
-        var openButton = dialog.AddAction("Open in Editor", DialogAction.Secondary);
+        var dialog = new AppDialog(Loc.Get("Str_Dashboard_CaptureLog"), Window.GetWindow(this), AppDialog.ReadWidth);
+        var openButton = dialog.AddAction(Loc.Get("Str_Dashboard_OpenInEditor"), DialogAction.Secondary);
         openButton.IsEnabled = File.Exists(logPath);
         openButton.Click += (_, _) =>
         {
@@ -682,17 +697,19 @@ public partial class DashboardPage : WpfUserControl, INavigableView<DashboardVie
             catch (Exception ex) { Debug.WriteLine($"[Dashboard] Failed to open capture log: {ex.Message}"); }
             dialog.Close();
         };
-        dialog.AddCancel("Close");
+        dialog.AddCancel(Loc.Get("Str_Common_Close"));
 
         if (entries.Count == 0)
         {
-            dialog.Add(DialogParts.Text("Nothing captured yet. What you save with Quick Capture is listed here."));
+            dialog.Add(DialogParts.Text(Loc.Get("Str_Dashboard_CaptureLogEmpty")));
             dialog.ShowDialog();
             return;
         }
 
-        dialog.Subtitle = entries.Count == 1 ? "1 capture" : $"{entries.Count} captures";
-        var list = dialog.Add(DialogParts.PickList("Captures"));
+        dialog.Subtitle = entries.Count == 1
+            ? Loc.Get("Str_Dashboard_CaptureCountOne")
+            : Loc.Format("Str_Dashboard_CaptureCountFormat", entries.Count);
+        var list = dialog.Add(DialogParts.PickList(Loc.Get("Str_Dashboard_CapturesListHeader")));
         foreach (var entry in entries)
         {
             var preview = DialogParts.Text(entry.Preview);
@@ -719,7 +736,7 @@ public partial class DashboardPage : WpfUserControl, INavigableView<DashboardVie
         public string Timestamp { get; init; } = "";
         public string Content { get; init; } = "";
         public string Preview
-            => Content.Split('\n').FirstOrDefault(l => !string.IsNullOrWhiteSpace(l))?.Trim() ?? "(empty)";
+            => Content.Split('\n').FirstOrDefault(l => !string.IsNullOrWhiteSpace(l))?.Trim() ?? Loc.Get("Str_Dashboard_EmptyPreview");
         public string DisplayTime
             => DateTime.TryParse(Timestamp, CultureInfo.InvariantCulture, DateTimeStyles.None, out var time)
                 ? time.ToString("yyyy/MM/dd HH:mm", CultureInfo.InvariantCulture)
@@ -756,21 +773,22 @@ public partial class DashboardPage : WpfUserControl, INavigableView<DashboardVie
 
     private async Task ShowUncommittedDetailsDialogAsync(ProjectCardViewModel card)
     {
-        var items = await Task.Run(() => BuildUncommittedRepoStatusItems(card));
+        var localization = RepoStatusLocalization.Capture();
+        var items = await Task.Run(() => BuildUncommittedRepoStatusItems(card, localization));
 
-        var dialog = new AppDialog("Uncommitted changes", Window.GetWindow(this), AppDialog.WideWidth)
+        var dialog = new AppDialog(Loc.Get("Str_Dashboard_UncommittedChanges"), Window.GetWindow(this), AppDialog.WideWidth)
         {
             Subtitle = card.Info.Name,
         };
         if (items.Count == 0)
         {
-            dialog.Add(DialogParts.Text("No uncommitted changes were found. They may have been committed since the last refresh."));
-            dialog.AddCancel("Close");
+            dialog.Add(DialogParts.Text(Loc.Get("Str_Dashboard_NoUncommittedChanges")));
+            dialog.AddCancel(Loc.Get("Str_Common_Close"));
             dialog.ShowDialog();
             return;
         }
 
-        var list = dialog.Add(DialogParts.PickList("Repositories", maxHeight: 168));
+        var list = dialog.Add(DialogParts.PickList(Loc.Get("Str_Dashboard_Repositories"), maxHeight: 168));
         foreach (var item in items)
         {
             var name = DialogParts.Text(item.RelativePath == "." ? "development/source" : item.RelativePath);
@@ -790,7 +808,7 @@ public partial class DashboardPage : WpfUserControl, INavigableView<DashboardVie
 
         RepoStatusDialogItem? Selected() => (list.SelectedItem as ListBoxItem)?.Tag as RepoStatusDialogItem;
 
-        var openButton = dialog.AddAction("Open folder", DialogAction.Secondary);
+        var openButton = dialog.AddAction(Loc.Get("Str_Dashboard_OpenFolder"), DialogAction.Secondary);
         openButton.Click += (_, _) =>
         {
             if (Selected() is not { } item || !Directory.Exists(item.FullPath)) return;
@@ -803,7 +821,7 @@ public partial class DashboardPage : WpfUserControl, INavigableView<DashboardVie
                 Debug.WriteLine($"[Dashboard] Failed to open repo folder: {ex.Message}");
             }
         };
-        dialog.AddCancel("Close");
+        dialog.AddCancel(Loc.Get("Str_Common_Close"));
 
         list.SelectionChanged += (_, _) =>
         {
@@ -817,7 +835,8 @@ public partial class DashboardPage : WpfUserControl, INavigableView<DashboardVie
         dialog.ShowDialog();
     }
 
-    private static List<RepoStatusDialogItem> BuildUncommittedRepoStatusItems(ProjectCardViewModel card)
+    private static List<RepoStatusDialogItem> BuildUncommittedRepoStatusItems(
+        ProjectCardViewModel card, RepoStatusLocalization localization)
     {
         var devSource = Path.Combine(card.Info.Path, "development", "source");
         var relativePaths = card.Info.UncommittedRepoPaths
@@ -833,7 +852,7 @@ public partial class DashboardPage : WpfUserControl, INavigableView<DashboardVie
                 ? devSource
                 : Path.Combine(devSource, relative.Replace('/', '\\'));
 
-            var porcelainLines = RunGitStatusPorcelain(fullPath);
+            var porcelainLines = RunGitStatusPorcelain(fullPath, localization);
             var staged = 0;
             var modified = 0;
             var untracked = 0;
@@ -863,7 +882,7 @@ public partial class DashboardPage : WpfUserControl, INavigableView<DashboardVie
 
             var details = porcelainLines.Count > 0
                 ? string.Join(Environment.NewLine, porcelainLines)
-                : "(clean now)";
+                : localization.CleanNow;
 
             results.Add(new RepoStatusDialogItem
             {
@@ -881,7 +900,7 @@ public partial class DashboardPage : WpfUserControl, INavigableView<DashboardVie
         return results;
     }
 
-    private static List<string> RunGitStatusPorcelain(string repoPath)
+    private static List<string> RunGitStatusPorcelain(string repoPath, RepoStatusLocalization localization)
     {
         if (!Directory.Exists(repoPath)) return [];
 
@@ -909,7 +928,7 @@ public partial class DashboardPage : WpfUserControl, INavigableView<DashboardVie
 
             if (process.ExitCode != 0)
             {
-                return [$"[git status error] {stderr.Trim()}"];
+                return [string.Format(localization.GitStatusErrorFormat, stderr.Trim())];
             }
 
             return stdout
@@ -918,7 +937,7 @@ public partial class DashboardPage : WpfUserControl, INavigableView<DashboardVie
         }
         catch (Exception ex)
         {
-            return [$"[git status exception] {ex.Message}"];
+            return [string.Format(localization.GitStatusExceptionFormat, ex.Message)];
         }
     }
 
@@ -958,13 +977,13 @@ public partial class DashboardPage : WpfUserControl, INavigableView<DashboardVie
         {
             content = File.Exists(logPath)
                 ? File.ReadAllText(logPath)
-                : "(No scan log yet. Run \"Scan proposals now (Force)\" or wait for the next scheduled scan.)";
+                : Loc.Get("Str_Dashboard_NoScanLog");
         }
         catch (Exception ex)
         {
-            content = $"Failed to read scan log:\n{ex.Message}";
+            content = Loc.Format("Str_Dashboard_ReadScanLogErrorFormat", ex.Message);
         }
-        AppDialog.ForText(owner, "Proposal scan log", content, wrap: false, scrollToEnd: true).ShowDialog();
+        AppDialog.ForText(owner, Loc.Get("Str_Dashboard_ProposalScanLog"), content, wrap: false, scrollToEnd: true).ShowDialog();
     }
 
     private void OnTodayQueueOpenAsana(object sender, RoutedEventArgs e)
@@ -995,19 +1014,19 @@ public partial class DashboardPage : WpfUserControl, INavigableView<DashboardVie
         var due = new DueDateInput();
 
         // ── Dialog ────────────────────────────────────────────────────────
-        var dialog = new AppDialog("Add task", Window.GetWindow(this));
-        var nameField = dialog.Add(new DialogField("Task name (required)", taskNameBox));
-        dialog.Add(new DialogField("Notes", notesBox));
-        var projectField = dialog.Add(new DialogField("Project", projectCombo));
-        dialog.Add(new DialogField("Local workstream", streamCombo));
+        var dialog = new AppDialog(Loc.Get("Str_Dashboard_AddTaskTitle"), Window.GetWindow(this));
+        var nameField = dialog.Add(new DialogField(Loc.Get("Str_Dashboard_TaskNameRequired"), taskNameBox));
+        dialog.Add(new DialogField(Loc.Get("Str_Dashboard_Notes"), notesBox));
+        var projectField = dialog.Add(new DialogField(Loc.Get("Str_Dashboard_ColumnProject"), projectCombo));
+        dialog.Add(new DialogField(Loc.Get("Str_Dashboard_LocalWorkstream"), streamCombo));
         if (asanaEnabled)
         {
-            dialog.Add(new DialogField("Asana project", asanaProjectCombo));
-            dialog.Add(new DialogField("Section", sectionCombo));
+            dialog.Add(new DialogField(Loc.Get("Str_Dashboard_AsanaProject"), asanaProjectCombo));
+            dialog.Add(new DialogField(Loc.Get("Str_Dashboard_Section"), sectionCombo));
         }
         dialog.Add(due.Field);
 
-        var createBtn = dialog.AddAction("Create task", DialogAction.Primary, isDefault: true);
+        var createBtn = dialog.AddAction(Loc.Get("Str_Dashboard_CreateTask"), DialogAction.Primary, isDefault: true);
         var cancelBtn = dialog.AddCancel();
 
         taskNameBox.TextChanged += (_, _) => nameField.ClearError();
@@ -1015,7 +1034,7 @@ public partial class DashboardPage : WpfUserControl, INavigableView<DashboardVie
         {
             projectField.ClearError();
             streamCombo.Items.Clear();
-            streamCombo.Items.Add("(Project)");
+            streamCombo.Items.Add(Loc.Get("Str_Dashboard_ProjectOption"));
             if (projectCombo.SelectedItem is ProjectInfo info)
                 foreach (var stream in info.Workstreams.Where(w => !w.IsClosed)) streamCombo.Items.Add(stream.Id);
             streamCombo.SelectedIndex = 0;
@@ -1059,12 +1078,12 @@ public partial class DashboardPage : WpfUserControl, INavigableView<DashboardVie
             var (gids, _) = _captureService.LoadAsanaProjectGids(selectedProject);
             if (gids.Count == 0)
             {
-                asanaProjectCombo.Items.Add("(No Asana project configured)");
+                asanaProjectCombo.Items.Add(Loc.Get("Str_Dashboard_NoAsanaProjectConfigured"));
                 asanaProjectCombo.SelectedIndex = 0;
                 return;
             }
 
-            asanaProjectCombo.Items.Add("Loading...");
+            asanaProjectCombo.Items.Add(Loc.Get("Str_Dashboard_Loading"));
             asanaProjectCombo.SelectedIndex = 0;
 
             var metas = new List<AsanaProjectMeta>();
@@ -1079,7 +1098,7 @@ public partial class DashboardPage : WpfUserControl, INavigableView<DashboardVie
             allAsanaProjects = metas;
             foreach (var m in metas)
                 asanaProjectCombo.Items.Add(m);
-            asanaProjectCombo.Items.Add(new AsanaProjectMeta { Name = "(Local only)", Gid = "" });
+            asanaProjectCombo.Items.Add(new AsanaProjectMeta { Name = Loc.Get("Str_Dashboard_LocalOnly"), Gid = "" });
             asanaProjectCombo.DisplayMemberPath = "Name";
             if (asanaProjectCombo.Items.Count > 0)
                 asanaProjectCombo.SelectedIndex = 0;
@@ -1099,7 +1118,7 @@ public partial class DashboardPage : WpfUserControl, INavigableView<DashboardVie
             var sections = await _captureService.FetchSectionsAsync(selectedAsanaProject.Gid);
 
             if (asanaProjectCombo.SelectedItem != selectedAsanaProject) return;
-            sectionCombo.Items.Add(new AsanaSectionMeta { Gid = "", Name = "(None)" });
+            sectionCombo.Items.Add(new AsanaSectionMeta { Gid = "", Name = Loc.Get("Str_Dashboard_NoneOption") });
             foreach (var s in sections)
                 sectionCombo.Items.Add(s);
             sectionCombo.DisplayMemberPath = "Name";
@@ -1110,7 +1129,7 @@ public partial class DashboardPage : WpfUserControl, INavigableView<DashboardVie
         // ── Create handler ────────────────────────────────────────────────
         void SetBusy(bool busy)
         {
-            createBtn.Content = busy ? "Creating..." : "Create task";
+            createBtn.Content = busy ? Loc.Get("Str_Dashboard_CreatingTask") : Loc.Get("Str_Dashboard_CreateTask");
             createBtn.IsEnabled = !busy;
             cancelBtn.IsEnabled = !busy;
         }
@@ -1125,8 +1144,8 @@ public partial class DashboardPage : WpfUserControl, INavigableView<DashboardVie
 
             // 足りない所を全部一度に示し、最初の欄へ移る
             dialog.ShowError("");
-            if (taskName.Length == 0) nameField.ShowError("Enter a task name.");
-            if (asanaProject == null && localProject == null) projectField.ShowError("Select a project.");
+            if (taskName.Length == 0) nameField.ShowError(Loc.Get("Str_Dashboard_EnterTaskName"));
+            if (asanaProject == null && localProject == null) projectField.ShowError(Loc.Get("Str_Dashboard_SelectProject"));
             due.Validate();
             if (new[] { nameField, projectField, due.Field }.FirstOrDefault(f => f.HasError) is { } first)
             {
@@ -1184,7 +1203,7 @@ public partial class DashboardPage : WpfUserControl, INavigableView<DashboardVie
                     var tipBody = string.IsNullOrWhiteSpace(result.AsanaTaskUrl)
                         ? taskName
                         : $"{taskName}\n{result.AsanaTaskUrl}";
-                    _trayService.ShowBalloonTip("Task Created", tipBody);
+                    _trayService.ShowBalloonTip(Loc.Get("Str_Dashboard_TaskCreatedTitle"), tipBody);
                     return;
                 }
                 error = result.Message;
@@ -1197,7 +1216,7 @@ public partial class DashboardPage : WpfUserControl, INavigableView<DashboardVie
             SetBusy(false);
             if (dialog.IsVisible) dialog.ShowError(error);
             // 待つ間に窓を閉じていたら、失敗が伝わるように知らせで出す
-            else _toastService.ShowError($"“{taskName}” wasn’t created. {error}");
+            else _toastService.ShowError(Loc.Format("Str_Dashboard_TaskCreateErrorFormat", taskName, error));
         };
 
         dialog.Loaded += (_, _) => taskNameBox.Focus();
@@ -1228,7 +1247,7 @@ public partial class DashboardPage : WpfUserControl, INavigableView<DashboardVie
         catch (Exception ex)
         {
             Debug.WriteLine($"[Dashboard] Complete task failed: {ex}");
-            result = new CompletionResult(false, "Something went wrong.", null);
+            result = new CompletionResult(false, Loc.Get("Str_Dashboard_SomethingWentWrong"), null);
         }
         if (result == null) return; // 同じタスクを処理中
 
@@ -1236,13 +1255,13 @@ public partial class DashboardPage : WpfUserControl, INavigableView<DashboardVie
         if (result is { Success: true, Completion: { } completion })
         {
             var message = result.Message.Length == 0
-                ? $"“{title}” is done"
-                : $"“{title}” is done in Asana, but {char.ToLowerInvariant(result.Message[0])}{result.Message[1..]}";
-            Notify(toast, ToastKind.Success, message, "Undo", t => UndoCompletionAsync(completion, t));
+                ? Loc.Format("Str_Dashboard_TaskDoneToastFormat", title)
+                : Loc.Format("Str_Dashboard_TaskDoneInAsanaButFormat", title, $"{char.ToLowerInvariant(result.Message[0])}{result.Message[1..]}");
+            Notify(toast, ToastKind.Success, message, Loc.Get("Str_Dashboard_Undo"), t => UndoCompletionAsync(completion, t));
         }
         else
         {
-            Notify(toast, ToastKind.Error, $"“{title}” wasn’t completed. {result.Message}", "Try again",
+            Notify(toast, ToastKind.Error, Loc.Format("Str_Dashboard_TaskCompleteErrorFormat", title, result.Message), Loc.Get("Str_Dashboard_TryAgain"),
                 t => CompleteTaskWithToastAsync(task, t));
         }
     }
@@ -1252,12 +1271,12 @@ public partial class DashboardPage : WpfUserControl, INavigableView<DashboardVie
         var result = await ViewModel.UndoCompletionAsync(completion);
         var title = completion.Task.DisplayMainTitle;
         if (result.Success)
-            _toastService.Update(toast, ToastKind.Success, $"“{title}” is open again");
+            _toastService.Update(toast, ToastKind.Success, Loc.Format("Str_Dashboard_TaskReopenedToastFormat", title));
         else if (result.CanRetry)
-            _toastService.Update(toast, ToastKind.Error, $"“{title}” wasn’t restored. {result.Message}", "Try again",
+            _toastService.Update(toast, ToastKind.Error, Loc.Format("Str_Dashboard_TaskRestoreErrorFormat", title, result.Message), Loc.Get("Str_Dashboard_TryAgain"),
                 t => UndoCompletionAsync(completion, t));
         else
-            _toastService.Update(toast, ToastKind.Error, $"“{title}”: {result.Message}");
+            _toastService.Update(toast, ToastKind.Error, Loc.Format("Str_Dashboard_TaskUndoErrorFormat", title, result.Message));
     }
 
     // 「Try again」から来たときは、出ている知らせをそのまま差し替える
@@ -1290,19 +1309,19 @@ public partial class DashboardPage : WpfUserControl, INavigableView<DashboardVie
     private void OnCheckAgainClick(object sender, RoutedEventArgs e)
     {
         if (GetTask(sender) is not { } task) return;
-        var dialog = new AppDialog("Private check-in", Window.GetWindow(this)) { Subtitle = task.DisplayMainTitle };
+        var dialog = new AppDialog(Loc.Get("Str_Dashboard_PrivateCheckIn"), Window.GetWindow(this)) { Subtitle = task.DisplayMainTitle };
         var picker = new System.Windows.Controls.DatePicker { DisplayDateStart = DateTime.Today.AddDays(1), SelectedDate = DateTime.Today.AddDays(1) };
         var reason = DialogParts.Input();
         reason.MaxLength = 300;
-        dialog.Add(new DialogField("Show again on", picker));
-        dialog.Add(new DialogField("Waiting for (optional)", reason));
-        dialog.Add(DialogParts.Text("This hides the task until the selected day. Its deadline stays unchanged."));
-        var save = dialog.AddAction("Save check-in", DialogAction.Primary, isDefault: true);
+        dialog.Add(new DialogField(Loc.Get("Str_Dashboard_ShowAgainOn"), picker));
+        dialog.Add(new DialogField(Loc.Get("Str_Dashboard_WaitingFor"), reason));
+        dialog.Add(DialogParts.Text(Loc.Get("Str_Dashboard_CheckAgainHint")));
+        var save = dialog.AddAction(Loc.Get("Str_Dashboard_SaveCheckIn"), DialogAction.Primary, isDefault: true);
         dialog.AddCancel();
         save.Click += async (_, _) =>
         {
             if (picker.SelectedDate is not { } day || day.Date <= DateTime.Today)
-            { dialog.ShowError("Choose a future date."); return; }
+            { dialog.ShowError(Loc.Get("Str_Dashboard_ChooseFutureDate")); return; }
             save.IsEnabled = false;
             try
             {
@@ -1317,11 +1336,11 @@ public partial class DashboardPage : WpfUserControl, INavigableView<DashboardVie
     private void OnRenameTaskClick(object sender, RoutedEventArgs e)
     {
         if (GetTask(sender) is not { } task) return;
-        var dialog = new AppDialog("Rename task", Window.GetWindow(this)) { Subtitle = task.ProjectDisplayName };
+        var dialog = new AppDialog(Loc.Get("Str_Dashboard_RenameTaskTitle"), Window.GetWindow(this)) { Subtitle = task.ProjectDisplayName };
         var title = DialogParts.Input();
         title.Text = task.Title;
-        dialog.Add(new DialogField("Task name", title));
-        var save = dialog.AddAction("Rename", DialogAction.Primary, isDefault: true);
+        dialog.Add(new DialogField(Loc.Get("Str_Dashboard_TaskName"), title));
+        var save = dialog.AddAction(Loc.Get("Str_Dashboard_Rename"), DialogAction.Primary, isDefault: true);
         dialog.AddCancel();
         save.Click += async (_, _) =>
         {
@@ -1337,7 +1356,7 @@ public partial class DashboardPage : WpfUserControl, INavigableView<DashboardVie
     private async void OnTodayQueueChangeDueDateClick(object sender, RoutedEventArgs e)
     {
         if (GetTask(sender) is not { } task) return;
-        if (!task.CanComplete) { _toastService.ShowError("Ambiguous task ID. Refresh and check the source."); return; }
+        if (!task.CanComplete) { _toastService.ShowError(Loc.Get("Str_Dashboard_AmbiguousTaskId")); return; }
         await ShowChangeDueDateDialogAsync(task);
     }
 
@@ -1345,15 +1364,15 @@ public partial class DashboardPage : WpfUserControl, INavigableView<DashboardVie
     {
         var due = new DueDateInput(initial: task.DueDate,
             initialHasTime: task.Row.DueAt.Length > 0);
-        var dialog = new AppDialog("Change due date", Window.GetWindow(this)) { Subtitle = task.DisplayMainTitle };
+        var dialog = new AppDialog(Loc.Get("Str_Dashboard_ChangeDueDateTitle"), Window.GetWindow(this)) { Subtitle = task.DisplayMainTitle };
         dialog.Add(due.Field);
 
-        var saveBtn = dialog.AddAction("Save due date", DialogAction.Primary, isDefault: true);
+        var saveBtn = dialog.AddAction(Loc.Get("Str_Dashboard_SaveDueDate"), DialogAction.Primary, isDefault: true);
         var cancelBtn = dialog.AddCancel();
 
         void SetBusy(bool busy)
         {
-            saveBtn.Content = busy ? "Saving..." : "Save due date";
+            saveBtn.Content = busy ? Loc.Get("Str_Dashboard_Saving") : Loc.Get("Str_Dashboard_SaveDueDate");
             saveBtn.IsEnabled = cancelBtn.IsEnabled = !busy;
         }
 
@@ -1376,7 +1395,7 @@ public partial class DashboardPage : WpfUserControl, INavigableView<DashboardVie
             }
             SetBusy(false);
             if (dialog.IsVisible) dialog.ShowError(message);
-            else _toastService.ShowError($"The due date of “{task.DisplayMainTitle}” wasn’t changed. {message}");
+            else _toastService.ShowError(Loc.Format("Str_Dashboard_ChangeDueDateErrorFormat", task.DisplayMainTitle, message));
         };
 
         dialog.Loaded += (_, _) => due.Field.FocusInput();
@@ -1453,19 +1472,19 @@ public partial class DashboardPage : WpfUserControl, INavigableView<DashboardVie
     private Task<string?> ShowWorkFolderFeatureDialogAsync(string target)
     {
         var input = DialogParts.Input();
-        var dialog = new AppDialog("Create a work folder", Window.GetWindow(this)) { Subtitle = target };
+        var dialog = new AppDialog(Loc.Get("Str_Dashboard_CreateWorkFolderTitle"), Window.GetWindow(this)) { Subtitle = target };
         var prefix = DialogParts.Text($"{DateTime.Today:yyyyMMdd}_", "AppSubtext0");
         prefix.Margin = new Thickness(0, 0, 4, 0);
         DockPanel.SetDock(prefix, Dock.Left);
-        var field = dialog.Add(new DialogField("Folder name", input, new DockPanel { Children = { prefix, input } }));
+        var field = dialog.Add(new DialogField(Loc.Get("Str_Dashboard_FolderName"), input, new DockPanel { Children = { prefix, input } }));
 
         string? result = null;
-        dialog.AddAction("Create folder", DialogAction.Primary, isDefault: true).Click += (_, _) =>
+        dialog.AddAction(Loc.Get("Str_Dashboard_CreateFolder"), DialogAction.Primary, isDefault: true).Click += (_, _) =>
         {
             var name = input.Text.Trim();
             if (name.Length == 0)
             {
-                field.ShowError("Enter a name to follow the date.");
+                field.ShowError(Loc.Get("Str_Dashboard_EnterFolderNameError"));
                 field.FocusInput();
                 return;
             }
@@ -1533,7 +1552,9 @@ public partial class DashboardPage : WpfUserControl, INavigableView<DashboardVie
         var before = ViewModel.SnapshotPinnedFolders();
         if (before.Count == 0) return;
         ViewModel.ClearPinnedFolders();
-        ShowPinUndo(before.Count == 1 ? "1 pinned folder cleared" : $"{before.Count} pinned folders cleared", before, before);
+        ShowPinUndo(before.Count == 1
+            ? Loc.Get("Str_Dashboard_PinnedFolderClearedOne")
+            : Loc.Format("Str_Dashboard_PinnedFoldersClearedFormat", before.Count), before, before);
     }
 
     private void OnUnpinFromMenuClick(object sender, RoutedEventArgs e)
@@ -1542,11 +1563,11 @@ public partial class DashboardPage : WpfUserControl, INavigableView<DashboardVie
         var before = ViewModel.SnapshotPinnedFolders();
         if (!before.Contains(pf)) return;
         ViewModel.UnpinFolder(pf);
-        ShowPinUndo($"“{pf.Folder}” is unpinned", before, [pf]);
+        ShowPinUndo(Loc.Format("Str_Dashboard_PinnedFolderUnpinnedFormat", pf.Folder), before, [pf]);
     }
 
     private void ShowPinUndo(string message, IReadOnlyList<PinnedFolder> before, IReadOnlyList<PinnedFolder> removed)
-        => _toastService.ShowSuccess(message, "Undo", toast =>
+        => _toastService.ShowSuccess(message, Loc.Get("Str_Dashboard_Undo"), toast =>
         {
             ViewModel.RestorePinnedFolders(before, removed);
             _toastService.Close(toast);
@@ -1576,8 +1597,8 @@ public partial class DashboardPage : WpfUserControl, INavigableView<DashboardVie
 
     private void ShowRemotePinImportDialog(List<RemotePinCandidate> candidates)
     {
-        var dialog = new AppDialog("Import pins from other PCs", Window.GetWindow(this));
-        dialog.Add(DialogParts.Text("Select the folders to pin on this PC."));
+        var dialog = new AppDialog(Loc.Get("Str_Dashboard_ImportPinsTitle"), Window.GetWindow(this));
+        dialog.Add(DialogParts.Text(Loc.Get("Str_Dashboard_ImportPinsMessage")));
 
         // 複数選べるので、左のチェックで選ぶ
         var checks = candidates.Select(candidate =>
@@ -1598,7 +1619,9 @@ public partial class DashboardPage : WpfUserControl, INavigableView<DashboardVie
         void UpdateCount()
         {
             var count = checks.Count(c => c.IsChecked == true);
-            importButton.Content = count == 1 ? "Import 1 pin" : $"Import {count} pins";
+            importButton.Content = count == 1
+                ? Loc.Get("Str_Dashboard_ImportPinOne")
+                : Loc.Format("Str_Dashboard_ImportPinsFormat", count);
             if (count > 0) dialog.ShowError("");
         }
         UpdateCount();
@@ -1609,7 +1632,7 @@ public partial class DashboardPage : WpfUserControl, INavigableView<DashboardVie
             var selected = checks.Where(c => c.IsChecked == true).Select(c => (RemotePinCandidate)c.Tag).ToList();
             if (selected.Count == 0)
             {
-                dialog.ShowError("Select at least one folder.");
+                dialog.ShowError(Loc.Get("Str_Dashboard_SelectAtLeastOneFolder"));
                 return;
             }
             ViewModel.ImportRemotePins(selected);
@@ -1630,7 +1653,7 @@ public partial class DashboardPage : WpfUserControl, INavigableView<DashboardVie
         var folders = await ViewModel.GetRecentWorkFoldersAsync(card.Info.Path, ws.Id);
         if (folders.Count == 0)
         {
-            _toastService.ShowError($"No recent work folders were found for “{ws.Label}”. Create one first, or pin a folder by path.");
+            _toastService.ShowError(Loc.Format("Str_Dashboard_NoRecentWorkFoldersFormat", ws.Label));
             return;
         }
 
@@ -1676,7 +1699,7 @@ public partial class DashboardPage : WpfUserControl, INavigableView<DashboardVie
         var folders = await ViewModel.GetRecentWorkFoldersAsync(card.Info.Path, workstreamId: null);
         if (folders.Count == 0)
         {
-            _toastService.ShowError($"No recent work folders were found for “{card.Info.Name}”. Create one first, or pin a folder by path.");
+            _toastService.ShowError(Loc.Format("Str_Dashboard_NoRecentWorkFoldersFormat", card.Info.Name));
             return;
         }
 
@@ -1697,9 +1720,9 @@ public partial class DashboardPage : WpfUserControl, INavigableView<DashboardVie
             return "";
         return (DateTime.Today - date).Days switch
         {
-            0 => "Today",
-            1 => "Yesterday",
-            > 1 and < 7 and var days => $"{days} days ago",
+            0 => Loc.Get("Str_Common_Today"),
+            1 => Loc.Get("Str_Dashboard_Yesterday"),
+            > 1 and < 7 and var days => Loc.Format("Str_Dashboard_DaysAgoFormat", days),
             _ => date.ToString(date.Year == DateTime.Today.Year ? "MMM d" : "MMM d, yyyy", CultureInfo.InvariantCulture),
         };
     }
@@ -1713,9 +1736,9 @@ public partial class DashboardPage : WpfUserControl, INavigableView<DashboardVie
         var currentFolders = initialFolders;
         const int step = 10;
 
-        var dialog = new AppDialog("Pin a work folder", Window.GetWindow(this)) { Subtitle = target };
+        var dialog = new AppDialog(Loc.Get("Str_Dashboard_PinWorkFolderTitle"), Window.GetWindow(this)) { Subtitle = target };
 
-        var listBox = dialog.Add(DialogParts.PickList("Work folders"));
+        var listBox = dialog.Add(DialogParts.PickList(Loc.Get("Str_Dashboard_WorkFolders")));
 
         void FillList(int selectedIndex)
         {
@@ -1740,7 +1763,7 @@ public partial class DashboardPage : WpfUserControl, INavigableView<DashboardVie
         var showMoreBtn = dialog.Add(new Wpf.Ui.Controls.Button
         {
             Style = (Style)Application.Current.FindResource("TextButton"),
-            Content = "Show more",
+            Content = Loc.Get("Str_Dashboard_ShowMore"),
             HorizontalAlignment = System.Windows.HorizontalAlignment.Left,
             Visibility = loader != null && initialFolders.Count >= step ? Visibility.Visible : Visibility.Collapsed,
         }, gap: 8);
@@ -1755,8 +1778,8 @@ public partial class DashboardPage : WpfUserControl, INavigableView<DashboardVie
             dialog.Accept();
         }
 
-        dialog.AddHelper("Enter a path...").Click += (_, _) => { wantsPath = true; dialog.Close(); };
-        dialog.AddAction("Pin folder", DialogAction.Primary).Click += (_, _) => Pick();
+        dialog.AddHelper(Loc.Get("Str_Dashboard_EnterPathHelper")).Click += (_, _) => { wantsPath = true; dialog.Close(); };
+        dialog.AddAction(Loc.Get("Str_Dashboard_PinFolder"), DialogAction.Primary).Click += (_, _) => Pick();
         dialog.AddCancel();
 
         DialogParts.PickOnDoubleClick(listBox, Pick);
@@ -1796,9 +1819,9 @@ public partial class DashboardPage : WpfUserControl, INavigableView<DashboardVie
         }
 
         var pathBox = DialogParts.Input();
-        var browseButton = DialogParts.Button("Browse...");
-        var dialog = new AppDialog("Pin a folder by path", Window.GetWindow(this)) { Subtitle = target };
-        var field = dialog.Add(new DialogField("Folder path", pathBox, DialogParts.WithTrailing(pathBox, browseButton)));
+        var browseButton = DialogParts.Button(Loc.Get("Str_Dashboard_Browse"));
+        var dialog = new AppDialog(Loc.Get("Str_Dashboard_PinByPathTitle"), Window.GetWindow(this)) { Subtitle = target };
+        var field = dialog.Add(new DialogField(Loc.Get("Str_Dashboard_FolderPath"), pathBox, DialogParts.WithTrailing(pathBox, browseButton)));
         var nameText = dialog.Add(DialogParts.Caption(""), gap: 4);
         nameText.MinHeight = 16;
 
@@ -1806,13 +1829,13 @@ public partial class DashboardPage : WpfUserControl, INavigableView<DashboardVie
         {
             field.ClearError();
             var path = pathBox.Text.Trim();
-            nameText.Text = path.Length == 0 ? "" : $"Shown as “{NameOf(path)}”";
+            nameText.Text = path.Length == 0 ? "" : Loc.Format("Str_Dashboard_ShownAsFormat", NameOf(path));
         };
         browseButton.Click += (_, _) =>
         {
             using var picker = new System.Windows.Forms.FolderBrowserDialog
             {
-                Description = "Select folder to pin",
+                Description = Loc.Get("Str_Dashboard_SelectFolderToPin"),
                 UseDescriptionForTitle = true,
                 SelectedPath = Directory.Exists(pathBox.Text) ? pathBox.Text : ""
             };
@@ -1821,14 +1844,14 @@ public partial class DashboardPage : WpfUserControl, INavigableView<DashboardVie
         };
 
         (string FolderName, string FullPath)? result = null;
-        dialog.AddAction("Pin folder", DialogAction.Primary, isDefault: true).Click += (_, _) =>
+        dialog.AddAction(Loc.Get("Str_Dashboard_PinFolder"), DialogAction.Primary, isDefault: true).Click += (_, _) =>
         {
             var fullPath = pathBox.Text.Trim();
             if (!Directory.Exists(fullPath))
             {
                 field.ShowError(fullPath.Length == 0
-                    ? "Enter a folder path."
-                    : "This folder wasn’t found. Check the path or browse for it.");
+                    ? Loc.Get("Str_Dashboard_EnterFolderPath")
+                    : Loc.Get("Str_Dashboard_FolderNotFound"));
                 field.FocusInput();
                 return;
             }
@@ -1918,7 +1941,7 @@ public partial class DashboardPage : WpfUserControl, INavigableView<DashboardVie
     private sealed class BriefingTaskItem
     {
         public string Name { get; init; } = "";
-        public string DueLabel { get; init; } = "No due";
+        public string DueLabel { get; init; } = "";
         public bool IsOverdue { get; init; }
     }
 
@@ -1971,7 +1994,7 @@ public partial class DashboardPage : WpfUserControl, INavigableView<DashboardVie
             return;
 
         using var cts = new System.Threading.CancellationTokenSource();
-        var loadingWindow = AppDialog.Loading(Window.GetWindow(this), $"Briefing for {project.Name}", "Reading the project’s files", cts.Cancel);
+        var loadingWindow = AppDialog.Loading(Window.GetWindow(this), Loc.Format("Str_Dashboard_BriefingTitleFormat", project.Name), Loc.Get("Str_Dashboard_ReadingProjectFiles"), cts.Cancel);
         loadingWindow.Show();
 
         try
@@ -1980,7 +2003,7 @@ public partial class DashboardPage : WpfUserControl, INavigableView<DashboardVie
             if (!data.HasCoreContext)
             {
                 if (loadingWindow.IsVisible) loadingWindow.Close();
-                _toastService.ShowError($"“{project.Name}” has no context files to brief you from. Create a current_focus.md first.");
+                _toastService.ShowError(Loc.Format("Str_Dashboard_BriefingNoContextFormat", project.Name));
                 return;
             }
 
@@ -1994,7 +2017,7 @@ public partial class DashboardPage : WpfUserControl, INavigableView<DashboardVie
             if (string.IsNullOrWhiteSpace(response))
             {
                 if (loadingWindow.IsVisible) loadingWindow.Close();
-                _toastService.ShowError($"The briefing for “{project.Name}” came back empty. Try again.");
+                _toastService.ShowError(Loc.Format("Str_Dashboard_BriefingEmptyFormat", project.Name));
                 return;
             }
 
@@ -2008,15 +2031,15 @@ public partial class DashboardPage : WpfUserControl, INavigableView<DashboardVie
         catch (InvalidOperationException ex)
         {
             if (loadingWindow.IsVisible) loadingWindow.Close();
-            if (AppDialog.Confirm(Window.GetWindow(this), "Open Settings to fix the AI connection?",
-                    $"The briefing couldn’t be made. {ex.Message}", "Open Settings", isDelete: false)
+            if (AppDialog.Confirm(Window.GetWindow(this), Loc.Get("Str_Dashboard_OpenSettingsAiTitle"),
+                    Loc.Format("Str_Dashboard_BriefingErrorFormat", ex.Message), Loc.Get("Str_Dashboard_OpenSettings"), isDelete: false)
                 && Window.GetWindow(this) is MainWindow mw)
                 mw.NavigateToSettings("AI");
         }
         catch (Exception ex)
         {
             if (loadingWindow.IsVisible) loadingWindow.Close();
-            _toastService.ShowError($"The briefing for “{project.Name}” couldn’t be made. {ex.Message}");
+            _toastService.ShowError(Loc.Format("Str_Dashboard_BriefingFailedFormat", project.Name, ex.Message));
         }
     }
 
@@ -2238,7 +2261,7 @@ public partial class DashboardPage : WpfUserControl, INavigableView<DashboardVie
     {
         isOverdue = false;
         var m = DueRx.Match(line);
-        if (!m.Success) return "No due";
+        if (!m.Success) return Loc.Get("Str_Dashboard_NoDue");
 
         var rawDue = m.Groups[1].Value.Trim();
         if (!DateTime.TryParse(rawDue, out var dueDate))
@@ -2248,10 +2271,10 @@ public partial class DashboardPage : WpfUserControl, INavigableView<DashboardVie
         if (delta < 0)
         {
             isOverdue = true;
-            return $"overdue {Math.Abs(delta)}d";
+            return Loc.Format("Str_Dashboard_OverdueDaysFormat", Math.Abs(delta));
         }
-        if (delta == 0) return "today";
-        return $"in {delta}d";
+        if (delta == 0) return Loc.Get("Str_Dashboard_TodayLower");
+        return Loc.Format("Str_Dashboard_InDaysFormat", delta);
     }
 
     private static string NormalizeTaskName(string raw)
@@ -2369,20 +2392,20 @@ public partial class DashboardPage : WpfUserControl, INavigableView<DashboardVie
             content = DialogParts.ReadOnlyText(markdown, wrap: true);
         }
 
-        var dialog = new AppDialog($"Briefing for {project.Name}", Window.GetWindow(this), AppDialog.ReadWidth);
+        var dialog = new AppDialog(Loc.Format("Str_Dashboard_BriefingTitleFormat", project.Name), Window.GetWindow(this), AppDialog.ReadWidth);
         dialog.Add(DialogParts.AiLabel());
         dialog.Fill(content, 640);
         dialog.AllowResize(480, 460);
 
-        dialog.AddHelper("View debug").Click += (_, _) => ShowWhatsNextLogDialog("Briefing debug log", LastLlmLog());
-        DialogParts.CopyOnClick(dialog.AddAction("Copy", DialogAction.Secondary), () => markdown);
-        dialog.AddAction("Open in Editor", DialogAction.Secondary).Click += (_, _) =>
+        dialog.AddHelper(Loc.Get("Str_Dashboard_ViewDebug")).Click += (_, _) => ShowWhatsNextLogDialog(Loc.Get("Str_Dashboard_BriefingDebugLog"), LastLlmLog());
+        DialogParts.CopyOnClick(dialog.AddAction(Loc.Get("Str_Dashboard_Copy"), DialogAction.Secondary), () => markdown);
+        dialog.AddAction(Loc.Get("Str_Dashboard_OpenInEditor"), DialogAction.Secondary).Click += (_, _) =>
         {
             dialog.Close();
             mw?.NavigateToEditor(project);
             mw?.Activate();
         };
-        dialog.AddCancel("Close");
+        dialog.AddCancel(Loc.Get("Str_Common_Close"));
         dialog.ShowDialog();
     }
 
@@ -2645,12 +2668,12 @@ public partial class DashboardPage : WpfUserControl, INavigableView<DashboardVie
         var projects = ViewModel.Projects.Select(c => c.Info).ToList();
         if (projects.Count == 0)
         {
-            _toastService.ShowError("No projects to look at yet. Wait for the dashboard to load, then try again.");
+            _toastService.ShowError(Loc.Get("Str_Dashboard_NoProjectsForAi"));
             return;
         }
 
         using var cts = new System.Threading.CancellationTokenSource();
-        var loadingWindow = AppDialog.Loading(Window.GetWindow(this), "What’s next", "Reading tasks and focus files", cts.Cancel);
+        var loadingWindow = AppDialog.Loading(Window.GetWindow(this), Loc.Get("Str_Dashboard_WhatsNext"), Loc.Get("Str_Dashboard_ReadingTasksAndFocus"), cts.Cancel);
         loadingWindow.Show();
 
         try
@@ -2680,12 +2703,12 @@ public partial class DashboardPage : WpfUserControl, INavigableView<DashboardVie
         catch (InvalidOperationException ex)
         {
             if (loadingWindow.IsVisible) loadingWindow.Close();
-            _toastService.ShowError($"The suggestions couldn’t be made. {ex.Message} Check Settings > AI.");
+            _toastService.ShowError(Loc.Format("Str_Dashboard_SuggestionsErrorSettingsFormat", ex.Message));
         }
         catch (Exception ex)
         {
             if (loadingWindow.IsVisible) loadingWindow.Close();
-            _toastService.ShowError($"The suggestions couldn’t be made. {ex.Message}");
+            _toastService.ShowError(Loc.Format("Str_Dashboard_SuggestionsErrorFormat", ex.Message));
         }
     }
 
@@ -2884,14 +2907,14 @@ public partial class DashboardPage : WpfUserControl, INavigableView<DashboardVie
         var (text, subtext) = ResolveDashboardMarkdownTextBrushes(
             (System.Windows.Media.Brush)appResources["color.float"], appResources);
 
-        var dialog = new AppDialog("What’s next", Window.GetWindow(this), AppDialog.ReadWidth);
+        var dialog = new AppDialog(Loc.Get("Str_Dashboard_WhatsNext"), Window.GetWindow(this), AppDialog.ReadWidth);
         dialog.MaxHeight = Math.Min(dialog.MaxHeight, 640);
         dialog.Add(DialogParts.AiLabel());
 
         if (suggestions.Count == 0)
         {
             dialog.Add(DialogParts.ReadOnlyText(
-                string.IsNullOrWhiteSpace(rawResponse) ? "(No suggestions)" : rawResponse, wrap: true)).MaxHeight = 400;
+                string.IsNullOrWhiteSpace(rawResponse) ? Loc.Get("Str_Dashboard_NoSuggestions") : rawResponse, wrap: true)).MaxHeight = 400;
         }
         for (var i = 0; i < suggestions.Count; i++)
         {
@@ -2906,10 +2929,10 @@ public partial class DashboardPage : WpfUserControl, INavigableView<DashboardVie
             dialog.Add(new Decorator { Child = row }, gap: 0);
         }
 
-        dialog.AddHelper("View debug").Click += (_, _) => ShowWhatsNextLogDialog("What’s next debug log", LastLlmLog());
-        DialogParts.CopyOnClick(dialog.AddAction("Copy", DialogAction.Secondary),
+        dialog.AddHelper(Loc.Get("Str_Dashboard_ViewDebug")).Click += (_, _) => ShowWhatsNextLogDialog(Loc.Get("Str_Dashboard_WhatsNextDebugLog"), LastLlmLog());
+        DialogParts.CopyOnClick(dialog.AddAction(Loc.Get("Str_Dashboard_Copy"), DialogAction.Secondary),
             () => BuildWhatsNextClipboardText(suggestions, rawResponse));
-        dialog.AddCancel("Close");
+        dialog.AddCancel(Loc.Get("Str_Common_Close"));
         dialog.Show();
     }
 
@@ -2957,7 +2980,7 @@ public partial class DashboardPage : WpfUserControl, INavigableView<DashboardVie
             return rawResponse;
 
         var sb = new StringBuilder();
-        sb.AppendLine("What's Next:");
+        sb.AppendLine(Loc.Get("Str_Dashboard_WhatsNextClipboardHeader"));
         for (int i = 0; i < suggestions.Count; i++)
         {
             var s = suggestions[i];
@@ -3076,7 +3099,7 @@ public partial class DashboardPage : WpfUserControl, INavigableView<DashboardVie
         if (scheduleHint == null) return;  // user cancelled
 
         using var cts = new System.Threading.CancellationTokenSource();
-        var loadingWindow = AppDialog.Loading(Window.GetWindow(this), "Planning your day", "Reading tasks and focus files", cts.Cancel);
+        var loadingWindow = AppDialog.Loading(Window.GetWindow(this), Loc.Get("Str_Dashboard_PlanningYourDay"), Loc.Get("Str_Dashboard_ReadingTasksAndFocus"), cts.Cancel);
         loadingWindow.Show();
 
         var userPrompt = "";
@@ -3100,12 +3123,12 @@ public partial class DashboardPage : WpfUserControl, INavigableView<DashboardVie
         catch (InvalidOperationException ex)
         {
             if (loadingWindow.IsVisible) loadingWindow.Close();
-            _toastService.ShowError($"The plan couldn’t be made. {ex.Message} Check Settings > AI.");
+            _toastService.ShowError(Loc.Format("Str_Dashboard_PlanErrorSettingsFormat", ex.Message));
         }
         catch (Exception ex)
         {
             if (loadingWindow.IsVisible) loadingWindow.Close();
-            _toastService.ShowError($"The plan couldn’t be made. {ex.Message}");
+            _toastService.ShowError(Loc.Format("Str_Dashboard_PlanErrorFormat", ex.Message));
         }
     }
 
@@ -3288,7 +3311,7 @@ public partial class DashboardPage : WpfUserControl, INavigableView<DashboardVie
         var (text, subtext) = ResolveDashboardMarkdownTextBrushes(
             (System.Windows.Media.Brush)appResources["color.float"], appResources);
 
-        var dialog = new AppDialog("Today’s plan", Window.GetWindow(this), AppDialog.ReadWidth)
+        var dialog = new AppDialog(Loc.Get("Str_Dashboard_TodaysPlan"), Window.GetWindow(this), AppDialog.ReadWidth)
         {
             Subtitle = DateTime.Today.ToString("dddd, MMM d, yyyy", CultureInfo.InvariantCulture),
         };
@@ -3299,9 +3322,9 @@ public partial class DashboardPage : WpfUserControl, INavigableView<DashboardVie
         var periodOrder = new[] { "morning", "afternoon", "late_afternoon" };
         static string PeriodLabel(string period) => period switch
         {
-            "morning" => "Morning (deep work)",
-            "afternoon" => "Afternoon",
-            "late_afternoon" => "Late afternoon (wrap-up)",
+            "morning" => Loc.Get("Str_Dashboard_PeriodMorning"),
+            "afternoon" => Loc.Get("Str_Dashboard_PeriodAfternoon"),
+            "late_afternoon" => Loc.Get("Str_Dashboard_PeriodLateAfternoon"),
             _ => period
         };
 
@@ -3309,7 +3332,7 @@ public partial class DashboardPage : WpfUserControl, INavigableView<DashboardVie
         if (allBlocks.All(b => b.Items.Count == 0))
         {
             dialog.Add(DialogParts.ReadOnlyText(
-                string.IsNullOrWhiteSpace(rawResponse) ? "(No plan generated)" : rawResponse, wrap: true)).MaxHeight = 400;
+                string.IsNullOrWhiteSpace(rawResponse) ? Loc.Get("Str_Dashboard_NoPlanGenerated") : rawResponse, wrap: true)).MaxHeight = 400;
         }
         else
         {
@@ -3339,32 +3362,32 @@ public partial class DashboardPage : WpfUserControl, INavigableView<DashboardVie
             }
         }
 
-        dialog.AddHelper("View debug").Click += (_, _) => ShowWhatsNextLogDialog("Plan my day debug log",
+        dialog.AddHelper(Loc.Get("Str_Dashboard_ViewDebug")).Click += (_, _) => ShowWhatsNextLogDialog(Loc.Get("Str_Dashboard_PlanMyDayDebugLog"),
             DialogParts.JoinDebugLog(("USER PROMPT", userPrompt), ("RESPONSE", _llmClientService.LastResponse)));
-        DialogParts.CopyOnClick(dialog.AddAction("Copy", DialogAction.Secondary), () => BuildPlanMyDayClipboardText(plan));
+        DialogParts.CopyOnClick(dialog.AddAction(Loc.Get("Str_Dashboard_Copy"), DialogAction.Secondary), () => BuildPlanMyDayClipboardText(plan));
 
         var obsidianRoot = _configService.LoadSettings().ObsidianVaultRoot;
         if (!string.IsNullOrWhiteSpace(obsidianRoot))
         {
-            var saveBtn = dialog.AddAction("Save", DialogAction.Secondary);
-            saveBtn.ToolTip = "Save plan as Markdown to standup folder";
+            var saveBtn = dialog.AddAction(Loc.Get("Str_Dashboard_Save"), DialogAction.Secondary);
+            saveBtn.ToolTip = Loc.Get("Str_Dashboard_SavePlanTooltip");
             saveBtn.Click += (_, _) =>
             {
                 try
                 {
                     var planPath = Path.Combine(obsidianRoot, "standup", $"{DateTime.Today:yyyy-MM-dd}_plan.md");
                     _fileEncodingService.WriteFile(planPath, BuildPlanMyDayClipboardText(plan), "UTF-8BOM");
-                    saveBtn.Content = "Saved";
+                    saveBtn.Content = Loc.Get("Str_Dashboard_Saved");
                     saveBtn.IsEnabled = false;
                     dialog.ShowError("");
                 }
                 catch (Exception ex)
                 {
-                    dialog.ShowError($"The plan wasn’t saved. {ex.Message}");
+                    dialog.ShowError(Loc.Format("Str_Dashboard_PlanSaveErrorFormat", ex.Message));
                 }
             };
         }
-        dialog.AddCancel("Close");
+        dialog.AddCancel(Loc.Get("Str_Common_Close"));
         dialog.ShowDialog();
     }
 
@@ -3410,9 +3433,9 @@ public partial class DashboardPage : WpfUserControl, INavigableView<DashboardVie
 
         static string PeriodLabel(string period) => period switch
         {
-            "morning" => "Morning (deep work)",
-            "afternoon" => "Afternoon",
-            "late_afternoon" => "Late afternoon (wrap-up)",
+            "morning" => Loc.Get("Str_Dashboard_PeriodMorning"),
+            "afternoon" => Loc.Get("Str_Dashboard_PeriodAfternoon"),
+            "late_afternoon" => Loc.Get("Str_Dashboard_PeriodLateAfternoon"),
             _ => period
         };
 
@@ -3566,7 +3589,7 @@ public partial class DashboardPage : WpfUserControl, INavigableView<DashboardVie
             var label = string.IsNullOrWhiteSpace(b.TitleSnapshot)
                 ? b.ProjectShortName
                 : $"{b.ProjectShortName} {b.TitleSnapshot}";
-            lines.Add($"(all day) {label}");
+            lines.Add(Loc.Format("Str_Dashboard_AllDayHint", label));
         }
 
         return string.Join("\n", lines);
@@ -3577,12 +3600,12 @@ public partial class DashboardPage : WpfUserControl, INavigableView<DashboardVie
         var input = DialogParts.TextArea(80, BuildTodayScheduleHint());
         input.CaretIndex = input.Text.Length;
 
-        var dialog = new AppDialog("Plan my day", Window.GetWindow(this));
-        dialog.Add(new DialogField("Meetings or time limits today (optional)", input));
+        var dialog = new AppDialog(Loc.Get("Str_Dashboard_PlanMyDay"), Window.GetWindow(this));
+        dialog.Add(new DialogField(Loc.Get("Str_Dashboard_MeetingsOrTimeLimits"), input));
 
         string? result = null;
         // 欄が複数行なので、Enter は改行のまま
-        dialog.AddAction("Plan my day", DialogAction.Primary).Click += (_, _) =>
+        dialog.AddAction(Loc.Get("Str_Dashboard_PlanMyDay"), DialogAction.Primary).Click += (_, _) =>
         {
             result = input.Text;
             dialog.Accept();
@@ -3594,9 +3617,9 @@ public partial class DashboardPage : WpfUserControl, INavigableView<DashboardVie
     }
 
     private Task<bool> ShowMorningConfirmDialogAsync()
-        => Task.FromResult(AppDialog.Confirm(Window.GetWindow(this), "Plan your day?",
-            "AI reads your tasks and focus files, then suggests a plan for today.",
-            "Plan my day", isDelete: false, cancelLabel: "Not today"));
+        => Task.FromResult(AppDialog.Confirm(Window.GetWindow(this), Loc.Get("Str_Dashboard_PlanYourDayTitle"),
+            Loc.Get("Str_Dashboard_PlanYourDayMessage"),
+            Loc.Get("Str_Dashboard_PlanMyDay"), isDelete: false, cancelLabel: Loc.Get("Str_Dashboard_NotToday")));
 
     private static bool ShouldShowMorningAutopilot()
     {

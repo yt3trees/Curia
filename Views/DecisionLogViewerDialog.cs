@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Controls;
+using Curia.Helpers;
 using Curia.Models;
 using Curia.Views.Controls;
 
@@ -9,15 +10,15 @@ internal static class DecisionLogViewerDialog
 {
     public static void ShowDialog(Window owner, string titleSuffix, List<DecisionLogItem> entries, Action<string> onOpenInEditor)
     {
-        var dialog = new AppDialog("Decision logs", owner, AppDialog.WideWidth) { Subtitle = titleSuffix };
+        var dialog = new AppDialog(Loc.Get("Str_DecisionLog_Title"), owner, AppDialog.WideWidth) { Subtitle = titleSuffix };
 
         var filterBox = DialogParts.Named(
-            DialogParts.Styled(new Wpf.Ui.Controls.TextBox { PlaceholderText = "Filter by keyword", Width = 240 }, "InputUiTextBox"),
-            "Filter by keyword");
+            DialogParts.Styled(new Wpf.Ui.Controls.TextBox { PlaceholderText = Loc.Get("Str_DecisionLog_FilterPlaceholder"), Width = 240 }, "InputUiTextBox"),
+            Loc.Get("Str_DecisionLog_FilterPlaceholder"));
         var summary = DialogParts.Caption("");
         summary.VerticalAlignment = VerticalAlignment.Center;
         if (entries.Count > 0) dialog.Add(DialogParts.WithTrailing(summary, filterBox));
-        else dialog.Add(DialogParts.Text("No decision logs yet. Create one from the Editor page.", "AppSubtext0"));
+        else dialog.Add(DialogParts.Text(Loc.Get("Str_DecisionLog_Empty"), "AppSubtext0"));
 
         var cards = new List<(Border Element, DecisionLogItem Item)>();
         var list = new StackPanel();
@@ -45,15 +46,15 @@ internal static class DecisionLogViewerDialog
                 if (match) shown++;
             }
             summary.Text = query.Length == 0
-                ? $"{entries.Count} {(entries.Count == 1 ? "decision" : "decisions")}, newest first"
-                : $"{shown} of {entries.Count} decisions match";
+                ? Loc.Format(entries.Count == 1 ? "Str_DecisionLog_SummaryOneFormat" : "Str_DecisionLog_SummaryManyFormat", entries.Count)
+                : Loc.Format("Str_DecisionLog_SummaryMatchFormat", shown, entries.Count);
         }
         filterBox.TextChanged += (_, _) => ApplyFilter();
         ApplyFilter();
 
         dialog.Fill(DialogParts.Scroll(list), 560);
         dialog.AllowResize(600, 400);
-        dialog.AddCancel("Close");
+        dialog.AddCancel(Loc.Get("Str_Common_Close"));
         dialog.ShowDialog();
     }
 
@@ -70,24 +71,26 @@ internal static class DecisionLogViewerDialog
             meta.Children.Add(badge);
         }
 
-        var title = string.IsNullOrEmpty(entry.Title) ? "Untitled" : entry.Title;
+        var title = string.IsNullOrEmpty(entry.Title) ? Loc.Get("Str_DecisionLog_Untitled") : entry.Title;
         var heading = DialogParts.Heading(title);
         heading.Margin = new Thickness(0, 8, 0, 0);
         var body = new StackPanel { Children = { meta, heading } };
         if (!string.IsNullOrWhiteSpace(entry.ChosenSummary))
         {
-            var chosen = DialogParts.Text($"Chosen: {entry.ChosenSummary}");
+            var chosen = DialogParts.Text(Loc.Format("Str_DecisionLog_ChosenFormat", entry.ChosenSummary));
             chosen.Margin = new Thickness(0, 4, 0, 0);
             body.Children.Add(chosen);
         }
         if (!string.IsNullOrWhiteSpace(entry.WhySummary))
         {
-            var why = DialogParts.Text($"Why: {entry.WhySummary}", "AppSubtext0");
+            var why = DialogParts.Text(Loc.Format("Str_DecisionLog_WhyFormat", entry.WhySummary), "AppSubtext0");
             why.Margin = new Thickness(0, 4, 0, 0);
             body.Children.Add(why);
         }
 
-        var openButton = DialogParts.Named(DialogParts.Button("Open in Editor"), $"Open {title} in Editor");
+        var openButton = DialogParts.Named(
+            DialogParts.Button(Loc.Get("Str_DecisionLog_OpenInEditor")),
+            Loc.Format("Str_DecisionLog_OpenInEditorNamedFormat", title));
         openButton.VerticalAlignment = VerticalAlignment.Top;
         openButton.Click += (_, _) => open();
         var row = DialogParts.WithTrailing(body, openButton);

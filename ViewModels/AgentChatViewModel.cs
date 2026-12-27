@@ -50,6 +50,17 @@ public partial class AgentChatViewModel : ObservableObject
     }
 
     public int ToolCount => Tools.Count;
+    public string ToolsHeader => Loc.Format("Str_AgentChat_ToolsCountFormat", ToolCount);
+
+    private string? _statusKey;
+    private object[] _statusArgs = [];
+
+    private void SetStatus(string key, params object[] args)
+    {
+        _statusKey = key.Length == 0 ? null : key;
+        _statusArgs = args;
+        StatusMessage = _statusKey == null ? "" : Loc.Format(_statusKey, args);
+    }
 
     public AgentChatViewModel(AgentOrchestratorService orchestrator, ConfigService config, AgentToolRegistry toolRegistry,
         AgentChatHistoryService historyService)
@@ -65,6 +76,11 @@ public partial class AgentChatViewModel : ObservableObject
         };
         RefreshTools();
         IsAiEnabled = config.LoadSettings().AiEnabled;
+        WeakReferenceMessenger.Default.Register<LanguageChangedMessage>(this, (_, _) =>
+        {
+            OnPropertyChanged(nameof(ToolsHeader));
+            if (_statusKey != null) StatusMessage = Loc.Format(_statusKey, _statusArgs);
+        });
         WeakReferenceMessenger.Default.Register<AiEnabledChangedMessage>(this,
             (_, message) =>
             {
@@ -129,6 +145,7 @@ public partial class AgentChatViewModel : ObservableObject
         Tools.Clear();
         foreach (var tool in _toolRegistry.GetDescriptors()) Tools.Add(tool);
         OnPropertyChanged(nameof(ToolCount));
+        OnPropertyChanged(nameof(ToolsHeader));
     }
 
     public async Task InitializeAsync()
@@ -143,7 +160,7 @@ public partial class AgentChatViewModel : ObservableObject
         RefreshAvailability();
         var messages = await _historyService.LoadLatestSessionAsync();
         foreach (var message in messages) Messages.Add(message);
-        if (messages.Count > 0) StatusMessage = "Restored the most recent chat session.";
+        if (messages.Count > 0) SetStatus("Str_AgentChat_StatusRestoredLatest");
         await RefreshSessionsAsync();
     }
 
@@ -159,7 +176,7 @@ public partial class AgentChatViewModel : ObservableObject
         if (input.Length == 0 || IsRunning) return;
         if (!CanUseAgent)
         {
-            StatusMessage = "Enable AI and pass the agent compatibility check in Settings.";
+            SetStatus("Str_AgentChat_StatusEnableAi");
             return;
         }
 
@@ -168,24 +185,24 @@ public partial class AgentChatViewModel : ObservableObject
         await SaveHistoryAsync();
         InputText = "";
         IsRunning = true;
-        StatusMessage = "Working...";
+        SetStatus("Str_AgentChat_StatusWorking");
         _runCts = new CancellationTokenSource();
         try
         {
             var answer = await _orchestrator.RunTurnAsync(Messages.Take(Messages.Count - 1).ToList(), input,
                 RequestApprovalAsync, AddProgressMessage, _runCts.Token);
             Messages.Add(answer);
-            StatusMessage = "";
+            SetStatus("");
         }
         catch (OperationCanceledException)
         {
-            Messages.Add(new AgentChatMessage { Kind = AgentMessageKind.Error, Text = "Cancelled", Timestamp = DateTime.Now });
-            StatusMessage = "Cancelled";
+            Messages.Add(new AgentChatMessage { Kind = AgentMessageKind.Error, Text = Loc.Get("Str_AgentChat_Cancelled"), Timestamp = DateTime.Now });
+            SetStatus("Str_AgentChat_Cancelled");
         }
         catch (Exception ex)
         {
             Messages.Add(new AgentChatMessage { Kind = AgentMessageKind.Error, Text = ex.Message, Timestamp = DateTime.Now });
-            StatusMessage = "Error";
+            SetStatus("Str_AgentChat_Error");
         }
         finally
         {
@@ -212,7 +229,7 @@ public partial class AgentChatViewModel : ObservableObject
         _autoApprovedTools.Clear();
         PendingApproval = null;
         _historyService.StartNewSession();
-        StatusMessage = "";
+        SetStatus("");
         SelectedSession = null;
     }
 
@@ -243,15 +260,16 @@ public partial class AgentChatViewModel : ObservableObject
         _autoApprovedTools.Clear();
         SelectedSession = session;
         IsHistoryPanelVisible = false;
-        StatusMessage = $"Restored the chat from {session.UpdatedLabel}.";
+        SetStatus("Str_AgentChat_StatusRestoredFromFormat", session.UpdatedLabel);
     }
 
     [RelayCommand]
     private async Task DeleteSessionAsync(AgentChatSessionSummary? session)
     {
         if (session == null || IsRunning) return;
-        if (!AppDialog.Confirm(AppDialog.FindOwner(), "Delete this chat?",
-                $"“{session.Title}” is deleted from this computer. This can’t be undone.", "Delete chat", isDelete: true)) return;
+        if (!AppDialog.Confirm(AppDialog.FindOwner(), Loc.Get("Str_AgentChat_DeleteConfirmTitle"),
+                Loc.Format("Str_AgentChat_DeleteConfirmMessageFormat", session.Title),
+                Loc.Get("Str_AgentChat_DeleteChatAction"), isDelete: true)) return;
         await _historyService.DeleteSessionAsync(session.Path);
         // 一覧は開くたびに作り直されるので、同じ会話かどうかはファイルで見る
         if (string.Equals(SelectedSession?.Path, session.Path, StringComparison.OrdinalIgnoreCase))
@@ -261,7 +279,7 @@ public partial class AgentChatViewModel : ObservableObject
             PendingApproval = null;
             _historyService.StartNewSession();
             SelectedSession = null;
-            StatusMessage = "Deleted session. Started a new chat.";
+            SetStatus("Str_AgentChat_StatusDeleted");
         }
         await RefreshSessionsAsync();
     }
@@ -305,7 +323,7 @@ public partial class AgentChatViewModel : ObservableObject
                 Kind = AgentMessageKind.Approval,
                 ToolCall = toolCall,
                 TaskTitle = FindTaskTitle(toolCall),
-                Text = "Approval required before this action is performed.",
+                Text = Loc.Get("Str_AgentChat_ApprovalRequired"),
                 Timestamp = DateTime.Now
             };
             _approvalTcs = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -321,7 +339,7 @@ public partial class AgentChatViewModel : ObservableObject
         if (approved && PendingApproval.AutoApproveForSession && PendingApproval.ToolCall != null)
             _autoApprovedTools.Add(PendingApproval.ToolCall.Tool);
         PendingApproval.IsApprovalResolved = true;
-        PendingApproval.Text = approved ? "Approved" : "Rejected";
+        PendingApproval.Text = approved ? Loc.Get("Str_AgentChat_Approved") : Loc.Get("Str_AgentChat_Rejected");
         _approvalTcs.TrySetResult(approved);
         _approvalTcs = null;
         PendingApproval = null;

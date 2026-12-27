@@ -7,6 +7,7 @@ using System.Text.Json.Serialization;
 using System.Windows;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using CommunityToolkit.Mvvm.Messaging;
 using Curia.Models;
 using Curia.Helpers;
 using Curia.Services;
@@ -61,6 +62,8 @@ public partial class GitReposViewModel : ObservableObject
     private readonly ProjectDiscoveryService _discoveryService;
     private readonly ConfigService _configService;
     private readonly AsyncInitializationGate _initialization = new();
+    private string? _statusKey;
+    private object[] _statusArgs = [];
 
     [ObservableProperty]
     private ObservableCollection<ProjectInfo> projects = [];
@@ -72,7 +75,7 @@ public partial class GitReposViewModel : ObservableObject
     private bool isScanning;
 
     [ObservableProperty]
-    private string statusText = "Select a project and scan";
+    private string statusText = "";
 
     [ObservableProperty]
     private GitRepoItem? selectedRepo;
@@ -83,6 +86,21 @@ public partial class GitReposViewModel : ObservableObject
     {
         _discoveryService = discoveryService;
         _configService = configService;
+        StatusText = Loc.Get("Str_GitRepos_SelectProjectScan");
+        WeakReferenceMessenger.Default.Register<LanguageChangedMessage>(this, (_, _) => RefreshLocalizedTexts());
+    }
+
+    private void SetStatus(string key, params object[] args)
+    {
+        _statusKey = key;
+        _statusArgs = args;
+        StatusText = args.Length == 0 ? Loc.Get(key) : Loc.Format(key, args);
+    }
+
+    private void RefreshLocalizedTexts()
+    {
+        if (_statusKey != null)
+            StatusText = _statusArgs.Length == 0 ? Loc.Get(_statusKey) : Loc.Format(_statusKey, _statusArgs);
     }
 
     public async Task InitAsync()
@@ -103,13 +121,13 @@ public partial class GitReposViewModel : ObservableObject
     {
         if (SelectedProject == null)
         {
-            StatusText = "Please select a project.";
+            SetStatus("Str_GitRepos_SelectProject");
             return;
         }
 
         IsScanning = true;
         Repos.Clear();
-        StatusText = "Scanning...";
+        SetStatus("Str_GitRepos_Scanning");
 
         var project = SelectedProject;
         try
@@ -117,13 +135,14 @@ public partial class GitReposViewModel : ObservableObject
             var results = await Task.Run(() => ScanGitRepos(project));
             foreach (var r in results) Repos.Add(r);
 
-            StatusText = results.Count > 0
-                ? $"Found {results.Count} repos in {project.Name}"
-                : $"No Git repositories found ({project.Name})";
+            if (results.Count > 0)
+                SetStatus("Str_GitRepos_FoundFormat", results.Count, project.Name);
+            else
+                SetStatus("Str_GitRepos_NotFoundFormat", project.Name);
         }
         catch (Exception ex)
         {
-            StatusText = $"[ERROR] {ex.Message}";
+            SetStatus("Str_GitRepos_ErrorFormat", ex.Message);
         }
         finally
         {
@@ -136,7 +155,7 @@ public partial class GitReposViewModel : ObservableObject
     {
         if (Repos.Count == 0)
         {
-            StatusText = "Scan for repositories first.";
+            SetStatus("Str_GitRepos_ScanFirst");
             return;
         }
         if (SelectedProject == null) return;
@@ -144,7 +163,7 @@ public partial class GitReposViewModel : ObservableObject
         var sharedPath = Path.Combine(SelectedProject.Path, "shared");
         if (!Directory.Exists(sharedPath))
         {
-            StatusText = $"The shared/ folder wasn’t found ({SelectedProject.Name}).";
+            SetStatus("Str_GitRepos_SharedFolderNotFoundFormat", SelectedProject.Name);
             return;
         }
 
@@ -180,11 +199,11 @@ public partial class GitReposViewModel : ObservableObject
         {
             var json = JsonSerializer.Serialize(payload, new JsonSerializerOptions { WriteIndented = true });
             File.WriteAllText(outPath, json, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
-            StatusText = $"Saved to shared/git_repos.json ({Repos.Count} repos)";
+            SetStatus("Str_GitRepos_SavedFormat", Repos.Count);
         }
         catch (Exception ex)
         {
-            StatusText = $"Save failed: {ex.Message}";
+            SetStatus("Str_GitRepos_SaveFailedFormat", ex.Message);
         }
     }
 
@@ -193,7 +212,7 @@ public partial class GitReposViewModel : ObservableObject
     {
         if (SelectedProject == null)
         {
-            StatusText = "Select a project first.";
+            SetStatus("Str_GitRepos_SelectProjectFirst");
             return;
         }
 
@@ -201,7 +220,7 @@ public partial class GitReposViewModel : ObservableObject
         var jsonPath = Path.Combine(sharedPath, "git_repos.json");
         if (!File.Exists(jsonPath))
         {
-            StatusText = "shared/git_repos.json wasn’t found. Scan and save the list first.";
+            SetStatus("Str_GitRepos_JsonNotFound");
             return;
         }
 
@@ -224,11 +243,11 @@ public partial class GitReposViewModel : ObservableObject
                     LastCommitDate = e.LastCommitDate,
                 });
             }
-            StatusText = $"Loaded {Repos.Count} repos (saved: {data.SavedAt}, machine: {data.Machine})";
+            SetStatus("Str_GitRepos_LoadedFormat", Repos.Count, data.SavedAt, data.Machine);
         }
         catch (Exception ex)
         {
-            StatusText = $"Load failed: {ex.Message}";
+            SetStatus("Str_GitRepos_LoadFailedFormat", ex.Message);
         }
     }
 
@@ -237,7 +256,7 @@ public partial class GitReposViewModel : ObservableObject
     {
         if (Repos.Count == 0)
         {
-            StatusText = "Scan for repositories first.";
+            SetStatus("Str_GitRepos_ScanFirst");
             return;
         }
 
@@ -246,7 +265,7 @@ public partial class GitReposViewModel : ObservableObject
             : ".";
 
         var sb = new StringBuilder();
-        var projLabel = SelectedProject?.Name ?? "Unknown";
+        var projLabel = SelectedProject?.Name ?? Loc.Get("Str_GitRepos_UnknownProject");
         sb.AppendLine($"# Git repos restore script: {projLabel}");
         sb.AppendLine($"# Generated: {DateTime.Today:yyyy-MM-dd} on {Environment.MachineName}");
         sb.AppendLine($"cd \"{devSource}\"");
@@ -271,11 +290,11 @@ public partial class GitReposViewModel : ObservableObject
         try
         {
             System.Windows.Clipboard.SetText(sb.ToString());
-            StatusText = $"Clone script copied to clipboard ({Repos.Count} repos)";
+            SetStatus("Str_GitRepos_CloneScriptCopiedFormat", Repos.Count);
         }
         catch (Exception ex)
         {
-            StatusText = $"Clipboard error: {ex.Message}";
+            SetStatus("Str_GitRepos_ClipboardErrorFormat", ex.Message);
         }
     }
 
@@ -285,14 +304,14 @@ public partial class GitReposViewModel : ObservableObject
         var target = repo ?? SelectedRepo;
         if (target == null)
         {
-            StatusText = "Select a repository to open.";
+            SetStatus("Str_GitRepos_SelectRepoToOpen");
             return;
         }
 
         var resolvedPath = ResolveRepoPath(target);
         if (string.IsNullOrEmpty(resolvedPath) || !Directory.Exists(resolvedPath))
         {
-            StatusText = $"The folder wasn’t found: {target.RepoName}";
+            SetStatus("Str_GitRepos_FolderNotFoundFormat", target.RepoName);
             return;
         }
 
@@ -304,11 +323,11 @@ public partial class GitReposViewModel : ObservableObject
                 Arguments = $"\"{resolvedPath}\"",
                 UseShellExecute = true,
             });
-            StatusText = $"Opened: {target.RepoName}";
+            SetStatus("Str_GitRepos_OpenedFormat", target.RepoName);
         }
         catch (Exception ex)
         {
-            StatusText = $"Open failed: {ex.Message}";
+            SetStatus("Str_GitRepos_OpenFailedFormat", ex.Message);
         }
     }
 
@@ -318,14 +337,14 @@ public partial class GitReposViewModel : ObservableObject
         var target = repo ?? SelectedRepo;
         if (target == null)
         {
-            StatusText = "Select a repository to open in the terminal.";
+            SetStatus("Str_GitRepos_SelectRepoForTerminal");
             return;
         }
 
         var resolvedPath = ResolveRepoPath(target);
         if (string.IsNullOrEmpty(resolvedPath) || !Directory.Exists(resolvedPath))
         {
-            StatusText = $"The folder wasn’t found: {target.RepoName}";
+            SetStatus("Str_GitRepos_FolderNotFoundFormat", target.RepoName);
             return;
         }
 
@@ -333,11 +352,11 @@ public partial class GitReposViewModel : ObservableObject
             TryStart("pwsh.exe", $"-NoExit -Command \"Set-Location '{resolvedPath}'\"") ||
             TryStart("powershell.exe", $"-NoExit -Command \"Set-Location '{resolvedPath}'\""))
         {
-            StatusText = $"Terminal opened: {target.RepoName}";
+            SetStatus("Str_GitRepos_TerminalOpenedFormat", target.RepoName);
             return;
         }
 
-        StatusText = "The terminal couldn’t be opened.";
+        SetStatus("Str_GitRepos_TerminalOpenFailed");
     }
 
     // --- スキャンロジック ---
@@ -410,9 +429,9 @@ public partial class GitReposViewModel : ObservableObject
     {
         var path = ResolveRepoPath(repo);
         if (string.IsNullOrEmpty(path) || !Directory.Exists(path))
-            return "(path not found)";
+            return Loc.Get("Str_GitRepos_PathNotFound");
         var log = RunGitCommand(path, "log", "--graph", $"-n {maxCount}", "\"--format=%h %ad %s\"", "\"--date=format:%Y-%m-%d %H:%M\"");
-        return string.IsNullOrEmpty(log) ? "(no commits)" : log;
+        return string.IsNullOrEmpty(log) ? Loc.Get("Str_GitRepos_NoCommits") : log;
     }
 
     private string ResolveRepoPath(GitRepoItem repo)

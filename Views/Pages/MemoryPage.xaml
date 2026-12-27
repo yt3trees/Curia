@@ -6,10 +6,10 @@
     <UserControl.Resources>
         <ContextMenu x:Key="EntryMoreMenu"
                      DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}">
-            <MenuItem Header="Exclude from memory"
+            <MenuItem Header="{DynamicResource Str_Memory_ExcludeFromMemory}"
                       Command="{Binding ReviewCommand}" CommandParameter="Exclude"
                       IsEnabled="{Binding CanActOnEntry}"/>
-            <MenuItem Header="Keep as separate follow-up"
+            <MenuItem Header="{DynamicResource Str_Memory_KeepAsFollowUp}"
                       Command="{Binding ReviewCommand}" CommandParameter="Follow-up"
                       IsEnabled="{Binding CanKeepAsFollowUp}"/>
         </ContextMenu>
@@ -47,7 +47,7 @@
             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="16,0,0,0">
                 <ui:Button Style="{StaticResource SecondaryButton}"
                            Command="{Binding ToggleConnectionCommand}"
-                           ToolTip="Configure Claude Code and GitHub Copilot connection">
+                           ToolTip="{DynamicResource Str_Memory_ConnectionTooltip}">
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                         <Ellipse Width="8" Height="8" Margin="0,0,8,0" VerticalAlignment="Center">
                             <Ellipse.Style>
@@ -66,13 +66,13 @@
                 </ui:Button>
                 <ui:Button Style="{StaticResource SecondaryButton}" Width="32" Padding="0" Margin="8,0,0,0"
                            Command="{Binding RefreshCommand}"
-                           ToolTip="Refresh memory and regenerate previews"
-                           AutomationProperties.Name="Refresh memory">
+                           ToolTip="{DynamicResource Str_Memory_RefreshTooltip}"
+                           AutomationProperties.Name="{DynamicResource Str_Memory_RefreshAutomation}">
                     <ui:SymbolIcon Symbol="ArrowSync20" FontSize="18" Foreground="{DynamicResource AppText}"/>
                 </ui:Button>
             </StackPanel>
 
-            <TextBlock Text="Memory" FontSize="22" LineHeight="28" FontWeight="Bold"
+            <TextBlock Text="{DynamicResource Str_Memory_Title}" FontSize="22" LineHeight="28" FontWeight="Bold"
                        VerticalAlignment="Center" Foreground="{DynamicResource AppText}"/>
             <Grid Margin="16,0,0,0" VerticalAlignment="Center">
                 <Grid.ColumnDefinitions>
@@ -83,11 +83,11 @@
                 <ComboBox Grid.Column="0" Style="{StaticResource InputComboBox}"
                           ItemsSource="{Binding Projects}" SelectedItem="{Binding Project}"
                           DisplayMemberPath="DisplayName"
-                          ToolTip="Project" AutomationProperties.Name="Project"/>
+                          ToolTip="{DynamicResource Str_Memory_Project}" AutomationProperties.Name="{DynamicResource Str_Memory_Project}"/>
                 <ComboBox Grid.Column="2" Style="{StaticResource InputComboBox}" MinWidth="136"
                           ItemsSource="{Binding Streams}" SelectedItem="{Binding Stream}"
                           Visibility="{Binding HasWorkstreams, Converter={StaticResource BooleanToVisibilityConverter}}"
-                          ToolTip="Workstream" AutomationProperties.Name="Workstream"/>
+                          ToolTip="{DynamicResource Str_Memory_Workstream}" AutomationProperties.Name="{DynamicResource Str_Memory_Workstream}"/>
             </Grid>
         </DockPanel>
 
@@ -98,44 +98,44 @@
                 <DockPanel Margin="0,0,0,12">
                     <ui:Button DockPanel.Dock="Right" Style="{StaticResource IconButton}"
                                Command="{Binding ToggleConnectionCommand}"
-                               ToolTip="Close connection settings" AutomationProperties.Name="Close">
+                               ToolTip="{DynamicResource Str_Memory_CloseConnectionTooltip}" AutomationProperties.Name="{DynamicResource Str_Common_Close}">
                         <ui:SymbolIcon Symbol="Dismiss20" FontSize="16"/>
                     </ui:Button>
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                        <TextBlock Text="AI Connection" FontSize="16" FontWeight="SemiBold"
+                        <TextBlock Text="{DynamicResource Str_Memory_AiConnection}" FontSize="16" FontWeight="SemiBold"
                                    VerticalAlignment="Center" Foreground="{DynamicResource AppText}"/>
                         <Border Style="{StaticResource BadgeWarning}" Margin="12,0,0,0"
                                 Visibility="{Binding HasUnsavedConnection, Converter={StaticResource BooleanToVisibilityConverter}}">
-                            <TextBlock Text="Unsaved" Style="{StaticResource BadgeText}"/>
+                            <TextBlock Text="{DynamicResource Str_Memory_Unsaved}" Style="{StaticResource BadgeText}"/>
                         </Border>
                     </StackPanel>
                 </DockPanel>
 
                 <!-- 3-step mode selector -->
-                <TextBlock Text="Sharing mode for Claude Code and GitHub Copilot" Style="{StaticResource FieldLabel}" Margin="0,0,0,8"/>
+                <TextBlock Text="{DynamicResource Str_Memory_SharingMode}" Style="{StaticResource FieldLabel}" Margin="0,0,0,8"/>
                 <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
                     <Border Style="{StaticResource SegmentTrack}">
                         <StackPanel Orientation="Horizontal">
-                            <ToggleButton Style="{StaticResource SegmentItem}" Content="Off"
+                            <ToggleButton Style="{StaticResource SegmentItem}" Content="{DynamicResource Str_Common_Off}"
                                           IsChecked="{Binding IsModeOff, Mode=OneWay}"
                                           Command="{Binding SetConnectionModeCommand}" CommandParameter="Off"/>
-                            <ToggleButton Style="{StaticResource SegmentItem}" Content="Read-only"
+                            <ToggleButton Style="{StaticResource SegmentItem}" Content="{DynamicResource Str_Memory_ReadOnly}"
                                           IsChecked="{Binding IsModeReadOnly, Mode=OneWay}"
                                           Command="{Binding SetConnectionModeCommand}" CommandParameter="ReadOnly"/>
-                            <ToggleButton Style="{StaticResource SegmentItem}" Content="Two-way"
+                            <ToggleButton Style="{StaticResource SegmentItem}" Content="{DynamicResource Str_Memory_TwoWay}"
                                           IsChecked="{Binding IsModeTwoWay, Mode=OneWay}"
                                           Command="{Binding SetConnectionModeCommand}" CommandParameter="TwoWay"/>
                         </StackPanel>
                     </Border>
                     <TextBlock VerticalAlignment="Center" Margin="12,0,0,0" Style="{StaticResource FieldHint}"
-                               Text="Read-only shares resume summaries. Two-way also receives handoffs."/>
+                               Text="{DynamicResource Str_Memory_SharingModeHint}"/>
                 </StackPanel>
 
                 <!-- Work root -->
-                <TextBlock Text="Work root folder" Style="{StaticResource FieldLabel}" Margin="0,8,0,4"/>
+                <TextBlock Text="{DynamicResource Str_Memory_WorkRoot}" Style="{StaticResource FieldLabel}" Margin="0,8,0,4"/>
                 <TextBox Style="{StaticResource InputTextBox}"
                          Text="{Binding Root, UpdateSourceTrigger=PropertyChanged}"
-                         ToolTip="Folder opened in Claude Code or VS Code / Copilot"/>
+                         ToolTip="{DynamicResource Str_Memory_WorkRootTooltip}"/>
 
                 <!-- Actions row -->
                 <DockPanel Margin="0,12,0,0">
@@ -143,21 +143,21 @@
                                Command="{Binding ToggleAdvancedConnectionCommand}">
                         <ui:Button.Style>
                             <Style TargetType="ui:Button" BasedOn="{StaticResource TextButton}">
-                                <Setter Property="Content" Value="Advanced options"/>
+                                <Setter Property="Content" Value="{DynamicResource Str_Memory_AdvancedOptions}"/>
                                 <Style.Triggers>
                                     <DataTrigger Binding="{Binding ShowAdvancedConnection}" Value="True">
-                                        <Setter Property="Content" Value="Hide advanced"/>
+                                        <Setter Property="Content" Value="{DynamicResource Str_Memory_HideAdvanced}"/>
                                     </DataTrigger>
                                 </Style.Triggers>
                             </Style>
                         </ui:Button.Style>
                     </ui:Button>
                     <StackPanel Orientation="Horizontal">
-                        <ui:Button Style="{StaticResource PrimaryButton}" Content="Save settings"
+                        <ui:Button Style="{StaticResource PrimaryButton}" Content="{DynamicResource Str_Memory_SaveSettings}"
                                    Command="{Binding SaveCommand}"/>
-                        <ui:Button Style="{StaticResource SecondaryButton}" Content="Install skills" Margin="8,0,0,0"
+                        <ui:Button Style="{StaticResource SecondaryButton}" Content="{DynamicResource Str_Memory_InstallSkills}" Margin="8,0,0,0"
                                    Command="{Binding InstallCommand}" IsEnabled="{Binding Ready}"
-                                   ToolTip="Install curia-resume and curia-remember skills into the saved work root. Existing files are preserved."/>
+                                   ToolTip="{DynamicResource Str_Memory_InstallSkillsTooltip}"/>
                     </StackPanel>
                 </DockPanel>
 
@@ -165,22 +165,22 @@
                 <Border Style="{StaticResource CardInner}" Margin="0,12,0,0"
                         Visibility="{Binding ShowAdvancedConnection, Converter={StaticResource BooleanToVisibilityConverter}}">
                     <StackPanel>
-                        <TextBlock Text="Fine-grained sharing and MCP options" Style="{StaticResource FieldLabel}" Margin="0,0,0,8"/>
+                        <TextBlock Text="{DynamicResource Str_Memory_FineGrainedOptions}" Style="{StaticResource FieldLabel}" Margin="0,0,0,8"/>
                         <WrapPanel>
                             <CheckBox Style="{StaticResource InputCheckBox}" Margin="0,0,16,4"
-                                      Content="Share task IDs and dates" IsChecked="{Binding Enabled}"/>
+                                      Content="{DynamicResource Str_Memory_ShareTaskIds}" IsChecked="{Binding Enabled}"/>
                             <CheckBox Style="{StaticResource InputCheckBox}" Margin="0,0,16,4"
-                                      Content="Include titles" IsChecked="{Binding ShareTitles}"/>
+                                      Content="{DynamicResource Str_Memory_IncludeTitles}" IsChecked="{Binding ShareTitles}"/>
                             <CheckBox Style="{StaticResource InputCheckBox}" Margin="0,0,16,4"
-                                      Content="Allow intake" IsChecked="{Binding Intake}"/>
+                                      Content="{DynamicResource Str_Memory_AllowIntake}" IsChecked="{Binding Intake}"/>
                             <CheckBox Style="{StaticResource InputCheckBox}" Margin="0,0,16,4"
-                                      Content="Share daily handoffs" IsChecked="{Binding ShareHandoffs}"/>
+                                      Content="{DynamicResource Str_Memory_ShareDailyHandoffs}" IsChecked="{Binding ShareHandoffs}"/>
                             <CheckBox Style="{StaticResource InputCheckBox}" Margin="0,0,16,4"
-                                      Content="Use MCP for intake" IsChecked="{Binding McpHandoffs}" IsEnabled="{Binding Intake}"/>
+                                      Content="{DynamicResource Str_Memory_UseMcpIntake}" IsChecked="{Binding McpHandoffs}" IsEnabled="{Binding Intake}"/>
                             <CheckBox Style="{StaticResource InputCheckBox}" Margin="0,0,16,4"
-                                      Content="Allow MCP task proposals" IsChecked="{Binding Tasks}"/>
+                                      Content="{DynamicResource Str_Memory_AllowMcpProposals}" IsChecked="{Binding Tasks}"/>
                         </WrapPanel>
-                        <TextBlock Text="Local storage folder (kept outside shared folders)" Style="{StaticResource FieldHint}" Margin="0,8,0,4"/>
+                        <TextBlock Text="{DynamicResource Str_Memory_LocalStorageFolder}" Style="{StaticResource FieldHint}" Margin="0,8,0,4"/>
                         <TextBox Style="{StaticResource ReadOnlyTextBox}" IsReadOnly="True"
                                  Text="{Binding Snapshot.Folder, Mode=OneWay}"/>
                     </StackPanel>
@@ -192,7 +192,7 @@
         <DockPanel Grid.Row="2" Margin="24,0,24,16">
             <Border DockPanel.Dock="Left" Style="{StaticResource SegmentTrack}">
                 <StackPanel Orientation="Horizontal">
-                    <ToggleButton Style="{StaticResource SegmentItem}" Content="Files"
+                    <ToggleButton Style="{StaticResource SegmentItem}" Content="{DynamicResource Str_Memory_FilesTab}"
                                   IsChecked="{Binding IsFilesSection, Mode=OneWay}"
                                   Command="{Binding SelectSectionCommand}" CommandParameter="Files"/>
                     <ToggleButton Style="{StaticResource SegmentItem}" Content="{Binding ReviewSectionLabel}"
@@ -233,21 +233,21 @@
                     <ComboBox DockPanel.Dock="Left" Style="{StaticResource InputComboBox}"
                               ItemsSource="{Binding Kinds}" SelectedItem="{Binding Kind}"
                               MinWidth="124" Margin="0,0,8,0"
-                              ToolTip="Filter by category" AutomationProperties.Name="Category"/>
+                              ToolTip="{DynamicResource Str_Memory_FilterByCategory}" AutomationProperties.Name="{DynamicResource Str_Memory_Category}"/>
                     <ToggleButton DockPanel.Dock="Left" Style="{StaticResource FilterChip}"
-                                  Content="AI Preview" Margin="0,0,8,0"
+                                  Content="{DynamicResource Str_Memory_AiPreviewChip}" Margin="0,0,8,0"
                                   IsChecked="{Binding IsAiPreviewFilter, Mode=OneWay}"
                                   Command="{Binding ToggleAiPreviewFilterCommand}"
                                   Visibility="{Binding IsConnectionEnabled, Converter={StaticResource BooleanToVisibilityConverter}}"
-                                  ToolTip="Show what Claude Code and Copilot receive on resume"/>
+                                  ToolTip="{DynamicResource Str_Memory_AiPreviewTooltip}"/>
                     <ui:Button DockPanel.Dock="Right" Style="{StaticResource SecondaryButton}"
-                               Content="Open Wiki" Margin="8,0,0,0"
+                               Content="{DynamicResource Str_Memory_OpenWiki}" Margin="8,0,0,0"
                                Command="{Binding WikiCommand}"/>
                     <ui:Button DockPanel.Dock="Right" Style="{StaticResource SecondaryButton}"
-                               Content="Open in Editor" Margin="8,0,0,0"
+                               Content="{DynamicResource Str_Memory_OpenInEditor}" Margin="8,0,0,0"
                                Command="{Binding EditorCommand}" IsEnabled="{Binding CanOpenEditor}"/>
                     <ui:TextBox Style="{StaticResource InputUiTextBox}"
-                                PlaceholderText="Search files or content..."
+                                PlaceholderText="{DynamicResource Str_Memory_SearchPlaceholder}"
                                 Text="{Binding Query, UpdateSourceTrigger=PropertyChanged}"/>
                 </DockPanel>
 
@@ -255,12 +255,12 @@
                 <Border Grid.Row="1" Style="{StaticResource Card}"
                         Visibility="{Binding HasNoFiles, Converter={StaticResource BooleanToVisibilityConverter}}">
                     <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" MaxWidth="420">
-                        <TextBlock Text="No memory files match this filter." FontSize="16" FontWeight="SemiBold"
+                        <TextBlock Text="{DynamicResource Str_Memory_NoFilesTitle}" FontSize="16" FontWeight="SemiBold"
                                    HorizontalAlignment="Center" Foreground="{DynamicResource AppText}"/>
-                        <TextBlock Text="Try clearing the search query or switching to All categories."
+                        <TextBlock Text="{DynamicResource Str_Memory_NoFilesHint}"
                                    Style="{StaticResource FieldHint}" HorizontalAlignment="Center"
                                    TextAlignment="Center" TextWrapping="Wrap" Margin="0,8,0,16"/>
-                        <ui:Button Style="{StaticResource SecondaryButton}" Content="Clear filter"
+                        <ui:Button Style="{StaticResource SecondaryButton}" Content="{DynamicResource Str_Memory_ClearFilter}"
                                    HorizontalAlignment="Center" Command="{Binding ClearSearchCommand}"
                                    Visibility="{Binding HasQuery, Converter={StaticResource BooleanToVisibilityConverter}}"/>
                     </StackPanel>
@@ -321,12 +321,12 @@
                     <Border Style="{StaticResource Card}"
                             Visibility="{Binding HasNoHandoffEntries, Converter={StaticResource BooleanToVisibilityConverter}}">
                         <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" MaxWidth="440">
-                            <TextBlock Text="No handoffs to review." FontSize="16" FontWeight="SemiBold"
+                            <TextBlock Text="{DynamicResource Str_Memory_NoHandoffsTitle}" FontSize="16" FontWeight="SemiBold"
                                        HorizontalAlignment="Center" Foreground="{DynamicResource AppText}"/>
-                            <TextBlock Text="When Claude Code or GitHub Copilot submits a handoff note, it will appear here for approval or editing."
+                            <TextBlock Text="{DynamicResource Str_Memory_NoHandoffsHint}"
                                        Style="{StaticResource FieldHint}" HorizontalAlignment="Center"
                                        TextAlignment="Center" TextWrapping="Wrap" Margin="0,8,0,16"/>
-                            <ui:Button Style="{StaticResource SecondaryButton}" Content="Open connection settings"
+                            <ui:Button Style="{StaticResource SecondaryButton}" Content="{DynamicResource Str_Memory_OpenConnectionSettings}"
                                        HorizontalAlignment="Center" Command="{Binding ToggleConnectionCommand}"
                                        Visibility="{Binding IsConnectionEnabled, Converter={StaticResource InverseBoolToVisConverter}}"/>
                         </StackPanel>
@@ -365,27 +365,27 @@
                         <Border Grid.Column="2" Style="{StaticResource Card}" Padding="16">
                             <Grid>
                                 <!-- Prompt when nothing is selected -->
-                                <TextBlock Text="Select a handoff on the left to review its details."
+                                <TextBlock Text="{DynamicResource Str_Memory_SelectHandoff}"
                                            Style="{StaticResource FieldHint}" HorizontalAlignment="Center" VerticalAlignment="Center"
                                            Visibility="{Binding HasSelectedEntry, Converter={StaticResource InverseBoolToVisConverter}}"/>
 
                                 <!-- Detail & 3-action review panel -->
                                 <DockPanel Visibility="{Binding HasSelectedEntry, Converter={StaticResource BooleanToVisibilityConverter}}">
                                     <StackPanel DockPanel.Dock="Bottom" Margin="0,16,0,0">
-                                        <TextBlock Text="Summary (editable before saving)" Style="{StaticResource FieldLabel}" Margin="0,0,0,4"/>
+                                        <TextBlock Text="{DynamicResource Str_Memory_SummaryEditable}" Style="{StaticResource FieldLabel}" Margin="0,0,0,4"/>
                                         <TextBox Style="{StaticResource MultilineTextBox}"
                                                  Text="{Binding Correction, UpdateSourceTrigger=PropertyChanged}"
                                                  MaxLength="600" MinHeight="72" MaxHeight="140"/>
                                         <DockPanel Margin="0,12,0,0">
                                             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-                                                <ui:Button Style="{StaticResource SecondaryButton}" Content="Reject"
+                                                <ui:Button Style="{StaticResource SecondaryButton}" Content="{DynamicResource Str_Memory_Reject}"
                                                            Command="{Binding ReviewCommand}" CommandParameter="Reject"
                                                            IsEnabled="{Binding CanActOnEntry}"/>
                                                 <ui:Button Style="{StaticResource IconButton}" Margin="8,0,0,0"
                                                            ContextMenu="{StaticResource EntryMoreMenu}"
                                                            Click="OnEntryMoreClick"
                                                            IsEnabled="{Binding CanActOnEntry}"
-                                                           ToolTip="More actions" AutomationProperties.Name="More actions">
+                                                           ToolTip="{DynamicResource Str_Memory_MoreActions}" AutomationProperties.Name="{DynamicResource Str_Memory_MoreActions}">
                                                     <ui:SymbolIcon Symbol="MoreHorizontal20" FontSize="18"/>
                                                 </ui:Button>
                                             </StackPanel>
@@ -394,11 +394,11 @@
                                                           ItemsSource="{Binding ApproveCategories}"
                                                           SelectedItem="{Binding SelectedApproveCategory}"
                                                           IsEnabled="{Binding CanActOnEntry}"
-                                                          ToolTip="Memory category" AutomationProperties.Name="Approve category"/>
-                                                <ui:Button Style="{StaticResource PrimaryButton}" Content="Approve"
+                                                          ToolTip="{DynamicResource Str_Memory_MemoryCategory}" AutomationProperties.Name="{DynamicResource Str_Memory_ApproveCategory}"/>
+                                                <ui:Button Style="{StaticResource PrimaryButton}" Content="{DynamicResource Str_Memory_Approve}"
                                                            Command="{Binding ApproveEntryCommand}"
                                                            IsEnabled="{Binding CanActOnEntry}"/>
-                                                <ui:Button Style="{StaticResource SecondaryButton}" Content="Save edit" Margin="8,0,0,0"
+                                                <ui:Button Style="{StaticResource SecondaryButton}" Content="{DynamicResource Str_Memory_SaveEdit}" Margin="8,0,0,0"
                                                            Command="{Binding ReviewCommand}" CommandParameter="Correct"
                                                            IsEnabled="{Binding CanActOnEntry}"/>
                                             </StackPanel>
@@ -416,13 +416,13 @@
                                                 <TextBlock Text="{Binding Entry.Note.Verification}" Style="{StaticResource FieldHint}"
                                                            VerticalAlignment="Center"/>
                                             </StackPanel>
-                                            <TextBlock Text="{Binding Entry.Note.Supersedes, StringFormat='Supersedes: {0}'}"
+                                            <TextBlock Text="{Binding SupersedesText}"
                                                        Style="{StaticResource FieldHint}" Margin="0,0,0,8"
                                                        Visibility="{Binding HasEntrySupersedes, Converter={StaticResource BooleanToVisibilityConverter}}"/>
                                             <Border Style="{StaticResource CardInner}" Margin="0,0,0,8"
                                                     Visibility="{Binding HasEntryNext, Converter={StaticResource BooleanToVisibilityConverter}}">
                                                 <StackPanel>
-                                                    <TextBlock Text="Next step" Style="{StaticResource FieldLabel}" Margin="0,0,0,4"/>
+                                                    <TextBlock Text="{DynamicResource Str_Memory_NextStep}" Style="{StaticResource FieldLabel}" Margin="0,0,0,4"/>
                                                     <TextBlock Text="{Binding Entry.Note.Next}" TextWrapping="Wrap"
                                                                Foreground="{DynamicResource AppText}"/>
                                                 </StackPanel>
@@ -430,7 +430,7 @@
                                             <Border Style="{StaticResource CardInner}"
                                                     Visibility="{Binding HasEntryEvidence, Converter={StaticResource BooleanToVisibilityConverter}}">
                                                 <StackPanel>
-                                                    <TextBlock Text="Evidence" Style="{StaticResource FieldLabel}" Margin="0,0,0,4"/>
+                                                    <TextBlock Text="{DynamicResource Str_Memory_Evidence}" Style="{StaticResource FieldLabel}" Margin="0,0,0,4"/>
                                                     <ItemsControl ItemsSource="{Binding Entry.Note.Evidence}">
                                                         <ItemsControl.ItemTemplate>
                                                             <DataTemplate>
@@ -456,9 +456,9 @@
                     <Border Style="{StaticResource Card}"
                             Visibility="{Binding HasNoProposals, Converter={StaticResource BooleanToVisibilityConverter}}">
                         <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" MaxWidth="440">
-                            <TextBlock Text="No task proposals to review." FontSize="16" FontWeight="SemiBold"
+                            <TextBlock Text="{DynamicResource Str_Memory_NoProposalsTitle}" FontSize="16" FontWeight="SemiBold"
                                        HorizontalAlignment="Center" Foreground="{DynamicResource AppText}"/>
-                            <TextBlock Text="Task completions or deadline updates proposed by connected AI tools will appear here before changing Asana or tasks.md."
+                            <TextBlock Text="{DynamicResource Str_Memory_NoProposalsHint}"
                                        Style="{StaticResource FieldHint}" HorizontalAlignment="Center"
                                        TextAlignment="Center" TextWrapping="Wrap" Margin="0,8,0,0"/>
                         </StackPanel>
@@ -496,13 +496,13 @@
                             <StackPanel>
                                 <DockPanel>
                                     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-                                        <ui:Button Style="{StaticResource SecondaryButton}" Content="Preview changes"
+                                        <ui:Button Style="{StaticResource SecondaryButton}" Content="{DynamicResource Str_Memory_PreviewChanges}"
                                                    Command="{Binding PreviewProposalsCommand}"
                                                    IsEnabled="{Binding CanBulkPreview}"/>
-                                        <ui:Button Style="{StaticResource PrimaryButton}" Content="Approve" Margin="8,0,0,0"
+                                        <ui:Button Style="{StaticResource PrimaryButton}" Content="{DynamicResource Str_Memory_Approve}" Margin="8,0,0,0"
                                                    Command="{Binding ApproveSelectedCommand}"
                                                    IsEnabled="{Binding CanBulkDecide}"/>
-                                        <ui:Button Style="{StaticResource SecondaryButton}" Content="Reject" Margin="8,0,0,0"
+                                        <ui:Button Style="{StaticResource SecondaryButton}" Content="{DynamicResource Str_Memory_Reject}" Margin="8,0,0,0"
                                                    Command="{Binding RejectSelectedCommand}"
                                                    IsEnabled="{Binding CanBulkDecide}"/>
                                     </StackPanel>
@@ -561,9 +561,9 @@
                     <Border Style="{StaticResource Card}"
                             Visibility="{Binding HasNoConsolidationCandidates, Converter={StaticResource BooleanToVisibilityConverter}}">
                         <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" MaxWidth="440">
-                            <TextBlock Text="No duplicate or conflicting records found." FontSize="16" FontWeight="SemiBold"
+                            <TextBlock Text="{DynamicResource Str_Memory_NoDuplicatesTitle}" FontSize="16" FontWeight="SemiBold"
                                        HorizontalAlignment="Center" Foreground="{DynamicResource AppText}"/>
-                            <TextBlock Text="When similar memory entries are detected, you can compare and merge them here."
+                            <TextBlock Text="{DynamicResource Str_Memory_NoDuplicatesHint}"
                                        Style="{StaticResource FieldHint}" HorizontalAlignment="Center"
                                        TextAlignment="Center" TextWrapping="Wrap" Margin="0,8,0,0"/>
                         </StackPanel>
@@ -587,19 +587,19 @@
 
                         <Border Grid.Column="2" Style="{StaticResource Card}" Padding="16">
                             <Grid>
-                                <TextBlock Text="Select a duplicate pair on the left to compare and merge."
+                                <TextBlock Text="{DynamicResource Str_Memory_SelectDuplicate}"
                                            Style="{StaticResource FieldHint}" HorizontalAlignment="Center" VerticalAlignment="Center"
                                            Visibility="{Binding HasConsolidationCandidate, Converter={StaticResource InverseBoolToVisConverter}}"/>
 
                                 <ScrollViewer VerticalScrollBarVisibility="Auto"
                                               Visibility="{Binding HasConsolidationCandidate, Converter={StaticResource BooleanToVisibilityConverter}}">
                                     <StackPanel>
-                                        <TextBlock Text="{Binding ConsolidationCandidate.Reason, StringFormat='Reason: {0}'}"
+                                        <TextBlock Text="{Binding ConsolidationReasonLine}"
                                                    Style="{StaticResource FieldHint}" TextWrapping="Wrap" Margin="0,0,0,12"/>
 
                                         <Border Style="{StaticResource CardInner}" Margin="0,0,0,8">
                                             <StackPanel>
-                                                <TextBlock Text="Keep record" Style="{StaticResource FieldLabel}" Margin="0,0,0,4"/>
+                                                <TextBlock Text="{DynamicResource Str_Memory_KeepRecord}" Style="{StaticResource FieldLabel}" Margin="0,0,0,4"/>
                                                 <TextBlock Text="{Binding ConsolidationCandidate.Keep.Text}" TextWrapping="Wrap"
                                                            Foreground="{DynamicResource AppText}"/>
                                                 <ItemsControl ItemsSource="{Binding ConsolidationCandidate.Keep.Note.Evidence}" Margin="0,4,0,0">
@@ -615,7 +615,7 @@
 
                                         <Border Style="{StaticResource CardInner}" Margin="0,0,0,12">
                                             <StackPanel>
-                                                <TextBlock Text="Fold record" Style="{StaticResource FieldLabel}" Margin="0,0,0,4"/>
+                                                <TextBlock Text="{DynamicResource Str_Memory_FoldRecord}" Style="{StaticResource FieldLabel}" Margin="0,0,0,4"/>
                                                 <TextBlock Text="{Binding ConsolidationCandidate.Fold.Text}" TextWrapping="Wrap"
                                                            Foreground="{DynamicResource AppText}"/>
                                                 <ItemsControl ItemsSource="{Binding ConsolidationCandidate.Fold.Note.Evidence}" Margin="0,4,0,0">
@@ -629,16 +629,16 @@
                                             </StackPanel>
                                         </Border>
 
-                                        <TextBlock Text="Merged text" Style="{StaticResource FieldLabel}" Margin="0,0,0,4"/>
+                                        <TextBlock Text="{DynamicResource Str_Memory_MergedText}" Style="{StaticResource FieldLabel}" Margin="0,0,0,4"/>
                                         <TextBox Style="{StaticResource MultilineTextBox}"
                                                  Text="{Binding MergedText, UpdateSourceTrigger=PropertyChanged}"
                                                  MinHeight="64" MaxHeight="120"/>
 
                                         <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
-                                            <ui:Button Style="{StaticResource SecondaryButton}" Content="Preview merge"
+                                            <ui:Button Style="{StaticResource SecondaryButton}" Content="{DynamicResource Str_Memory_PreviewMerge}"
                                                        Command="{Binding PreviewConsolidationCommand}"
                                                        IsEnabled="{Binding CanPreviewConsolidation}"/>
-                                            <ui:Button Style="{StaticResource PrimaryButton}" Content="Confirm merge" Margin="8,0,0,0"
+                                            <ui:Button Style="{StaticResource PrimaryButton}" Content="{DynamicResource Str_Memory_ConfirmMerge}" Margin="8,0,0,0"
                                                        Command="{Binding ConfirmConsolidationCommand}"
                                                        IsEnabled="{Binding CanConfirmConsolidation}"/>
                                         </StackPanel>
@@ -651,7 +651,7 @@
                                                 <TextBlock Text="{Binding ConsolidationPreview.ReasonLine}" Style="{StaticResource FieldHint}" TextWrapping="Wrap"/>
                                                 <TextBlock Text="{Binding ConsolidationPreview.KeepLine}" Style="{StaticResource FieldHint}" TextWrapping="Wrap" Margin="0,4,0,0"/>
                                                 <TextBlock Text="{Binding ConsolidationPreview.FoldLine}" Style="{StaticResource FieldHint}" TextWrapping="Wrap" Margin="0,2,0,0"/>
-                                                <TextBlock Text="Text to save" Style="{StaticResource FieldLabel}" Margin="0,8,0,4"/>
+                                                <TextBlock Text="{DynamicResource Str_Memory_TextToSave}" Style="{StaticResource FieldLabel}" Margin="0,8,0,4"/>
                                                 <TextBox Style="{StaticResource ReadOnlyTextBox}" IsReadOnly="True"
                                                          Text="{Binding ConsolidationPreview.MergedText, Mode=OneWay}"
                                                          TextWrapping="Wrap" Height="Auto" MaxHeight="96"

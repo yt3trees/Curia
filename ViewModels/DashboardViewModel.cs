@@ -19,24 +19,31 @@ public class ActivityDay
 }
 
 // Workstream カード行のモデル
-public class WorkstreamCardItem
+public class WorkstreamCardItem : ObservableObject
 {
     public string Id { get; set; } = "";
     public string Label { get; set; } = "";
     public string? FocusFile { get; set; }
     public string FocusFreshness { get; set; } = "missing";
-    public string FocusAgeText { get; set; } = "-";
+    public int? FocusAge { get; set; }
+    public string FocusAgeText => FocusAge.HasValue ? Loc.Format("Str_Dashboard_DaysFormat", FocusAge.Value) : "-";
     public bool IsFocusOld { get; set; }
     public int DecisionLogCount { get; set; }
     public string DecisionText => DecisionLogCount switch
     {
-        0 => "No decisions",
-        1 => "1 decision",
-        _ => $"{DecisionLogCount} decisions",
+        0 => Loc.Get("Str_Dashboard_DecisionCountNone"),
+        1 => Loc.Get("Str_Dashboard_DecisionCountOne"),
+        _ => Loc.Format("Str_Dashboard_DecisionCountManyFormat", DecisionLogCount),
     };
     public bool IsClosed { get; set; }
     public bool HasTeamView { get; set; }
     public Models.TeamViewConfig? WorkstreamTeamView { get; set; }
+
+    public void RefreshLocalizedText()
+    {
+        OnPropertyChanged(nameof(FocusAgeText));
+        OnPropertyChanged(nameof(DecisionText));
+    }
 }
 
 /// <summary>完了 1 回分の記録。Undo はこれだけを見て戻す。</summary>
@@ -70,14 +77,14 @@ public partial class ProjectCardViewModel : ObservableObject
     public int DecisionLogCount => Info.DecisionLogCount;
     public bool HasUncommittedChanges => Info.HasUncommittedChanges;
     public int UncommittedRepoCount => Info.UncommittedRepoPaths.Count;
-    public string UncommittedText => $"{UncommittedRepoCount} uncommitted";
+    public string UncommittedText => Loc.Format("Str_Dashboard_UncommittedCountFormat", UncommittedRepoCount);
     public string UncommittedChangesTooltip => HasUncommittedChanges
-        ? $"Uncommitted changes detected:\n{string.Join("\n", Info.UncommittedRepoPaths.Select(p => $"- {p}"))}"
-        : "No uncommitted changes.";
+        ? Loc.Format("Str_Dashboard_UncommittedTooltipFormat", string.Join("\n", Info.UncommittedRepoPaths.Select(p => $"- {p}")))
+        : Loc.Get("Str_Dashboard_NoUncommitted");
     public IReadOnlyList<ActivityDay> ActivityDays { get; private set; }
 
-    public string FocusAgeText => FocusAge.HasValue ? $"{FocusAge}d" : "-";
-    public string SummaryAgeText => SummaryAge.HasValue ? $"{SummaryAge}d" : "-";
+    public string FocusAgeText => FocusAge.HasValue ? Loc.Format("Str_Dashboard_DaysFormat", FocusAge.Value) : "-";
+    public string SummaryAgeText => SummaryAge.HasValue ? Loc.Format("Str_Dashboard_DaysFormat", SummaryAge.Value) : "-";
 
     // ---- 一覧の 2 行目と「Needs attention」 ----
 
@@ -89,9 +96,9 @@ public partial class ProjectCardViewModel : ObservableObject
         get
         {
             var broken = new List<string>();
-            if (JunctionShared == "Broken") broken.Add("Shared folder link broken");
-            if (JunctionObsidian == "Broken") broken.Add("Obsidian link broken");
-            if (JunctionContext == "Broken") broken.Add("Context link broken");
+            if (JunctionShared == "Broken") broken.Add(Loc.Get("Str_Dashboard_SharedLinkBroken"));
+            if (JunctionObsidian == "Broken") broken.Add(Loc.Get("Str_Dashboard_ObsidianLinkBroken"));
+            if (JunctionContext == "Broken") broken.Add(Loc.Get("Str_Dashboard_ContextLinkBroken"));
             return broken;
         }
     }
@@ -108,36 +115,53 @@ public partial class ProjectCardViewModel : ObservableObject
         "uncommitted" => UncommittedText,
         _ => string.Join(" · ", new[]
         {
-            Tier == "mini" ? "Mini" : "",
-            Category == "domain" ? "Domain" : "",
+            Tier == "mini" ? Loc.Get("Str_Dashboard_TierMini") : "",
+            Category == "domain" ? Loc.Get("Str_Dashboard_CategoryDomain") : "",
             DecisionText,
         }.Where(s => s.Length > 0)),
     };
 
     public string DecisionText => DecisionLogCount switch
     {
-        0 => "No decisions",
-        1 => "1 decision",
-        _ => $"{DecisionLogCount} decisions",
+        0 => Loc.Get("Str_Dashboard_DecisionCountNone"),
+        1 => Loc.Get("Str_Dashboard_DecisionCountOne"),
+        _ => Loc.Format("Str_Dashboard_DecisionCountManyFormat", DecisionLogCount),
     };
 
     public string SubToolTip => IssueKind == "none"
-        ? "View decisions"
+        ? Loc.Get("Str_Dashboard_ViewDecisions")
         : string.Join("\n", BrokenLinks
             .Append(HasUncommittedChanges ? UncommittedChangesTooltip : "")
             .Append(DecisionText)
             .Where(s => s.Length > 0));
 
     public string FocusName => FocusAge.HasValue
-        ? $"{Info.Name}, focus updated {FocusAge} days ago. Open current_focus.md"
-        : $"{Info.Name}, no focus file";
+        ? Loc.Format("Str_Dashboard_FocusAutomationFormat", Info.Name, FocusAge.Value)
+        : Loc.Format("Str_Dashboard_NoFocusAutomationFormat", Info.Name);
     public string SummaryName => SummaryAge.HasValue
-        ? $"{Info.Name}, summary updated {SummaryAge} days ago. Open project_summary.md"
-        : $"{Info.Name}, no summary file";
-    public string ActivityName => $"{Info.Name}, active on {ActivityDays.Count(d => d.IsActive)} of the last 30 days. Open Timeline";
+        ? Loc.Format("Str_Dashboard_SummaryAutomationFormat", Info.Name, SummaryAge.Value)
+        : Loc.Format("Str_Dashboard_NoSummaryAutomationFormat", Info.Name);
+    public string ActivityName => Loc.Format("Str_Dashboard_ActivityAutomationFormat", Info.Name, ActivityDays.Count(d => d.IsActive));
     public string ClosedWorkstreamsLabel => ShowClosedWorkstreams
-        ? "Hide closed"
-        : $"Show closed ({_allWorkstreams.Count(w => w.IsClosed)})";
+        ? Loc.Get("Str_Dashboard_HideClosed")
+        : Loc.Format("Str_Dashboard_ShowClosedFormat", _allWorkstreams.Count(w => w.IsClosed));
+
+    public void RefreshLocalizedText()
+    {
+        OnPropertyChanged(nameof(UncommittedText));
+        OnPropertyChanged(nameof(UncommittedChangesTooltip));
+        OnPropertyChanged(nameof(FocusAgeText));
+        OnPropertyChanged(nameof(SummaryAgeText));
+        OnPropertyChanged(nameof(SubText));
+        OnPropertyChanged(nameof(SubToolTip));
+        OnPropertyChanged(nameof(DecisionText));
+        OnPropertyChanged(nameof(FocusName));
+        OnPropertyChanged(nameof(SummaryName));
+        OnPropertyChanged(nameof(ActivityName));
+        OnPropertyChanged(nameof(ClosedWorkstreamsLabel));
+        foreach (var ws in _allWorkstreams) ws.RefreshLocalizedText();
+        foreach (var ws in Workstreams) ws.RefreshLocalizedText();
+    }
 
     // "fresh" | "ok" | "aging" | "stale" | "missing"
     public string FocusFreshness => GetFreshness(FocusAge);
@@ -358,7 +382,7 @@ public partial class ProjectCardViewModel : ObservableObject
                 Label = ws.Label,
                 FocusFile = ws.FocusFile,
                 FocusFreshness = GetFreshness(ws.FocusAge),
-                FocusAgeText = ws.FocusAge.HasValue ? $"{ws.FocusAge}d" : "-",
+                FocusAge = ws.FocusAge,
                 IsFocusOld = ws.FocusAge >= OldFocusDays,
                 DecisionLogCount = ws.DecisionLogCount,
                 IsClosed = ws.IsClosed,
@@ -379,7 +403,7 @@ public partial class ProjectCardViewModel : ObservableObject
                 || !string.Equals(x.Label, y.Label, StringComparison.Ordinal)
                 || !string.Equals(x.FocusFile, y.FocusFile, StringComparison.Ordinal)
                 || !string.Equals(x.FocusFreshness, y.FocusFreshness, StringComparison.Ordinal)
-                || !string.Equals(x.FocusAgeText, y.FocusAgeText, StringComparison.Ordinal)
+                || x.FocusAge != y.FocusAge
                 || x.IsFocusOld != y.IsFocusOld
                 || x.DecisionLogCount != y.DecisionLogCount
                 || x.IsClosed != y.IsClosed
@@ -434,22 +458,25 @@ public partial class DashboardViewModel : ObservableObject
     private ObservableCollection<TodayQueueTask> todayQueueTasks = [];
 
     [ObservableProperty]
-    private string todayQueueStatus = "Today Queue: -";
+    private string todayQueueStatus = "";
 
     [ObservableProperty]
     private bool showAllTasks = false;
 
     [ObservableProperty]
-    private ObservableCollection<string> projectFilterItems = ["All Projects"];
+    private ObservableCollection<string> projectFilterItems = [];
 
     [ObservableProperty]
-    private string selectedProjectFilter = "All Projects";
+    private string selectedProjectFilter = "";
 
     [ObservableProperty]
-    private ObservableCollection<string> workstreamFilterItems = ["All Workstreams"];
+    private ObservableCollection<string> workstreamFilterItems = [];
 
     [ObservableProperty]
-    private string selectedWorkstreamFilter = "All Workstreams";
+    private string selectedWorkstreamFilter = "";
+
+    public string AllProjectsFilterLabel => Loc.Get("Str_Dashboard_AllProjects");
+    public string AllWorkstreamsFilterLabel => Loc.Get("Str_Dashboard_AllWorkstreams");
 
     private List<TodayQueueTask> _cachedAllTasks = [];
 
@@ -472,7 +499,7 @@ public partial class DashboardViewModel : ObservableObject
 
     public bool HasTodayMessage => TodayMessage.Length > 0;
     public bool HasWorkstreamFilter => !string.IsNullOrEmpty(SelectedWorkstreamFilter)
-                                       && SelectedWorkstreamFilter != "All Workstreams";
+                                       && SelectedWorkstreamFilter != AllWorkstreamsFilterLabel;
 
     [ObservableProperty]
     private bool showHidden = false;
@@ -489,7 +516,7 @@ public partial class DashboardViewModel : ObservableObject
     partial void OnShowHiddenChanged(bool value) => ApplyFilter();
 
     public int HiddenCount => _allCards.Count(c => c.IsHidden);
-    public string HiddenMenuLabel => $"Show hidden projects ({HiddenCount})";
+    public string HiddenMenuLabel => Loc.Format("Str_Dashboard_ShowHiddenProjectsFormat", HiddenCount);
 
     // ---------- All / Needs attention ----------
 
@@ -500,8 +527,8 @@ public partial class DashboardViewModel : ObservableObject
 
     private IEnumerable<ProjectCardViewModel> ListedCards => _allCards.Where(c => ShowHidden || !c.IsHidden);
 
-    public string AllProjectsLabel => $"All {ListedCards.Count()}";
-    public string NeedsAttentionLabel => $"Needs attention {ListedCards.Count(c => c.NeedsAttention)}";
+    public string AllProjectsLabel => Loc.Format("Str_Dashboard_AllProjectsCountFormat", ListedCards.Count());
+    public string NeedsAttentionLabel => Loc.Format("Str_Dashboard_NeedsAttentionCountFormat", ListedCards.Count(c => c.NeedsAttention));
 
     /// <summary>一覧が空のときに出す文。</summary>
     public string ProjectsMessage
@@ -509,10 +536,10 @@ public partial class DashboardViewModel : ObservableObject
         get
         {
             if (Projects.Count > 0 || !_hasLoadedProjects) return "";
-            if (_allCards.Count == 0) return "No projects yet. Create one in Setup.";
+            if (_allCards.Count == 0) return Loc.Get("Str_Dashboard_NoProjectsYet");
             return ShowNeedsAttentionOnly && ListedCards.Any()
-                ? "Nothing needs attention."
-                : "All projects are hidden.";
+                ? Loc.Get("Str_Dashboard_NothingNeedsAttention")
+                : Loc.Get("Str_Dashboard_AllProjectsHidden");
         }
     }
 
@@ -534,7 +561,7 @@ public partial class DashboardViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(SnoozeSummary))]
     private int snoozeCount;
 
-    public string SnoozeSummary => $"{SnoozeCount} snoozed";
+    public string SnoozeSummary => Loc.Format("Str_Dashboard_SnoozedCountFormat", SnoozeCount);
 
     // Snooze カウントが 0 より大きい場合のみ表示用
     public bool HasSnoozed => SnoozeCount > 0;
@@ -554,8 +581,8 @@ public partial class DashboardViewModel : ObservableObject
 
     public bool HasSilenceAlerts => SilenceAlerts.Count > 0;
     public string SilenceAlertSummary => SilenceAlerts.Count == 1
-        ? "1 project may need a check-in"
-        : $"{SilenceAlerts.Count} projects may need a check-in";
+        ? Loc.Get("Str_Dashboard_SilenceAlertOne")
+        : Loc.Format("Str_Dashboard_SilenceAlertManyFormat", SilenceAlerts.Count);
 
     // まとめの行を開いているか
     [ObservableProperty]
@@ -573,16 +600,16 @@ public partial class DashboardViewModel : ObservableObject
 
     public bool HasPendingProposals => PendingProposals.Count > 0;
     public string ProposalSummary => PendingProposals.Count == 1
-        ? "1 focus update to review"
-        : $"{PendingProposals.Count} focus updates to review";
+        ? Loc.Get("Str_Dashboard_ProposalSummaryOne")
+        : Loc.Format("Str_Dashboard_ProposalSummaryManyFormat", PendingProposals.Count);
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(AutoRefreshLabel))]
     private int autoRefreshMinutes;
 
     public string AutoRefreshLabel => AutoRefreshMinutes > 0
-        ? $"Auto refresh: {AutoRefreshMinutes} min"
-        : "Auto refresh: Off";
+        ? Loc.Format("Str_Dashboard_AutoRefreshMinutesFormat", AutoRefreshMinutes)
+        : Loc.Get("Str_Dashboard_AutoRefreshOff");
 
     public int TodayQueueLimit { get; set; }
 
@@ -598,9 +625,9 @@ public partial class DashboardViewModel : ObservableObject
     private void RefreshHighlights()
     {
         var items = _memory.Highlights.Where(h => !_hiddenKeys.Contains(h.Project.HiddenKey)
-            && (string.IsNullOrEmpty(SelectedProjectFilter) || SelectedProjectFilter == "All Projects"
+            && (string.IsNullOrEmpty(SelectedProjectFilter) || SelectedProjectFilter == AllProjectsFilterLabel
                 || SelectedProjectFilter == h.Project.DisplayName || SelectedProjectFilter == h.Project.DisplayName + " / " + h.Stream)
-            && (string.IsNullOrEmpty(SelectedWorkstreamFilter) || SelectedWorkstreamFilter == "All Workstreams"
+            && (string.IsNullOrEmpty(SelectedWorkstreamFilter) || SelectedWorkstreamFilter == AllWorkstreamsFilterLabel
                 || SelectedWorkstreamFilter == h.Stream)).ToList();
         MemoryHighlights = items.Where(h => !h.Review).Take(1).Concat(items.Where(h => h.Review)).ToList();
     }
@@ -632,6 +659,11 @@ public partial class DashboardViewModel : ObservableObject
         _sharedPinService = sharedPinService;
         _toastService = toastService;
         var settings = configService.LoadSettings();
+        todayQueueStatus = Loc.Get("Str_Dashboard_TodayQueueIdle");
+        projectFilterItems = [AllProjectsFilterLabel];
+        selectedProjectFilter = AllProjectsFilterLabel;
+        workstreamFilterItems = [AllWorkstreamsFilterLabel];
+        selectedWorkstreamFilter = AllWorkstreamsFilterLabel;
         AutoRefreshMinutes = settings.DashboardAutoRefreshMinutes;
         TodayQueueLimit = settings.DashboardTodayQueueLimit;
         _hiddenKeys = configService.LoadHiddenProjects();
@@ -661,6 +693,39 @@ public partial class DashboardViewModel : ObservableObject
 
         SilenceAlerts = new ObservableCollection<SilenceAlert>(_silenceAlertService.CurrentAlerts);
         _silenceAlertService.AlertsUpdated += OnSilenceAlertsUpdated;
+        WeakReferenceMessenger.Default.Register<LanguageChangedMessage>(this,
+            (_, _) => RefreshLocalizedText());
+    }
+
+    private void RefreshLocalizedText()
+    {
+        var allProjectsLabel = AllProjectsFilterLabel;
+        var allWorkstreamsLabel = AllWorkstreamsFilterLabel;
+
+        var wasAllProjects = string.IsNullOrEmpty(SelectedProjectFilter)
+            || SelectedProjectFilter == ProjectFilterItems.FirstOrDefault();
+        if (ProjectFilterItems.Count > 0)
+            ProjectFilterItems[0] = allProjectsLabel;
+        if (wasAllProjects)
+            SelectedProjectFilter = allProjectsLabel;
+
+        var wasAllWorkstreams = string.IsNullOrEmpty(SelectedWorkstreamFilter)
+            || SelectedWorkstreamFilter == WorkstreamFilterItems.FirstOrDefault();
+        if (WorkstreamFilterItems.Count > 0)
+            WorkstreamFilterItems[0] = allWorkstreamsLabel;
+        if (wasAllWorkstreams)
+            SelectedWorkstreamFilter = allWorkstreamsLabel;
+
+        foreach (var card in _allCards) card.RefreshLocalizedText();
+        NotifyProjectCounts();
+        OnPropertyChanged(nameof(HasWorkstreamFilter));
+        OnPropertyChanged(nameof(SnoozeSummary));
+        OnPropertyChanged(nameof(SilenceAlertSummary));
+        OnPropertyChanged(nameof(ProposalSummary));
+        OnPropertyChanged(nameof(AutoRefreshLabel));
+        OnPropertyChanged(nameof(RemotePinImportLabel));
+        OnPropertyChanged(nameof(ShowAllButtonLabel));
+        ApplyProjectFilter();
     }
 
     private void OnSilenceAlertsUpdated(List<SilenceAlert> alerts)
@@ -827,13 +892,13 @@ public partial class DashboardViewModel : ObservableObject
         if (ProposalInboxService.IsStale(item))
         {
             await _proposalInboxService.UpdateStatusAsync(item, ProposalStatus.Expired);
-            return (false, "This proposal has expired: current_focus.md was modified after it was generated.");
+            return (false, Loc.Get("Str_Dashboard_ProposalExpiredMessage"));
         }
 
         await _focusUpdateService.ApplyProposalAsync(item.ToFocusUpdateResult(), content, ct);
         await _proposalInboxService.UpdateStatusAsync(item, ProposalStatus.Accepted);
         await RefreshAsync(force: true);
-        return (true, "Proposal applied.");
+        return (true, Loc.Get("Str_Dashboard_ProposalApplied"));
     }
 
     public Task RejectProposalAsync(ProposalItem item)
@@ -848,7 +913,7 @@ public partial class DashboardViewModel : ObservableObject
 
     public async Task LoadTodayQueueAsync()
     {
-        TodayQueueStatus = "Today Queue: Loading...";
+        TodayQueueStatus = Loc.Get("Str_Dashboard_TodayQueueLoading");
         try
         {
             var list = await _discoveryService.GetProjectInfoListAsync();
@@ -856,8 +921,8 @@ public partial class DashboardViewModel : ObservableObject
         }
         catch (Exception ex)
         {
-            TodayQueueStatus = $"Today Queue: Error - {ex.Message}";
-            TodayMessage = $"Tasks couldn’t be loaded. {ex.Message}";
+            TodayQueueStatus = Loc.Format("Str_Dashboard_TodayQueueErrorFormat", ex.Message);
+            TodayMessage = Loc.Format("Str_Dashboard_TasksLoadErrorFormat", ex.Message);
         }
     }
 
@@ -904,20 +969,22 @@ public partial class DashboardViewModel : ObservableObject
             {
                 var currentProject = SelectedProjectFilter;
                 var currentWorkstream = SelectedWorkstreamFilter;
+                var allProjectsLabel = AllProjectsFilterLabel;
+                var allWorkstreamsLabel = AllWorkstreamsFilterLabel;
                 ProjectFilterItems.Clear();
-                ProjectFilterItems.Add("All Projects");
+                ProjectFilterItems.Add(allProjectsLabel);
                 foreach (var name in projectNames)
                     if (!ProjectFilterItems.Contains(name))
                         ProjectFilterItems.Add(name);
 
                 WorkstreamFilterItems.Clear();
-                WorkstreamFilterItems.Add("All Workstreams");
+                WorkstreamFilterItems.Add(allWorkstreamsLabel);
                 foreach (var name in workstreamNames)
                     if (!WorkstreamFilterItems.Contains(name))
                         WorkstreamFilterItems.Add(name);
 
-                SelectedProjectFilter = ProjectFilterItems.Contains(currentProject) ? currentProject : "All Projects";
-                SelectedWorkstreamFilter = WorkstreamFilterItems.Contains(currentWorkstream) ? currentWorkstream : "All Workstreams";
+                SelectedProjectFilter = ProjectFilterItems.Contains(currentProject) ? currentProject : allProjectsLabel;
+                SelectedWorkstreamFilter = WorkstreamFilterItems.Contains(currentWorkstream) ? currentWorkstream : allWorkstreamsLabel;
             });
 
             ApplyProjectFilter();
@@ -926,8 +993,8 @@ public partial class DashboardViewModel : ObservableObject
         {
             Application.Current.Dispatcher.Invoke(() =>
             {
-                TodayQueueStatus = $"Today Queue: Error - {ex.Message}";
-                TodayMessage = $"Tasks couldn’t be loaded. {ex.Message}";
+                TodayQueueStatus = Loc.Format("Str_Dashboard_TodayQueueErrorFormat", ex.Message);
+                TodayMessage = Loc.Format("Str_Dashboard_TasksLoadErrorFormat", ex.Message);
             });
         }
     }
@@ -945,8 +1012,8 @@ public partial class DashboardViewModel : ObservableObject
         var tasks = _cachedAllTasks;
         var projectFilter = SelectedProjectFilter;
         var workstreamFilter = SelectedWorkstreamFilter;
-        var isProjectFiltered = projectFilter != "All Projects" && !string.IsNullOrEmpty(projectFilter);
-        var isWorkstreamFiltered = workstreamFilter != "All Workstreams" && !string.IsNullOrEmpty(workstreamFilter);
+        var isProjectFiltered = projectFilter != AllProjectsFilterLabel && !string.IsNullOrEmpty(projectFilter);
+        var isWorkstreamFiltered = workstreamFilter != AllWorkstreamsFilterLabel && !string.IsNullOrEmpty(workstreamFilter);
 
         if (isProjectFiltered)
         {
@@ -992,25 +1059,25 @@ public partial class DashboardViewModel : ObservableObject
             SnoozeCount = snoozed;
             MatchingTaskCount = active.Count;
             TodayMessage = visible.Count > 0 ? ""
-                : snoozed > 0 ? "Everything here is snoozed until tomorrow."
-                : isProjectFiltered || isWorkstreamFiltered ? "No tasks match this filter."
-                : "No open tasks.";
+                : snoozed > 0 ? Loc.Get("Str_Dashboard_AllSnoozed")
+                : isProjectFiltered || isWorkstreamFiltered ? Loc.Get("Str_Dashboard_NoTasksMatchFilter")
+                : Loc.Get("Str_Dashboard_NoOpenTasks");
 
             string status;
             if (visible.Count == 0 && snoozed == 0)
-                status = "Today Queue: No tasks";
+                status = Loc.Get("Str_Dashboard_TodayQueueNoTasks");
             else if (visible.Count == 0)
-                status = $"Today Queue: {snoozed} snoozed";
+                status = Loc.Format("Str_Dashboard_TodayQueueSnoozedFormat", snoozed);
             else
             {
                 var suffixParts = new List<string>();
                 if (isProjectFiltered) suffixParts.Add(projectFilter);
                 if (isWorkstreamFiltered) suffixParts.Add(workstreamFilter);
                 var suffix = suffixParts.Count > 0
-                    ? $" ({string.Join(" / ", suffixParts)})"
-                    : (ShowAllTasks ? "" : $" (Top {TodayQueueLimit})");
-                status = $"Today Queue: {visible.Count} items{suffix}";
-                if (snoozed > 0) status += $", {snoozed} snoozed";
+                    ? " " + Loc.Format("Str_Dashboard_FilterSuffixFormat", string.Join(" / ", suffixParts))
+                    : (ShowAllTasks ? "" : " " + Loc.Format("Str_Dashboard_TopSuffixFormat", TodayQueueLimit));
+                status = Loc.Format("Str_Dashboard_TodayQueueItemsFormat", visible.Count, suffix);
+                if (snoozed > 0) status += Loc.Format("Str_Dashboard_TodayQueueSnoozedSuffixFormat", snoozed);
             }
             TodayQueueStatus = status;
         });
@@ -1068,7 +1135,7 @@ public partial class DashboardViewModel : ObservableObject
         try
         {
             var result = await _commands.ApplyAsync(task, "complete");
-            TodayQueueStatus = $"Today Queue: {result.Message}";
+            TodayQueueStatus = Loc.Format("Str_Dashboard_TodayQueueMessageFormat", result.Message);
             if (!result.Success) return new(false, result.Message, null);
             Interlocked.Increment(ref _taskFileVersion);
             _cachedAllTasks.RemoveAll(t => t.CompletionKey == key);
@@ -1088,7 +1155,7 @@ public partial class DashboardViewModel : ObservableObject
     {
         var task = completion.Task;
         var key = task.CompletionKey;
-        if (!TryBeginTask(key)) return new UndoResult(false, "This task is still being updated.", true);
+        if (!TryBeginTask(key)) return new UndoResult(false, Loc.Get("Str_Dashboard_TaskStillUpdating"), true);
         try
         {
             var result = await _commands.ApplyAsync(task, "undo", undo: completion.Result);
@@ -1110,10 +1177,10 @@ public partial class DashboardViewModel : ObservableObject
     public async Task<(bool Success, string Message)> ChangeDueDateAsync(
         TodayQueueTask task, string dueOn, string dueAt = "")
     {
-        TodayQueueStatus = "Today Queue: Updating due date...";
+        TodayQueueStatus = Loc.Get("Str_Dashboard_TodayQueueUpdatingDueDate");
         var result = await _commands.ApplyAsync(task, "change_due", dueOn, dueAt);
         if (result.Success) await LoadTodayQueueAsync();
-        TodayQueueStatus = $"Today Queue: {result.Message}";
+        TodayQueueStatus = Loc.Format("Str_Dashboard_TodayQueueMessageFormat", result.Message);
         return (result.Success, result.Message);
     }
 
@@ -1316,7 +1383,7 @@ public partial class DashboardViewModel : ObservableObject
         else
         {
             pf.FolderExists = false;
-            _toastService.ShowError($"“{pf.FullPath}” no longer exists. Unpin it, or restore the folder.");
+            _toastService.ShowError(Loc.Format("Str_Dashboard_PinnedFolderMissingFormat", pf.FullPath));
         }
     }
 
@@ -1332,8 +1399,8 @@ public partial class DashboardViewModel : ObservableObject
     public bool HasRemotePinCandidates => RemotePinCandidateCount > 0;
 
     public string RemotePinImportLabel => RemotePinCandidateCount == 1
-        ? "Import 1 remote pin"
-        : $"Import {RemotePinCandidateCount} remote pins";
+        ? Loc.Get("Str_Dashboard_ImportRemotePinOne")
+        : Loc.Format("Str_Dashboard_ImportRemotePinsFormat", RemotePinCandidateCount);
 
     public List<RemotePinCandidate> GetRemotePinCandidates() => [.. _remotePinCandidates];
 
@@ -1401,7 +1468,7 @@ public partial class DashboardViewModel : ObservableObject
         var projectPath = GetProjectPath(pf.Project);
         if (projectPath == null || !_sharedPinService.SharePin(projectPath, pf))
         {
-            _toastService.ShowError("The pin wasn’t shared because the project’s shared folder wasn’t found. Check the project in Setup.");
+            _toastService.ShowError(Loc.Get("Str_Dashboard_SharePinNoSharedFolder"));
             return;
         }
         pf.IsShared = true;
@@ -1510,7 +1577,7 @@ public partial class DashboardViewModel : ObservableObject
         if (Directory.Exists(workRoot))
             Process.Start("explorer.exe", $"\"{workRoot}\"");
         else
-            _toastService.ShowError($"“{card.Info.Name}” has no shared\\_work folder yet. Create a work folder first.");
+            _toastService.ShowError(Loc.Format("Str_Dashboard_NoWorkRootFormat", card.Info.Name));
     }
 
     public void OpenWorkstreamWorkRoot(ProjectCardViewModel card, WorkstreamCardItem workstream)
@@ -1519,7 +1586,7 @@ public partial class DashboardViewModel : ObservableObject
         if (Directory.Exists(workstreamRoot))
             Process.Start("explorer.exe", $"\"{workstreamRoot}\"");
         else
-            _toastService.ShowError($"“{workstream.Label}” has no work folder yet. Create one first.");
+            _toastService.ShowError(Loc.Format("Str_Dashboard_NoWorkstreamWorkFolderFormat", workstream.Label));
     }
 
     public string? CreateTodayGeneralWorkFolder(ProjectCardViewModel card, string featureName)
@@ -1549,7 +1616,7 @@ public partial class DashboardViewModel : ObservableObject
             var safeFeature = NormalizeWorkFolderSuffix(featureName);
             if (string.IsNullOrWhiteSpace(safeFeature))
             {
-                _toastService.ShowError("The work folder wasn’t created because it has no name.");
+                _toastService.ShowError(Loc.Get("Str_Dashboard_WorkFolderNoName"));
                 return null;
             }
 
@@ -1566,7 +1633,7 @@ public partial class DashboardViewModel : ObservableObject
         catch (Exception ex)
         {
             Debug.WriteLine($"[Dashboard] Failed to create today work folder: {ex}");
-            _toastService.ShowError($"The work folder wasn’t created. {ex.Message}");
+            _toastService.ShowError(Loc.Format("Str_Dashboard_WorkFolderCreateErrorFormat", ex.Message));
             return null;
         }
     }
@@ -1608,8 +1675,8 @@ public partial class DashboardViewModel : ObservableObject
     public void OpenInTimeline(ProjectCardViewModel card) => OnOpenInTimeline?.Invoke(card.Info);
 
     public string ShowAllButtonLabel => ShowAllTasks
-        ? $"Show top {TodayQueueLimit}"
-        : $"Show all {MatchingTaskCount}";
+        ? Loc.Format("Str_Dashboard_ShowTopFormat", TodayQueueLimit)
+        : Loc.Format("Str_Dashboard_ShowAllCountFormat", MatchingTaskCount);
 
     public bool CanToggleShowAll => ShowAllTasks || MatchingTaskCount > TodayQueueLimit;
 

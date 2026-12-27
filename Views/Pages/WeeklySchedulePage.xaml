@@ -35,16 +35,16 @@
                        Foreground="{DynamicResource AppSubtext0}"
                        HorizontalAlignment="Right" VerticalAlignment="Center" Margin="16,0,8,0"/>
             <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
-                <ui:Button Style="{StaticResource SecondaryButton}" Content="Today"
+                <ui:Button Style="{StaticResource SecondaryButton}" Content="{DynamicResource Str_Common_Today}"
                            Command="{Binding TodayCommand}"/>
                 <ui:Button Style="{StaticResource SecondaryButton}" Width="32" Padding="0" Margin="8,0,0,0"
                            Command="{Binding PrevWeekCommand}"
-                           ToolTip="Previous week" AutomationProperties.Name="Previous week">
+                           ToolTip="{DynamicResource Str_Schedule_PrevWeek}" AutomationProperties.Name="{DynamicResource Str_Schedule_PrevWeek}">
                     <ui:SymbolIcon Symbol="ChevronLeft20" FontSize="20" Foreground="{DynamicResource AppText}"/>
                 </ui:Button>
                 <ui:Button Style="{StaticResource SecondaryButton}" Width="32" Padding="0" Margin="8,0,0,0"
                            Command="{Binding NextWeekCommand}"
-                           ToolTip="Next week" AutomationProperties.Name="Next week">
+                           ToolTip="{DynamicResource Str_Schedule_NextWeek}" AutomationProperties.Name="{DynamicResource Str_Schedule_NextWeek}">
                     <ui:SymbolIcon Symbol="ChevronRight20" FontSize="20" Foreground="{DynamicResource AppText}"/>
                 </ui:Button>
             </StackPanel>
@@ -60,7 +60,7 @@
             <!-- ── 左: タスクの一覧 ── -->
             <Border Style="{StaticResource Card}" Padding="8,16,8,8">
                 <DockPanel>
-                    <TextBlock DockPanel.Dock="Top" Text="Tasks"
+                    <TextBlock DockPanel.Dock="Top" Text="{DynamicResource Str_Schedule_Tasks}"
                                FontSize="14" FontWeight="SemiBold" LineHeight="20"
                                Foreground="{DynamicResource AppText}" Margin="8,0"/>
                     <ScrollViewer VerticalScrollBarVisibility="Auto">
@@ -91,8 +91,8 @@
                                                                 <ui:SymbolIcon x:Name="Scheduled" DockPanel.Dock="Right"
                                                                                Symbol="CalendarCheckmark16" FontSize="16"
                                                                                Foreground="{DynamicResource AppSubtext0}"
-                                                                               ToolTip="Scheduled this week"
-                                                                               AutomationProperties.Name="Scheduled this week"
+                                                                               ToolTip="{DynamicResource Str_Schedule_ScheduledThisWeek}"
+                                                                               AutomationProperties.Name="{DynamicResource Str_Schedule_ScheduledThisWeek}"
                                                                                VerticalAlignment="Center" Margin="4,0,0,0"
                                                                                Visibility="Collapsed"/>
                                                                 <TextBlock x:Name="Title" Text="{Binding Task.DisplayMainTitle}"
@@ -117,7 +117,7 @@
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>
-                            <TextBlock Text="Drag a task to the calendar, or right-click a time and pick one."
+                            <TextBlock Text="{DynamicResource Str_Schedule_DragHint}"
                                        FontSize="12" LineHeight="16" TextWrapping="Wrap"
                                        Foreground="{DynamicResource AppSubtext0}" Margin="8,16,8,8"/>
                         </StackPanel>

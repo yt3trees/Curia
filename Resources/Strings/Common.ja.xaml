@@ -1,0 +1,215 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:sys="clr-namespace:System;assembly=mscorlib">
+
+    <!-- ===== Shell / MainWindow ===== -->
+    <sys:String x:Key="Str_Main_AlreadyRunning">Curia はすでに起動しています。</sys:String>
+
+    <!-- ===== Navigation ===== -->
+    <sys:String x:Key="Str_Nav_Dashboard">ダッシュボード</sys:String>
+    <sys:String x:Key="Str_Nav_Editor">エディター</sys:String>
+    <sys:String x:Key="Str_Nav_Schedule">スケジュール</sys:String>
+    <sys:String x:Key="Str_Nav_Timeline">タイムライン</sys:String>
+    <sys:String x:Key="Str_Nav_Memory">メモリー</sys:String>
+    <sys:String x:Key="Str_Nav_Wiki">Wiki</sys:String>
+    <sys:String x:Key="Str_Nav_GitRepos">Git リポジトリ</sys:String>
+    <sys:String x:Key="Str_Nav_AsanaSync">Asana 同期</sys:String>
+    <sys:String x:Key="Str_Nav_AgentHub">エージェントハブ</sys:String>
+    <sys:String x:Key="Str_Nav_AgentChat">エージェントチャット</sys:String>
+    <sys:String x:Key="Str_Nav_Setup">セットアップ</sys:String>
+    <sys:String x:Key="Str_Nav_Settings">設定</sys:String>
+
+    <!-- ===== Tray ===== -->
+    <sys:String x:Key="Str_Tray_Show">表示</sys:String>
+    <sys:String x:Key="Str_Tray_QuickCapture">クイックキャプチャ</sys:String>
+    <sys:String x:Key="Str_Tray_ProposalsFormat">提案 ({0})</sys:String>
+    <sys:String x:Key="Str_Tray_HotkeyFormat">ホットキー: {0}</sys:String>
+    <sys:String x:Key="Str_Tray_HotkeyNone">(なし)</sys:String>
+    <sys:String x:Key="Str_Tray_Exit">終了</sys:String>
+    <sys:String x:Key="Str_Tray_Tooltip">Curia</sys:String>
+    <sys:String x:Key="Str_Tray_TooltipPendingFormat">Curia - 保留中の提案 {0} 件</sys:String>
+    <sys:String x:Key="Str_Tray_NewProposalTitle">新しい AI 提案</sys:String>
+
+    <!-- ===== Common controls / dialogs ===== -->
+    <sys:String x:Key="Str_Common_Ok">OK</sys:String>
+    <sys:String x:Key="Str_Common_Cancel">キャンセル</sys:String>
+    <sys:String x:Key="Str_Common_Close">閉じる</sys:String>
+    <sys:String x:Key="Str_Common_CloseTooltip">閉じる (Esc)</sys:String>
+    <sys:String x:Key="Str_Common_Open">開く</sys:String>
+    <sys:String x:Key="Str_Common_OpenNamedFormat">{0} を開く</sys:String>
+    <sys:String x:Key="Str_Common_Copied">コピーしました</sys:String>
+    <sys:String x:Key="Str_Common_AiGenerated">AI 生成</sys:String>
+    <sys:String x:Key="Str_Common_DiscardChangesTitle">変更を破棄しますか？</sys:String>
+    <sys:String x:Key="Str_Common_DiscardChangesMessage">入力した内容は失われます。</sys:String>
+    <sys:String x:Key="Str_Common_DiscardChangesAction">変更を破棄</sys:String>
+    <sys:String x:Key="Str_Common_KeepEditing">編集を続ける</sys:String>
+    <sys:String x:Key="Str_Common_SetTime">時刻を設定</sys:String>
+    <sys:String x:Key="Str_Common_Hour">時</sys:String>
+    <sys:String x:Key="Str_Common_Minute">分</sys:String>
+    <sys:String x:Key="Str_Common_Today">今日</sys:String>
+    <sys:String x:Key="Str_Common_Tomorrow">明日</sys:String>
+    <sys:String x:Key="Str_Common_ThisFriday">今週の金曜日</sys:String>
+    <sys:String x:Key="Str_Common_DueDate">期限</sys:String>
+    <sys:String x:Key="Str_Common_SelectDueDateFirst">時刻を設定するには期限を選択してください。</sys:String>
+    <sys:String x:Key="Str_Common_HotkeyInvalidKey">文字、数字、F1〜F12、Space、Tab、Esc のいずれかを使用してください。</sys:String>
+    <sys:String x:Key="Str_Common_HotkeyNeedModifier">ショートカットに Ctrl、Alt、または Win を追加してください。</sys:String>
+    <sys:String x:Key="Str_Common_Modified">変更済み</sys:String>
+    <sys:String x:Key="Str_Common_ShowTop10">上位 10 件を表示</sys:String>
+    <sys:String x:Key="Str_Common_ShowAll">すべて表示</sys:String>
+    <sys:String x:Key="Str_Common_Off">オフ</sys:String>
+
+    <!-- ===== Settings ===== -->
+    <sys:String x:Key="Str_Settings_Title">設定</sys:String>
+    <sys:String x:Key="Str_Settings_SectionsAutomation">設定セクション</sys:String>
+    <sys:String x:Key="Str_Settings_SectionGeneral">一般</sys:String>
+    <sys:String x:Key="Str_Settings_SectionHotkeys">ホットキー</sys:String>
+    <sys:String x:Key="Str_Settings_SectionWorkspace">ワークスペース</sys:String>
+    <sys:String x:Key="Str_Settings_SectionEditorWiki">エディターと Wiki</sys:String>
+    <sys:String x:Key="Str_Settings_SectionDashboard">ダッシュボード</sys:String>
+    <sys:String x:Key="Str_Settings_SectionAsana">Asana</sys:String>
+    <sys:String x:Key="Str_Settings_SectionAi">AI</sys:String>
+    <sys:String x:Key="Str_Settings_SectionCalendar">カレンダー</sys:String>
+    <sys:String x:Key="Str_Settings_SectionAbout">このアプリについて</sys:String>
+
+    <sys:String x:Key="Str_Settings_Startup">Windows の起動時に起動</sys:String>
+    <sys:String x:Key="Str_Settings_StartupHint">スタートアップ フォルダーにショートカットを作成します。</sys:String>
+    <sys:String x:Key="Str_Settings_Language">言語</sys:String>
+    <sys:String x:Key="Str_Settings_LanguageHint">メニューやラベルの表示言語です。</sys:String>
+
+    <sys:String x:Key="Str_Settings_HotkeySelectHint">選択してから新しいキーを押してください</sys:String>
+    <sys:String x:Key="Str_Settings_Apply">適用</sys:String>
+    <sys:String x:Key="Str_Settings_HotkeysHint">欄を選択して新しいキーを押し、その後「適用」を選んでください。</sys:String>
+    <sys:String x:Key="Str_Settings_QuickCaptureHeading">クイックキャプチャ</sys:String>
+    <sys:String x:Key="Str_Settings_AppendTasks">新しいタスクを tasks.md に追記する</sys:String>
+    <sys:String x:Key="Str_Settings_AppendTasksHint">正となるのは Asana Sync のままです。設定を保存すると反映されます。</sys:String>
+
+    <sys:String x:Key="Str_Settings_LocalProjectsRoot">ローカルプロジェクトのルート</sys:String>
+    <sys:String x:Key="Str_Settings_CloudSyncRoot">クラウド同期のルート</sys:String>
+    <sys:String x:Key="Str_Settings_ObsidianVaultRoot">Obsidian 保管庫のルート</sys:String>
+
+    <sys:String x:Key="Str_Settings_TextSizeHeading">文字サイズ</sys:String>
+    <sys:String x:Key="Str_Settings_Editor">エディター</sys:String>
+    <sys:String x:Key="Str_Settings_EditorFontSizeHint">Markdown エディター (8〜28)</sys:String>
+    <sys:String x:Key="Str_Settings_EditorFontSize">エディターの文字サイズ</sys:String>
+    <sys:String x:Key="Str_Settings_WikiPages">Wiki ページ</sys:String>
+    <sys:String x:Key="Str_Settings_WikiFontSizeHint">Wiki ページとプレビュー (8〜28)</sys:String>
+    <sys:String x:Key="Str_Settings_WikiFontSize">Wiki ページの文字サイズ</sys:String>
+    <sys:String x:Key="Str_Settings_TextColorHeading">文字色</sys:String>
+    <sys:String x:Key="Str_Settings_EditorTextColorHint">エディターと Wiki エディター</sys:String>
+    <sys:String x:Key="Str_Settings_WikiTextColorHint">Wiki ページとプレビュー</sys:String>
+    <sys:String x:Key="Str_Settings_ColorDarker">暗くする</sys:String>
+    <sys:String x:Key="Str_Settings_ColorLighter">明るくする</sys:String>
+    <sys:String x:Key="Str_Settings_ColorReset">色をリセット</sys:String>
+    <sys:String x:Key="Str_Settings_DarkerEditor">暗くする: エディター</sys:String>
+    <sys:String x:Key="Str_Settings_LighterEditor">明るくする: エディター</sys:String>
+    <sys:String x:Key="Str_Settings_ResetEditorColor">色をリセット: エディター</sys:String>
+    <sys:String x:Key="Str_Settings_DarkerWiki">暗くする: Wiki ページ</sys:String>
+    <sys:String x:Key="Str_Settings_LighterWiki">明るくする: Wiki ページ</sys:String>
+    <sys:String x:Key="Str_Settings_ResetWikiColor">色をリセット: Wiki ページ</sys:String>
+
+    <sys:String x:Key="Str_Settings_TodayQueueLimit">Today Queue の上限</sys:String>
+    <sys:String x:Key="Str_Settings_TodayQueueLimitHint">表示するタスク数 (1〜50)</sys:String>
+    <sys:String x:Key="Str_Settings_AutoRefresh">自動更新</sys:String>
+    <sys:String x:Key="Str_Settings_AutoRefreshHint">プロジェクト一覧を更新する間隔</sys:String>
+    <sys:String x:Key="Str_Settings_AutoRefresh10">10 分</sys:String>
+    <sys:String x:Key="Str_Settings_AutoRefresh15">15 分</sys:String>
+    <sys:String x:Key="Str_Settings_AutoRefresh30">30 分</sys:String>
+    <sys:String x:Key="Str_Settings_AutoRefresh60">60 分</sys:String>
+
+    <sys:String x:Key="Str_Settings_AsanaToken">トークン</sys:String>
+    <sys:String x:Key="Str_Settings_AsanaTokenAutomation">Asana トークン</sys:String>
+    <sys:String x:Key="Str_Settings_AsanaWorkspaceGid">ワークスペース GID</sys:String>
+    <sys:String x:Key="Str_Settings_AsanaUserGid">ユーザー GID</sys:String>
+    <sys:String x:Key="Str_Settings_AsanaPersonalGids">個人プロジェクトの GID</sys:String>
+    <sys:String x:Key="Str_Settings_OnePerLine">1 行に 1 つ</sys:String>
+    <sys:String x:Key="Str_Settings_SaveAsanaConfig">Asana 設定を保存</sys:String>
+    <sys:String x:Key="Str_Settings_AsanaConfigHint">ほかの設定とは別に asana_global.json に保存されます。</sys:String>
+
+    <sys:String x:Key="Str_Settings_ConnectionHeading">接続</sys:String>
+    <sys:String x:Key="Str_Settings_Provider">プロバイダー</sys:String>
+    <sys:String x:Key="Str_Settings_CliProviderHint">CLI 自体でサインインします。API キーは任意で、API プロバイダーにすぐ切り替えるために保持できます。Codex CLI はキーを OPENAI_API_KEY として使用します。</sys:String>
+    <sys:String x:Key="Str_Settings_ApiKey">API キー</sys:String>
+    <sys:String x:Key="Str_Settings_Model">モデル</sys:String>
+    <sys:String x:Key="Str_Settings_AiLanguage">言語</sys:String>
+    <sys:String x:Key="Str_Settings_AiLanguageHint">例: English や Japanese</sys:String>
+    <sys:String x:Key="Str_Settings_AiLanguageAutomation">AI の回答言語</sys:String>
+    <sys:String x:Key="Str_Settings_EndpointUrl">エンドポイント URL</sys:String>
+    <sys:String x:Key="Str_Settings_AdvancedHeader">詳細設定: API バージョン、パラメーター、ユーザー プロフィール</sys:String>
+    <sys:String x:Key="Str_Settings_ApiVersion">API バージョン</sys:String>
+    <sys:String x:Key="Str_Settings_Parameters">パラメーター</sys:String>
+    <sys:String x:Key="Str_Settings_ParametersHint">1 行に 1 つ (例: reasoning_effort = medium)</sys:String>
+    <sys:String x:Key="Str_Settings_UserProfile">ユーザー プロフィール</sys:String>
+    <sys:String x:Key="Str_Settings_UserProfileHint">すべての AI リクエストに追加され、回答を自分の作業に合わせます。</sys:String>
+    <sys:String x:Key="Str_Settings_TestsUseSavedConnection">テストは保存済みの接続を使用します。先に変更を保存してください。</sys:String>
+    <sys:String x:Key="Str_Settings_AgentTestFormat">エージェント テスト: {0}</sys:String>
+    <sys:String x:Key="Str_Settings_TestAgent">エージェントをテスト</sys:String>
+    <sys:String x:Key="Str_Settings_TestAgentTooltip">このモデルで Agent Chat が動作するか確認します</sys:String>
+    <sys:String x:Key="Str_Settings_TestConnection">接続をテスト</sys:String>
+    <sys:String x:Key="Str_Settings_SaveConnection">接続を保存</sys:String>
+    <sys:String x:Key="Str_Settings_ConnectionResult">接続結果</sys:String>
+    <sys:String x:Key="Str_Settings_FeaturesHeading">機能</sys:String>
+    <sys:String x:Key="Str_Settings_AiFeatures">AI 機能</sys:String>
+    <sys:String x:Key="Str_Settings_AiFeaturesHint">接続テストに成功したらオンにしてください。</sys:String>
+    <sys:String x:Key="Str_Settings_SilenceAlert">沈黙アラート</sys:String>
+    <sys:String x:Key="Str_Settings_SilenceAlertHint">放置されたプロジェクトを 1 日 1 回見つけ、ダッシュボードに表示します。</sys:String>
+    <sys:String x:Key="Str_Settings_AutoUpdateFocus">フォーカスを自動更新</sys:String>
+    <sys:String x:Key="Str_Settings_AutoUpdateFocusHint">最近のアクティビティと Asana タスクからフォーカス更新の下書きを作るダッシュボード操作を追加します。設定を保存すると反映されます。</sys:String>
+    <sys:String x:Key="Str_Settings_ActivityDays">参照するアクティビティの日数</sys:String>
+    <sys:String x:Key="Str_Settings_ActivityDaysHint">フォーカス更新用 (1〜90)。設定を保存すると反映されます。</sys:String>
+    <sys:String x:Key="Str_Settings_ProposalInbox">提案インボックス</sys:String>
+    <sys:String x:Key="Str_Settings_ProposalInboxHint">フォーカス更新をバックグラウンドで作成し、確認用に集めます。</sys:String>
+    <sys:String x:Key="Str_Settings_ProposalInterval">確認間隔 (時間)</sys:String>
+    <sys:String x:Key="Str_Settings_ProposalIntervalHint">プロジェクトを確認する間隔 (1〜24)</sys:String>
+    <sys:String x:Key="Str_Settings_ProposalsPerDay">1 日あたりの提案数</sys:String>
+    <sys:String x:Key="Str_Settings_ProposalsPerDayHint">1 日あたりの AI 下書きの上限 (1〜10)</sys:String>
+    <sys:String x:Key="Str_Settings_BalloonNotification">バルーン通知</sys:String>
+    <sys:String x:Key="Str_Settings_BalloonNotificationHint">新しい提案をトレイのメッセージで通知します。</sys:String>
+
+    <sys:String x:Key="Str_Settings_IcsCalendarHeading">ICS カレンダー</sys:String>
+    <sys:String x:Key="Str_Settings_CalendarLink">カレンダー リンク</sys:String>
+    <sys:String x:Key="Str_Settings_CalendarLinkHint">新しい Outlook でカレンダーを右クリックし、[共有とアクセス許可] から [ICS リンクを取得] を選択してください。</sys:String>
+    <sys:String x:Key="Str_Settings_TestUrl">URL をテスト</sys:String>
+    <sys:String x:Key="Str_Settings_TestUrlTooltip">リンクを保存して今週の予定を読み取ります</sys:String>
+    <sys:String x:Key="Str_Settings_ShowIcsEvents">スケジュールに ICS イベントを表示</sys:String>
+    <sys:String x:Key="Str_Settings_ShowIcsEventsHint">読み取り専用です。週が変わるたびに再読み取りします。</sys:String>
+    <sys:String x:Key="Str_Settings_ClassicOutlookHeading">クラシック Outlook</sys:String>
+    <sys:String x:Key="Str_Settings_ShowOutlookEvents">スケジュールに Outlook イベントを表示</sys:String>
+    <sys:String x:Key="Str_Settings_ShowOutlookEventsHint">新しいアプリではなく、デスクトップ版のクラシック Outlook が必要です。設定を保存すると反映されます。</sys:String>
+    <sys:String x:Key="Str_Settings_OutlookNotFound">このコンピューターにクラシック Outlook が見つかりませんでした。</sys:String>
+
+    <sys:String x:Key="Str_Settings_SaveSettings">設定を保存</sys:String>
+    <sys:String x:Key="Str_Settings_SaveBarHint">ショートカットと Asana を除き、ほかのページの変更も保存します。</sys:String>
+
+    <sys:String x:Key="Str_Settings_ShortcutShowName">Curia の表示/非表示</sys:String>
+    <sys:String x:Key="Str_Settings_ShortcutShowDesc">どのアプリからでも動作</sys:String>
+    <sys:String x:Key="Str_Settings_ShortcutCaptureName">クイックキャプチャ</sys:String>
+    <sys:String x:Key="Str_Settings_ShortcutCaptureDesc">クイックキャプチャ ウィンドウを開く</sys:String>
+    <sys:String x:Key="Str_Settings_ShortcutPaletteName">コマンドパレット</sys:String>
+    <sys:String x:Key="Str_Settings_ShortcutPaletteDesc">コマンドパレットを開く</sys:String>
+    <sys:String x:Key="Str_Settings_ShortcutApplied">適用しました</sys:String>
+    <sys:String x:Key="Str_Settings_ShortcutUnavailableFormat">{0} は現在使用できません。Windows または別のアプリが使用しています。別のキーを選んでください。</sys:String>
+    <sys:String x:Key="Str_Settings_ShortcutConflictFormat">「{0}」がすでにこのキーを使用しています。別のキーを選んでください。</sys:String>
+    <sys:String x:Key="Str_Settings_ShortcutInUseFormat">Windows または別のアプリが {0} を使用しています。{1}別のキーを選んでください。</sys:String>
+    <sys:String x:Key="Str_Settings_ShortcutStillWorksFormat">{0} は引き続き使用できます。</sys:String>
+
+    <sys:String x:Key="Str_Settings_AgentCompatible">互換性あり</sys:String>
+    <sys:String x:Key="Str_Settings_AgentNotCompatible">互換性なし</sys:String>
+    <sys:String x:Key="Str_Settings_AgentNotChecked">このプロバイダー/モデルでは未確認</sys:String>
+    <sys:String x:Key="Str_Settings_AgentCheckFailed">確認に失敗</sys:String>
+
+    <sys:String x:Key="Str_Settings_StatusSavedFormat">保存しました {0}</sys:String>
+    <sys:String x:Key="Str_Settings_StatusTesting">テスト中...</sys:String>
+    <sys:String x:Key="Str_Settings_StatusOkFormat">OK: {0} ({1})</sys:String>
+    <sys:String x:Key="Str_Settings_StatusErrorFormat">エラー: {0}</sys:String>
+    <sys:String x:Key="Str_Settings_StatusTestingAgent">エージェントの互換性をテスト中...</sys:String>
+    <sys:String x:Key="Str_Settings_StatusAgentPassed">エージェントの互換性テストに成功しました。</sys:String>
+    <sys:String x:Key="Str_Settings_StatusAgentFailed">エージェントの互換性テストに失敗しました。</sys:String>
+    <sys:String x:Key="Str_Settings_StatusAgentErrorFormat">エージェントの互換性エラー: {0}</sys:String>
+
+    <sys:String x:Key="Str_Settings_IcsEnterUrl">先に URL を入力してください。</sys:String>
+    <sys:String x:Key="Str_Settings_IcsFetching">取得中...</sys:String>
+    <sys:String x:Key="Str_Settings_IcsOkEventsFormat">OK - 今週のイベント {0} 件。</sys:String>
+    <sys:String x:Key="Str_Settings_IcsOkNoEvents">OK - 今週のイベントは見つかりません (URL は有効です)。</sys:String>
+
+    <sys:String x:Key="Str_Settings_MissingPathsFormat">必須パスが未設定です: {0}。保存するまで一部の機能が動作しない場合があります。</sys:String>
+</ResourceDictionary>

@@ -2,6 +2,7 @@ using System.Threading;
 using Microsoft.Extensions.DependencyInjection;
 using Wpf.Ui;
 using Wpf.Ui.Appearance;
+using Curia.Helpers;
 using Curia.Services;
 using Curia.Services.Adapters;
 using Curia.Services.Agent;
@@ -31,6 +32,11 @@ public partial class App : WpfApplication
         }
         base.OnStartup(e);
 
+        // 保存された表示言語を早い段階で適用する (シングルインスタンスのメッセージにも反映するため)
+        var startupConfig = new ConfigService();
+        var startupLocalization = new LocalizationService();
+        startupLocalization.ApplyLanguage(startupConfig.LoadSettings().Language);
+
         // アクセントカラーを color.accentFill (#2F6BD8) に統一し、PC ごとのシステム設定に左右されないようにする
         ApplicationAccentColorManager.Apply(
             System.Windows.Media.Color.FromRgb(0x2F, 0x6B, 0xD8),
@@ -42,7 +48,7 @@ public partial class App : WpfApplication
         if (!createdNew)
         {
             System.Windows.MessageBox.Show(
-                "Curia is already running.",
+                Loc.Get("Str_Main_AlreadyRunning"),
                 "Curia",
                 System.Windows.MessageBoxButton.OK,
                 System.Windows.MessageBoxImage.Information);
@@ -56,6 +62,11 @@ public partial class App : WpfApplication
         var services = new ServiceCollection();
         ConfigureServices(services);
         _serviceProvider = services.BuildServiceProvider();
+
+        // 登録済みサービスにも初期言語を適用する
+        var configService = _serviceProvider.GetRequiredService<ConfigService>();
+        var localizationService = _serviceProvider.GetRequiredService<LocalizationService>();
+        localizationService.ApplyLanguage(configService.LoadSettings().Language);
 
         // MainWindow 表示
         var mainWindow = _serviceProvider.GetRequiredService<MainWindow>();
@@ -115,6 +126,7 @@ public partial class App : WpfApplication
     {
         // Core services
         services.AddSingleton<ConfigService>();
+        services.AddSingleton<LocalizationService>();
         services.AddSingleton<HotkeyService>();
         services.AddSingleton<TrayService>();
         services.AddSingleton<ScriptRunnerService>();

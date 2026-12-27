@@ -15,11 +15,11 @@
         <helpers:BindingProxy x:Key="PageProxy" Data="{Binding}"/>
 
         <ContextMenu x:Key="PageMenu" DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}">
-            <MenuItem Header="New decision log..." Command="{Binding NewDecisionLogCommand}"/>
-            <MenuItem Header="Import meeting notes (AI)..." Command="{Binding ImportMeetingNotesCommand}"
+            <MenuItem Header="{DynamicResource Str_Editor_MenuNewDecisionLog}" Command="{Binding NewDecisionLogCommand}"/>
+            <MenuItem Header="{DynamicResource Str_Editor_MenuImportMeetingNotes}" Command="{Binding ImportMeetingNotesCommand}"
                       Visibility="{Binding Data.IsAiEnabled, Source={StaticResource PageProxy}, Converter={StaticResource BooleanToVisibilityConverter}}"/>
             <Separator/>
-            <MenuItem Header="Reload" Command="{Binding RefreshCommand}" ToolTip="Reload project and file tree"/>
+            <MenuItem Header="{DynamicResource Str_Editor_MenuReload}" Command="{Binding RefreshCommand}" ToolTip="{DynamicResource Str_Editor_MenuReloadTooltip}"/>
         </ContextMenu>
     </UserControl.Resources>
 
@@ -39,14 +39,14 @@
 
             <ComboBox x:Name="ProjectComboBox" Style="{StaticResource InputComboBox}"
                       Width="200" VerticalAlignment="Center"
-                      AutomationProperties.Name="Project" ToolTip="Project"
+                      AutomationProperties.Name="{DynamicResource Str_Editor_Project}" ToolTip="{DynamicResource Str_Editor_Project}"
                       ItemsSource="{Binding Projects}"
                       SelectedItem="{Binding SelectedProject}"
                       DisplayMemberPath="Name"
                       SelectionChanged="OnProjectSelectionChanged"/>
 
             <DockPanel Grid.Column="1" Margin="8,0,16,0" VerticalAlignment="Center" HorizontalAlignment="Left">
-                <TextBlock DockPanel.Dock="Right" Text="Unsaved" Margin="8,0,0,0" FontSize="14"
+                <TextBlock DockPanel.Dock="Right" Text="{DynamicResource Str_Editor_Unsaved}" Margin="8,0,0,0" FontSize="14"
                            Foreground="{DynamicResource AppSubtext0}"
                            Visibility="{Binding IsDirty, Converter={StaticResource BooleanToVisibilityConverter}}"/>
                 <TextBlock x:Name="CurrentFileText" Text="{Binding CurrentFileName}" ToolTip="{Binding CurrentFile}"
@@ -57,26 +57,26 @@
             <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
                 <Border Style="{StaticResource SegmentTrack}">
                     <StackPanel Orientation="Horizontal">
-                        <RadioButton x:Name="EditToggleButton" Style="{StaticResource SegmentItem}" Content="Edit"
+                        <RadioButton x:Name="EditToggleButton" Style="{StaticResource SegmentItem}" Content="{DynamicResource Str_Editor_Edit}"
                                      IsChecked="{Binding IsDiffViewActive, Mode=OneWay, Converter={StaticResource InverseBoolConverter}}"
                                      Click="OnShowEditClick"/>
-                        <RadioButton x:Name="DiffToggleButton" Style="{StaticResource SegmentItem}" Content="Diff"
+                        <RadioButton x:Name="DiffToggleButton" Style="{StaticResource SegmentItem}" Content="{DynamicResource Str_Editor_Diff}"
                                      IsChecked="{Binding IsDiffViewActive, Mode=OneWay}"
                                      IsEnabled="{Binding CanUseDiff}"
-                                     ToolTip="Compare with the last version (Ctrl+D)" ToolTipService.ShowOnDisabled="True"
+                                     ToolTip="{DynamicResource Str_Editor_DiffTooltip}" ToolTipService.ShowOnDisabled="True"
                                      Click="OnShowDiffClick"/>
                     </StackPanel>
                 </Border>
                 <ui:Button x:Name="UpdateFocusButton" Style="{StaticResource SecondaryButton}" Margin="8,0,0,0"
-                           Content="Update focus" Command="{Binding UpdateFocusCommand}"
-                           ToolTip="AI drafts an update of current_focus.md. You review it before it is saved"
+                           Content="{DynamicResource Str_Editor_UpdateFocus}" Command="{Binding UpdateFocusCommand}"
+                           ToolTip="{DynamicResource Str_Editor_UpdateFocusTooltip}"
                            ToolTipService.ShowOnDisabled="True"
                            Visibility="{Binding IsAiEnabled, Converter={StaticResource BooleanToVisibilityConverter}}"/>
                 <ui:Button x:Name="SaveButton" Style="{StaticResource PrimaryButton}" Margin="8,0,0,0"
-                           Content="Save" Command="{Binding SaveCommand}" ToolTip="Save (Ctrl+S)"/>
+                           Content="{DynamicResource Str_Editor_Save}" Command="{Binding SaveCommand}" ToolTip="{DynamicResource Str_Editor_SaveTooltip}"/>
                 <ui:Button x:Name="PageMoreButton" Style="{StaticResource IconButton}" Margin="8,0,0,0"
                            ContextMenu="{StaticResource PageMenu}" Click="OnMoreClick"
-                           ToolTip="More" AutomationProperties.Name="More actions">
+                           ToolTip="{DynamicResource Str_Editor_More}" AutomationProperties.Name="{DynamicResource Str_Editor_MoreActions}">
                     <ui:SymbolIcon Symbol="MoreHorizontal20" FontSize="20"/>
                 </ui:Button>
             </StackPanel>
@@ -93,23 +93,23 @@
             <!-- ファイルの木 -->
             <Border Style="{StaticResource Card}" Padding="8">
                 <DockPanel>
-                    <TextBlock DockPanel.Dock="Top" Text="Files" Margin="8,8,8,8"
+                    <TextBlock DockPanel.Dock="Top" Text="{DynamicResource Str_Editor_Files}" Margin="8,8,8,8"
                                FontSize="14" LineHeight="20" FontWeight="SemiBold" Foreground="{DynamicResource AppText}"/>
                     <Grid>
                         <TreeView x:Name="FileTreeView"
                                   ItemsSource="{Binding TreeNodes}"
                                   Background="Transparent" BorderThickness="0" Padding="0"
-                                  AutomationProperties.Name="Files"
+                                  AutomationProperties.Name="{DynamicResource Str_Editor_Files}"
                                   ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                                   SelectedItemChanged="OnTreeSelectedItemChanged">
                             <TreeView.ContextMenu>
                                 <ContextMenu Opened="OnFileTreeContextMenuOpened">
                                     <MenuItem x:Name="AddObsidianNoteMenuItem"
-                                              Header="Add"
+                                              Header="{DynamicResource Str_Editor_Add}"
                                               Tag="AddObsidianNote"
                                               Click="OnAddObsidianNote"/>
                                     <MenuItem x:Name="DeleteMenuItem"
-                                              Header="Delete"
+                                              Header="{DynamicResource Str_Editor_Delete}"
                                               Tag="DeleteNode"
                                               Click="OnDeleteNode"/>
                                 </ContextMenu>
@@ -146,7 +146,7 @@
                                 </HierarchicalDataTemplate>
                             </TreeView.ItemTemplate>
                         </TreeView>
-                        <TextBlock Text="Choose a project to see its files." Margin="8,4" TextWrapping="Wrap"
+                        <TextBlock Text="{DynamicResource Str_Editor_ChooseProject}" Margin="8,4" TextWrapping="Wrap"
                                    FontSize="14" LineHeight="20" IsHitTestVisible="False">
                             <TextBlock.Style>
                                 <Style TargetType="TextBlock">
@@ -165,7 +165,7 @@
             </Border>
 
             <GridSplitter Grid.Column="1" HorizontalAlignment="Stretch" Background="Transparent"
-                          AutomationProperties.Name="Resize the file list"
+                          AutomationProperties.Name="{DynamicResource Str_Editor_ResizeFileList}"
                           FocusVisualStyle="{StaticResource FocusRingInside}"/>
 
             <!-- エディタ本体 -->
@@ -181,19 +181,19 @@
                             Visibility="{Binding IsSearchBarVisible, Converter={StaticResource BooleanToVisibilityConverter}}">
                         <DockPanel LastChildFill="False">
                             <TextBox x:Name="SearchTextBox" Style="{StaticResource InputTextBox}" Width="240"
-                                     AutomationProperties.Name="Search in this file"
+                                     AutomationProperties.Name="{DynamicResource Str_Editor_SearchInFile}"
                                      Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}"
                                      KeyDown="OnSearchKeyDown"/>
                             <ui:Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Margin="8,0,0,0"
-                                       ToolTip="Close (Esc)" AutomationProperties.Name="Close search" Click="OnSearchClose">
+                                       ToolTip="{DynamicResource Str_Common_CloseTooltip}" AutomationProperties.Name="{DynamicResource Str_Editor_CloseSearch}" Click="OnSearchClose">
                                 <ui:SymbolIcon Symbol="Dismiss20" FontSize="20"/>
                             </ui:Button>
                             <ui:Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Margin="8,0,0,0"
-                                       ToolTip="Next match (Enter)" AutomationProperties.Name="Next match" Click="OnSearchNext">
+                                       ToolTip="{DynamicResource Str_Editor_NextMatchTooltip}" AutomationProperties.Name="{DynamicResource Str_Editor_NextMatch}" Click="OnSearchNext">
                                 <ui:SymbolIcon Symbol="ChevronDown20" FontSize="20"/>
                             </ui:Button>
                             <ui:Button DockPanel.Dock="Right" Style="{StaticResource IconButton}"
-                                       ToolTip="Previous match (Shift+Enter)" AutomationProperties.Name="Previous match" Click="OnSearchPrev">
+                                       ToolTip="{DynamicResource Str_Editor_PreviousMatchTooltip}" AutomationProperties.Name="{DynamicResource Str_Editor_PreviousMatch}" Click="OnSearchPrev">
                                 <ui:SymbolIcon Symbol="ChevronUp20" FontSize="20"/>
                             </ui:Button>
                         </DockPanel>
@@ -203,7 +203,7 @@
                         <!-- 余白 8 で、四角い編集面が角丸の内側に収まる -->
                         <ContentPresenter x:Name="EditorHost" Margin="8"/>
 
-                        <TextBlock Text="Select a file to open"
+                        <TextBlock Text="{DynamicResource Str_Editor_SelectFile}"
                                    HorizontalAlignment="Center" VerticalAlignment="Center"
                                    FontSize="14" IsHitTestVisible="False">
                             <TextBlock.Style>

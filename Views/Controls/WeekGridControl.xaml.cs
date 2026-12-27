@@ -7,6 +7,8 @@ using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Shapes;
 using System.Windows.Threading;
+using CommunityToolkit.Mvvm.Messaging;
+using Curia.Helpers;
 using Curia.Models;
 using Curia.Services;
 using Curia.ViewModels;
@@ -122,6 +124,10 @@ public partial class WeekGridControl : WpfUserControl
     public WeekGridControl()
     {
         InitializeComponent();
+        WeakReferenceMessenger.Default.Register<LanguageChangedMessage>(this, (_, _) =>
+        {
+            if (IsLoaded) Refresh();
+        });
     }
 
     // ─── ライフサイクル ──────────────────────────────────────────────
@@ -200,7 +206,16 @@ public partial class WeekGridControl : WpfUserControl
         var today = DateTime.Today;
 
         // 曜日ヘッダー
-        var dayNames = new[] { "Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun" };
+        var dayNames = new[]
+        {
+            Loc.Get("Str_Schedule_DayMon"),
+            Loc.Get("Str_Schedule_DayTue"),
+            Loc.Get("Str_Schedule_DayWed"),
+            Loc.Get("Str_Schedule_DayThu"),
+            Loc.Get("Str_Schedule_DayFri"),
+            Loc.Get("Str_Schedule_DaySat"),
+            Loc.Get("Str_Schedule_DaySun"),
+        };
         for (int i = 0; i < 7; i++)
         {
             var date = weekStart.AddDays(i);
@@ -251,7 +266,7 @@ public partial class WeekGridControl : WpfUserControl
         // 背景: "All day" ラベル
         var allDayLabel = new TextBlock
         {
-            Text = "All day",
+            Text = Loc.Get("Str_Schedule_AllDay"),
             FontSize = 12,
             Foreground = GetBrush("AppSubtext0"),
         };
@@ -960,7 +975,7 @@ public partial class WeekGridControl : WpfUserControl
             });
             panel.Children.Add(new TextBlock
             {
-                Text = $"Linked: {ev.LinkedProjectShortName ?? ""} / {ev.LinkedTaskTitle ?? ev.LinkedAsanaGid}",
+                Text = Loc.Format("Str_Schedule_LinkedFormat", ev.LinkedProjectShortName ?? "", ev.LinkedTaskTitle ?? ev.LinkedAsanaGid),
                 FontSize = 12,
                 Foreground = GetBrush("AppBlue"),
                 TextWrapping = TextWrapping.Wrap,
@@ -968,7 +983,7 @@ public partial class WeekGridControl : WpfUserControl
             });
             panel.Children.Add(new TextBlock
             {
-                Text = "Right-click to log meeting notes",
+                Text = Loc.Get("Str_Schedule_RightClickLogNotes"),
                 FontSize = 12,
                 Foreground = GetBrush("AppSubtext0"),
                 Margin = new Thickness(0, 4, 0, 0),
@@ -986,7 +1001,7 @@ public partial class WeekGridControl : WpfUserControl
         {
             var logItem = new System.Windows.Controls.MenuItem
             {
-                Header = "Log Meeting Notes...",
+                Header = Loc.Get("Str_Schedule_LogMeetingNotes"),
                 FontWeight = FontWeights.SemiBold,
             };
             logItem.Click += (_, _) => OnLogMeetingNotes?.Invoke(ev);
@@ -994,7 +1009,7 @@ public partial class WeekGridControl : WpfUserControl
 
             var asanaItem = new System.Windows.Controls.MenuItem
             {
-                Header = "Open Task in Asana",
+                Header = Loc.Get("Str_Schedule_OpenTaskInAsana"),
             };
             asanaItem.Click += (_, _) =>
             {
@@ -1007,7 +1022,7 @@ public partial class WeekGridControl : WpfUserControl
             {
                 var editorItem = new System.Windows.Controls.MenuItem
                 {
-                    Header = "Open Project in Editor",
+                    Header = Loc.Get("Str_Schedule_OpenProjectInEditor"),
                 };
                 var capturedProject = ev.LinkedProject;
                 var capturedFocus = capturedProject.FocusFile ?? "";
@@ -1098,7 +1113,7 @@ public partial class WeekGridControl : WpfUserControl
 
         menu.Items.Add(new Separator());
 
-        var unscheduleItem = new MenuItem { Header = "Unschedule" };
+        var unscheduleItem = new MenuItem { Header = Loc.Get("Str_Schedule_Unschedule") };
         unscheduleItem.Click += (_, _) => _vm?.RemoveBlock(block.Id);
         menu.Items.Add(unscheduleItem);
 
@@ -1293,7 +1308,7 @@ public partial class WeekGridControl : WpfUserControl
             ? DayText(_pendingAllDayStart)
             : $"{DayText(_pendingAllDayStart)} – {DayText(_pendingAllDayEnd)}";
 
-        _allDayTaskPickerPopup = CreateTaskPicker($"Add all-day block ({startLabel})",
+        _allDayTaskPickerPopup = CreateTaskPicker(Loc.Format("Str_Schedule_AddAllDayBlockFormat", startLabel),
             task => _vm.AddAllDayBlock(task, _pendingAllDayStart, _pendingAllDayEnd));
     }
 
@@ -1421,7 +1436,7 @@ public partial class WeekGridControl : WpfUserControl
         if (_taskPickerPopup != null) _taskPickerPopup.IsOpen = false;
 
         var end = _pendingTimedStart.AddMinutes(_pendingTimedSlots * SlotMinutes);
-        _taskPickerPopup = CreateTaskPicker($"Assign task ({_pendingTimedStart:H:mm} – {end:H:mm})",
+        _taskPickerPopup = CreateTaskPicker(Loc.Format("Str_Schedule_AssignTaskFormat", $"{_pendingTimedStart:H:mm}", $"{end:H:mm}"),
             task => _vm.AddTimedBlock(task, _pendingTimedStart, _pendingTimedSlots));
     }
 
@@ -1465,7 +1480,9 @@ public partial class WeekGridControl : WpfUserControl
                     ToolTip = task.DisplayMainTitle,
                     Content = new TextBlock
                     {
-                        Text = isScheduled ? $"{task.DisplayMainTitle} (scheduled)" : task.DisplayMainTitle,
+                        Text = isScheduled
+                            ? $"{task.DisplayMainTitle} {Loc.Get("Str_Schedule_ScheduledSuffix")}"
+                            : task.DisplayMainTitle,
                         FontSize = 14,
                         Foreground = GetBrush(isScheduled ? "AppSubtext0" : "AppText"),
                         TextTrimming = TextTrimming.CharacterEllipsis,
@@ -1511,7 +1528,7 @@ public partial class WeekGridControl : WpfUserControl
                     },
                     new TextBlock
                     {
-                        Text = "Double-click a task to add it.",
+                        Text = Loc.Get("Str_Schedule_DoubleClickTaskHint"),
                         FontSize = 12,
                         Foreground = GetBrush("AppSubtext0"),
                         Margin = new Thickness(8, 4, 8, 8),
@@ -1545,7 +1562,9 @@ public partial class WeekGridControl : WpfUserControl
     }
 
     private static string DayText(DateTime date)
-        => date.ToString("MMM d", System.Globalization.CultureInfo.InvariantCulture);
+        => Loc.CurrentLanguage == "ja"
+            ? date.ToString("M月d日", System.Globalization.CultureInfo.GetCultureInfo("ja-JP"))
+            : date.ToString("MMM d", System.Globalization.CultureInfo.InvariantCulture);
 
     private static Color GetBlockColor(string? colorKey)
     {

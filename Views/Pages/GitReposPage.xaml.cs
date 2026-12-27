@@ -35,7 +35,7 @@ public partial class GitReposPage : WpfUserControl, INavigableView<GitReposViewM
 
     private void ShowGitLogDialog(GitRepoItem repo)
     {
-        var dialog = AppDialog.ForText(Window.GetWindow(this), "Git log", ViewModel.GetGitLog(repo), wrap: false);
+        var dialog = AppDialog.ForText(Window.GetWindow(this), Loc.Get("Str_GitRepos_GitLogTitle"), ViewModel.GetGitLog(repo), wrap: false);
         dialog.Subtitle = $"{repo.RepoName} · {repo.Branch}";
         dialog.ShowDialog();
     }

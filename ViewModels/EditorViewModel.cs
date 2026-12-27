@@ -185,6 +185,14 @@ public partial class EditorViewModel : ObservableObject
             (_, msg) => EditorFontSize = msg.EditorFontSize);
         WeakReferenceMessenger.Default.Register<TextColorChangedMessage>(this,
             (_, msg) => EditorTextColor = msg.EditorTextColor);
+        WeakReferenceMessenger.Default.Register<LanguageChangedMessage>(this,
+            (_, _) => RefreshLocalizedTexts());
+    }
+
+    private void RefreshLocalizedTexts()
+    {
+        if (SelectedProject != null)
+            BuildFileTree(SelectedProject);
     }
 
     // =====================================================================
@@ -430,7 +438,7 @@ public partial class EditorViewModel : ObservableObject
 
             foreach (var ws in project.Workstreams.OrderBy(w => w.IsClosed).ThenBy(w => w.Id))
             {
-                var wsLabel = ws.IsClosed ? $"{ws.Label} [closed]" : ws.Label;
+                var wsLabel = ws.IsClosed ? Loc.Format("Str_Editor_ClosedWorkstreamFormat", ws.Label) : ws.Label;
                 var wsNode = new FileTreeNode
                 {
                     Name = wsLabel,
@@ -599,9 +607,10 @@ public partial class EditorViewModel : ObservableObject
         if (IsDirty)
         {
             var discard = AppDialog.Confirm(AppDialog.FindOwner(),
-                $"Discard changes to “{Path.GetFileName(CurrentFile)}”?",
-                "It has changes that aren’t saved. Opening another file loses them.",
-                "Discard changes", isDelete: true, cancelLabel: "Keep editing");
+                Loc.Format("Str_Editor_DiscardChangesTitleFormat", Path.GetFileName(CurrentFile)),
+                Loc.Get("Str_Editor_DiscardChangesMessage"),
+                Loc.Get("Str_Common_DiscardChangesAction"), isDelete: true,
+                cancelLabel: Loc.Get("Str_Common_KeepEditing"));
             if (!discard) return;
         }
 
@@ -622,7 +631,7 @@ public partial class EditorViewModel : ObservableObject
         }
         catch (Exception ex)
         {
-            _toastService.ShowError($"“{Path.GetFileName(path)}” couldn’t be opened. {ex.Message}");
+            _toastService.ShowError(Loc.Format("Str_Editor_OpenFailedFormat", Path.GetFileName(path), ex.Message));
         }
         finally
         {
@@ -663,7 +672,7 @@ public partial class EditorViewModel : ObservableObject
         }
         catch (Exception ex)
         {
-            _toastService.ShowError($"“{Path.GetFileName(CurrentFile)}” wasn’t saved. {ex.Message}");
+            _toastService.ShowError(Loc.Format("Str_Editor_SaveFailedFormat", Path.GetFileName(CurrentFile), ex.Message));
         }
     }
 
@@ -694,7 +703,7 @@ public partial class EditorViewModel : ObservableObject
         var settings = _configService.LoadSettings();
         if (!LlmClientService.IsCliProvider(settings.LlmProvider) && string.IsNullOrWhiteSpace(settings.LlmApiKey))
         {
-            _toastService.ShowError("The AI has no API key yet. Set it in Settings > AI.");
+            _toastService.ShowError(Loc.Get("Str_Editor_NoApiKey"));
             return;
         }
 
@@ -715,9 +724,9 @@ public partial class EditorViewModel : ObservableObject
         {
             IsLoading = false;
             if (ShowScrollableError != null)
-                ShowScrollableError("Meeting Notes analysis failed", ex.Message);
+                ShowScrollableError(Loc.Get("Str_Editor_MeetingNotesAnalysisFailedTitle"), ex.Message);
             else
-                _toastService.ShowError($"The meeting notes couldn’t be analyzed. {ex.Message}");
+                _toastService.ShowError(Loc.Format("Str_Editor_MeetingNotesAnalyzeFailedFormat", ex.Message));
             return;
         }
         finally
@@ -753,7 +762,7 @@ public partial class EditorViewModel : ObservableObject
         catch (Exception ex)
         {
             IsLoading = false;
-            _toastService.ShowError($"The meeting notes weren’t fully applied. {ex.Message}");
+            _toastService.ShowError(Loc.Format("Str_Editor_MeetingNotesNotFullyAppliedFormat", ex.Message));
             return;
         }
         finally
@@ -770,11 +779,16 @@ public partial class EditorViewModel : ObservableObject
         if (firstFile != null)
             await OpenFileAndSelectNodeAsync(firstFile);
 
-        var summary = $"Meeting notes applied: {createdFiles.Count} {(createdFiles.Count == 1 ? "file" : "files")} updated";
+        var summary = Loc.Format(
+            createdFiles.Count == 1 ? "Str_Editor_MeetingNotesAppliedFileFormat" : "Str_Editor_MeetingNotesAppliedFilesFormat",
+            createdFiles.Count);
         if (asanaApply.HasApiResult)
         {
-            summary += $", {asanaApply.ApiSuccessCount} {(asanaApply.ApiSuccessCount == 1 ? "task" : "tasks")} created in Asana";
-            if (asanaApply.ApiFailCount > 0) summary += $", {asanaApply.ApiFailCount} failed";
+            summary += Loc.Format(
+                asanaApply.ApiSuccessCount == 1 ? "Str_Editor_MeetingNotesAsanaTaskFormat" : "Str_Editor_MeetingNotesAsanaTasksFormat",
+                asanaApply.ApiSuccessCount);
+            if (asanaApply.ApiFailCount > 0)
+                summary += Loc.Format("Str_Editor_MeetingNotesAsanaFailedFormat", asanaApply.ApiFailCount);
         }
         if (asanaApply.Errors.Count > 0) summary += $". {string.Join(" ", asanaApply.Errors)}";
 
@@ -864,7 +878,7 @@ Option :
         var settings = _configService.LoadSettings();
         if (string.IsNullOrWhiteSpace(settings.LlmApiKey))
         {
-            _toastService.ShowError("The AI has no API key yet. Set it in Settings > AI.");
+            _toastService.ShowError(Loc.Get("Str_Editor_NoApiKey"));
             return;
         }
 
@@ -965,9 +979,9 @@ Option :
         {
             IsLoading = false;
             if (ShowScrollableError != null)
-                ShowScrollableError("AI Decision Log failed", ex.Message);
+                ShowScrollableError(Loc.Get("Str_Editor_AiDecisionLogFailedTitle"), ex.Message);
             else
-                _toastService.ShowError($"The decision log couldn’t be drafted. {ex.Message}");
+                _toastService.ShowError(Loc.Format("Str_Editor_DecisionLogDraftFailedFormat", ex.Message));
         }
         finally
         {
@@ -1056,9 +1070,9 @@ Option :
         if (node == null || node.IsDirectory) return;
         if (!node.FullPath.Contains("decision_log")) return;
 
-        if (!AppDialog.Confirm(AppDialog.FindOwner(), $"Delete “{node.Name}”?",
-                "The decision log file is removed from the project. This can’t be undone.",
-                "Delete log", isDelete: true)) return;
+        if (!AppDialog.Confirm(AppDialog.FindOwner(), Loc.Format("Str_Editor_DeleteTitleFormat", node.Name),
+                Loc.Get("Str_Editor_DeleteDecisionLogMessage"),
+                Loc.Get("Str_Editor_DeleteLogAction"), isDelete: true)) return;
 
         try
         {
@@ -1076,7 +1090,7 @@ Option :
         }
         catch (Exception ex)
         {
-            _toastService.ShowError($"“{node.Name}” wasn’t deleted. {ex.Message}");
+            _toastService.ShowError(Loc.Format("Str_Editor_DeleteFailedFormat", node.Name, ex.Message));
         }
     }
 
@@ -1100,25 +1114,25 @@ Option :
     public async Task<(bool Ok, string? FilePath, string? Error)> CreateObsidianNoteAsync(FileTreeNode? node, string requestedName)
     {
         if (!TryResolveObsidianTargetDirectory(node, out var targetDir))
-            return (false, null, "Select a folder under obsidian_notes first.");
+            return (false, null, Loc.Get("Str_Editor_ObsidianSelectFolder"));
 
         var rawName = (requestedName ?? string.Empty).Trim();
         if (string.IsNullOrWhiteSpace(rawName))
-            return (false, null, "File name is required.");
+            return (false, null, Loc.Get("Str_Editor_FileNameRequired"));
 
         if (rawName.IndexOfAny([Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar]) >= 0)
-            return (false, null, "Nested paths are not supported. Enter only a file name.");
+            return (false, null, Loc.Get("Str_Editor_NestedPathsNotSupported"));
 
         var fileName = SanitizeFileName(rawName);
         if (string.IsNullOrWhiteSpace(fileName))
-            return (false, null, "File name is invalid.");
+            return (false, null, Loc.Get("Str_Editor_FileNameInvalid"));
 
         if (!fileName.EndsWith(".md", StringComparison.OrdinalIgnoreCase))
             fileName += ".md";
 
         var filePath = Path.Combine(targetDir, fileName);
         if (File.Exists(filePath))
-            return (false, null, $"'{fileName}' already exists.");
+            return (false, null, Loc.Format("Str_Editor_FileAlreadyExistsFormat", fileName));
 
         var title = Path.GetFileNameWithoutExtension(fileName);
         var template = $"# {title}{Environment.NewLine}{Environment.NewLine}";
@@ -1142,7 +1156,7 @@ Option :
     public (bool Ok, string? Error) DeleteObsidianNote(FileTreeNode? node)
     {
         if (!CanDeleteObsidianNote(node))
-            return (false, "Only Markdown files under obsidian_notes can be deleted.");
+            return (false, Loc.Get("Str_Editor_ObsidianDeleteOnlyMarkdown"));
 
         try
         {
@@ -1267,7 +1281,7 @@ Option :
         var settings = _configService.LoadSettings();
         if (string.IsNullOrWhiteSpace(settings.LlmApiKey))
         {
-            _toastService.ShowError("The AI has no API key yet. Set it in Settings > AI.");
+            _toastService.ShowError(Loc.Get("Str_Editor_NoApiKey"));
             return;
         }
 
@@ -1301,7 +1315,7 @@ Option :
             var capturedResult = result;
             var cts = _focusUpdateCts!;
 
-            _trayService.ShowBalloonTip("Focus Update Ready", "Proposal is ready for review.");
+            _trayService.ShowBalloonTip(Loc.Get("Str_Editor_FocusUpdateReadyTitle"), Loc.Get("Str_Editor_FocusUpdateReadyMessage"));
 
             // Refine 会話履歴 (instruction → refined result の積み上げ)
             var refineHistory = new List<(string instruction, string result)>();
@@ -1347,9 +1361,9 @@ Option :
         catch (Exception ex)
         {
             if (ShowScrollableError != null)
-                ShowScrollableError("Update Focus failed", ex.Message);
+                ShowScrollableError(Loc.Get("Str_Editor_UpdateFocusFailedTitle"), ex.Message);
             else
-                _toastService.ShowError($"The focus update couldn’t be made. {ex.Message}");
+                _toastService.ShowError(Loc.Format("Str_Editor_UpdateFocusFailedFormat", ex.Message));
         }
         finally
         {
@@ -1367,24 +1381,24 @@ Option :
         IReadOnlyList<(string instruction, string result)> history)
     {
         var sb = new System.Text.StringBuilder();
-        sb.AppendLine("[user — initial prompt]");
+        sb.AppendLine(Loc.Get("Str_Editor_DebugUserInitialPrompt"));
         sb.AppendLine(initialUserPrompt);
         sb.AppendLine();
-        sb.AppendLine("[assistant — initial proposal]");
+        sb.AppendLine(Loc.Get("Str_Editor_DebugAssistantInitialProposal"));
         sb.AppendLine(initialProposed);
         foreach (var (instr, res) in history.Take(history.Count - 1))
         {
             sb.AppendLine();
-            sb.AppendLine("[user — refine instruction]");
+            sb.AppendLine(Loc.Get("Str_Editor_DebugUserRefineInstruction"));
             sb.AppendLine(instr);
             sb.AppendLine();
-            sb.AppendLine("[assistant — refined result]");
+            sb.AppendLine(Loc.Get("Str_Editor_DebugAssistantRefinedResult"));
             sb.AppendLine(res);
         }
         if (history.Count > 0)
         {
             sb.AppendLine();
-            sb.AppendLine("[user — latest refine instruction]");
+            sb.AppendLine(Loc.Get("Str_Editor_DebugUserLatestRefineInstruction"));
             sb.AppendLine(history[^1].instruction);
         }
         return sb.ToString();

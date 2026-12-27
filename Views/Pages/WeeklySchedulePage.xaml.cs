@@ -4,6 +4,7 @@ using System.Windows.Input;
 using Wpf.Ui.Controls;
 using MouseEventArgs = System.Windows.Input.MouseEventArgs;
 using Point = System.Windows.Point;
+using Curia.Helpers;
 using Curia.Models;
 using Curia.Services;
 using Curia.ViewModels;
@@ -91,13 +92,13 @@ public partial class WeeklySchedulePage : WpfUserControl, INavigableView<WeeklyS
         var settings = _configService.LoadSettings();
         if (!settings.AiEnabled)
         {
-            _toastService.ShowError("AI features are off. Turn them on in Settings > AI first.");
+            _toastService.ShowError(Loc.Get("Str_Schedule_AiOffError"));
             return;
         }
 
         if (ev.LinkedProject == null)
         {
-            _toastService.ShowError("The linked project wasn’t found. Refresh the schedule and try again.");
+            _toastService.ShowError(Loc.Get("Str_Schedule_LinkedProjectNotFound"));
             return;
         }
 

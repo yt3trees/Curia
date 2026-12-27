@@ -4,6 +4,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
+using Curia.Helpers;
 using Curia.Models;
 using Curia.Services;
 using Curia.Views.Controls;
@@ -47,7 +48,7 @@ public class CaptureWindow : AppDialog
     private readonly DialogField _categoryField;
 
     // ── Loading screen ───────────────────────────────────────────────────
-    private readonly TextBlock _loadingText = DialogParts.Text("Classifying...");
+    private readonly TextBlock _loadingText = DialogParts.Text(Loc.Get("Str_Capture_Classifying"));
 
     // ── Confirm screen ───────────────────────────────────────────────────
     private static readonly string[] Categories = ["task", "tension", "focus_update", "decision", "memo"];
@@ -63,7 +64,7 @@ public class CaptureWindow : AppDialog
     private readonly Decorator _dueHost = new() { Margin = new Thickness(0, 16, 0, 0) };
     private DueDateInput _due = new(hasShortcuts: false);
     private readonly TextBlock _localTaskNoteText =
-        DialogParts.Caption("Asana is not configured. The task will be saved locally to tasks.md.");
+        DialogParts.Caption(Loc.Get("Str_Capture_AsanaNotConfiguredNote"));
 
     // ── Task Approval screen ─────────────────────────────────────────────
     private readonly System.Windows.Controls.TextBox _requestPreviewBox = DialogParts.ReadOnlyText("", wrap: true);
@@ -96,7 +97,7 @@ public class CaptureWindow : AppDialog
         CaptureService captureService,
         ProjectDiscoveryService discoveryService,
         ConfigService configService,
-        string? fixedCategory = null) : base("Quick capture", null, ReadWidth)
+        string? fixedCategory = null) : base(Loc.Get("Str_Capture_Title"), null, ReadWidth)
     {
         _captureService = captureService;
         _discoveryService = discoveryService;
@@ -108,19 +109,19 @@ public class CaptureWindow : AppDialog
         _host = Add(new Decorator());
 
         // ── Input ──
-        _inputField = new DialogField("Note", _inputBox);
+        _inputField = new DialogField(Loc.Get("Str_Capture_LabelNote"), _inputBox);
         _inputBox.TextChanged += (_, _) => _inputField.ClearError();
         _categoryCombo.SelectedIndex = 0;
         // AI 有効時は AI が分類するので出さない
-        _categoryField = Spaced(new DialogField("Category", _categoryCombo));
+        _categoryField = Spaced(new DialogField(Loc.Get("Str_Capture_LabelCategory"), _categoryCombo));
         _categoryField.Visibility = Visibility.Collapsed;
-        _panels[Screen.Input] = Stack(_inputField, _categoryField, Spaced(new DialogField("Project", _projectCombo)));
-        AddButton(Screen.Input, "Capture", DialogAction.Primary, OnCaptureClick);
-        AddButton(Screen.Input, "Cancel", DialogAction.Secondary, (_, _) => Close());
+        _panels[Screen.Input] = Stack(_inputField, _categoryField, Spaced(new DialogField(Loc.Get("Str_Capture_LabelProject"), _projectCombo)));
+        AddButton(Screen.Input, Loc.Get("Str_Capture_ButtonCapture"), DialogAction.Primary, OnCaptureClick);
+        AddButton(Screen.Input, Loc.Get("Str_Common_Cancel"), DialogAction.Secondary, (_, _) => Close());
 
         // ── Loading ──
         _panels[Screen.Loading] = DialogParts.Busy(_loadingText);
-        AddButton(Screen.Loading, "Cancel", DialogAction.Secondary, (_, _) => { _cts?.Cancel(); ShowScreen(Screen.Input); });
+        AddButton(Screen.Loading, Loc.Get("Str_Common_Cancel"), DialogAction.Secondary, (_, _) => { _cts?.Cancel(); ShowScreen(Screen.Input); });
 
         // ── Confirm ──
         _confirmInputPreview.MaxHeight = 40;
@@ -128,49 +129,49 @@ public class CaptureWindow : AppDialog
         _confirmInputPreview.Margin = new Thickness(0, 0, 0, 12);
         _confirmCategoryCombo.SelectionChanged += OnConfirmCategoryChanged;
         _confirmProjectCombo.SelectionChanged += OnConfirmProjectChanged;
-        _confirmProjectField = new DialogField("Project", _confirmProjectCombo);
+        _confirmProjectField = new DialogField(Loc.Get("Str_Capture_LabelProject"), _confirmProjectCombo);
         _asanaProjectCombo.DisplayMemberPath = nameof(AsanaProjectMeta.DisplayLabel);
         _asanaProjectCombo.SelectionChanged += OnAsanaProjectChanged;
-        _asanaProjectField = new DialogField("Asana project", _asanaProjectCombo);
+        _asanaProjectField = new DialogField(Loc.Get("Str_Capture_LabelAsanaProject"), _asanaProjectCombo);
         _asanaSectionCombo.DisplayMemberPath = nameof(AsanaSectionMeta.DisplayLabel);
-        _asanaRow = Spaced(DialogParts.Columns(_asanaProjectField, new DialogField("Section (optional)", _asanaSectionCombo)));
+        _asanaRow = Spaced(DialogParts.Columns(_asanaProjectField, new DialogField(Loc.Get("Str_Capture_LabelSectionOptional"), _asanaSectionCombo)));
         _dueHost.Child = _due.Field;
         _localTaskNoteText.Margin = new Thickness(0, 16, 0, 0);
         _panels[Screen.Confirm] = Stack(_confirmInputPreview,
-            DialogParts.Columns(new DialogField("Category", _confirmCategoryCombo), _confirmProjectField),
-            Spaced(new DialogField("Summary", _confirmSummaryBox)),
+            DialogParts.Columns(new DialogField(Loc.Get("Str_Capture_LabelCategory"), _confirmCategoryCombo), _confirmProjectField),
+            Spaced(new DialogField(Loc.Get("Str_Capture_LabelSummary"), _confirmSummaryBox)),
             _asanaRow, _dueHost, _localTaskNoteText);
-        AddButton(Screen.Confirm, "Route", DialogAction.Primary, OnRouteClick);
-        AddButton(Screen.Confirm, "Back", DialogAction.Secondary, (_, _) => ShowScreen(Screen.Input));
-        AddButton(Screen.Confirm, "Cancel", DialogAction.Secondary, (_, _) => Close());
+        AddButton(Screen.Confirm, Loc.Get("Str_Capture_ButtonRoute"), DialogAction.Primary, OnRouteClick);
+        AddButton(Screen.Confirm, Loc.Get("Str_Capture_ButtonBack"), DialogAction.Secondary, (_, _) => ShowScreen(Screen.Input));
+        AddButton(Screen.Confirm, Loc.Get("Str_Common_Cancel"), DialogAction.Secondary, (_, _) => Close());
 
         // ── Task approval ──
         _requestPreviewBox.Height = 240;
-        _panels[Screen.TaskApproval] = Stack(new DialogField("Request to Asana", _requestPreviewBox));
+        _panels[Screen.TaskApproval] = Stack(new DialogField(Loc.Get("Str_Capture_LabelRequestToAsana"), _requestPreviewBox));
         _approveBtn = AddButton(Screen.TaskApproval, ApproveLabel, DialogAction.Primary, OnApproveClick);
-        _saveAsMemoBtn = AddButton(Screen.TaskApproval, "Save as memo", DialogAction.Secondary, OnSaveAsMemoClick);
-        AddButton(Screen.TaskApproval, "Back to edit", DialogAction.Secondary, (_, _) => ShowScreen(Screen.Confirm));
-        AddButton(Screen.TaskApproval, "Cancel", DialogAction.Secondary, (_, _) => Close());
+        _saveAsMemoBtn = AddButton(Screen.TaskApproval, Loc.Get("Str_Capture_ButtonSaveAsMemo"), DialogAction.Secondary, OnSaveAsMemoClick);
+        AddButton(Screen.TaskApproval, Loc.Get("Str_Capture_ButtonBackToEdit"), DialogAction.Secondary, (_, _) => ShowScreen(Screen.Confirm));
+        AddButton(Screen.TaskApproval, Loc.Get("Str_Common_Cancel"), DialogAction.Secondary, (_, _) => Close());
 
         // ── Local task approval ──
-        _localProjectField = Spaced(new DialogField("Project", _localProjectCombo));
+        _localProjectField = Spaced(new DialogField(Loc.Get("Str_Capture_LabelProject"), _localProjectCombo));
         _localProjectCombo.SelectionChanged += (_, _) => _localProjectField.ClearError();
-        _localTaskNameField = Spaced(new DialogField("Task name (required)", _localTaskNameBox));
+        _localTaskNameField = Spaced(new DialogField(Loc.Get("Str_Capture_LabelTaskNameRequired"), _localTaskNameBox));
         _localTaskNameBox.TextChanged += (_, _) => _localTaskNameField.ClearError();
         _panels[Screen.LocalTaskApproval] = Stack(
-            DialogParts.Text("The task is saved locally to tasks.md.", "AppSubtext0"),
-            _localProjectField, _localTaskNameField, Spaced(new DialogField("Due date (optional)", _localDuePicker, DialogParts.Row(_localDuePicker))));
-        _localCreateBtn = AddButton(Screen.LocalTaskApproval, "Create task", DialogAction.Primary, OnLocalTaskCreateClick);
-        AddButton(Screen.LocalTaskApproval, "Back", DialogAction.Secondary, (_, _) => ShowScreen(Screen.Confirm));
-        AddButton(Screen.LocalTaskApproval, "Cancel", DialogAction.Secondary, (_, _) => Close());
+            DialogParts.Text(Loc.Get("Str_Capture_LocalTaskNote"), "AppSubtext0"),
+            _localProjectField, _localTaskNameField, Spaced(new DialogField(Loc.Get("Str_Capture_LabelDueDateOptional"), _localDuePicker, DialogParts.Row(_localDuePicker))));
+        _localCreateBtn = AddButton(Screen.LocalTaskApproval, Loc.Get("Str_Capture_ButtonCreateTask"), DialogAction.Primary, OnLocalTaskCreateClick);
+        AddButton(Screen.LocalTaskApproval, Loc.Get("Str_Capture_ButtonBack"), DialogAction.Secondary, (_, _) => ShowScreen(Screen.Confirm));
+        AddButton(Screen.LocalTaskApproval, Loc.Get("Str_Common_Cancel"), DialogAction.Secondary, (_, _) => Close());
 
         // ── Complete ──
         DockPanel.SetDock(_completeIcon, Dock.Left);
         _panels[Screen.Complete] = new DockPanel { Children = { _completeIcon, _completeMessageText } };
-        _openFileBtn = AddButton(Screen.Complete, "Open file", DialogAction.Secondary, OnOpenFileClick);
-        _openAsanaBtn = AddButton(Screen.Complete, "Open in Asana", DialogAction.Secondary, OnOpenAsanaClick);
-        AddButton(Screen.Complete, "New capture", DialogAction.Primary, (_, _) => ResetToInputScreen());
-        AddButton(Screen.Complete, "Close", DialogAction.Secondary, (_, _) => Close());
+        _openFileBtn = AddButton(Screen.Complete, Loc.Get("Str_Capture_ButtonOpenFile"), DialogAction.Secondary, OnOpenFileClick);
+        _openAsanaBtn = AddButton(Screen.Complete, Loc.Get("Str_Capture_ButtonOpenInAsana"), DialogAction.Secondary, OnOpenAsanaClick);
+        AddButton(Screen.Complete, Loc.Get("Str_Capture_ButtonNewCapture"), DialogAction.Primary, (_, _) => ResetToInputScreen());
+        AddButton(Screen.Complete, Loc.Get("Str_Common_Close"), DialogAction.Secondary, (_, _) => Close());
 
         ShowScreen(Screen.Input);
         AskBeforeDiscard(HasUnsavedInput);
@@ -182,7 +183,7 @@ public class CaptureWindow : AppDialog
         SizeChanged += (_, _) => KeepOnScreen();
     }
 
-    private const string ApproveLabel = "Approve and create";
+    private static string ApproveLabel => Loc.Get("Str_Capture_ButtonApproveAndCreate");
 
     private static StackPanel Stack(params FrameworkElement[] children)
     {
@@ -317,7 +318,7 @@ public class CaptureWindow : AppDialog
         var input = _inputBox.Text.Trim();
         if (string.IsNullOrWhiteSpace(input))
         {
-            _inputField.ShowError("Type something to capture.");
+            _inputField.ShowError(Loc.Get("Str_Capture_ErrorEmptyInput"));
             _inputField.FocusInput();
             return;
         }
@@ -325,9 +326,9 @@ public class CaptureWindow : AppDialog
         // 機密文字列チェック (簡易)
         if (ContainsSensitivePattern(input))
         {
-            var send = AppDialog.Confirm(this, "This may contain a secret",
-                "The note looks like it has an API key, token or password. It may be sent to the AI and saved to your files.",
-                "Capture anyway", isDelete: false, cancelLabel: "Keep editing");
+            var send = AppDialog.Confirm(this, Loc.Get("Str_Capture_SecretTitle"),
+                Loc.Get("Str_Capture_SecretMessage"),
+                Loc.Get("Str_Capture_SecretCaptureAnyway"), isDelete: false, cancelLabel: Loc.Get("Str_Common_KeepEditing"));
             if (!send) return;
         }
 
@@ -344,7 +345,7 @@ public class CaptureWindow : AppDialog
         }
 
         // AI 分類
-        ShowLoading("Classifying...");
+        ShowLoading(Loc.Get("Str_Capture_Classifying"));
         _cts = new CancellationTokenSource();
         try
         {
@@ -360,7 +361,7 @@ public class CaptureWindow : AppDialog
             // LLM エラー: 手動モードにフォールバック
             _classification = _captureService.BuildManualClassification(input, "memo", selectedProject ?? "");
             ShowConfirmScreen(input);
-            SetConfirmError($"The AI couldn’t classify this, so choose the category yourself. {ex.Message}");
+            SetConfirmError(Loc.Format("Str_Capture_AiClassifyFailedFormat", ex.Message));
         }
     }
 
@@ -376,7 +377,7 @@ public class CaptureWindow : AppDialog
 
         if (string.IsNullOrWhiteSpace(_classification.ProjectName) && _classification.Category != "memo")
         {
-            _confirmProjectField.ShowError("Select a project.");
+            _confirmProjectField.ShowError(Loc.Get("Str_Capture_ErrorSelectProject"));
             _confirmProjectField.FocusInput();
             return;
         }
@@ -412,7 +413,7 @@ public class CaptureWindow : AppDialog
         }
         catch (Exception ex)
         {
-            SetConfirmError($"The note wasn’t saved. {ex.Message}");
+            SetConfirmError(Loc.Format("Str_Capture_ErrorSaveNoteFormat", ex.Message));
             return;
         }
 
@@ -426,11 +427,11 @@ public class CaptureWindow : AppDialog
 
         if (project == null)
         {
-            SetConfirmError("The project wasn’t found. Select another one.");
+            SetConfirmError(Loc.Get("Str_Capture_ErrorProjectNotFound"));
             return;
         }
 
-        ShowLoading("Drafting the change...");
+        ShowLoading(Loc.Get("Str_Capture_DraftingChange"));
 
         FileUpdateProposal proposal;
         string encoding;
@@ -446,7 +447,7 @@ public class CaptureWindow : AppDialog
         catch (Exception ex)
         {
             ShowScreen(Screen.Confirm);
-            SetConfirmError($"The change couldn’t be drafted. {ex.Message}");
+            SetConfirmError(Loc.Format("Str_Capture_DraftFailedFormat", ex.Message));
             return;
         }
 
@@ -465,7 +466,7 @@ public class CaptureWindow : AppDialog
 
         var (apply, content) = await ProposalReviewDialog.ShowAsync(
             this, proposal,
-            titleText:  "Review open issue",
+            titleText:  Loc.Get("Str_Proposal_ReviewOpenIssue"),
             refineFunc: refineFunc);
 
         if (!apply || content == null)
@@ -482,7 +483,7 @@ public class CaptureWindow : AppDialog
         catch (Exception ex)
         {
             ShowScreen(Screen.Confirm);
-            SetConfirmError($"open_issues.md wasn’t updated. {ex.Message}");
+            SetConfirmError(Loc.Format("Str_Capture_OpenIssuesUpdateFailedFormat", ex.Message));
             return;
         }
 
@@ -494,7 +495,7 @@ public class CaptureWindow : AppDialog
         HandleRouteResult(new CaptureRouteResult
         {
             Success        = true,
-            Message        = $"Added to {project.Name}/open_issues.md",
+            Message        = Loc.Format("Str_Capture_AddedToOpenIssuesFormat", project.Name),
             TargetFilePath = openIssuesPath
         });
     }
@@ -508,7 +509,7 @@ public class CaptureWindow : AppDialog
 
         if (selectedAsanaProject == null)
         {
-            _asanaProjectField.ShowError("Select an Asana project.");
+            _asanaProjectField.ShowError(Loc.Get("Str_Capture_ErrorSelectAsanaProject"));
             _asanaProjectField.FocusInput();
             return;
         }
@@ -519,7 +520,7 @@ public class CaptureWindow : AppDialog
             var valid = _asanaSections.Any(s => s.Gid == selectedSection.Gid);
             if (!valid)
             {
-                SetConfirmError("The section wasn’t in the selected project, so it was cleared.");
+                SetConfirmError(Loc.Get("Str_Capture_ErrorSectionCleared"));
                 _asanaSectionCombo.SelectedIndex = 0;
                 selectedSection = null;
             }
@@ -577,7 +578,7 @@ public class CaptureWindow : AppDialog
 
         var displayText = $"POST https://app.asana.com/api/1.0/tasks\n\n{requestJson}";
         if (!string.IsNullOrWhiteSpace(preview.SectionName))
-            displayText += $"\n\n// Section: {preview.SectionName} ({preview.SectionGid})";
+            displayText += "\n\n" + Loc.Format("Str_Capture_RequestSectionFormat", preview.SectionName, preview.SectionGid);
 
         preview.RequestJson = requestJson;
 
@@ -621,7 +622,7 @@ public class CaptureWindow : AppDialog
         var taskName = _localTaskNameBox.Text.Trim();
         if (string.IsNullOrWhiteSpace(taskName))
         {
-            _localTaskNameField.ShowError("Enter a task name.");
+            _localTaskNameField.ShowError(Loc.Get("Str_Capture_ErrorEnterTaskName"));
             _localTaskNameField.FocusInput();
             return;
         }
@@ -629,7 +630,7 @@ public class CaptureWindow : AppDialog
         var selectedProject = _localProjectCombo.SelectedItem as ProjectInfo;
         if (selectedProject == null)
         {
-            _localProjectField.ShowError("Select a project.");
+            _localProjectField.ShowError(Loc.Get("Str_Capture_ErrorSelectProject"));
             _localProjectField.FocusInput();
             return;
         }
@@ -649,7 +650,7 @@ public class CaptureWindow : AppDialog
         }
         catch (Exception ex)
         {
-            ShowError($"The task wasn’t created. {ex.Message}");
+            ShowError(Loc.Format("Str_Capture_ErrorTaskNotCreatedFormat", ex.Message));
             _localCreateBtn.IsEnabled = true;
             return;
         }
@@ -676,8 +677,8 @@ public class CaptureWindow : AppDialog
 
         if (!result.Success)
         {
-            ShowError($"The task wasn’t created in Asana. {result.Message}");
-            _approveBtn.Content = "Try again";
+            ShowError(Loc.Format("Str_Capture_ErrorAsanaTaskNotCreatedFormat", result.Message));
+            _approveBtn.Content = Loc.Get("Str_Capture_ButtonTryAgain");
             _saveAsMemoBtn.Visibility = Visibility.Visible;
             return;
         }
@@ -704,7 +705,7 @@ public class CaptureWindow : AppDialog
         }
         catch (Exception ex)
         {
-            ShowError($"The memo wasn’t saved either. {ex.Message}");
+            ShowError(Loc.Format("Str_Capture_ErrorMemoNotSavedFormat", ex.Message));
         }
         finally
         {
@@ -911,13 +912,13 @@ public class CaptureWindow : AppDialog
     {
         // Input screen
         _projectCombo.Items.Clear();
-        _projectCombo.Items.Add("Auto-detect");
+        _projectCombo.Items.Add(Loc.Get("Str_Capture_AutoDetect"));
         foreach (var p in _projects) _projectCombo.Items.Add(p);
         _projectCombo.SelectedIndex = 0;
 
         // Confirm screen
         _confirmProjectCombo.Items.Clear();
-        _confirmProjectCombo.Items.Add("(not specified)");
+        _confirmProjectCombo.Items.Add(Loc.Get("Str_Capture_NotSpecified"));
         foreach (var p in _projects) _confirmProjectCombo.Items.Add(p);
         _confirmProjectCombo.SelectedIndex = 0;
     }
@@ -928,7 +929,7 @@ public class CaptureWindow : AppDialog
         if (selectedProject == null)
         {
             _asanaProjectCombo.Items.Clear();
-            _asanaProjectCombo.Items.Add(new AsanaProjectMeta { Gid = "", Name = "(select project first)" });
+            _asanaProjectCombo.Items.Add(new AsanaProjectMeta { Gid = "", Name = Loc.Get("Str_Capture_SelectProjectFirst") });
             _asanaProjectCombo.SelectedIndex = 0;
             return;
         }
@@ -938,9 +939,9 @@ public class CaptureWindow : AppDialog
         if (gids.Count == 0)
         {
             _asanaProjectCombo.Items.Clear();
-            _asanaProjectCombo.Items.Add(new AsanaProjectMeta { Gid = "", Name = "No Asana config" });
+            _asanaProjectCombo.Items.Add(new AsanaProjectMeta { Gid = "", Name = Loc.Get("Str_Capture_NoAsanaConfig") });
             _asanaProjectCombo.SelectedIndex = 0;
-            _asanaProjectField.ShowError("This project has no Asana project yet. Add one on the Asana Sync page.");
+            _asanaProjectField.ShowError(Loc.Get("Str_Capture_NoAsanaProjectError"));
             return;
         }
         _asanaProjectField.ClearError();
@@ -985,7 +986,7 @@ public class CaptureWindow : AppDialog
     private void PopulateAsanaSectionCombo(string candidateGid)
     {
         _asanaSectionCombo.Items.Clear();
-        _asanaSectionCombo.Items.Add(new AsanaSectionMeta { Gid = "", Name = "(none)" });
+        _asanaSectionCombo.Items.Add(new AsanaSectionMeta { Gid = "", Name = Loc.Get("Str_Capture_None") });
         foreach (var s in _asanaSections)
             _asanaSectionCombo.Items.Add(s);
         _asanaSectionCombo.DisplayMemberPath = nameof(AsanaSectionMeta.DisplayLabel);

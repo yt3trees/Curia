@@ -21,6 +21,7 @@ public partial class SettingsViewModel : ObservableObject
     private readonly AgentCompatibilityService _agentCompatibilityService;
     private readonly OutlookCalendarService _outlookCalendarService;
     private readonly IcsCalendarService _icsCalendarService;
+    private readonly LocalizationService _localizationService;
     private bool _loading;
     private readonly AsyncInitializationGate _initialization = new();
 
@@ -30,6 +31,10 @@ public partial class SettingsViewModel : ObservableObject
     // スタートアップ
     [ObservableProperty]
     private bool startupEnabled;
+
+    // 表示言語 ("en" | "ja")
+    [ObservableProperty]
+    private string language = "en";
 
     // Dashboard
     [ObservableProperty]
@@ -192,7 +197,8 @@ public partial class SettingsViewModel : ObservableObject
         LlmClientService llmClientService,
         AgentCompatibilityService agentCompatibilityService,
         OutlookCalendarService outlookCalendarService,
-        IcsCalendarService icsCalendarService)
+        IcsCalendarService icsCalendarService,
+        LocalizationService localizationService)
     {
         _configService = configService;
         _hotkeyService = hotkeyService;
@@ -201,14 +207,15 @@ public partial class SettingsViewModel : ObservableObject
         _agentCompatibilityService = agentCompatibilityService;
         _outlookCalendarService = outlookCalendarService;
         _icsCalendarService = icsCalendarService;
+        _localizationService = localizationService;
 
         Shortcuts =
         [
-            new("Show or hide Curia", "Works from any app", hotkeyService.ReRegister, () => hotkeyService.HotkeyRegistered,
+            new(Loc.Get("Str_Settings_ShortcutShowName"), Loc.Get("Str_Settings_ShortcutShowDesc"), hotkeyService.ReRegister, () => hotkeyService.HotkeyRegistered,
                 s => s.Hotkey ?? new HotkeyConfig(), (s, c) => s.Hotkey = c),
-            new("Quick capture", "Opens the Quick Capture window", hotkeyService.ReRegisterCapture, () => hotkeyService.CaptureHotkeyRegistered,
+            new(Loc.Get("Str_Settings_ShortcutCaptureName"), Loc.Get("Str_Settings_ShortcutCaptureDesc"), hotkeyService.ReRegisterCapture, () => hotkeyService.CaptureHotkeyRegistered,
                 s => s.CaptureHotkey ?? new HotkeyConfig { Modifiers = "Ctrl+Shift", Key = "C" }, (s, c) => s.CaptureHotkey = c),
-            new("Command palette", "Opens the Command Palette", hotkeyService.ReRegisterCommandPalette, () => hotkeyService.CommandPaletteHotkeyRegistered,
+            new(Loc.Get("Str_Settings_ShortcutPaletteName"), Loc.Get("Str_Settings_ShortcutPaletteDesc"), hotkeyService.ReRegisterCommandPalette, () => hotkeyService.CommandPaletteHotkeyRegistered,
                 s => s.CommandPaletteHotkey ?? new HotkeyConfig { Modifiers = "Ctrl+Shift", Key = "K" }, (s, c) => s.CommandPaletteHotkey = c),
         ];
         foreach (var shortcut in Shortcuts)
@@ -220,6 +227,9 @@ public partial class SettingsViewModel : ObservableObject
         // Dashboard で間隔を変えたら、こちらの表示も合わせる (古い値で上書き保存しないため)
         WeakReferenceMessenger.Default.Register<AutoRefreshChangedMessage>(this,
             (_, msg) => AutoRefreshMinutes = msg.Minutes);
+        // 言語切り替え時に C# 側のキャッシュ文字列を更新する
+        WeakReferenceMessenger.Default.Register<LanguageChangedMessage>(this,
+            (_, _) => RefreshLocalizedTexts());
     }
 
     /// <summary>ディスクから設定を読み込む。ページ表示時に呼ぶ。</summary>
@@ -229,6 +239,7 @@ public partial class SettingsViewModel : ObservableObject
         try
         {
             var settings = _configService.LoadSettings();
+            Language = LocalizationService.NormalizeLanguage(settings.Language);
             TodayQueueLimit = settings.DashboardTodayQueueLimit;
             AutoRefreshMinutes = settings.DashboardAutoRefreshMinutes;
             LocalProjectsRoot = settings.LocalProjectsRoot;
@@ -240,7 +251,7 @@ public partial class SettingsViewModel : ObservableObject
             {
                 shortcut.Combo = ShortcutSetting.Join(shortcut.Read(settings));
                 if (_hotkeyService.IsAttached && !shortcut.IsRegistered())
-                    shortcut.SetNote($"{shortcut.Combo} doesn’t work now. Windows or another app uses it. Choose other keys.", isError: true);
+                    shortcut.SetLocalizedNote(() => Loc.Format("Str_Settings_ShortcutUnavailableFormat", shortcut.Combo), isError: true);
             }
 
             StartupEnabled = File.Exists(GetStartupShortcutPath());
@@ -273,8 +284,7 @@ public partial class SettingsViewModel : ObservableObject
             ProposalScanIntervalHours   = settings.ProposalScanIntervalHours;
             ProposalMaxPerDay           = settings.ProposalMaxPerDay;
             ProposalBalloonEnabled      = settings.ProposalBalloonEnabled;
-            AgentCompatibilityStatus = settings.AgentCompatibilityCheckedFor == $"{settings.LlmProvider}|{settings.LlmModel}"
-                ? (settings.AgentCompatibilityOk ? "Compatible" : "Not compatible") : "Not checked for this provider/model";
+            AgentCompatibilityStatus = GetAgentCompatibilityStatus(settings);
             SilenceAlertEnabled    = settings.SilenceAlertEnabled;
             CaptureTaskLogEnabled  = settings.CaptureTaskLogEnabled;
             OutlookCalendarEnabled = settings.OutlookCalendarEnabled;
@@ -317,7 +327,7 @@ public partial class SettingsViewModel : ObservableObject
         var same = Shortcuts.FirstOrDefault(other => other != shortcut
             && string.Equals(ShortcutSetting.Join(other.Read(settings)), shortcut.Combo, StringComparison.OrdinalIgnoreCase));
         if (same == null) shortcut.SetNote("", isError: false);
-        else shortcut.SetNote($"“{same.Name}” already uses these keys. Choose other keys.", isError: true);
+        else shortcut.SetLocalizedNote(() => Loc.Format("Str_Settings_ShortcutConflictFormat", same.Name), isError: true);
         return same == null;
     }
 
@@ -336,15 +346,20 @@ public partial class SettingsViewModel : ObservableObject
         {
             // 使えないキーは保存せず、今までのキーに戻す
             shortcut.Register(before.Modifiers, before.Key);
-            shortcut.SetNote($"Windows or another app uses {shortcut.Combo}."
-                + (shortcut.IsRegistered() ? $" {ShortcutSetting.Join(before)} still works." : "") + " Choose other keys.", isError: true);
+            shortcut.SetLocalizedNote(() =>
+            {
+                var stillWorks = shortcut.IsRegistered()
+                    ? Loc.Format("Str_Settings_ShortcutStillWorksFormat", ShortcutSetting.Join(before))
+                    : "";
+                return Loc.Format("Str_Settings_ShortcutInUseFormat", shortcut.Combo, stillWorks);
+            }, isError: true);
             return;
         }
 
         shortcut.Write(settings, config);
         _configService.SaveSettings(settings);
         if (shortcut == Shortcuts[0]) OnHotkeyDisplayChanged?.Invoke(_hotkeyService.HotkeyDisplayText);
-        shortcut.SetNote("Applied", isError: false);
+        shortcut.SetLocalizedNote(() => Loc.Get("Str_Settings_ShortcutApplied"), isError: false);
     }
 
     [ObservableProperty]
@@ -390,7 +405,7 @@ public partial class SettingsViewModel : ObservableObject
         WeakReferenceMessenger.Default.Send(new AutoRefreshChangedMessage(AutoRefreshMinutes));
         WeakReferenceMessenger.Default.Send(new FontSizeChangedMessage(EditorFontSize, MarkdownRenderFontSize));
         WeakReferenceMessenger.Default.Send(new TextColorChangedMessage(EditorTextColor.Trim(), MarkdownRenderTextColor.Trim()));
-        SaveStatus = $"Saved {DateTime.Now:HH:mm:ss}";
+        SaveStatus = Loc.Format("Str_Settings_StatusSavedFormat", DateTime.Now.ToString("HH:mm:ss"));
     }
 
     [RelayCommand]
@@ -408,7 +423,7 @@ public partial class SettingsViewModel : ObservableObject
         settings.AiEnabled      = AiEnabled;
         InvalidateAgentCompatibilityIfProviderChanged(settings);
         _configService.SaveSettings(settings);
-        LlmStatus = $"Saved {DateTime.Now:HH:mm:ss}";
+        LlmStatus = Loc.Format("Str_Settings_StatusSavedFormat", DateTime.Now.ToString("HH:mm:ss"));
     }
 
     private void InvalidateAgentCompatibilityIfProviderChanged(AppSettings settings)
@@ -418,7 +433,7 @@ public partial class SettingsViewModel : ObservableObject
         {
             settings.AgentCompatibilityOk = false;
             settings.AgentCompatibilityCheckedFor = "";
-            AgentCompatibilityStatus = "Not checked for this provider/model";
+            AgentCompatibilityStatus = Loc.Get("Str_Settings_AgentNotChecked");
             WeakReferenceMessenger.Default.Send(new AgentCompatibilityChangedMessage(false));
         }
     }
@@ -426,16 +441,16 @@ public partial class SettingsViewModel : ObservableObject
     [RelayCommand]
     public async Task TestLlmConnectionAsync()
     {
-        LlmStatus = "Testing...";
+        LlmStatus = Loc.Get("Str_Settings_StatusTesting");
         try
         {
             var reply = await _llmClientService.TestConnectionAsync(CancellationToken.None);
-            LlmStatus = $"OK: {reply.Trim()} ({DateTime.Now:HH:mm:ss})";
+            LlmStatus = Loc.Format("Str_Settings_StatusOkFormat", reply.Trim(), DateTime.Now.ToString("HH:mm:ss"));
             AiToggleCanEnable = true;
         }
         catch (Exception ex)
         {
-            LlmStatus = $"Error: {ex.Message}";
+            LlmStatus = Loc.Format("Str_Settings_StatusErrorFormat", ex.Message);
             AiToggleCanEnable = false;
             AiEnabled = false;
         }
@@ -444,17 +459,17 @@ public partial class SettingsViewModel : ObservableObject
     [RelayCommand]
     public async Task TestAgentCompatibilityAsync()
     {
-        LlmStatus = "Testing agent compatibility...";
+        LlmStatus = Loc.Get("Str_Settings_StatusTestingAgent");
         try
         {
             var passed = await _agentCompatibilityService.TestAsync(CancellationToken.None);
-            AgentCompatibilityStatus = passed ? "Compatible" : "Not compatible";
-            LlmStatus = passed ? "Agent compatibility check passed." : "Agent compatibility check failed.";
+            AgentCompatibilityStatus = passed ? Loc.Get("Str_Settings_AgentCompatible") : Loc.Get("Str_Settings_AgentNotCompatible");
+            LlmStatus = passed ? Loc.Get("Str_Settings_StatusAgentPassed") : Loc.Get("Str_Settings_StatusAgentFailed");
         }
         catch (Exception ex)
         {
-            AgentCompatibilityStatus = "Check failed";
-            LlmStatus = $"Agent compatibility error: {ex.Message}";
+            AgentCompatibilityStatus = Loc.Get("Str_Settings_AgentCheckFailed");
+            LlmStatus = Loc.Format("Str_Settings_StatusAgentErrorFormat", ex.Message);
         }
     }
 
@@ -528,7 +543,7 @@ public partial class SettingsViewModel : ObservableObject
         var url = IcsCalendarUrl.Trim();
         if (string.IsNullOrWhiteSpace(url))
         {
-            IcsStatus = "Enter a URL first.";
+            IcsStatus = Loc.Get("Str_Settings_IcsEnterUrl");
             return;
         }
         // URL を保存してからテスト
@@ -536,18 +551,18 @@ public partial class SettingsViewModel : ObservableObject
         settings.IcsCalendarUrl = url;
         _configService.SaveSettings(settings);
 
-        IcsStatus = "Fetching...";
+        IcsStatus = Loc.Get("Str_Settings_IcsFetching");
         try
         {
             var weekStart = ViewModels.WeeklyScheduleViewModel.GetMondayOf(DateTime.Today);
             var events = await _icsCalendarService.GetEventsForWeekAsync(url, weekStart);
             IcsStatus = events.Count > 0
-                ? $"OK - {events.Count} event(s) this week."
-                : "OK - No events found for this week (URL works).";
+                ? Loc.Format("Str_Settings_IcsOkEventsFormat", events.Count)
+                : Loc.Get("Str_Settings_IcsOkNoEvents");
         }
         catch (Exception ex)
         {
-            IcsStatus = $"Error: {ex.Message}";
+            IcsStatus = Loc.Format("Str_Settings_StatusErrorFormat", ex.Message);
         }
     }
 
@@ -578,11 +593,11 @@ public partial class SettingsViewModel : ObservableObject
             };
 
             _configService.SaveAsanaGlobalConfig(config);
-            AsanaGlobalStatus = $"Saved {DateTime.Now:HH:mm:ss}";
+            AsanaGlobalStatus = Loc.Format("Str_Settings_StatusSavedFormat", DateTime.Now.ToString("HH:mm:ss"));
         }
         catch (Exception ex)
         {
-            AsanaGlobalStatus = $"Error: {ex.Message}";
+            AsanaGlobalStatus = Loc.Format("Str_Settings_StatusErrorFormat", ex.Message);
         }
     }
 
@@ -710,12 +725,57 @@ public partial class SettingsViewModel : ObservableObject
     private void UpdateWorkspacePathsWarning()
     {
         var missing = new List<string>();
-        if (string.IsNullOrWhiteSpace(LocalProjectsRoot)) missing.Add("Local Projects Root");
-        if (string.IsNullOrWhiteSpace(CloudSyncRoot)) missing.Add("Cloud Sync Root");
-        if (string.IsNullOrWhiteSpace(ObsidianVaultRoot)) missing.Add("Obsidian Vault Root");
+        if (string.IsNullOrWhiteSpace(LocalProjectsRoot)) missing.Add(Loc.Get("Str_Settings_LocalProjectsRoot"));
+        if (string.IsNullOrWhiteSpace(CloudSyncRoot)) missing.Add(Loc.Get("Str_Settings_CloudSyncRoot"));
+        if (string.IsNullOrWhiteSpace(ObsidianVaultRoot)) missing.Add(Loc.Get("Str_Settings_ObsidianVaultRoot"));
 
         WorkspacePathsWarning = missing.Count == 0
             ? ""
-            : $"Missing required paths: {string.Join(", ", missing)}. Some features may not work until saved.";
+            : Loc.Format("Str_Settings_MissingPathsFormat", string.Join(", ", missing));
+    }
+
+    private static string GetAgentCompatibilityStatus(AppSettings settings)
+        => settings.AgentCompatibilityCheckedFor == $"{settings.LlmProvider}|{settings.LlmModel}"
+            ? (settings.AgentCompatibilityOk ? Loc.Get("Str_Settings_AgentCompatible") : Loc.Get("Str_Settings_AgentNotCompatible"))
+            : Loc.Get("Str_Settings_AgentNotChecked");
+
+    public string AgentCompatibilityDisplay
+        => Loc.Format("Str_Settings_AgentTestFormat", AgentCompatibilityStatus);
+
+    partial void OnAgentCompatibilityStatusChanged(string value)
+        => OnPropertyChanged(nameof(AgentCompatibilityDisplay));
+
+    partial void OnLanguageChanged(string value)
+    {
+        if (_loading) return;
+        var normalized = LocalizationService.NormalizeLanguage(value);
+        if (!string.Equals(normalized, value, StringComparison.Ordinal))
+        {
+            Language = normalized;
+            return;
+        }
+        var settings = _configService.LoadSettings();
+        if (!string.Equals(settings.Language, normalized, StringComparison.Ordinal))
+        {
+            settings.Language = normalized;
+            _configService.SaveSettings(settings);
+        }
+        _localizationService.ApplyLanguage(normalized);
+    }
+
+    private void RefreshLocalizedTexts()
+    {
+        if (Shortcuts.Count >= 3)
+        {
+            Shortcuts[0].RefreshLocalizedText(Loc.Get("Str_Settings_ShortcutShowName"), Loc.Get("Str_Settings_ShortcutShowDesc"));
+            Shortcuts[1].RefreshLocalizedText(Loc.Get("Str_Settings_ShortcutCaptureName"), Loc.Get("Str_Settings_ShortcutCaptureDesc"));
+            Shortcuts[2].RefreshLocalizedText(Loc.Get("Str_Settings_ShortcutPaletteName"), Loc.Get("Str_Settings_ShortcutPaletteDesc"));
+        }
+        foreach (var shortcut in Shortcuts)
+            shortcut.RefreshLocalizedNote();
+
+        UpdateWorkspacePathsWarning();
+        AgentCompatibilityStatus = GetAgentCompatibilityStatus(_configService.LoadSettings());
+        OnPropertyChanged(nameof(AgentCompatibilityDisplay));
     }
 }

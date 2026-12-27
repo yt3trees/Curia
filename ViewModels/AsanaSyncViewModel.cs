@@ -6,6 +6,7 @@ using System.Text.RegularExpressions;
 using System.Windows;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using CommunityToolkit.Mvvm.Messaging;
 using Curia.Models;
 using Curia.Helpers;
 using Curia.Services;
@@ -38,8 +39,22 @@ public partial class AsanaSyncViewModel : ObservableObject
     [ObservableProperty]
     private string lastSyncTime = "-";
 
+    public string LastSyncDisplay => Loc.Format("Str_Asana_LastSyncFormat", LastSyncTime);
+
+    partial void OnLastSyncTimeChanged(string value) => OnPropertyChanged(nameof(LastSyncDisplay));
+
     [ObservableProperty]
     private string? lastSyncToolTip;
+
+    private string? _asanaConfigStatusKey;
+    private object[] _asanaConfigStatusArgs = [];
+
+    private void SetAsanaConfigStatus(string key, params object[] args)
+    {
+        _asanaConfigStatusKey = key;
+        _asanaConfigStatusArgs = args;
+        AsanaConfigStatus = Loc.Format(key, args);
+    }
 
     public ObservableCollection<SyncLogEntry> LogEntries { get; } = [];
 
@@ -84,6 +99,12 @@ public partial class AsanaSyncViewModel : ObservableObject
         _configService = configService;
         _discoveryService = discoveryService;
         _asanaSyncService = asanaSyncService;
+        WeakReferenceMessenger.Default.Register<LanguageChangedMessage>(this, (_, _) =>
+        {
+            OnPropertyChanged(nameof(LastSyncDisplay));
+            if (_asanaConfigStatusKey != null)
+                AsanaConfigStatus = Loc.Format(_asanaConfigStatusKey, _asanaConfigStatusArgs);
+        });
     }
 
     public void StartScheduler()
@@ -131,8 +152,8 @@ public partial class AsanaSyncViewModel : ObservableObject
 
         UpdateScheduleTimer();
 
-        var stateText = ScheduleEnabled ? "ON" : "OFF";
-        AppendOutput($"[SAVED] Schedule: {stateText}, Interval: {IntervalMin} min\n");
+        var stateText = ScheduleEnabled ? Loc.Get("Str_Asana_StateOn") : Loc.Get("Str_Asana_StateOff");
+        AppendOutput(Loc.Format("Str_Asana_LogSavedFormat", stateText, IntervalMin) + "\n");
     }
 
     partial void OnScheduleEnabledChanged(bool value) => UpdateScheduleTimer();
@@ -142,7 +163,7 @@ public partial class AsanaSyncViewModel : ObservableObject
     {
         if (SelectedProject == null)
         {
-            AsanaConfigStatus = "Please select a project";
+            SetAsanaConfigStatus("Str_Asana_SelectProject");
             return;
         }
 
@@ -156,7 +177,7 @@ public partial class AsanaSyncViewModel : ObservableObject
             TeamViewEnabled = false;
             TeamViewProjectGids = "";
             TeamViewWorkstreamGids = "";
-            AsanaConfigStatus = "New file (not yet created)";
+            SetAsanaConfigStatus("Str_Asana_NewFile");
             return;
         }
 
@@ -184,11 +205,11 @@ public partial class AsanaSyncViewModel : ObservableObject
                     .Select(kv => $"{kv.Key}={string.Join(",", kv.Value)}"))
                 : "";
 
-            AsanaConfigStatus = "Loaded";
+            SetAsanaConfigStatus("Str_Asana_Loaded");
         }
         catch (Exception ex)
         {
-            AsanaConfigStatus = $"Error: {ex.Message}";
+            SetAsanaConfigStatus("Str_Asana_StatusErrorFormat", ex.Message);
         }
     }
 
@@ -197,7 +218,7 @@ public partial class AsanaSyncViewModel : ObservableObject
     {
         if (SelectedProject == null)
         {
-            AsanaConfigStatus = "Please select a project";
+            SetAsanaConfigStatus("Str_Asana_SelectProject");
             return;
         }
 
@@ -268,11 +289,11 @@ public partial class AsanaSyncViewModel : ObservableObject
             };
             var json = JsonSerializer.Serialize(config, new JsonSerializerOptions { WriteIndented = true });
             File.WriteAllText(configPath, json, new UTF8Encoding(false));
-            AsanaConfigStatus = $"Saved {DateTime.Now:HH:mm:ss}";
+            SetAsanaConfigStatus("Str_Asana_StatusSavedFormat", DateTime.Now.ToString("HH:mm:ss"));
         }
         catch (Exception ex)
         {
-            AsanaConfigStatus = $"Error: {ex.Message}";
+            SetAsanaConfigStatus("Str_Asana_StatusErrorFormat", ex.Message);
         }
     }
 
@@ -307,7 +328,7 @@ public partial class AsanaSyncViewModel : ObservableObject
         if (secM.Success)
         {
             var name = secM.Groups[1].Value;
-            return name.StartsWith("Done", StringComparison.OrdinalIgnoreCase)
+            return name.StartsWith(Loc.Get("Str_Asana_DoneWord"), StringComparison.OrdinalIgnoreCase)
                 ? new SyncLogEntry { Kind = SyncLogEntryKind.Done, Text = name }
                 : new SyncLogEntry { Kind = SyncLogEntryKind.Section, Text = name };
         }
@@ -340,7 +361,7 @@ public partial class AsanaSyncViewModel : ObservableObject
 
         var fetchResultM = FetchResultRx.Match(trimmed);
         if (fetchResultM.Success)
-            return new SyncLogEntry { Kind = SyncLogEntryKind.FetchResult, Text = $"{fetchResultM.Groups[1].Value} tasks", SubText = fetchResultM.Groups[2].Value };
+            return new SyncLogEntry { Kind = SyncLogEntryKind.FetchResult, Text = Loc.Format("Str_Asana_TasksCountFormat", fetchResultM.Groups[1].Value), SubText = fetchResultM.Groups[2].Value };
 
         var foundM = FoundRx.Match(trimmed);
         if (foundM.Success)
@@ -354,18 +375,18 @@ public partial class AsanaSyncViewModel : ObservableObject
         if (IsSyncing) return;
 
         IsSyncing = true;
-        AppendOutput($">>> Asana Sync\n---\n");
+        AppendOutput($">>> {Loc.Get("Str_Asana_Title")}\n---\n");
 
         try
         {
             await Task.Run(async () => await _asanaSyncService.RunAsync(AppendOutput, SkipHiddenProjects));
-            AppendOutput("\n--- Done (exit: 0) ---\n");
+            AppendOutput($"\n--- {Loc.Format("Str_Asana_LogDoneExitFormat", 0)} ---\n");
             LastSyncTime = DateTime.Now.ToString("HH:mm");
             LastSyncToolTip = DateTime.Now.ToString("yyyy/MM/dd HH:mm:ss");
         }
         catch (Exception ex)
         {
-            AppendOutput($"\n[ERROR] {ex.Message}\n--- Done (error) ---\n");
+            AppendOutput($"\n[ERROR] {ex.Message}\n--- {Loc.Get("Str_Asana_LogDoneError")} ---\n");
         }
         finally
         {
@@ -382,10 +403,13 @@ public partial class AsanaSyncViewModel : ObservableObject
         if (!ScheduleEnabled || IntervalMin <= 0) return;
 
         _syncTimer = new System.Timers.Timer(IntervalMin * 60_000.0);
-        _syncTimer.Elapsed += async (_, _) =>
+        _syncTimer.Elapsed += (_, _) =>
         {
-            AppendOutput("\n=== Scheduled Sync ===\n");
-            await RunSyncAsync();
+            Application.Current.Dispatcher.InvokeAsync(async () =>
+            {
+                AppendOutput($"\n=== {Loc.Get("Str_Asana_LogScheduledSync")} ===\n");
+                await RunSyncAsync();
+            });
         };
         _syncTimer.AutoReset = true;
         _syncTimer.Start();

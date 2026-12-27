@@ -60,46 +60,46 @@
                 </ui:NavigationView.Resources>
 
                 <ui:NavigationView.MenuItems>
-                    <ui:NavigationViewItem Content="Dashboard"
+                    <ui:NavigationViewItem Content="{DynamicResource Str_Nav_Dashboard}"
                         Icon="{ui:SymbolIcon Symbol=Home24}"
                         TargetPageType="{x:Type pages:DashboardPage}" />
-                    <ui:NavigationViewItem Content="Editor"
+                    <ui:NavigationViewItem Content="{DynamicResource Str_Nav_Editor}"
                         Icon="{ui:SymbolIcon Symbol=DocumentEdit24}"
                         TargetPageType="{x:Type pages:EditorPage}" />
-                    <ui:NavigationViewItem Content="Schedule"
+                    <ui:NavigationViewItem Content="{DynamicResource Str_Nav_Schedule}"
                         Icon="{ui:SymbolIcon Symbol=CalendarWeekNumbers24}"
                         TargetPageType="{x:Type pages:WeeklySchedulePage}" />
-                    <ui:NavigationViewItem Content="Timeline"
+                    <ui:NavigationViewItem Content="{DynamicResource Str_Nav_Timeline}"
                         Icon="{ui:SymbolIcon Symbol=Timeline24}"
                         TargetPageType="{x:Type pages:TimelinePage}" />
-                    <ui:NavigationViewItem Content="Memory"
+                    <ui:NavigationViewItem Content="{DynamicResource Str_Nav_Memory}"
                         Icon="{ui:SymbolIcon Symbol=Book24}"
                         TargetPageType="{x:Type pages:MemoryPage}" />
-                    <ui:NavigationViewItem Content="Wiki"
+                    <ui:NavigationViewItem Content="{DynamicResource Str_Nav_Wiki}"
                         Icon="{ui:SymbolIcon Symbol=BookDatabase24}"
                         TargetPageType="{x:Type pages:WikiPage}" />
                     <ui:NavigationViewItemSeparator />
-                    <ui:NavigationViewItem Content="Git Repos"
+                    <ui:NavigationViewItem Content="{DynamicResource Str_Nav_GitRepos}"
                         Icon="{ui:SymbolIcon Symbol=BranchFork24}"
                         TargetPageType="{x:Type pages:GitReposPage}" />
-                    <ui:NavigationViewItem Content="Asana Sync"
+                    <ui:NavigationViewItem Content="{DynamicResource Str_Nav_AsanaSync}"
                         Icon="{ui:SymbolIcon Symbol=ArrowSync24}"
                         TargetPageType="{x:Type pages:AsanaSyncPage}" />
                     <ui:NavigationViewItemSeparator />
-                    <ui:NavigationViewItem Content="Agent Hub"
+                    <ui:NavigationViewItem Content="{DynamicResource Str_Nav_AgentHub}"
                         Icon="{ui:SymbolIcon Symbol=BotSparkle24}"
                         TargetPageType="{x:Type pages:AgentHubPage}" />
-                    <ui:NavigationViewItem Content="Agent Chat"
+                    <ui:NavigationViewItem Content="{DynamicResource Str_Nav_AgentChat}"
                         Icon="{ui:SymbolIcon Symbol=Chat24}"
                         Visibility="{Binding CanUseAgent, Converter={StaticResource BooleanToVisibilityConverter}}"
                         TargetPageType="{x:Type pages:AgentChatPage}" />
                 </ui:NavigationView.MenuItems>
 
                 <ui:NavigationView.FooterMenuItems>
-                    <ui:NavigationViewItem Content="Setup"
+                    <ui:NavigationViewItem Content="{DynamicResource Str_Nav_Setup}"
                         Icon="{ui:SymbolIcon Symbol=Wrench24}"
                         TargetPageType="{x:Type pages:SetupPage}" />
-                    <ui:NavigationViewItem Content="Settings"
+                    <ui:NavigationViewItem Content="{DynamicResource Str_Nav_Settings}"
                         Icon="{ui:SymbolIcon Symbol=Settings24}"
                         TargetPageType="{x:Type pages:SettingsPage}" />
                 </ui:NavigationView.FooterMenuItems>

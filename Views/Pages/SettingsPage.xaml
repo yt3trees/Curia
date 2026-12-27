@@ -42,20 +42,20 @@
             <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
 
-        <TextBlock Grid.ColumnSpan="2" Text="Settings" Margin="24,0" FontSize="22" FontWeight="Bold" LineHeight="28" VerticalAlignment="Center" Foreground="{DynamicResource AppText}"/>
+        <TextBlock Grid.ColumnSpan="2" Text="{DynamicResource Str_Settings_Title}" Margin="24,0" FontSize="22" FontWeight="Bold" LineHeight="28" VerticalAlignment="Center" Foreground="{DynamicResource AppText}"/>
 
         <!-- ===== 左: 項目 ===== -->
         <ListBox x:Name="Sections" Grid.Row="1" Grid.RowSpan="2" Margin="24,0,0,24" Padding="0" Background="Transparent" BorderThickness="0" SelectionChanged="OnSectionChanged"
-            ItemContainerStyle="{StaticResource SectionRow}" ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="Settings sections">
-            <ListBoxItem Content="General" Style="{StaticResource SectionRow}"/>
-            <ListBoxItem Content="Hotkeys" Style="{StaticResource SectionRow}"/>
-            <ListBoxItem Content="Workspace" Style="{StaticResource SectionRow}"/>
-            <ListBoxItem Content="Editor and Wiki" Style="{StaticResource SectionRow}"/>
-            <ListBoxItem Content="Dashboard" Style="{StaticResource SectionRow}"/>
-            <ListBoxItem Content="Asana" Style="{StaticResource SectionRow}"/>
-            <ListBoxItem Content="AI" Style="{StaticResource SectionRow}"/>
-            <ListBoxItem Content="Calendar" Style="{StaticResource SectionRow}"/>
-            <ListBoxItem Content="About" Style="{StaticResource SectionRow}"/>
+            ItemContainerStyle="{StaticResource SectionRow}" ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="{DynamicResource Str_Settings_SectionsAutomation}">
+            <ListBoxItem Content="{DynamicResource Str_Settings_SectionGeneral}" Tag="General" Style="{StaticResource SectionRow}"/>
+            <ListBoxItem Content="{DynamicResource Str_Settings_SectionHotkeys}" Tag="Hotkeys" Style="{StaticResource SectionRow}"/>
+            <ListBoxItem Content="{DynamicResource Str_Settings_SectionWorkspace}" Tag="Workspace" Style="{StaticResource SectionRow}"/>
+            <ListBoxItem Content="{DynamicResource Str_Settings_SectionEditorWiki}" Tag="Editor and Wiki" Style="{StaticResource SectionRow}"/>
+            <ListBoxItem Content="{DynamicResource Str_Settings_SectionDashboard}" Tag="Dashboard" Style="{StaticResource SectionRow}"/>
+            <ListBoxItem Content="{DynamicResource Str_Settings_SectionAsana}" Tag="Asana" Style="{StaticResource SectionRow}"/>
+            <ListBoxItem Content="{DynamicResource Str_Settings_SectionAi}" Tag="AI" Style="{StaticResource SectionRow}"/>
+            <ListBoxItem Content="{DynamicResource Str_Settings_SectionCalendar}" Tag="Calendar" Style="{StaticResource SectionRow}"/>
+            <ListBoxItem Content="{DynamicResource Str_Settings_SectionAbout}" Tag="About" Style="{StaticResource SectionRow}"/>
         </ListBox>
 
         <!-- ===== 右: 中身。全部を置いたまま切り替えるので、書きかけの値は消えない ===== -->
@@ -68,7 +68,7 @@
                 <Grid x:Name="Panels">
                     <!-- General -->
                     <StackPanel>
-                        <TextBlock Style="{StaticResource SectionTitle}" Text="General" Margin="0,0,0,8"/>
+                        <TextBlock Style="{StaticResource SectionTitle}" Text="{DynamicResource Str_Settings_SectionGeneral}" Margin="0,0,0,8"/>
                         <Border Style="{StaticResource Card}" Padding="16,4">
                             <StackPanel>
                                 <Border Style="{StaticResource SettingRow}">
@@ -78,11 +78,32 @@
                                             <ColumnDefinition Width="Auto"/>
                                         </Grid.ColumnDefinitions>
                                         <StackPanel VerticalAlignment="Center">
-                                            <TextBlock Text="Launch at Windows startup" FontSize="14" LineHeight="20" TextWrapping="Wrap" Foreground="{DynamicResource AppText}"/>
-                                            <TextBlock Style="{StaticResource FieldHint}" Margin="0" Text="Creates a shortcut in the Startup folder."/>
+                                            <TextBlock Text="{DynamicResource Str_Settings_Startup}" FontSize="14" LineHeight="20" TextWrapping="Wrap" Foreground="{DynamicResource AppText}"/>
+                                            <TextBlock Style="{StaticResource FieldHint}" Margin="0" Text="{DynamicResource Str_Settings_StartupHint}"/>
                                         </StackPanel>
                                         <Grid Grid.Column="1" Margin="16,0,0,0" VerticalAlignment="Center">
-                                            <ui:ToggleSwitch IsChecked="{Binding StartupEnabled, Mode=TwoWay}" AutomationProperties.Name="Launch at Windows startup"/>
+                                            <ui:ToggleSwitch IsChecked="{Binding StartupEnabled, Mode=TwoWay}" AutomationProperties.Name="{DynamicResource Str_Settings_Startup}"/>
+                                        </Grid>
+                                    </Grid>
+                                </Border>
+                                <Border Style="{StaticResource SettingRow}" BorderThickness="0,1,0,0">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel VerticalAlignment="Center">
+                                            <TextBlock Text="{DynamicResource Str_Settings_Language}" FontSize="14" LineHeight="20" TextWrapping="Wrap" Foreground="{DynamicResource AppText}"/>
+                                            <TextBlock Style="{StaticResource FieldHint}" Margin="0" Text="{DynamicResource Str_Settings_LanguageHint}"/>
+                                        </StackPanel>
+                                        <Grid Grid.Column="1" Margin="16,0,0,0" VerticalAlignment="Center">
+                                            <ComboBox x:Name="SettingsLanguageComboBox" Style="{StaticResource InputComboBox}" Width="160"
+                                                      Padding="8,6,8,5"
+                                                      SelectedValuePath="Tag" SelectedValue="{Binding Language, Mode=TwoWay}"
+                                                      AutomationProperties.Name="{DynamicResource Str_Settings_Language}">
+                                                <ComboBoxItem Tag="en" Content="English"/>
+                                                <ComboBoxItem Tag="ja" Content="日本語"/>
+                                            </ComboBox>
                                         </Grid>
                                     </Grid>
                                 </Border>
@@ -91,7 +112,7 @@
                     </StackPanel>
                     <!-- Hotkeys -->
                     <StackPanel>
-                        <TextBlock Style="{StaticResource SectionTitle}" Text="Hotkeys" Margin="0,0,0,8"/>
+                        <TextBlock Style="{StaticResource SectionTitle}" Text="{DynamicResource Str_Settings_SectionHotkeys}" Margin="0,0,0,8"/>
                         <Border Style="{StaticResource Card}" Padding="16,4">
                             <StackPanel>
                                 <ItemsControl ItemsSource="{Binding Shortcuts}" Focusable="False" AlternationCount="3">
@@ -114,8 +135,8 @@
                                                     <StackPanel Grid.Column="1" Orientation="Horizontal" Margin="16,0,0,0" VerticalAlignment="Center">
                                                         <controls:HotkeyBox Style="{StaticResource InputTextBox}" Width="160" Combo="{Binding Combo}" Rejected="OnHotkeyRejected"
                                                             GotKeyboardFocus="OnHotkeyBoxFocused" LostKeyboardFocus="OnHotkeyBoxLeft"
-                                                            ToolTip="Select, then press the new keys" AutomationProperties.Name="{Binding Name}"/>
-                                                        <ui:Button Style="{StaticResource SecondaryButton}" Margin="8,0,0,0" Content="Apply" CommandParameter="{Binding}" AutomationProperties.Name="{Binding Name, StringFormat='Apply: {0}'}"
+                                                            ToolTip="{DynamicResource Str_Settings_HotkeySelectHint}" AutomationProperties.Name="{Binding Name}"/>
+                                                        <ui:Button Style="{StaticResource SecondaryButton}" Margin="8,0,0,0" Content="{DynamicResource Str_Settings_Apply}" CommandParameter="{Binding}" AutomationProperties.Name="{Binding Name}"
                                                             Command="{Binding DataContext.ApplyShortcutCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"/>
                                                     </StackPanel>
                                                     <DockPanel Grid.Row="1" Grid.ColumnSpan="2" Margin="0,4,0,0" HorizontalAlignment="Right" Visibility="{Binding Note, Converter={StaticResource NullOrEmptyToVisConverter}}">
@@ -135,8 +156,8 @@
                                 </ItemsControl>
                             </StackPanel>
                         </Border>
-                        <TextBlock Style="{StaticResource FieldHint}" Margin="16,8,16,0" Text="Select a box, press the new keys, then select Apply."/>
-                        <TextBlock Style="{StaticResource SectionTitle}" Text="Quick capture"/>
+                        <TextBlock Style="{StaticResource FieldHint}" Margin="16,8,16,0" Text="{DynamicResource Str_Settings_HotkeysHint}"/>
+                        <TextBlock Style="{StaticResource SectionTitle}" Text="{DynamicResource Str_Settings_QuickCaptureHeading}"/>
                         <Border Style="{StaticResource Card}" Padding="16,4">
                             <StackPanel>
                                 <Border Style="{StaticResource SettingRow}">
@@ -146,11 +167,11 @@
                                             <ColumnDefinition Width="Auto"/>
                                         </Grid.ColumnDefinitions>
                                         <StackPanel VerticalAlignment="Center">
-                                            <TextBlock Text="Append new tasks to tasks.md" FontSize="14" LineHeight="20" TextWrapping="Wrap" Foreground="{DynamicResource AppText}"/>
-                                            <TextBlock Style="{StaticResource FieldHint}" Margin="0" Text="Asana Sync remains the source of truth. Applied when you save settings."/>
+                                            <TextBlock Text="{DynamicResource Str_Settings_AppendTasks}" FontSize="14" LineHeight="20" TextWrapping="Wrap" Foreground="{DynamicResource AppText}"/>
+                                            <TextBlock Style="{StaticResource FieldHint}" Margin="0" Text="{DynamicResource Str_Settings_AppendTasksHint}"/>
                                         </StackPanel>
                                         <Grid Grid.Column="1" Margin="16,0,0,0" VerticalAlignment="Center">
-                                            <CheckBox Style="{StaticResource InputCheckBox}" IsChecked="{Binding CaptureTaskLogEnabled, Mode=TwoWay}" AutomationProperties.Name="Append new tasks to tasks.md"/>
+                                            <CheckBox Style="{StaticResource InputCheckBox}" IsChecked="{Binding CaptureTaskLogEnabled, Mode=TwoWay}" AutomationProperties.Name="{DynamicResource Str_Settings_AppendTasks}"/>
                                         </Grid>
                                     </Grid>
                                 </Border>
@@ -159,25 +180,25 @@
                     </StackPanel>
                     <!-- Workspace -->
                     <StackPanel>
-                        <TextBlock Style="{StaticResource SectionTitle}" Text="Workspace" Margin="0,0,0,8"/>
+                        <TextBlock Style="{StaticResource SectionTitle}" Text="{DynamicResource Str_Settings_SectionWorkspace}" Margin="0,0,0,8"/>
                         <Border Style="{StaticResource Card}">
                             <StackPanel>
                                 <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*" MaxWidth="480"/><ColumnDefinition Width="0"/></Grid.ColumnDefinitions>
                                     <StackPanel Margin="0">
-                                        <TextBlock Style="{StaticResource FieldLabel}" Text="Local projects root"/>
-                                        <TextBox Style="{StaticResource InputTextBox}" Text="{Binding LocalProjectsRoot, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Local projects root"/>
+                                        <TextBlock Style="{StaticResource FieldLabel}" Text="{DynamicResource Str_Settings_LocalProjectsRoot}"/>
+                                        <TextBox Style="{StaticResource InputTextBox}" Text="{Binding LocalProjectsRoot, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="{DynamicResource Str_Settings_LocalProjectsRoot}"/>
                                     </StackPanel>
                                 </Grid>
                                 <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*" MaxWidth="480"/><ColumnDefinition Width="0"/></Grid.ColumnDefinitions>
                                     <StackPanel Margin="0,16,0,0">
-                                        <TextBlock Style="{StaticResource FieldLabel}" Text="Cloud sync root"/>
-                                        <TextBox Style="{StaticResource InputTextBox}" Text="{Binding CloudSyncRoot, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Cloud sync root"/>
+                                        <TextBlock Style="{StaticResource FieldLabel}" Text="{DynamicResource Str_Settings_CloudSyncRoot}"/>
+                                        <TextBox Style="{StaticResource InputTextBox}" Text="{Binding CloudSyncRoot, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="{DynamicResource Str_Settings_CloudSyncRoot}"/>
                                     </StackPanel>
                                 </Grid>
                                 <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*" MaxWidth="480"/><ColumnDefinition Width="0"/></Grid.ColumnDefinitions>
                                     <StackPanel Margin="0,16,0,0">
-                                        <TextBlock Style="{StaticResource FieldLabel}" Text="Obsidian vault root"/>
-                                        <TextBox Style="{StaticResource InputTextBox}" Text="{Binding ObsidianVaultRoot, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Obsidian vault root"/>
+                                        <TextBlock Style="{StaticResource FieldLabel}" Text="{DynamicResource Str_Settings_ObsidianVaultRoot}"/>
+                                        <TextBox Style="{StaticResource InputTextBox}" Text="{Binding ObsidianVaultRoot, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="{DynamicResource Str_Settings_ObsidianVaultRoot}"/>
                                     </StackPanel>
                                 </Grid>
                                 <DockPanel Margin="0,16,0,0" Visibility="{Binding WorkspacePathsWarning, Converter={StaticResource NullOrEmptyToVisConverter}}">
@@ -189,7 +210,7 @@
                     </StackPanel>
                     <!-- Editor and Wiki -->
                     <StackPanel>
-                        <TextBlock Style="{StaticResource SectionTitle}" Text="Text size" Margin="0,0,0,8"/>
+                        <TextBlock Style="{StaticResource SectionTitle}" Text="{DynamicResource Str_Settings_TextSizeHeading}" Margin="0,0,0,8"/>
                         <Border Style="{StaticResource Card}" Padding="16,4">
                             <StackPanel>
                                 <Border Style="{StaticResource SettingRow}">
@@ -199,13 +220,13 @@
                                             <ColumnDefinition Width="Auto"/>
                                         </Grid.ColumnDefinitions>
                                         <StackPanel VerticalAlignment="Center">
-                                            <TextBlock Text="Editor" FontSize="14" LineHeight="20" TextWrapping="Wrap" Foreground="{DynamicResource AppText}"/>
-                                            <TextBlock Style="{StaticResource FieldHint}" Margin="0" Text="The Markdown editor (8 to 28)"/>
+                                            <TextBlock Text="{DynamicResource Str_Settings_Editor}" FontSize="14" LineHeight="20" TextWrapping="Wrap" Foreground="{DynamicResource AppText}"/>
+                                            <TextBlock Style="{StaticResource FieldHint}" Margin="0" Text="{DynamicResource Str_Settings_EditorFontSizeHint}"/>
                                         </StackPanel>
                                         <Grid Grid.Column="1" Margin="16,0,0,0" VerticalAlignment="Center">
                                             <StackPanel Orientation="Horizontal">
                                                 <Slider Minimum="8" Maximum="28" TickFrequency="1" IsSnapToTickEnabled="True" Width="160" VerticalAlignment="Center"
-                                                    Value="{Binding EditorFontSize, Mode=TwoWay}" AutomationProperties.Name="Editor text size"/>
+                                                    Value="{Binding EditorFontSize, Mode=TwoWay}" AutomationProperties.Name="{DynamicResource Str_Settings_EditorFontSize}"/>
                                                 <TextBlock Text="{Binding EditorFontSize}" Width="24" Margin="8,0,0,0" FontSize="14" TextAlignment="Right" VerticalAlignment="Center" Foreground="{DynamicResource AppText}"/>
                                             </StackPanel>
                                         </Grid>
@@ -218,13 +239,13 @@
                                             <ColumnDefinition Width="Auto"/>
                                         </Grid.ColumnDefinitions>
                                         <StackPanel VerticalAlignment="Center">
-                                            <TextBlock Text="Wiki pages" FontSize="14" LineHeight="20" TextWrapping="Wrap" Foreground="{DynamicResource AppText}"/>
-                                            <TextBlock Style="{StaticResource FieldHint}" Margin="0" Text="Wiki pages and previews (8 to 28)"/>
+                                            <TextBlock Text="{DynamicResource Str_Settings_WikiPages}" FontSize="14" LineHeight="20" TextWrapping="Wrap" Foreground="{DynamicResource AppText}"/>
+                                            <TextBlock Style="{StaticResource FieldHint}" Margin="0" Text="{DynamicResource Str_Settings_WikiFontSizeHint}"/>
                                         </StackPanel>
                                         <Grid Grid.Column="1" Margin="16,0,0,0" VerticalAlignment="Center">
                                             <StackPanel Orientation="Horizontal">
                                                 <Slider Minimum="8" Maximum="28" TickFrequency="1" IsSnapToTickEnabled="True" Width="160" VerticalAlignment="Center"
-                                                    Value="{Binding MarkdownRenderFontSize, Mode=TwoWay}" AutomationProperties.Name="Wiki page text size"/>
+                                                    Value="{Binding MarkdownRenderFontSize, Mode=TwoWay}" AutomationProperties.Name="{DynamicResource Str_Settings_WikiFontSize}"/>
                                                 <TextBlock Text="{Binding MarkdownRenderFontSize}" Width="24" Margin="8,0,0,0" FontSize="14" TextAlignment="Right" VerticalAlignment="Center" Foreground="{DynamicResource AppText}"/>
                                             </StackPanel>
                                         </Grid>
@@ -232,7 +253,7 @@
                                 </Border>
                             </StackPanel>
                         </Border>
-                        <TextBlock Style="{StaticResource SectionTitle}" Text="Text color"/>
+                        <TextBlock Style="{StaticResource SectionTitle}" Text="{DynamicResource Str_Settings_TextColorHeading}"/>
                         <Border Style="{StaticResource Card}" Padding="16,4">
                             <StackPanel>
                                 <Border Style="{StaticResource SettingRow}">
@@ -242,20 +263,20 @@
                                             <ColumnDefinition Width="Auto"/>
                                         </Grid.ColumnDefinitions>
                                         <StackPanel VerticalAlignment="Center">
-                                            <TextBlock Text="Editor" FontSize="14" LineHeight="20" TextWrapping="Wrap" Foreground="{DynamicResource AppText}"/>
-                                            <TextBlock Style="{StaticResource FieldHint}" Margin="0" Text="The editor and the Wiki editor"/>
+                                            <TextBlock Text="{DynamicResource Str_Settings_Editor}" FontSize="14" LineHeight="20" TextWrapping="Wrap" Foreground="{DynamicResource AppText}"/>
+                                            <TextBlock Style="{StaticResource FieldHint}" Margin="0" Text="{DynamicResource Str_Settings_EditorTextColorHint}"/>
                                         </StackPanel>
                                         <Grid Grid.Column="1" Margin="16,0,0,0" VerticalAlignment="Center">
                                             <StackPanel Orientation="Horizontal">
                                                 <Border x:Name="EditorColorPreview" Width="24" Height="24" CornerRadius="4" BorderThickness="1" BorderBrush="{DynamicResource AppOverlay0}" Margin="0,0,8,0"/>
                                                 <TextBlock Text="{Binding EditorTextColor}" Width="64" FontSize="14" VerticalAlignment="Center" Foreground="{DynamicResource AppText}"/>
-                                                <ui:Button Style="{StaticResource IconButton}" Command="{Binding AdjustEditorColorCommand}" CommandParameter="-" ToolTip="Darker" AutomationProperties.Name="Darker: Editor">
+                                                <ui:Button Style="{StaticResource IconButton}" Command="{Binding AdjustEditorColorCommand}" CommandParameter="-" ToolTip="{DynamicResource Str_Settings_ColorDarker}" AutomationProperties.Name="{DynamicResource Str_Settings_DarkerEditor}">
                                                     <ui:SymbolIcon Symbol="Subtract20" FontSize="20" Foreground="{DynamicResource AppSubtext0}"/>
                                                 </ui:Button>
-                                                <ui:Button Style="{StaticResource IconButton}" Command="{Binding AdjustEditorColorCommand}" CommandParameter="+" ToolTip="Lighter" AutomationProperties.Name="Lighter: Editor">
+                                                <ui:Button Style="{StaticResource IconButton}" Command="{Binding AdjustEditorColorCommand}" CommandParameter="+" ToolTip="{DynamicResource Str_Settings_ColorLighter}" AutomationProperties.Name="{DynamicResource Str_Settings_LighterEditor}">
                                                     <ui:SymbolIcon Symbol="Add20" FontSize="20" Foreground="{DynamicResource AppSubtext0}"/>
                                                 </ui:Button>
-                                                <ui:Button Style="{StaticResource IconButton}" Command="{Binding ResetEditorColorCommand}" ToolTip="Reset color" AutomationProperties.Name="Reset color: Editor">
+                                                <ui:Button Style="{StaticResource IconButton}" Command="{Binding ResetEditorColorCommand}" ToolTip="{DynamicResource Str_Settings_ColorReset}" AutomationProperties.Name="{DynamicResource Str_Settings_ResetEditorColor}">
                                                     <ui:SymbolIcon Symbol="ArrowReset20" FontSize="20" Foreground="{DynamicResource AppSubtext0}"/>
                                                 </ui:Button>
                                             </StackPanel>
@@ -269,20 +290,20 @@
                                             <ColumnDefinition Width="Auto"/>
                                         </Grid.ColumnDefinitions>
                                         <StackPanel VerticalAlignment="Center">
-                                            <TextBlock Text="Wiki pages" FontSize="14" LineHeight="20" TextWrapping="Wrap" Foreground="{DynamicResource AppText}"/>
-                                            <TextBlock Style="{StaticResource FieldHint}" Margin="0" Text="Wiki pages and previews"/>
+                                            <TextBlock Text="{DynamicResource Str_Settings_WikiPages}" FontSize="14" LineHeight="20" TextWrapping="Wrap" Foreground="{DynamicResource AppText}"/>
+                                            <TextBlock Style="{StaticResource FieldHint}" Margin="0" Text="{DynamicResource Str_Settings_WikiTextColorHint}"/>
                                         </StackPanel>
                                         <Grid Grid.Column="1" Margin="16,0,0,0" VerticalAlignment="Center">
                                             <StackPanel Orientation="Horizontal">
                                                 <Border x:Name="MarkdownColorPreview" Width="24" Height="24" CornerRadius="4" BorderThickness="1" BorderBrush="{DynamicResource AppOverlay0}" Margin="0,0,8,0"/>
                                                 <TextBlock Text="{Binding MarkdownRenderTextColor}" Width="64" FontSize="14" VerticalAlignment="Center" Foreground="{DynamicResource AppText}"/>
-                                                <ui:Button Style="{StaticResource IconButton}" Command="{Binding AdjustMarkdownColorCommand}" CommandParameter="-" ToolTip="Darker" AutomationProperties.Name="Darker: Wiki pages">
+                                                <ui:Button Style="{StaticResource IconButton}" Command="{Binding AdjustMarkdownColorCommand}" CommandParameter="-" ToolTip="{DynamicResource Str_Settings_ColorDarker}" AutomationProperties.Name="{DynamicResource Str_Settings_DarkerWiki}">
                                                     <ui:SymbolIcon Symbol="Subtract20" FontSize="20" Foreground="{DynamicResource AppSubtext0}"/>
                                                 </ui:Button>
-                                                <ui:Button Style="{StaticResource IconButton}" Command="{Binding AdjustMarkdownColorCommand}" CommandParameter="+" ToolTip="Lighter" AutomationProperties.Name="Lighter: Wiki pages">
+                                                <ui:Button Style="{StaticResource IconButton}" Command="{Binding AdjustMarkdownColorCommand}" CommandParameter="+" ToolTip="{DynamicResource Str_Settings_ColorLighter}" AutomationProperties.Name="{DynamicResource Str_Settings_LighterWiki}">
                                                     <ui:SymbolIcon Symbol="Add20" FontSize="20" Foreground="{DynamicResource AppSubtext0}"/>
                                                 </ui:Button>
-                                                <ui:Button Style="{StaticResource IconButton}" Command="{Binding ResetMarkdownColorCommand}" ToolTip="Reset color" AutomationProperties.Name="Reset color: Wiki pages">
+                                                <ui:Button Style="{StaticResource IconButton}" Command="{Binding ResetMarkdownColorCommand}" ToolTip="{DynamicResource Str_Settings_ColorReset}" AutomationProperties.Name="{DynamicResource Str_Settings_ResetWikiColor}">
                                                     <ui:SymbolIcon Symbol="ArrowReset20" FontSize="20" Foreground="{DynamicResource AppSubtext0}"/>
                                                 </ui:Button>
                                             </StackPanel>
@@ -294,7 +315,7 @@
                     </StackPanel>
                     <!-- Dashboard -->
                     <StackPanel>
-                        <TextBlock Style="{StaticResource SectionTitle}" Text="Dashboard" Margin="0,0,0,8"/>
+                        <TextBlock Style="{StaticResource SectionTitle}" Text="{DynamicResource Str_Settings_SectionDashboard}" Margin="0,0,0,8"/>
                         <Border Style="{StaticResource Card}" Padding="16,4">
                             <StackPanel>
                                 <Border Style="{StaticResource SettingRow}">
@@ -304,13 +325,13 @@
                                             <ColumnDefinition Width="Auto"/>
                                         </Grid.ColumnDefinitions>
                                         <StackPanel VerticalAlignment="Center">
-                                            <TextBlock Text="Today Queue limit" FontSize="14" LineHeight="20" TextWrapping="Wrap" Foreground="{DynamicResource AppText}"/>
-                                            <TextBlock Style="{StaticResource FieldHint}" Margin="0" Text="Tasks to show (1 to 50)"/>
+                                            <TextBlock Text="{DynamicResource Str_Settings_TodayQueueLimit}" FontSize="14" LineHeight="20" TextWrapping="Wrap" Foreground="{DynamicResource AppText}"/>
+                                            <TextBlock Style="{StaticResource FieldHint}" Margin="0" Text="{DynamicResource Str_Settings_TodayQueueLimitHint}"/>
                                         </StackPanel>
                                         <Grid Grid.Column="1" Margin="16,0,0,0" VerticalAlignment="Center">
                                             <StackPanel Orientation="Horizontal">
                                                 <Slider Minimum="1" Maximum="50" TickFrequency="1" IsSnapToTickEnabled="True" Width="160" VerticalAlignment="Center"
-                                                    Value="{Binding TodayQueueLimit, Mode=TwoWay}" AutomationProperties.Name="Today Queue limit"/>
+                                                    Value="{Binding TodayQueueLimit, Mode=TwoWay}" AutomationProperties.Name="{DynamicResource Str_Settings_TodayQueueLimit}"/>
                                                 <TextBlock Text="{Binding TodayQueueLimit}" Width="24" Margin="8,0,0,0" FontSize="14" TextAlignment="Right" VerticalAlignment="Center" Foreground="{DynamicResource AppText}"/>
                                             </StackPanel>
                                         </Grid>
@@ -323,17 +344,17 @@
                                             <ColumnDefinition Width="Auto"/>
                                         </Grid.ColumnDefinitions>
                                         <StackPanel VerticalAlignment="Center">
-                                            <TextBlock Text="Auto-refresh" FontSize="14" LineHeight="20" TextWrapping="Wrap" Foreground="{DynamicResource AppText}"/>
-                                            <TextBlock Style="{StaticResource FieldHint}" Margin="0" Text="How often the project list updates"/>
+                                            <TextBlock Text="{DynamicResource Str_Settings_AutoRefresh}" FontSize="14" LineHeight="20" TextWrapping="Wrap" Foreground="{DynamicResource AppText}"/>
+                                            <TextBlock Style="{StaticResource FieldHint}" Margin="0" Text="{DynamicResource Str_Settings_AutoRefreshHint}"/>
                                         </StackPanel>
                                         <Grid Grid.Column="1" Margin="16,0,0,0" VerticalAlignment="Center">
                                             <Grid Width="120">
-                                                <ComboBox x:Name="SettingsAutoRefreshComboBox" Style="{StaticResource InputComboBox}" SelectionChanged="OnAutoRefreshChanged" AutomationProperties.Name="Auto-refresh">
-                                                    <ComboBoxItem Tag="0" Content="Off"/>
-                                                    <ComboBoxItem Tag="10" Content="10 min"/>
-                                                    <ComboBoxItem Tag="15" Content="15 min"/>
-                                                    <ComboBoxItem Tag="30" Content="30 min"/>
-                                                    <ComboBoxItem Tag="60" Content="60 min"/>
+                                                <ComboBox x:Name="SettingsAutoRefreshComboBox" Style="{StaticResource InputComboBox}" SelectionChanged="OnAutoRefreshChanged" AutomationProperties.Name="{DynamicResource Str_Settings_AutoRefresh}">
+                                                    <ComboBoxItem Tag="0" Content="{DynamicResource Str_Common_Off}"/>
+                                                    <ComboBoxItem Tag="10" Content="{DynamicResource Str_Settings_AutoRefresh10}"/>
+                                                    <ComboBoxItem Tag="15" Content="{DynamicResource Str_Settings_AutoRefresh15}"/>
+                                                    <ComboBoxItem Tag="30" Content="{DynamicResource Str_Settings_AutoRefresh30}"/>
+                                                    <ComboBoxItem Tag="60" Content="{DynamicResource Str_Settings_AutoRefresh60}"/>
                                                 </ComboBox>
                                             </Grid>
                                         </Grid>
@@ -344,51 +365,51 @@
                     </StackPanel>
                     <!-- Asana -->
                     <StackPanel>
-                        <TextBlock Style="{StaticResource SectionTitle}" Text="Asana" Margin="0,0,0,8"/>
+                        <TextBlock Style="{StaticResource SectionTitle}" Text="{DynamicResource Str_Settings_SectionAsana}" Margin="0,0,0,8"/>
                         <Border Style="{StaticResource Card}">
                             <StackPanel>
                                 <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*" MaxWidth="480"/><ColumnDefinition Width="0"/></Grid.ColumnDefinitions>
                                     <StackPanel Margin="0">
-                                        <TextBlock Style="{StaticResource FieldLabel}" Text="Token"/>
-                                        <ui:PasswordBox x:Name="AsanaTokenBox" Style="{StaticResource InputPasswordBox}" PasswordChanged="OnAsanaTokenChanged" AutomationProperties.Name="Asana token"/>
+                                        <TextBlock Style="{StaticResource FieldLabel}" Text="{DynamicResource Str_Settings_AsanaToken}"/>
+                                        <ui:PasswordBox x:Name="AsanaTokenBox" Style="{StaticResource InputPasswordBox}" PasswordChanged="OnAsanaTokenChanged" AutomationProperties.Name="{DynamicResource Str_Settings_AsanaTokenAutomation}"/>
                                     </StackPanel>
                                 </Grid>
                                 <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*" MaxWidth="240"/><ColumnDefinition Width="0"/></Grid.ColumnDefinitions>
                                     <StackPanel Margin="0,16,0,0">
-                                        <TextBlock Style="{StaticResource FieldLabel}" Text="Workspace GID"/>
-                                        <TextBox Style="{StaticResource InputTextBox}" Text="{Binding AsanaWorkspaceGid, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Workspace GID"/>
+                                        <TextBlock Style="{StaticResource FieldLabel}" Text="{DynamicResource Str_Settings_AsanaWorkspaceGid}"/>
+                                        <TextBox Style="{StaticResource InputTextBox}" Text="{Binding AsanaWorkspaceGid, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="{DynamicResource Str_Settings_AsanaWorkspaceGid}"/>
                                     </StackPanel>
                                 </Grid>
                                 <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*" MaxWidth="240"/><ColumnDefinition Width="0"/></Grid.ColumnDefinitions>
                                     <StackPanel Margin="0,16,0,0">
-                                        <TextBlock Style="{StaticResource FieldLabel}" Text="User GID"/>
-                                        <TextBox Style="{StaticResource InputTextBox}" Text="{Binding AsanaUserGid, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="User GID"/>
+                                        <TextBlock Style="{StaticResource FieldLabel}" Text="{DynamicResource Str_Settings_AsanaUserGid}"/>
+                                        <TextBox Style="{StaticResource InputTextBox}" Text="{Binding AsanaUserGid, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="{DynamicResource Str_Settings_AsanaUserGid}"/>
                                     </StackPanel>
                                 </Grid>
                                 <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*" MaxWidth="360"/><ColumnDefinition Width="0"/></Grid.ColumnDefinitions>
                                     <StackPanel Margin="0,16,0,0">
-                                        <TextBlock Style="{StaticResource FieldLabel}" Text="Personal project GIDs"/>
-                                        <TextBox Style="{StaticResource MultilineTextBox}" MinHeight="72" MaxHeight="160" VerticalScrollBarVisibility="Auto" Text="{Binding AsanaPersonalProjectGids, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Personal project GIDs"/>
-                                        <TextBlock Style="{StaticResource FieldHint}" Text="One per line"/>
+                                        <TextBlock Style="{StaticResource FieldLabel}" Text="{DynamicResource Str_Settings_AsanaPersonalGids}"/>
+                                        <TextBox Style="{StaticResource MultilineTextBox}" MinHeight="72" MaxHeight="160" VerticalScrollBarVisibility="Auto" Text="{Binding AsanaPersonalProjectGids, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="{DynamicResource Str_Settings_AsanaPersonalGids}"/>
+                                        <TextBlock Style="{StaticResource FieldHint}" Text="{DynamicResource Str_Settings_OnePerLine}"/>
                                     </StackPanel>
                                 </Grid>
                                 <DockPanel Margin="0,24,0,0">
-                                    <ui:Button DockPanel.Dock="Right" Style="{StaticResource PrimaryButton}" Content="Save Asana config" Command="{Binding SaveAsanaGlobalCommand}"/>
+                                    <ui:Button DockPanel.Dock="Right" Style="{StaticResource PrimaryButton}" Content="{DynamicResource Str_Settings_SaveAsanaConfig}" Command="{Binding SaveAsanaGlobalCommand}"/>
                                     <TextBlock Text="{Binding AsanaGlobalStatus}" FontSize="12" LineHeight="16" TextWrapping="Wrap" Margin="0,0,12,0" VerticalAlignment="Center" Foreground="{DynamicResource AppSubtext0}"/>
                                 </DockPanel>
                             </StackPanel>
                         </Border>
-                        <TextBlock Style="{StaticResource FieldHint}" Margin="16,8,16,0" Text="Saved in asana_global.json, apart from the other settings."/>
+                        <TextBlock Style="{StaticResource FieldHint}" Margin="16,8,16,0" Text="{DynamicResource Str_Settings_AsanaConfigHint}"/>
                     </StackPanel>
                     <!-- AI -->
                     <StackPanel>
-                        <TextBlock Style="{StaticResource SectionTitle}" Text="Connection" Margin="0,0,0,8"/>
+                        <TextBlock Style="{StaticResource SectionTitle}" Text="{DynamicResource Str_Settings_ConnectionHeading}" Margin="0,0,0,8"/>
                         <Border Style="{StaticResource Card}">
                             <StackPanel>
                                 <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*" MaxWidth="360"/><ColumnDefinition Width="0"/></Grid.ColumnDefinitions>
                                     <StackPanel Margin="0">
-                                        <TextBlock Style="{StaticResource FieldLabel}" Text="Provider"/>
-                                        <ComboBox Style="{StaticResource InputComboBox}" SelectedValue="{Binding LlmProvider, UpdateSourceTrigger=PropertyChanged}" SelectedValuePath="Tag" AutomationProperties.Name="Provider">
+                                        <TextBlock Style="{StaticResource FieldLabel}" Text="{DynamicResource Str_Settings_Provider}"/>
+                                        <ComboBox Style="{StaticResource InputComboBox}" SelectedValue="{Binding LlmProvider, UpdateSourceTrigger=PropertyChanged}" SelectedValuePath="Tag" AutomationProperties.Name="{DynamicResource Str_Settings_Provider}">
                                             <ComboBoxItem Tag="openai" Content="OpenAI"/>
                                             <ComboBoxItem Tag="azure_openai" Content="Azure OpenAI (Microsoft Foundry)"/>
                                             <ComboBoxItem Tag="claude_code" Content="Claude Code CLI (claude)"/>
@@ -399,73 +420,73 @@
                                     </StackPanel>
                                 </Grid>
                                 <TextBlock Style="{StaticResource FieldHint}" Visibility="{Binding IsCliProvider, Converter={StaticResource BooleanToVisibilityConverter}}"
-                                    Text="Sign in with the CLI itself. The API key is optional; keep it to switch back to an API provider quickly. Codex CLI gets the key as OPENAI_API_KEY."/>
+                                    Text="{DynamicResource Str_Settings_CliProviderHint}"/>
                                 <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*" MaxWidth="360"/><ColumnDefinition Width="0"/></Grid.ColumnDefinitions>
                                     <StackPanel Margin="0,16,0,0">
-                                        <TextBlock Style="{StaticResource FieldLabel}" Text="API key"/>
-                                        <ui:PasswordBox x:Name="LlmApiKeyBox" Style="{StaticResource InputPasswordBox}" PasswordChanged="OnLlmApiKeyChanged" AutomationProperties.Name="API key"/>
+                                        <TextBlock Style="{StaticResource FieldLabel}" Text="{DynamicResource Str_Settings_ApiKey}"/>
+                                        <ui:PasswordBox x:Name="LlmApiKeyBox" Style="{StaticResource InputPasswordBox}" PasswordChanged="OnLlmApiKeyChanged" AutomationProperties.Name="{DynamicResource Str_Settings_ApiKey}"/>
                                     </StackPanel>
                                 </Grid>
                                 <WrapPanel>
                                     <StackPanel Width="240" Margin="0,16,16,0" HorizontalAlignment="Stretch">
-                                        <TextBlock Style="{StaticResource FieldLabel}" Text="Model"/>
-                                        <TextBox Style="{StaticResource InputTextBox}" Text="{Binding LlmModel, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Model"/>
+                                        <TextBlock Style="{StaticResource FieldLabel}" Text="{DynamicResource Str_Settings_Model}"/>
+                                        <TextBox Style="{StaticResource InputTextBox}" Text="{Binding LlmModel, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="{DynamicResource Str_Settings_Model}"/>
                                     </StackPanel>
                                     <StackPanel Width="160" Margin="0,16,0,0" HorizontalAlignment="Stretch">
-                                        <TextBlock Style="{StaticResource FieldLabel}" Text="Language"/>
-                                        <TextBox Style="{StaticResource InputTextBox}" Text="{Binding LlmLanguage, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Language of AI answers"/>
-                                        <TextBlock Style="{StaticResource FieldHint}" Text="Such as English or Japanese"/>
+                                        <TextBlock Style="{StaticResource FieldLabel}" Text="{DynamicResource Str_Settings_AiLanguage}"/>
+                                        <TextBox Style="{StaticResource InputTextBox}" Text="{Binding LlmLanguage, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="{DynamicResource Str_Settings_AiLanguageAutomation}"/>
+                                        <TextBlock Style="{StaticResource FieldHint}" Text="{DynamicResource Str_Settings_AiLanguageHint}"/>
                                     </StackPanel>
                                 </WrapPanel>
                                 <StackPanel Visibility="{Binding LlmIsAzure, Converter={StaticResource BooleanToVisibilityConverter}}">
                                     <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*" MaxWidth="480"/><ColumnDefinition Width="0"/></Grid.ColumnDefinitions>
                                         <StackPanel Margin="0,16,0,0">
-                                            <TextBlock Style="{StaticResource FieldLabel}" Text="Endpoint URL"/>
-                                            <TextBox Style="{StaticResource InputTextBox}" Text="{Binding LlmEndpoint, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Endpoint URL"/>
+                                            <TextBlock Style="{StaticResource FieldLabel}" Text="{DynamicResource Str_Settings_EndpointUrl}"/>
+                                            <TextBox Style="{StaticResource InputTextBox}" Text="{Binding LlmEndpoint, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="{DynamicResource Str_Settings_EndpointUrl}"/>
                                         </StackPanel>
                                     </Grid>
                                 </StackPanel>
-                                <Expander Style="{StaticResource FoldRow}" Background="{DynamicResource AppSurface1}" Margin="0,16,0,0" AutomationProperties.Name="Advanced">
+                                <Expander Style="{StaticResource FoldRow}" Background="{DynamicResource AppSurface1}" Margin="0,16,0,0" AutomationProperties.Name="{DynamicResource Str_Settings_AdvancedHeader}">
                                     <Expander.Header>
-                                        <TextBlock Text="Advanced: API version, parameters, user profile" FontSize="14" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource AppText}"/>
+                                        <TextBlock Text="{DynamicResource Str_Settings_AdvancedHeader}" FontSize="14" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource AppText}"/>
                                     </Expander.Header>
                                     <StackPanel>
                                         <StackPanel Visibility="{Binding LlmIsAzure, Converter={StaticResource BooleanToVisibilityConverter}}">
                                             <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*" MaxWidth="240"/><ColumnDefinition Width="0"/></Grid.ColumnDefinitions>
                                                 <StackPanel Margin="0,0,0,16">
-                                                    <TextBlock Style="{StaticResource FieldLabel}" Text="API version"/>
-                                                    <TextBox Style="{StaticResource InputTextBox}" Text="{Binding LlmApiVersion, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="API version"/>
+                                                    <TextBlock Style="{StaticResource FieldLabel}" Text="{DynamicResource Str_Settings_ApiVersion}"/>
+                                                    <TextBox Style="{StaticResource InputTextBox}" Text="{Binding LlmApiVersion, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="{DynamicResource Str_Settings_ApiVersion}"/>
                                                 </StackPanel>
                                             </Grid>
                                         </StackPanel>
                                         <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*" MaxWidth="480"/><ColumnDefinition Width="0"/></Grid.ColumnDefinitions>
                                             <StackPanel Margin="0">
-                                                <TextBlock Style="{StaticResource FieldLabel}" Text="Parameters"/>
-                                                <TextBox Style="{StaticResource MultilineTextBox}" MinHeight="72" MaxHeight="160" VerticalScrollBarVisibility="Auto" Text="{Binding LlmParametersText, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Parameters"/>
-                                                <TextBlock Style="{StaticResource FieldHint}" Text="One per line, such as reasoning_effort = medium"/>
+                                                <TextBlock Style="{StaticResource FieldLabel}" Text="{DynamicResource Str_Settings_Parameters}"/>
+                                                <TextBox Style="{StaticResource MultilineTextBox}" MinHeight="72" MaxHeight="160" VerticalScrollBarVisibility="Auto" Text="{Binding LlmParametersText, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="{DynamicResource Str_Settings_Parameters}"/>
+                                                <TextBlock Style="{StaticResource FieldHint}" Text="{DynamicResource Str_Settings_ParametersHint}"/>
                                             </StackPanel>
                                         </Grid>
                                         <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*" MaxWidth="480"/><ColumnDefinition Width="0"/></Grid.ColumnDefinitions>
                                             <StackPanel Margin="0,16,0,0">
-                                                <TextBlock Style="{StaticResource FieldLabel}" Text="User profile"/>
-                                                <TextBox Style="{StaticResource MultilineTextBox}" MinHeight="96" MaxHeight="240" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" Text="{Binding LlmUserProfile, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="User profile"/>
-                                                <TextBlock Style="{StaticResource FieldHint}" Text="Added to every AI request, so answers fit your work."/>
+                                                <TextBlock Style="{StaticResource FieldLabel}" Text="{DynamicResource Str_Settings_UserProfile}"/>
+                                                <TextBox Style="{StaticResource MultilineTextBox}" MinHeight="96" MaxHeight="240" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" Text="{Binding LlmUserProfile, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="{DynamicResource Str_Settings_UserProfile}"/>
+                                                <TextBlock Style="{StaticResource FieldHint}" Text="{DynamicResource Str_Settings_UserProfileHint}"/>
                                             </StackPanel>
                                         </Grid>
                                     </StackPanel>
                                 </Expander>
-                                <TextBlock Style="{StaticResource FieldHint}" Margin="0,16,0,0" Text="The tests use the saved connection. Save your changes first."/>
-                                <TextBlock Style="{StaticResource FieldHint}" Text="{Binding AgentCompatibilityStatus, StringFormat='Agent test: {0}'}"/>
+                                <TextBlock Style="{StaticResource FieldHint}" Margin="0,16,0,0" Text="{DynamicResource Str_Settings_TestsUseSavedConnection}"/>
+                                <TextBlock Style="{StaticResource FieldHint}" Text="{Binding AgentCompatibilityDisplay}"/>
                                 <WrapPanel HorizontalAlignment="Right" Margin="0,8,0,0">
-                                    <ui:Button Style="{StaticResource SecondaryButton}" Margin="8,8,0,0" Content="Test agent" Command="{Binding TestAgentCompatibilityCommand}" ToolTip="Checks that Agent Chat works with this model"/>
-                                    <ui:Button Style="{StaticResource SecondaryButton}" Margin="8,8,0,0" Content="Test connection" Command="{Binding TestLlmConnectionCommand}"/>
-                                    <ui:Button Style="{StaticResource PrimaryButton}" Margin="8,8,0,0" Content="Save connection" Command="{Binding SaveLlmCommand}"/>
+                                    <ui:Button Style="{StaticResource SecondaryButton}" Margin="8,8,0,0" Content="{DynamicResource Str_Settings_TestAgent}" Command="{Binding TestAgentCompatibilityCommand}" ToolTip="{DynamicResource Str_Settings_TestAgentTooltip}"/>
+                                    <ui:Button Style="{StaticResource SecondaryButton}" Margin="8,8,0,0" Content="{DynamicResource Str_Settings_TestConnection}" Command="{Binding TestLlmConnectionCommand}"/>
+                                    <ui:Button Style="{StaticResource PrimaryButton}" Margin="8,8,0,0" Content="{DynamicResource Str_Settings_SaveConnection}" Command="{Binding SaveLlmCommand}"/>
                                 </WrapPanel>
                                 <TextBox Style="{StaticResource ReadOnlyTextBox}" Margin="0,12,0,0" MaxHeight="120" TextWrapping="Wrap" AcceptsReturn="True" VerticalScrollBarVisibility="Auto"
-                                    Text="{Binding LlmStatus, Mode=OneWay}" AutomationProperties.Name="Connection result" Visibility="{Binding LlmStatus, Converter={StaticResource NullOrEmptyToVisConverter}}"/>
+                                    Text="{Binding LlmStatus, Mode=OneWay}" AutomationProperties.Name="{DynamicResource Str_Settings_ConnectionResult}" Visibility="{Binding LlmStatus, Converter={StaticResource NullOrEmptyToVisConverter}}"/>
                             </StackPanel>
                         </Border>
-                        <TextBlock Style="{StaticResource SectionTitle}" Text="Features"/>
+                        <TextBlock Style="{StaticResource SectionTitle}" Text="{DynamicResource Str_Settings_FeaturesHeading}"/>
                         <Border Style="{StaticResource Card}" Padding="16,4">
                             <StackPanel>
                                 <Border Style="{StaticResource SettingRow}">
@@ -475,11 +496,11 @@
                                             <ColumnDefinition Width="Auto"/>
                                         </Grid.ColumnDefinitions>
                                         <StackPanel VerticalAlignment="Center">
-                                            <TextBlock Text="AI features" FontSize="14" LineHeight="20" TextWrapping="Wrap" Foreground="{DynamicResource AppText}"/>
-                                            <TextBlock Style="{StaticResource FieldHint}" Margin="0" Text="Turn on after the connection test passes."/>
+                                            <TextBlock Text="{DynamicResource Str_Settings_AiFeatures}" FontSize="14" LineHeight="20" TextWrapping="Wrap" Foreground="{DynamicResource AppText}"/>
+                                            <TextBlock Style="{StaticResource FieldHint}" Margin="0" Text="{DynamicResource Str_Settings_AiFeaturesHint}"/>
                                         </StackPanel>
                                         <Grid Grid.Column="1" Margin="16,0,0,0" VerticalAlignment="Center">
-                                            <ui:ToggleSwitch IsChecked="{Binding AiEnabled, Mode=TwoWay}" IsEnabled="{Binding AiToggleCanEnable}" AutomationProperties.Name="AI features"/>
+                                            <ui:ToggleSwitch IsChecked="{Binding AiEnabled, Mode=TwoWay}" IsEnabled="{Binding AiToggleCanEnable}" AutomationProperties.Name="{DynamicResource Str_Settings_AiFeatures}"/>
                                         </Grid>
                                     </Grid>
                                 </Border>
@@ -490,11 +511,11 @@
                                             <ColumnDefinition Width="Auto"/>
                                         </Grid.ColumnDefinitions>
                                         <StackPanel VerticalAlignment="Center">
-                                            <TextBlock Text="Silence alert" FontSize="14" LineHeight="20" TextWrapping="Wrap" Foreground="{DynamicResource AppText}"/>
-                                            <TextBlock Style="{StaticResource FieldHint}" Margin="0" Text="Finds neglected projects once a day and shows them on the Dashboard."/>
+                                            <TextBlock Text="{DynamicResource Str_Settings_SilenceAlert}" FontSize="14" LineHeight="20" TextWrapping="Wrap" Foreground="{DynamicResource AppText}"/>
+                                            <TextBlock Style="{StaticResource FieldHint}" Margin="0" Text="{DynamicResource Str_Settings_SilenceAlertHint}"/>
                                         </StackPanel>
                                         <Grid Grid.Column="1" Margin="16,0,0,0" VerticalAlignment="Center">
-                                            <ui:ToggleSwitch IsChecked="{Binding SilenceAlertEnabled, Mode=TwoWay}" IsEnabled="{Binding AiEnabled}" AutomationProperties.Name="Silence alert"/>
+                                            <ui:ToggleSwitch IsChecked="{Binding SilenceAlertEnabled, Mode=TwoWay}" IsEnabled="{Binding AiEnabled}" AutomationProperties.Name="{DynamicResource Str_Settings_SilenceAlert}"/>
                                         </Grid>
                                     </Grid>
                                 </Border>
@@ -505,11 +526,11 @@
                                             <ColumnDefinition Width="Auto"/>
                                         </Grid.ColumnDefinitions>
                                         <StackPanel VerticalAlignment="Center">
-                                            <TextBlock Text="Auto-update focus" FontSize="14" LineHeight="20" TextWrapping="Wrap" Foreground="{DynamicResource AppText}"/>
-                                            <TextBlock Style="{StaticResource FieldHint}" Margin="0" Text="Adds a Dashboard action that drafts focus updates from recent activity and Asana tasks. Applied when you save settings."/>
+                                            <TextBlock Text="{DynamicResource Str_Settings_AutoUpdateFocus}" FontSize="14" LineHeight="20" TextWrapping="Wrap" Foreground="{DynamicResource AppText}"/>
+                                            <TextBlock Style="{StaticResource FieldHint}" Margin="0" Text="{DynamicResource Str_Settings_AutoUpdateFocusHint}"/>
                                         </StackPanel>
                                         <Grid Grid.Column="1" Margin="16,0,0,0" VerticalAlignment="Center">
-                                            <CheckBox Style="{StaticResource InputCheckBox}" IsChecked="{Binding FocusAutoUpdateBadgeEnabled, Mode=TwoWay}" IsEnabled="{Binding AiEnabled}" AutomationProperties.Name="Auto-update focus"/>
+                                            <CheckBox Style="{StaticResource InputCheckBox}" IsChecked="{Binding FocusAutoUpdateBadgeEnabled, Mode=TwoWay}" IsEnabled="{Binding AiEnabled}" AutomationProperties.Name="{DynamicResource Str_Settings_AutoUpdateFocus}"/>
                                         </Grid>
                                     </Grid>
                                 </Border>
@@ -520,13 +541,13 @@
                                             <ColumnDefinition Width="Auto"/>
                                         </Grid.ColumnDefinitions>
                                         <StackPanel VerticalAlignment="Center">
-                                            <TextBlock Text="Days of activity to read" FontSize="14" LineHeight="20" TextWrapping="Wrap" Foreground="{DynamicResource AppText}"/>
-                                            <TextBlock Style="{StaticResource FieldHint}" Margin="0" Text="For focus updates (1 to 90). Applied when you save settings."/>
+                                            <TextBlock Text="{DynamicResource Str_Settings_ActivityDays}" FontSize="14" LineHeight="20" TextWrapping="Wrap" Foreground="{DynamicResource AppText}"/>
+                                            <TextBlock Style="{StaticResource FieldHint}" Margin="0" Text="{DynamicResource Str_Settings_ActivityDaysHint}"/>
                                         </StackPanel>
                                         <Grid Grid.Column="1" Margin="16,0,0,0" VerticalAlignment="Center">
                                             <StackPanel Orientation="Horizontal">
                                                 <Slider Minimum="1" Maximum="90" TickFrequency="1" IsSnapToTickEnabled="True" Width="160" VerticalAlignment="Center"
-                                                    Value="{Binding FocusSignalLookbackDays, Mode=TwoWay}" AutomationProperties.Name="Days of activity to read"/>
+                                                    Value="{Binding FocusSignalLookbackDays, Mode=TwoWay}" AutomationProperties.Name="{DynamicResource Str_Settings_ActivityDays}"/>
                                                 <TextBlock Text="{Binding FocusSignalLookbackDays}" Width="24" Margin="8,0,0,0" FontSize="14" TextAlignment="Right" VerticalAlignment="Center" Foreground="{DynamicResource AppText}"/>
                                             </StackPanel>
                                         </Grid>
@@ -539,11 +560,11 @@
                                             <ColumnDefinition Width="Auto"/>
                                         </Grid.ColumnDefinitions>
                                         <StackPanel VerticalAlignment="Center">
-                                            <TextBlock Text="Proposal inbox" FontSize="14" LineHeight="20" TextWrapping="Wrap" Foreground="{DynamicResource AppText}"/>
-                                            <TextBlock Style="{StaticResource FieldHint}" Margin="0" Text="Prepares focus updates in the background and collects them for review."/>
+                                            <TextBlock Text="{DynamicResource Str_Settings_ProposalInbox}" FontSize="14" LineHeight="20" TextWrapping="Wrap" Foreground="{DynamicResource AppText}"/>
+                                            <TextBlock Style="{StaticResource FieldHint}" Margin="0" Text="{DynamicResource Str_Settings_ProposalInboxHint}"/>
                                         </StackPanel>
                                         <Grid Grid.Column="1" Margin="16,0,0,0" VerticalAlignment="Center">
-                                            <ui:ToggleSwitch IsChecked="{Binding ProposalInboxEnabled, Mode=TwoWay}" IsEnabled="{Binding AiEnabled}" AutomationProperties.Name="Proposal inbox"/>
+                                            <ui:ToggleSwitch IsChecked="{Binding ProposalInboxEnabled, Mode=TwoWay}" IsEnabled="{Binding AiEnabled}" AutomationProperties.Name="{DynamicResource Str_Settings_ProposalInbox}"/>
                                         </Grid>
                                     </Grid>
                                 </Border>
@@ -555,13 +576,13 @@
                                                 <ColumnDefinition Width="Auto"/>
                                             </Grid.ColumnDefinitions>
                                             <StackPanel VerticalAlignment="Center">
-                                                <TextBlock Text="Check every (hours)" FontSize="14" LineHeight="20" TextWrapping="Wrap" Foreground="{DynamicResource AppText}"/>
-                                                <TextBlock Style="{StaticResource FieldHint}" Margin="0" Text="How often projects are checked (1 to 24)"/>
+                                                <TextBlock Text="{DynamicResource Str_Settings_ProposalInterval}" FontSize="14" LineHeight="20" TextWrapping="Wrap" Foreground="{DynamicResource AppText}"/>
+                                                <TextBlock Style="{StaticResource FieldHint}" Margin="0" Text="{DynamicResource Str_Settings_ProposalIntervalHint}"/>
                                             </StackPanel>
                                             <Grid Grid.Column="1" Margin="16,0,0,0" VerticalAlignment="Center">
                                                 <StackPanel Orientation="Horizontal">
                                                     <Slider Minimum="1" Maximum="24" TickFrequency="1" IsSnapToTickEnabled="True" Width="160" VerticalAlignment="Center"
-                                                        Value="{Binding ProposalScanIntervalHours, Mode=TwoWay}" AutomationProperties.Name="Check every (hours)"/>
+                                                        Value="{Binding ProposalScanIntervalHours, Mode=TwoWay}" AutomationProperties.Name="{DynamicResource Str_Settings_ProposalInterval}"/>
                                                     <TextBlock Text="{Binding ProposalScanIntervalHours}" Width="24" Margin="8,0,0,0" FontSize="14" TextAlignment="Right" VerticalAlignment="Center" Foreground="{DynamicResource AppText}"/>
                                                 </StackPanel>
                                             </Grid>
@@ -574,13 +595,13 @@
                                                 <ColumnDefinition Width="Auto"/>
                                             </Grid.ColumnDefinitions>
                                             <StackPanel VerticalAlignment="Center">
-                                                <TextBlock Text="Proposals a day" FontSize="14" LineHeight="20" TextWrapping="Wrap" Foreground="{DynamicResource AppText}"/>
-                                                <TextBlock Style="{StaticResource FieldHint}" Margin="0" Text="The most AI drafts in one day (1 to 10)"/>
+                                                <TextBlock Text="{DynamicResource Str_Settings_ProposalsPerDay}" FontSize="14" LineHeight="20" TextWrapping="Wrap" Foreground="{DynamicResource AppText}"/>
+                                                <TextBlock Style="{StaticResource FieldHint}" Margin="0" Text="{DynamicResource Str_Settings_ProposalsPerDayHint}"/>
                                             </StackPanel>
                                             <Grid Grid.Column="1" Margin="16,0,0,0" VerticalAlignment="Center">
                                                 <StackPanel Orientation="Horizontal">
                                                     <Slider Minimum="1" Maximum="10" TickFrequency="1" IsSnapToTickEnabled="True" Width="160" VerticalAlignment="Center"
-                                                        Value="{Binding ProposalMaxPerDay, Mode=TwoWay}" AutomationProperties.Name="Proposals a day"/>
+                                                        Value="{Binding ProposalMaxPerDay, Mode=TwoWay}" AutomationProperties.Name="{DynamicResource Str_Settings_ProposalsPerDay}"/>
                                                     <TextBlock Text="{Binding ProposalMaxPerDay}" Width="24" Margin="8,0,0,0" FontSize="14" TextAlignment="Right" VerticalAlignment="Center" Foreground="{DynamicResource AppText}"/>
                                                 </StackPanel>
                                             </Grid>
@@ -593,11 +614,11 @@
                                                 <ColumnDefinition Width="Auto"/>
                                             </Grid.ColumnDefinitions>
                                             <StackPanel VerticalAlignment="Center">
-                                                <TextBlock Text="Balloon notification" FontSize="14" LineHeight="20" TextWrapping="Wrap" Foreground="{DynamicResource AppText}"/>
-                                                <TextBlock Style="{StaticResource FieldHint}" Margin="0" Text="Shows a tray message for a new proposal."/>
+                                                <TextBlock Text="{DynamicResource Str_Settings_BalloonNotification}" FontSize="14" LineHeight="20" TextWrapping="Wrap" Foreground="{DynamicResource AppText}"/>
+                                                <TextBlock Style="{StaticResource FieldHint}" Margin="0" Text="{DynamicResource Str_Settings_BalloonNotificationHint}"/>
                                             </StackPanel>
                                             <Grid Grid.Column="1" Margin="16,0,0,0" VerticalAlignment="Center">
-                                                <ui:ToggleSwitch IsChecked="{Binding ProposalBalloonEnabled, Mode=TwoWay}" AutomationProperties.Name="Balloon notification"/>
+                                                <ui:ToggleSwitch IsChecked="{Binding ProposalBalloonEnabled, Mode=TwoWay}" AutomationProperties.Name="{DynamicResource Str_Settings_BalloonNotification}"/>
                                             </Grid>
                                         </Grid>
                                     </Border>
@@ -607,18 +628,18 @@
                     </StackPanel>
                     <!-- Calendar -->
                     <StackPanel>
-                        <TextBlock Style="{StaticResource SectionTitle}" Text="ICS calendar" Margin="0,0,0,8"/>
+                        <TextBlock Style="{StaticResource SectionTitle}" Text="{DynamicResource Str_Settings_IcsCalendarHeading}" Margin="0,0,0,8"/>
                         <Border Style="{StaticResource Card}">
                             <StackPanel>
                                 <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*" MaxWidth="480"/><ColumnDefinition Width="0"/></Grid.ColumnDefinitions>
                                     <StackPanel Margin="0">
-                                        <TextBlock Style="{StaticResource FieldLabel}" Text="Calendar link"/>
-                                        <TextBox Style="{StaticResource InputTextBox}" Text="{Binding IcsCalendarUrl, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="ICS calendar link"/>
-                                        <TextBlock Style="{StaticResource FieldHint}" Text="In new Outlook, right-click a calendar, then select Sharing and permissions, then Get ICS link."/>
+                                        <TextBlock Style="{StaticResource FieldLabel}" Text="{DynamicResource Str_Settings_CalendarLink}"/>
+                                        <TextBox Style="{StaticResource InputTextBox}" Text="{Binding IcsCalendarUrl, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="{DynamicResource Str_Settings_CalendarLink}"/>
+                                        <TextBlock Style="{StaticResource FieldHint}" Text="{DynamicResource Str_Settings_CalendarLinkHint}"/>
                                     </StackPanel>
                                 </Grid>
                                 <DockPanel Margin="0,8,0,8">
-                                    <ui:Button DockPanel.Dock="Left" Style="{StaticResource SecondaryButton}" Content="Test URL" Command="{Binding TestIcsCommand}" ToolTip="Saves the link and reads this week"/>
+                                    <ui:Button DockPanel.Dock="Left" Style="{StaticResource SecondaryButton}" Content="{DynamicResource Str_Settings_TestUrl}" Command="{Binding TestIcsCommand}" ToolTip="{DynamicResource Str_Settings_TestUrlTooltip}"/>
                                     <TextBlock Text="{Binding IcsStatus}" FontSize="12" LineHeight="16" TextWrapping="Wrap" Margin="12,0,0,0" VerticalAlignment="Center" Foreground="{DynamicResource AppSubtext0}"/>
                                 </DockPanel>
                                 <Border Style="{StaticResource SettingRow}" BorderThickness="0,1,0,0">
@@ -628,17 +649,17 @@
                                             <ColumnDefinition Width="Auto"/>
                                         </Grid.ColumnDefinitions>
                                         <StackPanel VerticalAlignment="Center">
-                                            <TextBlock Text="Show ICS events in Schedule" FontSize="14" LineHeight="20" TextWrapping="Wrap" Foreground="{DynamicResource AppText}"/>
-                                            <TextBlock Style="{StaticResource FieldHint}" Margin="0" Text="Read-only. Read again each time the week changes."/>
+                                            <TextBlock Text="{DynamicResource Str_Settings_ShowIcsEvents}" FontSize="14" LineHeight="20" TextWrapping="Wrap" Foreground="{DynamicResource AppText}"/>
+                                            <TextBlock Style="{StaticResource FieldHint}" Margin="0" Text="{DynamicResource Str_Settings_ShowIcsEventsHint}"/>
                                         </StackPanel>
                                         <Grid Grid.Column="1" Margin="16,0,0,0" VerticalAlignment="Center">
-                                            <ui:ToggleSwitch IsChecked="{Binding IcsCalendarEnabled, Mode=TwoWay}" AutomationProperties.Name="Show ICS events in Schedule"/>
+                                            <ui:ToggleSwitch IsChecked="{Binding IcsCalendarEnabled, Mode=TwoWay}" AutomationProperties.Name="{DynamicResource Str_Settings_ShowIcsEvents}"/>
                                         </Grid>
                                     </Grid>
                                 </Border>
                             </StackPanel>
                         </Border>
-                        <TextBlock Style="{StaticResource SectionTitle}" Text="Classic Outlook"/>
+                        <TextBlock Style="{StaticResource SectionTitle}" Text="{DynamicResource Str_Settings_ClassicOutlookHeading}"/>
                         <Border Style="{StaticResource Card}" Padding="16,4">
                             <StackPanel>
                                 <Border Style="{StaticResource SettingRow}">
@@ -648,21 +669,21 @@
                                             <ColumnDefinition Width="Auto"/>
                                         </Grid.ColumnDefinitions>
                                         <StackPanel VerticalAlignment="Center">
-                                            <TextBlock Text="Show Outlook events in Schedule" FontSize="14" LineHeight="20" TextWrapping="Wrap" Foreground="{DynamicResource AppText}"/>
-                                            <TextBlock Style="{StaticResource FieldHint}" Margin="0" Text="Needs classic Outlook for desktop, not the new app. Applied when you save settings."/>
+                                            <TextBlock Text="{DynamicResource Str_Settings_ShowOutlookEvents}" FontSize="14" LineHeight="20" TextWrapping="Wrap" Foreground="{DynamicResource AppText}"/>
+                                            <TextBlock Style="{StaticResource FieldHint}" Margin="0" Text="{DynamicResource Str_Settings_ShowOutlookEventsHint}"/>
                                         </StackPanel>
                                         <Grid Grid.Column="1" Margin="16,0,0,0" VerticalAlignment="Center">
-                                            <CheckBox Style="{StaticResource InputCheckBox}" IsChecked="{Binding OutlookCalendarEnabled, Mode=TwoWay}" IsEnabled="{Binding OutlookAvailable}" AutomationProperties.Name="Show Outlook events in Schedule"/>
+                                            <CheckBox Style="{StaticResource InputCheckBox}" IsChecked="{Binding OutlookCalendarEnabled, Mode=TwoWay}" IsEnabled="{Binding OutlookAvailable}" AutomationProperties.Name="{DynamicResource Str_Settings_ShowOutlookEvents}"/>
                                         </Grid>
                                     </Grid>
                                 </Border>
-                                <TextBlock Style="{StaticResource FieldHint}" Margin="0,0,0,8" Text="Classic Outlook wasn’t found on this computer." Visibility="{Binding OutlookAvailable, Converter={StaticResource InverseBoolToVisConverter}}"/>
+                                <TextBlock Style="{StaticResource FieldHint}" Margin="0,0,0,8" Text="{DynamicResource Str_Settings_OutlookNotFound}" Visibility="{Binding OutlookAvailable, Converter={StaticResource InverseBoolToVisConverter}}"/>
                             </StackPanel>
                         </Border>
                     </StackPanel>
                     <!-- About -->
                     <StackPanel>
-                        <TextBlock Style="{StaticResource SectionTitle}" Text="About" Margin="0,0,0,8"/>
+                        <TextBlock Style="{StaticResource SectionTitle}" Text="{DynamicResource Str_Settings_SectionAbout}" Margin="0,0,0,8"/>
                         <Border Style="{StaticResource Card}">
                             <StackPanel>
                                 <StackPanel Orientation="Horizontal">
@@ -687,9 +708,9 @@
                     <ColumnDefinition Width="0"/>
                 </Grid.ColumnDefinitions>
                 <DockPanel>
-                    <ui:Button x:Name="SaveButton" DockPanel.Dock="Right" Style="{StaticResource PrimaryButton}" Content="Save settings" Command="{Binding SaveCommand}"/>
+                    <ui:Button x:Name="SaveButton" DockPanel.Dock="Right" Style="{StaticResource PrimaryButton}" Content="{DynamicResource Str_Settings_SaveSettings}" Command="{Binding SaveCommand}"/>
                     <TextBlock DockPanel.Dock="Right" Text="{Binding SaveStatus}" FontSize="12" LineHeight="16" Margin="12,0" VerticalAlignment="Center" Foreground="{DynamicResource AppSubtext0}"/>
-                    <TextBlock Text="Also saves changes on other pages, except shortcuts and Asana." FontSize="12" LineHeight="16" TextWrapping="Wrap" VerticalAlignment="Center" Foreground="{DynamicResource AppSubtext0}"/>
+                    <TextBlock Text="{DynamicResource Str_Settings_SaveBarHint}" FontSize="12" LineHeight="16" TextWrapping="Wrap" VerticalAlignment="Center" Foreground="{DynamicResource AppSubtext0}"/>
                 </DockPanel>
             </Grid>
         </Border>

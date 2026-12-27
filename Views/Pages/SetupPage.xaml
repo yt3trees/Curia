@@ -19,16 +19,16 @@
             <RowDefinition Height="*"/>
         </Grid.RowDefinitions>
 
-        <TextBlock Text="Setup" Margin="24,0" FontSize="22" FontWeight="Bold" LineHeight="28" VerticalAlignment="Center" Foreground="{DynamicResource AppText}"/>
+        <TextBlock Text="{DynamicResource Str_Setup_Title}" Margin="24,0" FontSize="22" FontWeight="Bold" LineHeight="28" VerticalAlignment="Center" Foreground="{DynamicResource AppText}"/>
 
         <!-- ===== 作業の切り替え ===== -->
         <Border Grid.Row="1" Style="{StaticResource SegmentTrack}" Margin="24,0,24,12">
             <StackPanel x:Name="Tabs" Orientation="Horizontal">
-                <RadioButton Style="{StaticResource SegmentItem}" Content="New project" Click="OnTabClick"/>
-                <RadioButton Style="{StaticResource SegmentItem}" Content="Check" Click="OnTabClick"/>
-                <RadioButton Style="{StaticResource SegmentItem}" Content="Archive" Click="OnTabClick"/>
-                <RadioButton Style="{StaticResource SegmentItem}" Content="Convert tier" Click="OnTabClick"/>
-                <RadioButton Style="{StaticResource SegmentItem}" Content="Workstreams" Click="OnTabClick"/>
+                <RadioButton Style="{StaticResource SegmentItem}" Content="{DynamicResource Str_Setup_TabNewProject}" Click="OnTabClick"/>
+                <RadioButton Style="{StaticResource SegmentItem}" Content="{DynamicResource Str_Setup_TabCheck}" Click="OnTabClick"/>
+                <RadioButton Style="{StaticResource SegmentItem}" Content="{DynamicResource Str_Setup_TabArchive}" Click="OnTabClick"/>
+                <RadioButton Style="{StaticResource SegmentItem}" Content="{DynamicResource Str_Setup_TabConvertTier}" Click="OnTabClick"/>
+                <RadioButton Style="{StaticResource SegmentItem}" Content="{DynamicResource Str_Setup_TabWorkstreams}" Click="OnTabClick"/>
             </StackPanel>
         </Border>
 
@@ -49,68 +49,68 @@
 
                         <!-- New project -->
                         <StackPanel>
-                            <TextBlock Text="Create or update a project" FontSize="17" FontWeight="SemiBold" LineHeight="24" Foreground="{DynamicResource AppText}"/>
-                            <TextBlock Style="{StaticResource FieldLabel}" Margin="0,16,0,8" Text="Project name (required)"/>
+                            <TextBlock Text="{DynamicResource Str_Setup_NewHeading}" FontSize="17" FontWeight="SemiBold" LineHeight="24" Foreground="{DynamicResource AppText}"/>
+                            <TextBlock Style="{StaticResource FieldLabel}" Margin="0,16,0,8" Text="{DynamicResource Str_Setup_ProjectNameRequired}"/>
                             <Grid Width="360" HorizontalAlignment="Left">
                                 <ComboBox Style="{StaticResource InputComboBox}" IsEditable="True"
                                           ItemsSource="{Binding ProjectNames}" Text="{Binding NewProjectName, UpdateSourceTrigger=PropertyChanged}"
-                                          IsEnabled="{Binding IsRunning, Converter={StaticResource InverseBoolConverter}}" AutomationProperties.Name="Project"/>
+                                          IsEnabled="{Binding IsRunning, Converter={StaticResource InverseBoolConverter}}" AutomationProperties.Name="{DynamicResource Str_Setup_Project}"/>
                             </Grid>
-                            <TextBlock Style="{StaticResource FieldHint}" Text="Pick an existing project to fill in the rest. You can then add shared paths or set up AI context."/>
-                            <ui:Button Style="{StaticResource SecondaryButton}" Margin="0,8,0,0" HorizontalAlignment="Left" Content="Detect from Box"
+                            <TextBlock Style="{StaticResource FieldHint}" Text="{DynamicResource Str_Setup_NewProjectHint}"/>
+                            <ui:Button Style="{StaticResource SecondaryButton}" Margin="0,8,0,0" HorizontalAlignment="Left" Content="{DynamicResource Str_Setup_DetectFromBox}"
                                        Command="{Binding DetectBoxProjectsCommand}" IsEnabled="{Binding CanDetectBoxProjects}"
-                                       ToolTip="Find projects that exist only in Box"/>
+                                       ToolTip="{DynamicResource Str_Setup_DetectFromBoxTooltip}"/>
                             <StackPanel Visibility="{Binding HasBoxOnlyProjects, Converter={StaticResource BooleanToVisibilityConverter}}">
                                 <Grid Width="360" HorizontalAlignment="Left" Margin="0,8,0,0">
                                     <ComboBox Style="{StaticResource InputComboBox}"
                                               ItemsSource="{Binding BoxOnlyProjects}" SelectedItem="{Binding SelectedBoxOnlyProject}" DisplayMemberPath="DisplayName"
-                                              IsEnabled="{Binding HasBoxOnlyProjects}" AutomationProperties.Name="Project found in Box"/>
+                                              IsEnabled="{Binding HasBoxOnlyProjects}" AutomationProperties.Name="{DynamicResource Str_Setup_ProjectFoundInBox}"/>
                                 </Grid>
-                                <TextBlock Style="{StaticResource FieldHint}" Text="Pick a project that exists only in Box to fill in the fields below."/>
+                                <TextBlock Style="{StaticResource FieldHint}" Text="{DynamicResource Str_Setup_BoxOnlyHint}"/>
                             </StackPanel>
 
                             <WrapPanel Margin="0,16,0,0">
                                 <StackPanel Margin="0,0,16,0">
-                                    <TextBlock Style="{StaticResource FieldLabel}" Text="Tier"/>
+                                    <TextBlock Style="{StaticResource FieldLabel}" Text="{DynamicResource Str_Setup_Tier}"/>
                                     <ComboBox Style="{StaticResource InputComboBox}" Width="160" SelectedValue="{Binding NewTier}" SelectedValuePath="Tag"
-                                              IsEnabled="{Binding IsRunning, Converter={StaticResource InverseBoolConverter}}" AutomationProperties.Name="Tier">
-                                        <ComboBoxItem Content="full (standard)" Tag="full"/>
-                                        <ComboBoxItem Content="mini (lightweight)" Tag="mini"/>
+                                              IsEnabled="{Binding IsRunning, Converter={StaticResource InverseBoolConverter}}" AutomationProperties.Name="{DynamicResource Str_Setup_Tier}">
+                                        <ComboBoxItem Content="{DynamicResource Str_Setup_TierFull}" Tag="full"/>
+                                        <ComboBoxItem Content="{DynamicResource Str_Setup_TierMini}" Tag="mini"/>
                                     </ComboBox>
                                 </StackPanel>
                                 <StackPanel>
-                                    <TextBlock Style="{StaticResource FieldLabel}" Text="Category"/>
+                                    <TextBlock Style="{StaticResource FieldLabel}" Text="{DynamicResource Str_Setup_Category}"/>
                                     <ComboBox Style="{StaticResource InputComboBox}" Width="200" SelectedValue="{Binding NewCategory}" SelectedValuePath="Tag"
-                                              IsEnabled="{Binding IsRunning, Converter={StaticResource InverseBoolConverter}}" AutomationProperties.Name="Category">
-                                        <ComboBoxItem Content="project (time-bound)" Tag="project"/>
-                                        <ComboBoxItem Content="domain (ongoing)" Tag="domain"/>
+                                              IsEnabled="{Binding IsRunning, Converter={StaticResource InverseBoolConverter}}" AutomationProperties.Name="{DynamicResource Str_Setup_Category}">
+                                        <ComboBoxItem Content="{DynamicResource Str_Setup_CategoryProject}" Tag="project"/>
+                                        <ComboBoxItem Content="{DynamicResource Str_Setup_CategoryDomain}" Tag="domain"/>
                                     </ComboBox>
                                 </StackPanel>
                             </WrapPanel>
 
-                            <TextBlock Style="{StaticResource FieldLabel}" Margin="0,16,0,8" Text="External shared paths"/>
+                            <TextBlock Style="{StaticResource FieldLabel}" Margin="0,16,0,8" Text="{DynamicResource Str_Setup_ExternalSharedPaths}"/>
                             <Grid>
                                 <TextBox Style="{StaticResource MultilineTextBox}" MinHeight="72" MaxHeight="152" VerticalScrollBarVisibility="Auto"
                                          Text="{Binding NewExternalSharedPaths, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding IsRunning, Converter={StaticResource InverseBoolConverter}}"
-                                         AutomationProperties.Name="External shared paths"/>
+                                         AutomationProperties.Name="{DynamicResource Str_Setup_ExternalSharedPaths}"/>
                                 <TextBlock Text="C:\Path\To\External\Shared" FontSize="14" Margin="12,6" IsHitTestVisible="False" Foreground="{DynamicResource AppSubtext0}"
                                            Visibility="{Binding NewExternalSharedPaths, Converter={StaticResource EmptyToVisible}}"/>
                             </Grid>
-                            <TextBlock Style="{StaticResource FieldHint}" Text="One path per line"/>
+                            <TextBlock Style="{StaticResource FieldHint}" Text="{DynamicResource Str_Setup_OnePathPerLine}"/>
 
-                            <CheckBox Style="{StaticResource InputCheckBox}" Margin="0,24,0,0" Content="Set up AI context too" IsChecked="{Binding NewAlsoRunAiContext}"
+                            <CheckBox Style="{StaticResource InputCheckBox}" Margin="0,24,0,0" Content="{DynamicResource Str_Setup_AlsoAiContext}" IsChecked="{Binding NewAlsoRunAiContext}"
                                       IsEnabled="{Binding IsRunning, Converter={StaticResource InverseBoolConverter}}"/>
-                            <CheckBox Style="{StaticResource InputCheckBox}" Margin="24,8,0,0" Content="Update project-context files" IsChecked="{Binding NewAiContextForce}"
-                                      IsEnabled="{Binding NewAiContextForceEnabled}" ToolTip="Overwrites the files that Curia installs"/>
-                            <CheckBox Style="{StaticResource InputCheckBox}" Margin="24,8,0,0" Content="Restore bundled project-context files (keep other skills)"
+                            <CheckBox Style="{StaticResource InputCheckBox}" Margin="24,8,0,0" Content="{DynamicResource Str_Setup_UpdateContextFiles}" IsChecked="{Binding NewAiContextForce}"
+                                      IsEnabled="{Binding NewAiContextForceEnabled}" ToolTip="{DynamicResource Str_Setup_UpdateContextFilesTooltip}"/>
+                            <CheckBox Style="{StaticResource InputCheckBox}" Margin="24,8,0,0" Content="{DynamicResource Str_Setup_RestoreContextFiles}"
                                       IsChecked="{Binding NewAiContextResetSkills}" IsEnabled="{Binding NewAiContextResetSkillsEnabled}"/>
 
-                            <ui:Button Style="{StaticResource PrimaryButton}" Margin="0,24,0,0" HorizontalAlignment="Right" Content="Set up project"
+                            <ui:Button Style="{StaticResource PrimaryButton}" Margin="0,24,0,0" HorizontalAlignment="Right" Content="{DynamicResource Str_Setup_SetUpProject}"
                                        Command="{Binding RunNewCommand}" IsEnabled="{Binding IsRunning, Converter={StaticResource InverseBoolConverter}}"/>
 
                             <TextBlock Style="{StaticResource FieldHint}" Margin="0,16,0,0"
-                                       Text="Memory sharing is optional. Select a work root and review permissions before installing the two Curia skills."/>
-                            <ui:Button Command="{Binding ConfigureMemoryCommand}" Content="Configure Memory" Margin="0,8,0,0" HorizontalAlignment="Left"
+                                       Text="{DynamicResource Str_Setup_MemorySharingHint}"/>
+                            <ui:Button Command="{Binding ConfigureMemoryCommand}" Content="{DynamicResource Str_Setup_ConfigureMemory}" Margin="0,8,0,0" HorizontalAlignment="Left"
                                        ToolTip="{Binding LastSetup.DisplayName}">
                                 <ui:Button.Style>
                                     <Style TargetType="ui:Button" BasedOn="{StaticResource SecondaryButton}">
@@ -126,100 +126,100 @@
 
                         <!-- Check -->
                         <StackPanel>
-                            <TextBlock Text="Check a project" FontSize="17" FontWeight="SemiBold" LineHeight="24" Foreground="{DynamicResource AppText}"/>
-                            <TextBlock Text="Looks for missing folders, links and files. Nothing is changed." FontSize="14" LineHeight="20" TextWrapping="Wrap" Margin="0,4,0,0" Foreground="{DynamicResource AppSubtext0}"/>
-                            <TextBlock Style="{StaticResource FieldLabel}" Margin="0,16,0,8" Text="Project"/>
+                            <TextBlock Text="{DynamicResource Str_Setup_CheckHeading}" FontSize="17" FontWeight="SemiBold" LineHeight="24" Foreground="{DynamicResource AppText}"/>
+                            <TextBlock Text="{DynamicResource Str_Setup_CheckHint}" FontSize="14" LineHeight="20" TextWrapping="Wrap" Margin="0,4,0,0" Foreground="{DynamicResource AppSubtext0}"/>
+                            <TextBlock Style="{StaticResource FieldLabel}" Margin="0,16,0,8" Text="{DynamicResource Str_Setup_Project}"/>
                             <Grid Width="360" HorizontalAlignment="Left">
                                 <ComboBox Style="{StaticResource InputComboBox}" IsEditable="True"
                                           ItemsSource="{Binding ProjectNames}" Text="{Binding CheckProjectName, UpdateSourceTrigger=PropertyChanged}"
-                                          IsEnabled="{Binding IsRunning, Converter={StaticResource InverseBoolConverter}}" AutomationProperties.Name="Project"/>
+                                          IsEnabled="{Binding IsRunning, Converter={StaticResource InverseBoolConverter}}" AutomationProperties.Name="{DynamicResource Str_Setup_Project}"/>
                             </Grid>
-                            <TextBlock Style="{StaticResource FieldHint}" Text="Tier and category come from the project list."/>
-                            <ui:Button Style="{StaticResource PrimaryButton}" Margin="0,24,0,0" HorizontalAlignment="Right" Content="Run check"
+                            <TextBlock Style="{StaticResource FieldHint}" Text="{DynamicResource Str_Setup_CheckProjectHint}"/>
+                            <ui:Button Style="{StaticResource PrimaryButton}" Margin="0,24,0,0" HorizontalAlignment="Right" Content="{DynamicResource Str_Setup_RunCheck}"
                                        Command="{Binding RunCheckCommand}" IsEnabled="{Binding IsRunning, Converter={StaticResource InverseBoolConverter}}"/>
                         </StackPanel>
 
                         <!-- Archive -->
                         <StackPanel>
-                            <TextBlock Text="Archive a project" FontSize="17" FontWeight="SemiBold" LineHeight="24" Foreground="{DynamicResource AppText}"/>
-                            <TextBlock Text="Preview shows what would move. Archiving moves the folders to _archive." FontSize="14" LineHeight="20" TextWrapping="Wrap" Margin="0,4,0,0" Foreground="{DynamicResource AppSubtext0}"/>
-                            <TextBlock Style="{StaticResource FieldLabel}" Margin="0,16,0,8" Text="Project"/>
+                            <TextBlock Text="{DynamicResource Str_Setup_ArchiveHeading}" FontSize="17" FontWeight="SemiBold" LineHeight="24" Foreground="{DynamicResource AppText}"/>
+                            <TextBlock Text="{DynamicResource Str_Setup_ArchiveHint}" FontSize="14" LineHeight="20" TextWrapping="Wrap" Margin="0,4,0,0" Foreground="{DynamicResource AppSubtext0}"/>
+                            <TextBlock Style="{StaticResource FieldLabel}" Margin="0,16,0,8" Text="{DynamicResource Str_Setup_Project}"/>
                             <Grid Width="360" HorizontalAlignment="Left">
                                 <ComboBox Style="{StaticResource InputComboBox}" IsEditable="True"
                                           ItemsSource="{Binding ProjectNames}" Text="{Binding ArchiveProjectName, UpdateSourceTrigger=PropertyChanged}"
-                                          IsEnabled="{Binding IsRunning, Converter={StaticResource InverseBoolConverter}}" AutomationProperties.Name="Project"/>
+                                          IsEnabled="{Binding IsRunning, Converter={StaticResource InverseBoolConverter}}" AutomationProperties.Name="{DynamicResource Str_Setup_Project}"/>
                             </Grid>
                             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,24,0,0">
-                                <ui:Button Style="{StaticResource SecondaryButton}" Content="Archive project…" Command="{Binding ArchiveProjectCommand}" IsEnabled="{Binding IsRunning, Converter={StaticResource InverseBoolConverter}}"/>
-                                <ui:Button Style="{StaticResource PrimaryButton}" Margin="8,0,0,0" Content="Preview" Command="{Binding PreviewArchiveCommand}" IsEnabled="{Binding IsRunning, Converter={StaticResource InverseBoolConverter}}"/>
+                                <ui:Button Style="{StaticResource SecondaryButton}" Content="{DynamicResource Str_Setup_ArchiveProject}" Command="{Binding ArchiveProjectCommand}" IsEnabled="{Binding IsRunning, Converter={StaticResource InverseBoolConverter}}"/>
+                                <ui:Button Style="{StaticResource PrimaryButton}" Margin="8,0,0,0" Content="{DynamicResource Str_Setup_Preview}" Command="{Binding PreviewArchiveCommand}" IsEnabled="{Binding IsRunning, Converter={StaticResource InverseBoolConverter}}"/>
                             </StackPanel>
                         </StackPanel>
 
                         <!-- Convert tier -->
                         <StackPanel>
-                            <TextBlock Text="Convert a project’s tier" FontSize="17" FontWeight="SemiBold" LineHeight="24" Foreground="{DynamicResource AppText}"/>
-                            <TextBlock Text="Preview shows what would move. Converting moves the folders and makes the links again." FontSize="14" LineHeight="20" TextWrapping="Wrap" Margin="0,4,0,0" Foreground="{DynamicResource AppSubtext0}"/>
-                            <TextBlock Style="{StaticResource FieldLabel}" Margin="0,16,0,8" Text="Project"/>
+                            <TextBlock Text="{DynamicResource Str_Setup_ConvertHeading}" FontSize="17" FontWeight="SemiBold" LineHeight="24" Foreground="{DynamicResource AppText}"/>
+                            <TextBlock Text="{DynamicResource Str_Setup_ConvertHint}" FontSize="14" LineHeight="20" TextWrapping="Wrap" Margin="0,4,0,0" Foreground="{DynamicResource AppSubtext0}"/>
+                            <TextBlock Style="{StaticResource FieldLabel}" Margin="0,16,0,8" Text="{DynamicResource Str_Setup_Project}"/>
                             <Grid Width="360" HorizontalAlignment="Left">
                                 <ComboBox Style="{StaticResource InputComboBox}" IsEditable="True"
                                           ItemsSource="{Binding ProjectNames}" Text="{Binding ConvertProjectName, UpdateSourceTrigger=PropertyChanged}"
-                                          IsEnabled="{Binding IsRunning, Converter={StaticResource InverseBoolConverter}}" AutomationProperties.Name="Project"/>
+                                          IsEnabled="{Binding IsRunning, Converter={StaticResource InverseBoolConverter}}" AutomationProperties.Name="{DynamicResource Str_Setup_Project}"/>
                             </Grid>
-                            <TextBlock Style="{StaticResource FieldLabel}" Margin="0,16,0,8" Text="Convert to"/>
+                            <TextBlock Style="{StaticResource FieldLabel}" Margin="0,16,0,8" Text="{DynamicResource Str_Setup_ConvertTo}"/>
                             <Grid Width="160" HorizontalAlignment="Left">
                                 <ComboBox Style="{StaticResource InputComboBox}" SelectedValue="{Binding ConvertTargetTier}" SelectedValuePath="Tag"
-                                          IsEnabled="{Binding IsRunning, Converter={StaticResource InverseBoolConverter}}" AutomationProperties.Name="Convert to">
-                                    <ComboBoxItem Content="full" Tag="full"/>
-                                    <ComboBoxItem Content="mini" Tag="mini"/>
+                                          IsEnabled="{Binding IsRunning, Converter={StaticResource InverseBoolConverter}}" AutomationProperties.Name="{DynamicResource Str_Setup_ConvertTo}">
+                                    <ComboBoxItem Content="{DynamicResource Str_Setup_TierFullShort}" Tag="full"/>
+                                    <ComboBoxItem Content="{DynamicResource Str_Setup_TierMiniShort}" Tag="mini"/>
                                 </ComboBox>
                             </Grid>
                             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,24,0,0">
-                                <ui:Button Style="{StaticResource SecondaryButton}" Content="Convert tier…" Command="{Binding ConvertTierCommand}" IsEnabled="{Binding IsRunning, Converter={StaticResource InverseBoolConverter}}"/>
-                                <ui:Button Style="{StaticResource PrimaryButton}" Margin="8,0,0,0" Content="Preview" Command="{Binding PreviewConvertCommand}" IsEnabled="{Binding IsRunning, Converter={StaticResource InverseBoolConverter}}"/>
+                                <ui:Button Style="{StaticResource SecondaryButton}" Content="{DynamicResource Str_Setup_ConvertTier}" Command="{Binding ConvertTierCommand}" IsEnabled="{Binding IsRunning, Converter={StaticResource InverseBoolConverter}}"/>
+                                <ui:Button Style="{StaticResource PrimaryButton}" Margin="8,0,0,0" Content="{DynamicResource Str_Setup_Preview}" Command="{Binding PreviewConvertCommand}" IsEnabled="{Binding IsRunning, Converter={StaticResource InverseBoolConverter}}"/>
                             </StackPanel>
                         </StackPanel>
 
                         <!-- Workstreams -->
                         <StackPanel>
-                            <TextBlock Text="Workstreams" FontSize="17" FontWeight="SemiBold" LineHeight="24" Foreground="{DynamicResource AppText}"/>
-                            <TextBlock Style="{StaticResource FieldLabel}" Margin="0,16,0,8" Text="Project"/>
+                            <TextBlock Text="{DynamicResource Str_Setup_TabWorkstreams}" FontSize="17" FontWeight="SemiBold" LineHeight="24" Foreground="{DynamicResource AppText}"/>
+                            <TextBlock Style="{StaticResource FieldLabel}" Margin="0,16,0,8" Text="{DynamicResource Str_Setup_Project}"/>
                             <DockPanel HorizontalAlignment="Left">
                                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-                                    <ui:Button Style="{StaticResource SecondaryButton}" Margin="8,0,0,0" Content="Memory" Command="{Binding ConfigureMemoryCommand}" CommandParameter=""
-                                               IsEnabled="{Binding CanManageWorkstreams}" ToolTip="Open Memory for this project"/>
-                                    <ui:Button Style="{StaticResource SecondaryButton}" Margin="8,0,0,0" Content="Reload" Command="{Binding ReloadWorkstreamsCommand}"
+                                    <ui:Button Style="{StaticResource SecondaryButton}" Margin="8,0,0,0" Content="{DynamicResource Str_Setup_Memory}" Command="{Binding ConfigureMemoryCommand}" CommandParameter=""
+                                               IsEnabled="{Binding CanManageWorkstreams}" ToolTip="{DynamicResource Str_Setup_OpenMemoryTooltip}"/>
+                                    <ui:Button Style="{StaticResource SecondaryButton}" Margin="8,0,0,0" Content="{DynamicResource Str_Setup_Reload}" Command="{Binding ReloadWorkstreamsCommand}"
                                                IsEnabled="{Binding CanManageWorkstreams}"/>
                                 </StackPanel>
                                 <ComboBox Style="{StaticResource InputComboBox}" IsEditable="True" MinWidth="160" MaxWidth="360"
                                           ItemsSource="{Binding ProjectNames}" Text="{Binding ManageProjectName, UpdateSourceTrigger=PropertyChanged}"
-                                          IsEnabled="{Binding IsRunning, Converter={StaticResource InverseBoolConverter}}" AutomationProperties.Name="Project"/>
+                                          IsEnabled="{Binding IsRunning, Converter={StaticResource InverseBoolConverter}}" AutomationProperties.Name="{DynamicResource Str_Setup_Project}"/>
                             </DockPanel>
 
                             <Border Style="{StaticResource CardInner}" Margin="0,16,0,0">
                                 <StackPanel>
-                                    <TextBlock Text="Add a workstream" FontSize="14" FontWeight="SemiBold" LineHeight="20" Margin="0,0,0,8" Foreground="{DynamicResource AppText}"/>
+                                    <TextBlock Text="{DynamicResource Str_Setup_AddWorkstream}" FontSize="14" FontWeight="SemiBold" LineHeight="20" Margin="0,0,0,8" Foreground="{DynamicResource AppText}"/>
                                     <WrapPanel>
                                         <StackPanel Margin="0,0,16,8">
-                                            <TextBlock Style="{StaticResource FieldLabel}" Text="ID"/>
+                                            <TextBlock Style="{StaticResource FieldLabel}" Text="{DynamicResource Str_Setup_WorkstreamIdLabel}"/>
                                             <TextBox Style="{StaticResource InputTextBox}" Width="240" Text="{Binding NewWorkstreamId, UpdateSourceTrigger=PropertyChanged}"
-                                                     IsEnabled="{Binding CanManageWorkstreams}" AutomationProperties.Name="Workstream ID"/>
-                                            <TextBlock Style="{StaticResource FieldHint}" Text="Kebab-case, such as sales-report"/>
+                                                     IsEnabled="{Binding CanManageWorkstreams}" AutomationProperties.Name="{DynamicResource Str_Setup_WorkstreamIdAutomation}"/>
+                                            <TextBlock Style="{StaticResource FieldHint}" Text="{DynamicResource Str_Setup_WorkstreamIdHint}"/>
                                         </StackPanel>
                                         <StackPanel Margin="0,0,0,8">
-                                            <TextBlock Style="{StaticResource FieldLabel}" Text="Label (optional)"/>
+                                            <TextBlock Style="{StaticResource FieldLabel}" Text="{DynamicResource Str_Setup_WorkstreamLabel}"/>
                                             <TextBox Style="{StaticResource InputTextBox}" Width="240" Text="{Binding NewWorkstreamLabel, UpdateSourceTrigger=PropertyChanged}"
-                                                     IsEnabled="{Binding CanManageWorkstreams}" AutomationProperties.Name="Label"/>
+                                                     IsEnabled="{Binding CanManageWorkstreams}" AutomationProperties.Name="{DynamicResource Str_Setup_WorkstreamLabelAutomation}"/>
                                         </StackPanel>
                                     </WrapPanel>
-                                    <ui:Button Style="{StaticResource PrimaryButton}" HorizontalAlignment="Right" Content="Create workstream"
+                                    <ui:Button Style="{StaticResource PrimaryButton}" HorizontalAlignment="Right" Content="{DynamicResource Str_Setup_CreateWorkstream}"
                                                Command="{Binding AddWorkstreamCommand}" IsEnabled="{Binding CanManageWorkstreams}"/>
                                 </StackPanel>
                             </Border>
 
                             <DockPanel Margin="0,24,0,8">
-                                <ui:Button DockPanel.Dock="Right" Style="{StaticResource SecondaryButton}" Content="Save labels"
+                                <ui:Button DockPanel.Dock="Right" Style="{StaticResource SecondaryButton}" Content="{DynamicResource Str_Setup_SaveLabels}"
                                            Command="{Binding SaveWorkstreamLabelsCommand}" IsEnabled="{Binding CanManageWorkstreams}"/>
-                                <TextBlock Text="Existing workstreams" FontSize="14" FontWeight="SemiBold" LineHeight="20" VerticalAlignment="Center" Foreground="{DynamicResource AppText}"/>
+                                <TextBlock Text="{DynamicResource Str_Setup_ExistingWorkstreams}" FontSize="14" FontWeight="SemiBold" LineHeight="20" VerticalAlignment="Center" Foreground="{DynamicResource AppText}"/>
                             </DockPanel>
                             <ItemsControl ItemsSource="{Binding ManageWorkstreams}" Focusable="False">
                                 <ItemsControl.ItemTemplate>
@@ -235,21 +235,21 @@
                                                 <TextBlock Text="{Binding Id}" ToolTip="{Binding Id}" FontSize="14" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
                                                            Foreground="{DynamicResource AppText}"/>
                                                 <TextBox Grid.Column="1" Style="{StaticResource InputTextBox}" Margin="8,0" VerticalAlignment="Center"
-                                                         Text="{Binding Label, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="{Binding Id, StringFormat='Label of {0}'}"
+                                                         Text="{Binding Label, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="{Binding LabelAutomationName}"
                                                          IsEnabled="{Binding DataContext.CanManageWorkstreams, RelativeSource={RelativeSource AncestorType=UserControl}}"/>
                                                 <TextBlock Grid.Column="2" Text="{Binding StatusText}" FontSize="14" VerticalAlignment="Center" Foreground="{DynamicResource AppSubtext0}"/>
                                                 <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center">
-                                                    <ui:Button Style="{StaticResource TextButton}" Content="Memory" CommandParameter="{Binding Id}"
+                                                    <ui:Button Style="{StaticResource TextButton}" Content="{DynamicResource Str_Setup_Memory}" CommandParameter="{Binding Id}"
                                                                IsEnabled="{Binding IsClosed, Converter={StaticResource InverseBoolConverter}}"
                                                                Command="{Binding DataContext.ConfigureMemoryCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"/>
                                                     <ui:Button MinWidth="72" CommandParameter="{Binding}"
                                                                Command="{Binding DataContext.ToggleWorkstreamClosedCommand, RelativeSource={RelativeSource AncestorType=UserControl}}">
                                                         <ui:Button.Style>
                                                             <Style TargetType="ui:Button" BasedOn="{StaticResource TextButton}">
-                                                                <Setter Property="Content" Value="Close…"/>
+                                                                <Setter Property="Content" Value="{DynamicResource Str_Setup_CloseWorkstream}"/>
                                                                 <Style.Triggers>
                                                                     <DataTrigger Binding="{Binding IsClosed}" Value="True">
-                                                                        <Setter Property="Content" Value="Reopen…"/>
+                                                                        <Setter Property="Content" Value="{DynamicResource Str_Setup_ReopenWorkstream}"/>
                                                                     </DataTrigger>
                                                                 </Style.Triggers>
                                                             </Style>
@@ -261,7 +261,7 @@
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>
-                            <TextBlock Text="No workstreams found for this project." FontSize="14" LineHeight="20" Foreground="{DynamicResource AppSubtext0}"
+                            <TextBlock Text="{DynamicResource Str_Setup_NoWorkstreams}" FontSize="14" LineHeight="20" Foreground="{DynamicResource AppSubtext0}"
                                        Visibility="{Binding HasManageWorkstreams, Converter={StaticResource InverseBoolToVisConverter}}"/>
                         </StackPanel>
                     </Grid>
@@ -272,19 +272,19 @@
             <Border x:Name="OutputCard" Grid.Column="1" Style="{StaticResource Card}" Margin="24,0,0,0">
                 <DockPanel>
                     <DockPanel DockPanel.Dock="Top" Height="32" Margin="0,-4,0,4">
-                        <ui:Button DockPanel.Dock="Right" Style="{StaticResource TextButton}" Margin="8,0,-12,0" Content="Clear" Command="{Binding ClearOutputCommand}"/>
-                        <ui:Button x:Name="BtnCancel" DockPanel.Dock="Right" Style="{StaticResource SecondaryButton}" Content="Cancel" Command="{Binding CancelCommand}"
+                        <ui:Button DockPanel.Dock="Right" Style="{StaticResource TextButton}" Margin="8,0,-12,0" Content="{DynamicResource Str_Setup_Clear}" Command="{Binding ClearOutputCommand}"/>
+                        <ui:Button x:Name="BtnCancel" DockPanel.Dock="Right" Style="{StaticResource SecondaryButton}" Content="{DynamicResource Str_Common_Cancel}" Command="{Binding CancelCommand}"
                                    Visibility="{Binding IsRunning, Converter={StaticResource BooleanToVisibilityConverter}}"/>
-                        <TextBlock DockPanel.Dock="Left" Text="Output" FontSize="17" FontWeight="SemiBold" LineHeight="24" VerticalAlignment="Center" Foreground="{DynamicResource AppText}"/>
+                        <TextBlock DockPanel.Dock="Left" Text="{DynamicResource Str_Setup_Output}" FontSize="17" FontWeight="SemiBold" LineHeight="24" VerticalAlignment="Center" Foreground="{DynamicResource AppText}"/>
                         <ui:ProgressRing IsIndeterminate="True" Width="16" Height="16" Margin="12,0,0,0" HorizontalAlignment="Left"
                                          Visibility="{Binding IsRunning, Converter={StaticResource BooleanToVisibilityConverter}}"/>
                     </DockPanel>
                     <Grid>
-                        <TextBlock Text="Results appear here." FontSize="14" LineHeight="20" Foreground="{DynamicResource AppSubtext0}"
+                        <TextBlock Text="{DynamicResource Str_Setup_ResultsAppearHere}" FontSize="14" LineHeight="20" Foreground="{DynamicResource AppSubtext0}"
                                    Visibility="{Binding OutputText, Converter={StaticResource EmptyToVisible}}"/>
                         <ScrollViewer x:Name="OutputScrollViewer" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                             <TextBox Style="{StaticResource ReadOnlyTextBox}" Background="Transparent" Padding="0,0,16,0" TextWrapping="Wrap" IsTabStop="False"
-                                     Text="{Binding OutputText, Mode=OneWay}" AutomationProperties.Name="Output"/>
+                                     Text="{Binding OutputText, Mode=OneWay}" AutomationProperties.Name="{DynamicResource Str_Setup_Output}"/>
                         </ScrollViewer>
                     </Grid>
                 </DockPanel>

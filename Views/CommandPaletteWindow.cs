@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
+using Curia.Helpers;
 using Curia.Models;
 using Curia.ViewModels;
 using Curia.Views.Controls;
@@ -136,7 +137,7 @@ public class CommandPaletteWindow : Window
             VerticalAlignment = VerticalAlignment.Center,
             Template         = BuildBareTextBoxTemplate(),
         };
-        DialogParts.Named(_searchBox, "Search commands");
+        DialogParts.Named(_searchBox, Loc.Get("Str_Palette_SearchCommands"));
         _searchBox.SetResourceReference(System.Windows.Controls.TextBox.ForegroundProperty, "AppText");
         _searchBox.SetResourceReference(System.Windows.Controls.Primitives.TextBoxBase.CaretBrushProperty, "AppText");
         _searchBox.TextChanged += (_, _) =>
@@ -148,7 +149,7 @@ public class CommandPaletteWindow : Window
         var searchIcon = DialogParts.Icon(Wpf.Ui.Controls.SymbolRegular.Search20);
         searchIcon.Margin = new Thickness(0, 0, 8, 0);
         DockPanel.SetDock(searchIcon, Dock.Left);
-        var escHint = DialogParts.Caption("Esc to close");
+        var escHint = DialogParts.Caption(Loc.Get("Str_Palette_EscToClose"));
         escHint.VerticalAlignment = VerticalAlignment.Center;
         escHint.Margin = new Thickness(8, 0, 0, 0);
         DockPanel.SetDock(escHint, Dock.Right);
@@ -169,7 +170,7 @@ public class CommandPaletteWindow : Window
         root.Children.Add(contentArea);
 
         // コマンドリスト。件数が多いので、見える行だけを作る
-        _commandList = DialogParts.PickList("Commands", double.PositiveInfinity);
+        _commandList = DialogParts.PickList(Loc.Get("Str_Palette_Commands"), double.PositiveInfinity);
         _commandList.Background = WpfBrushes.Transparent;
         _commandList.Padding = new Thickness(8);
         _commandList.Focusable = false;
@@ -187,7 +188,7 @@ public class CommandPaletteWindow : Window
         // Ask モードヒント
         _askHint = new TextBlock
         {
-            Text         = "Type your question and press Enter",
+            Text         = Loc.Get("Str_Palette_AskHint"),
             FontSize     = 12,
             Margin       = new Thickness(16, 14, 16, 14),
             FontStyle    = FontStyles.Italic,
@@ -276,7 +277,9 @@ public class CommandPaletteWindow : Window
 
             var turnCount = new TextBlock
             {
-                Text     = $"Conversation  ({_viewModel.ConversationTurns.Count} turn{(_viewModel.ConversationTurns.Count > 1 ? "s" : "")})",
+                Text     = _viewModel.ConversationTurns.Count == 1
+                    ? Loc.Get("Str_Palette_ConversationSingle")
+                    : Loc.Format("Str_Palette_ConversationFormat", _viewModel.ConversationTurns.Count),
                 FontSize = 11,
                 VerticalAlignment = VerticalAlignment.Center,
             };
@@ -285,7 +288,7 @@ public class CommandPaletteWindow : Window
 
             var newBtn = new TextBlock
             {
-                Text            = "New",
+                Text            = Loc.Get("Str_Palette_New"),
                 FontSize        = 11,
                 Padding         = new Thickness(8, 2, 8, 2),
                 Cursor          = System.Windows.Input.Cursors.Hand,
@@ -319,7 +322,7 @@ public class CommandPaletteWindow : Window
         {
             var loadingBlock = new TextBlock
             {
-                Text      = "Searching...",
+                Text      = Loc.Get("Str_Palette_Searching"),
                 FontSize  = 12,
                 FontStyle = FontStyles.Italic,
                 Margin    = new Thickness(16, 10, 16, 10),
@@ -378,7 +381,7 @@ public class CommandPaletteWindow : Window
             var citStack = new StackPanel();
             var sourcesLabel = new TextBlock
             {
-                Text     = "Sources",
+                Text     = Loc.Get("Str_Palette_Sources"),
                 FontSize = 11,
                 Margin   = new Thickness(0, 0, 0, 4),
             };

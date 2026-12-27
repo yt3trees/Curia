@@ -34,6 +34,21 @@ public partial class DeployAgentItemViewModel : ObservableObject
     public bool IsDeployed => IsClaudeDeployed || IsCodexDeployed || IsCopilotDeployed || IsGeminiDeployed;
     public string IsDeployedLabel => IsDeployed ? "ON" : "--";
 
+    public string ClaudeAutomationName => Loc.Format("Str_AgentHub_AutoNameForClaudeFormat", Name);
+    public string CodexAutomationName => Loc.Format("Str_AgentHub_AutoNameForCodexFormat", Name);
+    public string CopilotAutomationName => Loc.Format("Str_AgentHub_AutoNameForCopilotFormat", Name);
+    public string GeminiAutomationName => Loc.Format("Str_AgentHub_AutoNameForGeminiFormat", Name);
+    public string AllAutomationName => Loc.Format("Str_AgentHub_AutoNameForAllFormat", Name);
+
+    public void RefreshLocalizedTexts()
+    {
+        OnPropertyChanged(nameof(ClaudeAutomationName));
+        OnPropertyChanged(nameof(CodexAutomationName));
+        OnPropertyChanged(nameof(CopilotAutomationName));
+        OnPropertyChanged(nameof(GeminiAutomationName));
+        OnPropertyChanged(nameof(AllAutomationName));
+    }
+
     public bool? IsAllDeployed
     {
         get => IsClaudeDeployed && IsCodexDeployed && IsCopilotDeployed && IsGeminiDeployed ? true
@@ -120,6 +135,21 @@ public partial class DeployRuleItemViewModel : ObservableObject
 
     public bool IsDeployed => IsClaudeDeployed || IsCodexDeployed || IsCopilotDeployed || IsGeminiDeployed;
     public string IsDeployedLabel => IsDeployed ? "ON" : "--";
+
+    public string ClaudeAutomationName => Loc.Format("Str_AgentHub_AutoNameForClaudeFormat", Name);
+    public string CodexAutomationName => Loc.Format("Str_AgentHub_AutoNameForCodexFormat", Name);
+    public string CopilotAutomationName => Loc.Format("Str_AgentHub_AutoNameForCopilotFormat", Name);
+    public string GeminiAutomationName => Loc.Format("Str_AgentHub_AutoNameForGeminiFormat", Name);
+    public string AllAutomationName => Loc.Format("Str_AgentHub_AutoNameForAllFormat", Name);
+
+    public void RefreshLocalizedTexts()
+    {
+        OnPropertyChanged(nameof(ClaudeAutomationName));
+        OnPropertyChanged(nameof(CodexAutomationName));
+        OnPropertyChanged(nameof(CopilotAutomationName));
+        OnPropertyChanged(nameof(GeminiAutomationName));
+        OnPropertyChanged(nameof(AllAutomationName));
+    }
 
     public bool? IsAllDeployed
     {
@@ -208,6 +238,21 @@ public partial class DeploySkillItemViewModel : ObservableObject
 
     public bool IsDeployed => IsClaudeDeployed || IsCodexDeployed || IsCopilotDeployed || IsGeminiDeployed;
     public string IsDeployedLabel => IsDeployed ? "ON" : "--";
+
+    public string ClaudeAutomationName => Loc.Format("Str_AgentHub_AutoNameForClaudeFormat", Name);
+    public string CodexAutomationName => Loc.Format("Str_AgentHub_AutoNameForCodexFormat", Name);
+    public string CopilotAutomationName => Loc.Format("Str_AgentHub_AutoNameForCopilotFormat", Name);
+    public string GeminiAutomationName => Loc.Format("Str_AgentHub_AutoNameForGeminiFormat", Name);
+    public string AllAutomationName => Loc.Format("Str_AgentHub_AutoNameForAllFormat", Name);
+
+    public void RefreshLocalizedTexts()
+    {
+        OnPropertyChanged(nameof(ClaudeAutomationName));
+        OnPropertyChanged(nameof(CodexAutomationName));
+        OnPropertyChanged(nameof(CopilotAutomationName));
+        OnPropertyChanged(nameof(GeminiAutomationName));
+        OnPropertyChanged(nameof(AllAutomationName));
+    }
 
     public bool? IsAllDeployed
     {
@@ -321,10 +366,14 @@ public partial class AgentHubViewModel : ObservableObject
     public bool IsSelectedBuiltIn => SelectedSkillDefinition?.IsBuiltIn ?? false;
     public string NewItemLabel => SelectedLibraryTab switch
     {
-        LibraryTab.Rules => "New rule",
-        LibraryTab.Skills => "New skill",
-        _ => "New agent",
+        LibraryTab.Rules => Loc.Get("Str_AgentHub_NewRule"),
+        LibraryTab.Skills => Loc.Get("Str_AgentHub_NewSkill"),
+        _ => Loc.Get("Str_AgentHub_NewAgent"),
     };
+
+    public string AgentsTabLabel => Loc.Format("Str_AgentHub_TabAgentsFormat", AgentDefinitions.Count);
+    public string RulesTabLabel => Loc.Format("Str_AgentHub_TabRulesFormat", RuleDefinitions.Count);
+    public string SkillsTabLabel => Loc.Format("Str_AgentHub_TabSkillsFormat", SkillDefinitions.Count);
 
     public bool IsAgentsTabSelected => SelectedLibraryTab == LibraryTab.Agents;
     public bool IsRulesTabSelected => SelectedLibraryTab == LibraryTab.Rules;
@@ -366,14 +415,14 @@ public partial class AgentHubViewModel : ObservableObject
         {
             var place = SelectedScopeType switch
             {
-                DeploymentScopeType.Global => "your user folder",
-                DeploymentScopeType.Folder => Directory.Exists(FolderPath) ? "this folder" : null,
+                DeploymentScopeType.Global => Loc.Get("Str_AgentHub_PlaceUserFolder"),
+                DeploymentScopeType.Folder => Directory.Exists(FolderPath) ? Loc.Get("Str_AgentHub_PlaceThisFolder") : null,
                 _ => SelectedProject?.DisplayName,
             };
             if (place != null)
-                return $"Checking a box installs it in {place} right away. Clearing a box removes it.";
-            return IsFolderScopeSelected ? "Choose a folder to see what is installed in it."
-                                         : "Choose a project to see what is installed in it.";
+                return Loc.Format("Str_AgentHub_DeployHintInstallFormat", place);
+            return IsFolderScopeSelected ? Loc.Get("Str_AgentHub_DeployHintChooseFolder")
+                                         : Loc.Get("Str_AgentHub_DeployHintChooseProject");
         }
     }
 
@@ -391,6 +440,45 @@ public partial class AgentHubViewModel : ObservableObject
         IsAiEnabled = configService.LoadSettings().AiEnabled;
         WeakReferenceMessenger.Default.Register<AiEnabledChangedMessage>(this,
             (_, msg) => IsAiEnabled = msg.Enabled);
+        WeakReferenceMessenger.Default.Register<LanguageChangedMessage>(this,
+            (_, _) => RefreshLocalizedTexts());
+
+        AgentDefinitions.CollectionChanged += (_, _) => OnPropertyChanged(nameof(AgentsTabLabel));
+        RuleDefinitions.CollectionChanged += (_, _) => OnPropertyChanged(nameof(RulesTabLabel));
+        SkillDefinitions.CollectionChanged += (_, _) => OnPropertyChanged(nameof(SkillsTabLabel));
+    }
+
+    private void RefreshLocalizedTexts()
+    {
+        OnPropertyChanged(nameof(NewItemLabel));
+        OnPropertyChanged(nameof(AgentsTabLabel));
+        OnPropertyChanged(nameof(RulesTabLabel));
+        OnPropertyChanged(nameof(SkillsTabLabel));
+        OnPropertyChanged(nameof(DeployHint));
+        var previousScope = ScopeStatusLabel;
+        ScopeStatusLabel = BuildScopeStatusLabel();
+        if (StatusMessage == previousScope) StatusMessage = ScopeStatusLabel;
+        foreach (var item in AgentDeployItems) item.RefreshLocalizedTexts();
+        foreach (var item in RuleDeployItems) item.RefreshLocalizedTexts();
+        foreach (var item in SkillDeployItems) item.RefreshLocalizedTexts();
+    }
+
+    partial void OnAgentDefinitionsChanged(ObservableCollection<AgentDefinition> value)
+    {
+        value.CollectionChanged += (_, _) => OnPropertyChanged(nameof(AgentsTabLabel));
+        OnPropertyChanged(nameof(AgentsTabLabel));
+    }
+
+    partial void OnRuleDefinitionsChanged(ObservableCollection<ContextRuleDefinition> value)
+    {
+        value.CollectionChanged += (_, _) => OnPropertyChanged(nameof(RulesTabLabel));
+        OnPropertyChanged(nameof(RulesTabLabel));
+    }
+
+    partial void OnSkillDefinitionsChanged(ObservableCollection<SkillDefinition> value)
+    {
+        value.CollectionChanged += (_, _) => OnPropertyChanged(nameof(SkillsTabLabel));
+        OnPropertyChanged(nameof(SkillsTabLabel));
     }
 
     // ── Property Change Handlers ──────────────────────────────────────────
@@ -523,7 +611,7 @@ public partial class AgentHubViewModel : ObservableObject
     {
         _initializationError = null;
         IsRefreshing = true;
-        StatusMessage = "Loading Agent Hub...";
+        StatusMessage = Loc.Get("Str_AgentHub_StatusLoading");
         try
         {
             await LoadLibraryAsync();
@@ -535,7 +623,7 @@ public partial class AgentHubViewModel : ObservableObject
         catch (Exception ex)
         {
             _initializationError = ex;
-            StatusMessage = $"Init error: {ex.Message}";
+            StatusMessage = Loc.Format("Str_AgentHub_StatusInitErrorFormat", ex.Message);
             Debug.WriteLine($"[AgentHubVM] Initialize failed: {ex}");
         }
         finally
@@ -673,17 +761,17 @@ public partial class AgentHubViewModel : ObservableObject
             {
                 var content = _agentHubService.GetAgentContent(item.Definition);
                 _deploymentService.DeployAgent(target, item.Definition, content, cli);
-                StatusMessage = $"{ScopeStatusLabel} / Installed '{item.Name}' for {cli}";
+                StatusMessage = Loc.Format("Str_AgentHub_StatusInstalledAgentFormat", ScopeStatusLabel, item.Name, cli);
             }
             else
             {
                 _deploymentService.UndeployAgent(target, item.Definition, cli);
-                StatusMessage = $"{ScopeStatusLabel} / Removed '{item.Name}' for {cli}";
+                StatusMessage = Loc.Format("Str_AgentHub_StatusRemovedAgentFormat", ScopeStatusLabel, item.Name, cli);
             }
         }
         catch (Exception ex)
         {
-            StatusMessage = $"Error: {ex.Message}";
+            StatusMessage = Loc.Format("Str_AgentHub_StatusErrorFormat", ex.Message);
             item.SetDeployedState(cli, !enabled);
         }
     }
@@ -698,17 +786,17 @@ public partial class AgentHubViewModel : ObservableObject
             {
                 var content = _agentHubService.GetRuleContent(item.Definition);
                 _deploymentService.DeployRule(target, item.Definition, content, cli);
-                StatusMessage = $"{ScopeStatusLabel} / Installed rule '{item.Name}' for {cli}";
+                StatusMessage = Loc.Format("Str_AgentHub_StatusInstalledRuleFormat", ScopeStatusLabel, item.Name, cli);
             }
             else
             {
                 _deploymentService.UndeployRule(target, item.Definition, cli);
-                StatusMessage = $"{ScopeStatusLabel} / Removed rule '{item.Name}' for {cli}";
+                StatusMessage = Loc.Format("Str_AgentHub_StatusRemovedRuleFormat", ScopeStatusLabel, item.Name, cli);
             }
         }
         catch (Exception ex)
         {
-            StatusMessage = $"Error: {ex.Message}";
+            StatusMessage = Loc.Format("Str_AgentHub_StatusErrorFormat", ex.Message);
             item.SetDeployedState(cli, !enabled);
         }
     }
@@ -722,17 +810,17 @@ public partial class AgentHubViewModel : ObservableObject
             if (enabled)
             {
                 _deploymentService.DeploySkill(target, item.Definition, cli);
-                StatusMessage = $"{ScopeStatusLabel} / Installed skill '{item.Name}' for {cli}";
+                StatusMessage = Loc.Format("Str_AgentHub_StatusInstalledSkillFormat", ScopeStatusLabel, item.Name, cli);
             }
             else
             {
                 _deploymentService.UndeploySkill(target, item.Definition, cli);
-                StatusMessage = $"{ScopeStatusLabel} / Removed skill '{item.Name}' for {cli}";
+                StatusMessage = Loc.Format("Str_AgentHub_StatusRemovedSkillFormat", ScopeStatusLabel, item.Name, cli);
             }
         }
         catch (Exception ex)
         {
-            StatusMessage = $"Error: {ex.Message}";
+            StatusMessage = Loc.Format("Str_AgentHub_StatusErrorFormat", ex.Message);
             item.SetDeployedState(cli, !enabled);
         }
     }
@@ -743,7 +831,7 @@ public partial class AgentHubViewModel : ObservableObject
     private async Task ReloadLibrary()
     {
         IsRefreshing = true;
-        StatusMessage = "Reloading library...";
+        StatusMessage = Loc.Get("Str_AgentHub_StatusReloading");
         try
         {
             await LoadLibraryAsync();
@@ -751,7 +839,7 @@ public partial class AgentHubViewModel : ObservableObject
         }
         catch (Exception ex)
         {
-            StatusMessage = $"Reload error: {ex.Message}";
+            StatusMessage = Loc.Format("Str_AgentHub_StatusReloadErrorFormat", ex.Message);
         }
         finally
         {
@@ -763,7 +851,7 @@ public partial class AgentHubViewModel : ObservableObject
     private async Task SyncStatus()
     {
         IsRefreshing = true;
-        StatusMessage = "Syncing...";
+        StatusMessage = Loc.Get("Str_AgentHub_StatusSyncing");
         try
         {
             await Task.Run(() => _deploymentService.SyncDeploymentState(
@@ -772,11 +860,11 @@ public partial class AgentHubViewModel : ObservableObject
                 [.. Projects],
                 [.. SkillDefinitions]));
             QueueDeploymentRefresh(includeTargetCandidates: false);
-            StatusMessage = $"{ScopeStatusLabel} / Sync complete";
+            StatusMessage = Loc.Format("Str_AgentHub_StatusSyncCompleteFormat", ScopeStatusLabel);
         }
         catch (Exception ex)
         {
-            StatusMessage = $"Sync error: {ex.Message}";
+            StatusMessage = Loc.Format("Str_AgentHub_StatusSyncErrorFormat", ex.Message);
         }
         finally
         {
@@ -788,7 +876,7 @@ public partial class AgentHubViewModel : ObservableObject
     private async Task SyncAllProjects()
     {
         IsRefreshing = true;
-        StatusMessage = "Syncing all projects...";
+        StatusMessage = Loc.Get("Str_AgentHub_StatusSyncingAll");
         try
         {
             await Task.Run(() => _deploymentService.SyncDeploymentState(
@@ -797,11 +885,11 @@ public partial class AgentHubViewModel : ObservableObject
                 [.. Projects],
                 [.. SkillDefinitions]));
             QueueDeploymentRefresh(includeTargetCandidates: false);
-            StatusMessage = "All scope sync complete";
+            StatusMessage = Loc.Get("Str_AgentHub_StatusAllSyncComplete");
         }
         catch (Exception ex)
         {
-            StatusMessage = $"Sync error: {ex.Message}";
+            StatusMessage = Loc.Format("Str_AgentHub_StatusSyncErrorFormat", ex.Message);
         }
         finally
         {
@@ -825,7 +913,7 @@ public partial class AgentHubViewModel : ObservableObject
     {
         if (SelectedScopeType != DeploymentScopeType.Project)
         {
-            StatusMessage = "Copying to all projects is available only for Project.";
+            StatusMessage = Loc.Get("Str_AgentHub_StatusCopyOnlyProject");
             return null;
         }
 
@@ -835,7 +923,7 @@ public partial class AgentHubViewModel : ObservableObject
         List<DeploySkillItemViewModel> skills = [.. SkillDeployItems];
         if (projects.Count == 0 || agents.Count + rules.Count + skills.Count == 0)
         {
-            StatusMessage = "Nothing to copy.";
+            StatusMessage = Loc.Get("Str_AgentHub_StatusNothingToCopy");
             return null;
         }
 
@@ -843,15 +931,21 @@ public partial class AgentHubViewModel : ObservableObject
         var removes = new List<string>();
         void Describe(string kind, string name, bool claude, bool codex, bool copilot, bool gemini)
         {
-            (string Label, bool On)[] targets = [("Claude", claude), ("Codex", codex), ("Copilot", copilot), ("Gemini", gemini)];
+            (string Label, bool On)[] targets =
+            [
+                (Loc.Get("Str_AgentHub_CliClaude"), claude),
+                (Loc.Get("Str_AgentHub_CliCodex"), codex),
+                (Loc.Get("Str_AgentHub_CliCopilot"), copilot),
+                (Loc.Get("Str_AgentHub_CliGemini"), gemini),
+            ];
             var on = targets.Where(t => t.On).Select(t => t.Label).ToList();
             var off = targets.Where(t => !t.On).Select(t => t.Label).ToList();
-            if (on.Count > 0) installs.Add($"{name} ({kind}): {string.Join(", ", on)}");
-            if (off.Count > 0) removes.Add($"{name} ({kind}): {string.Join(", ", off)}");
+            if (on.Count > 0) installs.Add(Loc.Format("Str_AgentHub_PlanLineFormat", name, kind, string.Join(", ", on)));
+            if (off.Count > 0) removes.Add(Loc.Format("Str_AgentHub_PlanLineFormat", name, kind, string.Join(", ", off)));
         }
-        foreach (var i in agents) Describe("agent", i.Name, i.IsClaudeDeployed, i.IsCodexDeployed, i.IsCopilotDeployed, i.IsGeminiDeployed);
-        foreach (var i in rules) Describe("rule", i.Name, i.IsClaudeDeployed, i.IsCodexDeployed, i.IsCopilotDeployed, i.IsGeminiDeployed);
-        foreach (var i in skills) Describe("skill", i.Name, i.IsClaudeDeployed, i.IsCodexDeployed, i.IsCopilotDeployed, i.IsGeminiDeployed);
+        foreach (var i in agents) Describe(Loc.Get("Str_AgentHub_KindAgent"), i.Name, i.IsClaudeDeployed, i.IsCodexDeployed, i.IsCopilotDeployed, i.IsGeminiDeployed);
+        foreach (var i in rules) Describe(Loc.Get("Str_AgentHub_KindRule"), i.Name, i.IsClaudeDeployed, i.IsCodexDeployed, i.IsCopilotDeployed, i.IsGeminiDeployed);
+        foreach (var i in skills) Describe(Loc.Get("Str_AgentHub_KindSkill"), i.Name, i.IsClaudeDeployed, i.IsCodexDeployed, i.IsCopilotDeployed, i.IsGeminiDeployed);
 
         var subPath = TargetSubPath;
         IsRefreshing = true;
@@ -876,7 +970,7 @@ public partial class AgentHubViewModel : ObservableObject
         }
         catch (Exception ex)
         {
-            StatusMessage = $"Couldn't check the projects: {ex.Message}";
+            StatusMessage = Loc.Format("Str_AgentHub_StatusCheckProjectsErrorFormat", ex.Message);
             return null;
         }
         finally
@@ -899,7 +993,7 @@ public partial class AgentHubViewModel : ObservableObject
     public async Task CopyToAllProjectsAsync(CopyToAllPlan plan)
     {
         IsRefreshing = true;
-        StatusMessage = $"Copying to {plan.Projects.Count} projects...";
+        StatusMessage = Loc.Format("Str_AgentHub_StatusCopyingProjectsFormat", plan.Projects.Count);
         try
         {
             await Task.Run(() =>
@@ -918,11 +1012,11 @@ public partial class AgentHubViewModel : ObservableObject
                 }
             });
 
-            StatusMessage = $"Copied to {plan.Projects.Count} projects";
+            StatusMessage = Loc.Format("Str_AgentHub_StatusCopiedProjectsFormat", plan.Projects.Count);
         }
         catch (Exception ex)
         {
-            StatusMessage = $"Couldn't finish copying: {ex.Message}";
+            StatusMessage = Loc.Format("Str_AgentHub_StatusCopyErrorFormat", ex.Message);
         }
         finally
         {
@@ -1091,12 +1185,12 @@ public partial class AgentHubViewModel : ObservableObject
     private string BuildScopeStatusLabel()
     {
         if (SelectedScopeType == DeploymentScopeType.Global)
-            return "Global";
+            return Loc.Get("Str_AgentHub_ScopeGlobal");
 
         if (SelectedScopeType == DeploymentScopeType.Folder)
-            return $"Folder: {(string.IsNullOrWhiteSpace(FolderPath) ? "-" : FolderPath)}";
+            return Loc.Format("Str_AgentHub_ScopeFolderFormat", string.IsNullOrWhiteSpace(FolderPath) ? "-" : FolderPath);
 
-        return $"Project: {SelectedProject?.DisplayName ?? "-"}";
+        return Loc.Format("Str_AgentHub_ScopeProjectFormat", SelectedProject?.DisplayName ?? "-");
     }
 
     private static GlobalDeploymentProfile BuildFixedGlobalProfile()
@@ -1109,7 +1203,7 @@ public partial class AgentHubViewModel : ObservableObject
         return new GlobalDeploymentProfile
         {
             Id = "personal",
-            Name = "Personal (Fixed)",
+            Name = Loc.Get("Str_AgentHub_PersonalFixed"),
             ClaudeBasePath = claudeDir,
             CodexBasePath = codexDir,
             CopilotBasePath = userProfile,
@@ -1182,7 +1276,7 @@ public partial class AgentHubViewModel : ObservableObject
         previous?.Dispose();
 
         var version = Interlocked.Increment(ref _previewLoadVersion);
-        SelectedPreviewContent = "Loading preview...";
+        SelectedPreviewContent = Loc.Get("Str_AgentHub_StatusLoadingPreview");
         _ = LoadPreviewAsync(loader, version, cts.Token);
     }
 
@@ -1202,7 +1296,7 @@ public partial class AgentHubViewModel : ObservableObject
         catch (Exception ex)
         {
             if (version == _previewLoadVersion)
-                SelectedPreviewContent = $"Preview load error: {ex.Message}";
+                SelectedPreviewContent = Loc.Format("Str_AgentHub_StatusPreviewErrorFormat", ex.Message);
         }
     }
 

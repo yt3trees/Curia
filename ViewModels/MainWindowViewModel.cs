@@ -38,6 +38,8 @@ public partial class MainWindowViewModel : ObservableObject, IRecipient<StatusUp
         WeakReferenceMessenger.Default.Register(this);
         WeakReferenceMessenger.Default.Register<AiEnabledChangedMessage>(this, (_, _) => RefreshAgentAvailability());
         WeakReferenceMessenger.Default.Register<AgentCompatibilityChangedMessage>(this, (_, _) => RefreshAgentAvailability());
+        // 言語変更時は Converter で表示しているステータス文字列を再評価させる
+        WeakReferenceMessenger.Default.Register<LanguageChangedMessage>(this, (_, _) => OnPropertyChanged(nameof(StatusDirty)));
     }
 
     // ステータス更新メッセージを受信
