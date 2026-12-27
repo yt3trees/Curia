@@ -3,7 +3,7 @@ using Curia.Models;
 
 namespace Curia.Services;
 
-public sealed record MemoryFile(string Kind, string Name, string Body, string Details, string? Editable = null)
+public sealed record MemoryFile(string Kind, string Name, string Body, string Details, string? Editable = null, string? FilePath = null)
 {
     public string Label => Kind + "   /   " + Name;
 }
@@ -15,7 +15,9 @@ public sealed class MemoryCatalogService(CollaborationPaths paths, FileEncodingS
         List<MemoryFile> list = [];
         if (snapshot.Options.Enabled)
         {
-            list.Add(new("Preview", "Claude Code + Copilot", snapshot.Resume, "Shared · focus.generated.md · cached"));
+            var resumePath = CollaborationPaths.Child(snapshot.Folder, "bridge/focus.generated.md");
+            list.Add(new("Preview", "Claude Code + Copilot", snapshot.Resume, "Shared · focus.generated.md · cached",
+                FilePath: File.Exists(resumePath) ? resumePath : snapshot.Folder));
             list.Add(new("Preview", "Exclusions",
                 "Excluded from both clients: personal check-ins, Capture log, conversations, raw Focus, private history, other projects and workstreams.\n" +
                 (snapshot.Options.ShareTitles ? "Task titles enabled.\n" : "Task titles excluded.\n") +
@@ -70,12 +72,12 @@ public sealed class MemoryCatalogService(CollaborationPaths paths, FileEncodingS
             var info = new FileInfo(path);
             if (!info.Exists)
             {
-                if (editable) list.Add(new(kind, relative, "Not created yet.", "Missing · " + relative));
+                if (editable) list.Add(new(kind, relative, "Not created yet.", "Missing · " + relative, FilePath: Path.GetDirectoryName(path)));
                 return;
             }
             var body = info.Length == 0 ? "Empty file." : info.Length > 2_000_000 ? "Too large for preview." : (await files.ReadFileAsync(path, ct)).content;
             list.Add(new(kind, relative, body, $"{(editable ? "Source" : "Generated")} · Local · {info.LastWriteTime:g} · {relative}",
-                editable ? path : null));
+                editable ? path : null, path));
         }
     }
 }

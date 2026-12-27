@@ -74,6 +74,12 @@
                            Visibility="{Binding IsAiEnabled, Converter={StaticResource BooleanToVisibilityConverter}}"/>
                 <ui:Button x:Name="SaveButton" Style="{StaticResource PrimaryButton}" Margin="8,0,0,0"
                            Content="{DynamicResource Str_Editor_Save}" Command="{Binding SaveCommand}" ToolTip="{DynamicResource Str_Editor_SaveTooltip}"/>
+                <ui:Button x:Name="OpenInExplorerButton" Style="{StaticResource SecondaryButton}" Width="32" Padding="0" Margin="8,0,0,0"
+                           Command="{Binding OpenInExplorerCommand}"
+                           ToolTip="{DynamicResource Str_Editor_OpenInExplorerTooltip}"
+                           AutomationProperties.Name="{DynamicResource Str_Editor_OpenInExplorerTooltip}">
+                    <ui:SymbolIcon Symbol="FolderOpen20" FontSize="18" Foreground="{DynamicResource AppText}"/>
+                </ui:Button>
                 <ui:Button x:Name="PageMoreButton" Style="{StaticResource IconButton}" Margin="8,0,0,0"
                            ContextMenu="{StaticResource PageMenu}" Click="OnMoreClick"
                            ToolTip="{DynamicResource Str_Editor_More}" AutomationProperties.Name="{DynamicResource Str_Editor_MoreActions}">

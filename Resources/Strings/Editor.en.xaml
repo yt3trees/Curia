@@ -16,6 +16,7 @@
     <sys:String x:Key="Str_Editor_UpdateFocusTooltip">AI drafts an update of current_focus.md. You review it before it is saved</sys:String>
     <sys:String x:Key="Str_Editor_Save">Save</sys:String>
     <sys:String x:Key="Str_Editor_SaveTooltip">Save (Ctrl+S)</sys:String>
+    <sys:String x:Key="Str_Editor_OpenInExplorerTooltip">Open in Explorer</sys:String>
     <sys:String x:Key="Str_Editor_More">More</sys:String>
     <sys:String x:Key="Str_Editor_MoreActions">More actions</sys:String>
     <sys:String x:Key="Str_Editor_Files">Files</sys:String>
@@ -322,6 +323,7 @@
     <sys:String x:Key="Str_Memory_ShowMoreFormat">Show all ({0} more)</sys:String>
     <sys:String x:Key="Str_Memory_ShowLess">Show fewer</sys:String>
     <sys:String x:Key="Str_Memory_CopyContent">Copy</sys:String>
+    <sys:String x:Key="Str_Memory_OpenInExplorerTooltip">Open in Explorer</sys:String>
     <sys:String x:Key="Str_Memory_CopiedStatus">Copied content to clipboard.</sys:String>
     <sys:String x:Key="Str_Memory_SelectFilePrompt">Select a file on the left to read its content.</sys:String>
     <sys:String x:Key="Str_Memory_SharingBanner">Inspect the exact summary sent to Claude Code / GitHub Copilot on resume, what stays private, and setup instructions.</sys:String>
@@ -511,6 +513,94 @@ GitHub Copilot</sys:String>
 - Stored locally only; never modifies Asana or AI snapshots</sys:String>
     <sys:String x:Key="Str_Memory_CheckinsHelpTipTitle">Tip</sys:String>
     <sys:String x:Key="Str_Memory_CheckinsHelpTipBody">Keep the real deadline untouched while snoozing a task with a private check-in date when waiting on someone else.</sys:String>
+
+    <!-- ===== Memory Project Records item help dialogs ===== -->
+    <!-- Record 1: MEMORY.md (Index) -->
+    <sys:String x:Key="Str_Memory_RecIndexHelpTitle">MEMORY.md (Auto-generated index)</sys:String>
+    <sys:String x:Key="Str_Memory_RecIndexHelpSubtitle">Not an AI scratchpad — Curia mechanically generates this index solely from entries you approved in the Review tab.</sys:String>
+    <sys:String x:Key="Str_Memory_RecIndexFlowTitle">How MEMORY.md is generated</sys:String>
+    <sys:String x:Key="Str_Memory_RecIndexStep1Title">1. AI submits a candidate</sys:String>
+    <sys:String x:Key="Str_Memory_RecIndexStep1Desc">Claude Code / Copilot submits a decision or lesson via curia-remember (pending approval).</sys:String>
+    <sys:String x:Key="Str_Memory_RecIndexStep2Title">2. You approve in Review</sys:String>
+    <sys:String x:Key="Str_Memory_RecIndexStep2Desc">Classify as Fact, Lesson, Preference, or Decision to commit it to ledger.json.</sys:String>
+    <sys:String x:Key="Str_Memory_RecIndexStep3Title">3. Index is generated</sys:String>
+    <sys:String x:Key="Str_Memory_RecIndexStep3Desc">Curia rebuilds category files and this linked MEMORY.md index automatically.</sys:String>
+    <sys:String x:Key="Str_Memory_RecIndexCompareTitle">How it differs from typical AI MEMORY.md</sys:String>
+    <sys:String x:Key="Str_Memory_RecIndexGeneralTitle">Typical AI client MEMORY.md</sys:String>
+    <sys:String x:Key="Str_Memory_RecIndexGeneralBadge">Written directly by AI</sys:String>
+    <sys:String x:Key="Str_Memory_RecIndexGeneralBody" xml:space="preserve">- The AI client freely appends its own notes
+- Siloed inside one tool and hard to share across clients
+- Can accumulate stale assumptions or guesses</sys:String>
+    <sys:String x:Key="Str_Memory_RecIndexCuriaTitle">Curia MEMORY.md (auto-generated)</sys:String>
+    <sys:String x:Key="Str_Memory_RecIndexCuriaBadge">Generated after approval</sys:String>
+    <sys:String x:Key="Str_Memory_RecIndexCuriaBody" xml:space="preserve">- Mechanically built only from items you approved
+- Evidence is rechecked and flagged Stale if files change
+- No manual editing needed; manage items in Review</sys:String>
+    <sys:String x:Key="Str_Memory_RecIndexTipTitle">Why it starts with only "# Approved memory"</sys:String>
+    <sys:String x:Key="Str_Memory_RecIndexTipBody">Until you approve at least one handoff in the Review tab, only the heading appears. Approved entries are linked here automatically.</sys:String>
+
+    <!-- Record 2: current_focus.md -->
+    <sys:String x:Key="Str_Memory_RecFocusHelpTitle">current_focus.md (Current focus)</sys:String>
+    <sys:String x:Key="Str_Memory_RecFocusHelpSubtitle">Your editable source file for the project's current status, direction, and personal notes.</sys:String>
+    <sys:String x:Key="Str_Memory_RecFocusTipTitle">How to update</sys:String>
+    <sys:String x:Key="Str_Memory_RecFocusTipBody">Click "Open in Editor" to edit directly, or use "Update Focus" in the Editor to let AI draft an update for your review.</sys:String>
+
+    <!-- Record 3: tasks.md -->
+    <sys:String x:Key="Str_Memory_RecTasksHelpTitle">tasks.md (Task list)</sys:String>
+    <sys:String x:Key="Str_Memory_RecTasksHelpSubtitle">The project's task source file used by the Dashboard and the AI resume summary.</sys:String>
+    <sys:String x:Key="Str_Memory_RecTasksFlowTitle">How task updates propagate</sys:String>
+    <sys:String x:Key="Str_Memory_RecTasksStep1Title">1. Update tasks</sys:String>
+    <sys:String x:Key="Str_Memory_RecTasksStep1Desc">Updated via Asana sync, Dashboard actions, or direct editing.</sys:String>
+    <sys:String x:Key="Str_Memory_RecTasksStep2Title">2. Curia detects deltas</sys:String>
+    <sys:String x:Key="Str_Memory_RecTasksStep2Desc">Tracks changes in task IDs, statuses, and due dates automatically.</sys:String>
+    <sys:String x:Key="Str_Memory_RecTasksStep3Title">3. Resume summary updates</sys:String>
+    <sys:String x:Key="Str_Memory_RecTasksStep3Desc">focus.generated.md is rebuilt so the next AI session sees current tasks.</sys:String>
+    <sys:String x:Key="Str_Memory_RecTasksTipTitle">When using Asana sync</sys:String>
+    <sys:String x:Key="Str_Memory_RecTasksTipBody">For Asana-linked projects, completing tasks or changing due dates from the Dashboard keeps Asana and tasks.md in sync.</sys:String>
+
+    <!-- Record 4: Daily / Memory -->
+    <sys:String x:Key="Str_Memory_RecDailyHelpTitle">Daily logs &amp; category memory</sys:String>
+    <sys:String x:Key="Str_Memory_RecDailyHelpSubtitle">Markdown files organized by date (daily/) and approved category (memory/).</sys:String>
+    <sys:String x:Key="Str_Memory_RecDailyFlowTitle">How they are generated</sys:String>
+    <sys:String x:Key="Str_Memory_RecDailySrcTitle">Approved notes &amp; task deltas</sys:String>
+    <sys:String x:Key="Str_Memory_RecDailySrcSub">Entries approved in Review plus observed task changes</sys:String>
+    <sys:String x:Key="Str_Memory_RecDailyMidTitle">ledger.json</sys:String>
+    <sys:String x:Key="Str_Memory_RecDailyMidSub">Structured store managed by Curia</sys:String>
+    <sys:String x:Key="Str_Memory_RecDailyOutTitle">daily/ &amp; memory/</sys:String>
+    <sys:String x:Key="Str_Memory_RecDailyOutSub">Generates dated logs and Fact / Lesson / Preference Markdown files</sys:String>
+    <sys:String x:Key="Str_Memory_RecDailyTipTitle">Read-only generated files</sys:String>
+    <sys:String x:Key="Str_Memory_RecDailyTipBody">Files marked "Auto-generated (read-only)" are rebuilt by Curia. To edit or exclude an item, manage it from the Review tab.</sys:String>
+
+    <!-- Record 5: Decision logs -->
+    <sys:String x:Key="Str_Memory_RecDecisionHelpTitle">Decision logs (decision_log/)</sys:String>
+    <sys:String x:Key="Str_Memory_RecDecisionHelpSubtitle">Records of what was decided and why, so future sessions never lose context.</sys:String>
+    <sys:String x:Key="Str_Memory_RecDecisionTitle">Two kinds of decision logs</sys:String>
+    <sys:String x:Key="Str_Memory_RecDecisionManualTitle">Project decision logs (editable)</sys:String>
+    <sys:String x:Key="Str_Memory_RecDecisionManualDesc">Source files under _ai-context/decision_log/ created via the Editor or meeting notes import.</sys:String>
+    <sys:String x:Key="Str_Memory_RecDecisionApprovedTitle">Approved decisions (approved.md)</sys:String>
+    <sys:String x:Key="Str_Memory_RecDecisionApprovedDesc">Auto-generated list of AI handoffs you approved under the "Decision" category.</sys:String>
+    <sys:String x:Key="Str_Memory_RecDecisionTipTitle">Using TEMPLATE.md</sys:String>
+    <sys:String x:Key="Str_Memory_RecDecisionTipBody">TEMPLATE.md is the starter template for new decision logs. Use the search box or collapse groups when logs grow.</sys:String>
+
+    <!-- Record 6: History -->
+    <sys:String x:Key="Str_Memory_RecHistoryHelpTitle">History snapshots (history/)</sys:String>
+    <sys:String x:Key="Str_Memory_RecHistoryHelpSubtitle">Automatic backups saved right before Curia regenerates generated files.</sys:String>
+    <sys:String x:Key="Str_Memory_RecHistorySectionTitle">Purpose</sys:String>
+    <sys:String x:Key="Str_Memory_RecHistoryCardTitle">Automatic backup &amp; audit trail</sys:String>
+    <sys:String x:Key="Str_Memory_RecHistoryCardDesc">Before MEMORY.md or focus.generated.md is overwritten, the previous version is saved here for safe comparison.</sys:String>
+    <sys:String x:Key="Str_Memory_RecHistoryTipTitle">Day-to-day usage</sys:String>
+    <sys:String x:Key="Str_Memory_RecHistoryTipBody">These files are read-only safety backups; you normally do not need to touch them.</sys:String>
+
+    <!-- Record 7: Core files -->
+    <sys:String x:Key="Str_Memory_RecCoreHelpTitle">Core project files</sys:String>
+    <sys:String x:Key="Str_Memory_RecCoreHelpSubtitle">Human-edited source files holding stable project context and open questions.</sys:String>
+    <sys:String x:Key="Str_Memory_RecCoreSectionTitle">File roles</sys:String>
+    <sys:String x:Key="Str_Memory_RecCoreSummaryTitle">project_summary.md (Summary)</sys:String>
+    <sys:String x:Key="Str_Memory_RecCoreSummaryDesc">Stable background, goals, stakeholders, and architecture that rarely change.</sys:String>
+    <sys:String x:Key="Str_Memory_RecCoreIssuesTitle">open_issues.md (Issues)</sys:String>
+    <sys:String x:Key="Str_Memory_RecCoreIssuesDesc">Unresolved questions, risks, and active discussion points to track until resolved.</sys:String>
+    <sys:String x:Key="Str_Memory_RecCoreTipTitle">How to edit</sys:String>
+    <sys:String x:Key="Str_Memory_RecCoreTipBody">Use "Open in Editor" to modify directly, or click the folder icon to reveal the file in Explorer.</sys:String>
 
     <!-- ===== Wiki page ===== -->
     <sys:String x:Key="Str_Wiki_MenuNewDomain">New domain...</sys:String>

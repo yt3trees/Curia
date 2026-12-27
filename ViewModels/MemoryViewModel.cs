@@ -139,10 +139,12 @@ public partial class MemoryViewModel : ObservableObject
     public bool HasNoFiles => FileGroups.Count == 0;
     public bool HasSelectedFile => SelectedFileItem != null;
     public bool CanOpenEditor => Project != null && SelectedFileItem?.Source.Editable != null;
+    public bool CanOpenFileInExplorer => !string.IsNullOrWhiteSpace(SelectedFileItem?.Source.FilePath);
     public bool CanCopyFile => SelectedFileItem != null && !string.IsNullOrWhiteSpace(SelectedFileItem.Body);
     public bool HasSharingItems => SharingItems.Count > 0;
     public bool HasNoSharingItems => SharingItems.Count == 0;
     public bool HasSelectedSharingItem => SelectedSharingItem != null;
+    public bool CanOpenSharingItemInExplorer => !string.IsNullOrWhiteSpace(SelectedSharingItem?.Source.FilePath);
     public bool CanCopySharingItem => SelectedSharingItem != null && !string.IsNullOrWhiteSpace(SelectedSharingItem.Body);
     public bool HasQuery => !string.IsNullOrWhiteSpace(Query) || Kind != "All";
     public bool IsAiPreviewFilter => Kind == "Preview";
@@ -223,6 +225,29 @@ public partial class MemoryViewModel : ObservableObject
         if (item == null) return;
         SelectedFileItem = item;
         File = item.Source;
+    }
+
+    [RelayCommand]
+    private void OpenFileInExplorer() => RevealInExplorer(SelectedFileItem?.Source.FilePath);
+
+    [RelayCommand]
+    private void OpenSharingItemInExplorer() => RevealInExplorer(SelectedSharingItem?.Source.FilePath);
+
+    private void RevealInExplorer(string? path)
+    {
+        if (string.IsNullOrWhiteSpace(path)) return;
+        try
+        {
+            if (System.IO.File.Exists(path))
+            {
+                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("explorer.exe", $"/select,\"{path}\"") { UseShellExecute = true });
+                return;
+            }
+            var dir = Directory.Exists(path) ? path : Path.GetDirectoryName(path);
+            if (!string.IsNullOrWhiteSpace(dir) && Directory.Exists(dir))
+                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("explorer.exe", $"\"{dir}\"") { UseShellExecute = true });
+        }
+        catch (Exception ex) { Status = ex.Message; }
     }
 
     [RelayCommand]
@@ -395,12 +420,14 @@ public partial class MemoryViewModel : ObservableObject
         File = newValue?.Source;
         OnPropertyChanged(nameof(HasSelectedFile));
         OnPropertyChanged(nameof(CanOpenEditor));
+        OnPropertyChanged(nameof(CanOpenFileInExplorer));
         OnPropertyChanged(nameof(CanCopyFile));
     }
     partial void OnSharingItemsChanged(List<MemoryFileItem> value) { OnPropertyChanged(nameof(HasSharingItems)); OnPropertyChanged(nameof(HasNoSharingItems)); }
     partial void OnSelectedSharingItemChanged(MemoryFileItem? value)
     {
         OnPropertyChanged(nameof(HasSelectedSharingItem));
+        OnPropertyChanged(nameof(CanOpenSharingItemInExplorer));
         OnPropertyChanged(nameof(CanCopySharingItem));
     }
     partial void OnStatusChanged(string value) => OnPropertyChanged(nameof(HasStatus));

@@ -68,6 +68,7 @@ public partial class EditorViewModel : ObservableObject
     private ObservableCollection<ProjectInfo> projects = [];
 
     [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(OpenInExplorerCommand))]
     private ProjectInfo? selectedProject;
 
     // ---- ファイルツリー ----
@@ -80,6 +81,7 @@ public partial class EditorViewModel : ObservableObject
     // ---- エディタ状態 ----
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CurrentFileName))]
+    [NotifyCanExecuteChangedFor(nameof(OpenInExplorerCommand))]
     private string currentFile = "";
 
     /// <summary>上の帯に出すファイル名。フルパスは ToolTip で見せる。</summary>
@@ -653,6 +655,31 @@ public partial class EditorViewModel : ObservableObject
     // =====================================================================
     // 保存 (Ctrl+S)
     // =====================================================================
+    [RelayCommand(CanExecute = nameof(CanOpenInExplorer))]
+    public void OpenInExplorer()
+    {
+        try
+        {
+            if (!string.IsNullOrWhiteSpace(CurrentFile) && File.Exists(CurrentFile))
+            {
+                Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{CurrentFile}\"") { UseShellExecute = true });
+                return;
+            }
+            var dir = !string.IsNullOrWhiteSpace(CurrentFile)
+                ? Path.GetDirectoryName(CurrentFile)
+                : SelectedProject?.Path;
+            if (!string.IsNullOrWhiteSpace(dir) && Directory.Exists(dir))
+                Process.Start(new ProcessStartInfo("explorer.exe", $"\"{dir}\"") { UseShellExecute = true });
+        }
+        catch (Exception ex)
+        {
+            _toastService.ShowError(ex.Message);
+        }
+    }
+
+    private bool CanOpenInExplorer() =>
+        !string.IsNullOrWhiteSpace(CurrentFile) || (SelectedProject != null && Directory.Exists(SelectedProject.Path));
+
     [RelayCommand]
     public async Task SaveAsync()
     {

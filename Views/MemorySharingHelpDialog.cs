@@ -17,7 +17,17 @@ public static class MemorySharingHelpDialog
     public static void Show(Window? owner, MemoryFile item)
     {
         var (titleKey, subtitleKey, builder) = Resolve(item);
+        ShowDialog(owner, titleKey, subtitleKey, builder);
+    }
 
+    public static void ShowRecord(Window? owner, MemoryFile item)
+    {
+        var (titleKey, subtitleKey, builder) = ResolveRecord(item);
+        ShowDialog(owner, titleKey, subtitleKey, builder);
+    }
+
+    private static void ShowDialog(Window? owner, string titleKey, string subtitleKey, Action<StackPanel> builder)
+    {
         var dialog = new AppDialog(Loc.Get(titleKey), owner, 760)
         {
             Subtitle = Loc.Get(subtitleKey),
@@ -56,6 +66,204 @@ public static class MemorySharingHelpDialog
             return ("Str_Memory_CheckinsHelpTitle", "Str_Memory_CheckinsHelpSubtitle", BuildCheckinsHelp);
 
         return ("Str_Memory_ActivityHelpTitle", "Str_Memory_ActivityHelpSubtitle", BuildActivityHelp);
+    }
+
+    private static (string TitleKey, string SubtitleKey, Action<StackPanel> Builder) ResolveRecord(MemoryFile item) =>
+        item.Kind switch
+        {
+            "Index" => ("Str_Memory_RecIndexHelpTitle", "Str_Memory_RecIndexHelpSubtitle", BuildRecordIndexHelp),
+            "Focus" => ("Str_Memory_RecFocusHelpTitle", "Str_Memory_RecFocusHelpSubtitle", BuildRecordFocusHelp),
+            "Tasks" => ("Str_Memory_RecTasksHelpTitle", "Str_Memory_RecTasksHelpSubtitle", BuildRecordTasksHelp),
+            "Daily" or "Memory" => ("Str_Memory_RecDailyHelpTitle", "Str_Memory_RecDailyHelpSubtitle", BuildRecordDailyHelp),
+            "Decision" => ("Str_Memory_RecDecisionHelpTitle", "Str_Memory_RecDecisionHelpSubtitle", BuildRecordDecisionHelp),
+            "History" => ("Str_Memory_RecHistoryHelpTitle", "Str_Memory_RecHistoryHelpSubtitle", BuildRecordHistoryHelp),
+            _ => ("Str_Memory_RecCoreHelpTitle", "Str_Memory_RecCoreHelpSubtitle", BuildRecordCoreHelp),
+        };
+
+    // =========================================================================
+    // Record Help 1: MEMORY.md (Index)
+    // =========================================================================
+    private static void BuildRecordIndexHelp(StackPanel root)
+    {
+        root.Children.Add(SectionHeading(Loc.Get("Str_Memory_RecIndexFlowTitle"), topMargin: 0));
+        root.Children.Add(StepFlow([
+            (Loc.Get("Str_Memory_RecIndexStep1Title"), Loc.Get("Str_Memory_RecIndexStep1Desc"), "AppBlue"),
+            (Loc.Get("Str_Memory_RecIndexStep2Title"), Loc.Get("Str_Memory_RecIndexStep2Desc"), "AppYellow"),
+            (Loc.Get("Str_Memory_RecIndexStep3Title"), Loc.Get("Str_Memory_RecIndexStep3Desc"), "AppGreen"),
+        ]));
+
+        root.Children.Add(SectionHeading(Loc.Get("Str_Memory_RecIndexCompareTitle"), topMargin: 18));
+        var compare = TwoColumnGrid();
+        var generalCard = ComparisonCard(
+            Loc.Get("Str_Memory_RecIndexGeneralTitle"),
+            Loc.Get("Str_Memory_RecIndexGeneralBadge"),
+            Loc.Get("Str_Memory_RecIndexGeneralBody"),
+            "AppSurface1", "AppBorderSubtle", "AppOverlay0");
+        Grid.SetColumn(generalCard, 0);
+        compare.Children.Add(generalCard);
+
+        var curiaCard = ComparisonCard(
+            Loc.Get("Str_Memory_RecIndexCuriaTitle"),
+            Loc.Get("Str_Memory_RecIndexCuriaBadge"),
+            Loc.Get("Str_Memory_RecIndexCuriaBody"),
+            "SoftBlueBg", "SoftBlueBorder", "AppBlue");
+        Grid.SetColumn(curiaCard, 2);
+        compare.Children.Add(curiaCard);
+        root.Children.Add(compare);
+
+        root.Children.Add(TipBox(Loc.Get("Str_Memory_RecIndexTipTitle"), Loc.Get("Str_Memory_RecIndexTipBody")));
+    }
+
+    // =========================================================================
+    // Record Help 2: current_focus.md
+    // =========================================================================
+    private static void BuildRecordFocusHelp(StackPanel root)
+    {
+        root.Children.Add(SectionHeading(Loc.Get("Str_Memory_ResumeHelpCompareTitle"), topMargin: 0));
+        var compare = TwoColumnGrid();
+        var focusCard = ComparisonCard(
+            Loc.Get("Str_Memory_ResumeHelpCurrentFocusTitle"),
+            Loc.Get("Str_Memory_ResumeHelpCurrentFocusBadge"),
+            Loc.Get("Str_Memory_ResumeHelpCurrentFocusBody"),
+            "SoftBlueBg", "SoftBlueBorder", "AppBlue");
+        Grid.SetColumn(focusCard, 0);
+        compare.Children.Add(focusCard);
+
+        var generatedCard = ComparisonCard(
+            Loc.Get("Str_Memory_ResumeHelpGeneratedTitle"),
+            Loc.Get("Str_Memory_ResumeHelpGeneratedBadge"),
+            Loc.Get("Str_Memory_ResumeHelpGeneratedBody"),
+            "AppSurface1", "AppBorderSubtle", "AppOverlay0");
+        Grid.SetColumn(generatedCard, 2);
+        compare.Children.Add(generatedCard);
+        root.Children.Add(compare);
+
+        root.Children.Add(TipBox(Loc.Get("Str_Memory_RecFocusTipTitle"), Loc.Get("Str_Memory_RecFocusTipBody")));
+    }
+
+    // =========================================================================
+    // Record Help 3: tasks.md
+    // =========================================================================
+    private static void BuildRecordTasksHelp(StackPanel root)
+    {
+        root.Children.Add(SectionHeading(Loc.Get("Str_Memory_RecTasksFlowTitle"), topMargin: 0));
+        root.Children.Add(StepFlow([
+            (Loc.Get("Str_Memory_RecTasksStep1Title"), Loc.Get("Str_Memory_RecTasksStep1Desc"), "AppBlue"),
+            (Loc.Get("Str_Memory_RecTasksStep2Title"), Loc.Get("Str_Memory_RecTasksStep2Desc"), "AppYellow"),
+            (Loc.Get("Str_Memory_RecTasksStep3Title"), Loc.Get("Str_Memory_RecTasksStep3Desc"), "AppGreen"),
+        ]));
+        root.Children.Add(TipBox(Loc.Get("Str_Memory_RecTasksTipTitle"), Loc.Get("Str_Memory_RecTasksTipBody")));
+    }
+
+    // =========================================================================
+    // Record Help 4: Daily & Memory (auto-generated journal / category notes)
+    // =========================================================================
+    private static void BuildRecordDailyHelp(StackPanel root)
+    {
+        root.Children.Add(SectionHeading(Loc.Get("Str_Memory_RecDailyFlowTitle"), topMargin: 0));
+        var frame = DiagramFrame();
+        var grid = new Grid();
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(24) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(24) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+
+        var left = NodeCard(
+            Loc.Get("Str_Memory_RecDailySrcTitle"),
+            Loc.Get("Str_Memory_RecDailySrcSub"),
+            SymbolRegular.CheckmarkSquare20, "AppSurface1", "AppBorderSubtle", "AppBlue");
+        Grid.SetColumn(left, 0);
+        grid.Children.Add(left);
+
+        var a1 = HorizontalArrow("AppBlue");
+        Grid.SetColumn(a1, 1);
+        grid.Children.Add(a1);
+
+        var mid = NodeCard(
+            Loc.Get("Str_Memory_RecDailyMidTitle"),
+            Loc.Get("Str_Memory_RecDailyMidSub"),
+            SymbolRegular.BrainCircuit20, "SoftBlueBg", "AppBlue", "AppBlue", isBoldBorder: true);
+        Grid.SetColumn(mid, 2);
+        grid.Children.Add(mid);
+
+        var a2 = HorizontalArrow("AppGreen");
+        Grid.SetColumn(a2, 3);
+        grid.Children.Add(a2);
+
+        var right = NodeCard(
+            Loc.Get("Str_Memory_RecDailyOutTitle"),
+            Loc.Get("Str_Memory_RecDailyOutSub"),
+            SymbolRegular.BookOpen20, "AppSurface1", "AppBorderSubtle", "AppGreen");
+        Grid.SetColumn(right, 4);
+        grid.Children.Add(right);
+
+        frame.Child = grid;
+        root.Children.Add(frame);
+        root.Children.Add(TipBox(Loc.Get("Str_Memory_RecDailyTipTitle"), Loc.Get("Str_Memory_RecDailyTipBody")));
+    }
+
+    // =========================================================================
+    // Record Help 5: Decision logs
+    // =========================================================================
+    private static void BuildRecordDecisionHelp(StackPanel root)
+    {
+        root.Children.Add(SectionHeading(Loc.Get("Str_Memory_RecDecisionTitle"), topMargin: 0));
+        var grid = TwoColumnGrid();
+        var manual = InfoCard(
+            Loc.Get("Str_Memory_RecDecisionManualTitle"),
+            Loc.Get("Str_Memory_RecDecisionManualDesc"),
+            SymbolRegular.DocumentText20, "AppBlue");
+        Grid.SetColumn(manual, 0);
+        grid.Children.Add(manual);
+
+        var approved = InfoCard(
+            Loc.Get("Str_Memory_RecDecisionApprovedTitle"),
+            Loc.Get("Str_Memory_RecDecisionApprovedDesc"),
+            SymbolRegular.CheckmarkCircle20, "AppGreen");
+        Grid.SetColumn(approved, 2);
+        grid.Children.Add(approved);
+        root.Children.Add(grid);
+
+        root.Children.Add(TipBox(Loc.Get("Str_Memory_RecDecisionTipTitle"), Loc.Get("Str_Memory_RecDecisionTipBody")));
+    }
+
+    // =========================================================================
+    // Record Help 6: History
+    // =========================================================================
+    private static void BuildRecordHistoryHelp(StackPanel root)
+    {
+        root.Children.Add(SectionHeading(Loc.Get("Str_Memory_RecHistorySectionTitle"), topMargin: 0));
+        root.Children.Add(InfoCard(
+            Loc.Get("Str_Memory_RecHistoryCardTitle"),
+            Loc.Get("Str_Memory_RecHistoryCardDesc"),
+            SymbolRegular.History20, "AppBlue"));
+        root.Children.Add(TipBox(Loc.Get("Str_Memory_RecHistoryTipTitle"), Loc.Get("Str_Memory_RecHistoryTipBody")));
+    }
+
+    // =========================================================================
+    // Record Help 7: Core files (project_summary.md / open_issues.md)
+    // =========================================================================
+    private static void BuildRecordCoreHelp(StackPanel root)
+    {
+        root.Children.Add(SectionHeading(Loc.Get("Str_Memory_RecCoreSectionTitle"), topMargin: 0));
+        var grid = TwoColumnGrid();
+        var summary = InfoCard(
+            Loc.Get("Str_Memory_RecCoreSummaryTitle"),
+            Loc.Get("Str_Memory_RecCoreSummaryDesc"),
+            SymbolRegular.DocumentText20, "AppBlue");
+        Grid.SetColumn(summary, 0);
+        grid.Children.Add(summary);
+
+        var issues = InfoCard(
+            Loc.Get("Str_Memory_RecCoreIssuesTitle"),
+            Loc.Get("Str_Memory_RecCoreIssuesDesc"),
+            SymbolRegular.Note20, "AppYellow");
+        Grid.SetColumn(issues, 2);
+        grid.Children.Add(issues);
+        root.Children.Add(grid);
+
+        root.Children.Add(TipBox(Loc.Get("Str_Memory_RecCoreTipTitle"), Loc.Get("Str_Memory_RecCoreTipBody")));
     }
 
     // =========================================================================

@@ -16,6 +16,7 @@
     <sys:String x:Key="Str_Editor_UpdateFocusTooltip">AI が current_focus.md の更新案を作成します。保存前に確認できます</sys:String>
     <sys:String x:Key="Str_Editor_Save">保存</sys:String>
     <sys:String x:Key="Str_Editor_SaveTooltip">保存 (Ctrl+S)</sys:String>
+    <sys:String x:Key="Str_Editor_OpenInExplorerTooltip">エクスプローラーで開く</sys:String>
     <sys:String x:Key="Str_Editor_More">その他</sys:String>
     <sys:String x:Key="Str_Editor_MoreActions">その他の操作</sys:String>
     <sys:String x:Key="Str_Editor_Files">ファイル</sys:String>
@@ -322,6 +323,7 @@
     <sys:String x:Key="Str_Memory_ShowMoreFormat">すべて表示 (他 {0} 件)</sys:String>
     <sys:String x:Key="Str_Memory_ShowLess">折りたたむ</sys:String>
     <sys:String x:Key="Str_Memory_CopyContent">コピー</sys:String>
+    <sys:String x:Key="Str_Memory_OpenInExplorerTooltip">エクスプローラーで開く</sys:String>
     <sys:String x:Key="Str_Memory_CopiedStatus">内容をクリップボードにコピーしました。</sys:String>
     <sys:String x:Key="Str_Memory_SelectFilePrompt">左の一覧からファイルを選ぶと内容を表示します。</sys:String>
     <sys:String x:Key="Str_Memory_SharingBanner">Claude Code や GitHub Copilot が作業を再開するときに渡される要約、プライバシー保護で除外される項目、設定手順を確認できます。</sys:String>
@@ -511,6 +513,94 @@ GitHub Copilot</sys:String>
 - Asana も外部 AI も書き換えず、PC 内だけで管理</sys:String>
     <sys:String x:Key="Str_Memory_CheckinsHelpTipTitle">使い分けのヒント</sys:String>
     <sys:String x:Key="Str_Memory_CheckinsHelpTipBody">正式な提出期限はそのまま維持しつつ、先方の返答待ちや途中の確認日だけをダッシュボードからスヌーズ設定しておくと便利です。</sys:String>
+
+    <!-- ===== Memory Project Records item help dialogs ===== -->
+    <!-- Record 1: MEMORY.md (Index) -->
+    <sys:String x:Key="Str_Memory_RecIndexHelpTitle">MEMORY.md (自動生成される目次)</sys:String>
+    <sys:String x:Key="Str_Memory_RecIndexHelpSubtitle">AI が勝手に書き換えるメモではなく、「確認」タブであなたが承認した記憶だけから Curia が機械生成する目次です。</sys:String>
+    <sys:String x:Key="Str_Memory_RecIndexFlowTitle">MEMORY.md が作られる流れ</sys:String>
+    <sys:String x:Key="Str_Memory_RecIndexStep1Title">1. AI が候補を提出</sys:String>
+    <sys:String x:Key="Str_Memory_RecIndexStep1Desc">Claude Code / Copilot が curia-remember で判断や学びを提出 (この時点では未確定)</sys:String>
+    <sys:String x:Key="Str_Memory_RecIndexStep2Title">2. 「確認」タブで承認</sys:String>
+    <sys:String x:Key="Str_Memory_RecIndexStep2Desc">Fact / Lesson / Preference / Decision に分類して承認すると ledger.json に確定</sys:String>
+    <sys:String x:Key="Str_Memory_RecIndexStep3Title">3. 目次を機械生成</sys:String>
+    <sys:String x:Key="Str_Memory_RecIndexStep3Desc">Curia がカテゴリ別ファイルとリンク一覧 (MEMORY.md) を自動再生成</sys:String>
+    <sys:String x:Key="Str_Memory_RecIndexCompareTitle">一般的な AI の MEMORY.md との違い</sys:String>
+    <sys:String x:Key="Str_Memory_RecIndexGeneralTitle">一般的な Claude Code 等の MEMORY.md</sys:String>
+    <sys:String x:Key="Str_Memory_RecIndexGeneralBadge">AI が直接更新</sys:String>
+    <sys:String x:Key="Str_Memory_RecIndexGeneralBody" xml:space="preserve">- AI クライアント自身が勝手に学習メモを追記する
+- ツール固有の領域にあり、他の AI と共有されにくい
+- 誤った推測や古い前提が混ざることがある</sys:String>
+    <sys:String x:Key="Str_Memory_RecIndexCuriaTitle">Curia の MEMORY.md (自動生成)</sys:String>
+    <sys:String x:Key="Str_Memory_RecIndexCuriaBadge">承認後に機械生成</sys:String>
+    <sys:String x:Key="Str_Memory_RecIndexCuriaBody" xml:space="preserve">- あなたが承認した項目だけを Curia が機械的に一覧化
+- 根拠が変わると Stale として検知され、古い記憶を防止
+- 手動編集は不要 (直接触らず「確認」タブから管理)</sys:String>
+    <sys:String x:Key="Str_Memory_RecIndexTipTitle">最初は「# Approved memory」だけ表示されます</sys:String>
+    <sys:String x:Key="Str_Memory_RecIndexTipBody">まだ承認済みの項目がないときは見出しだけになります。「確認」タブでハンドオフを承認すると、ここへ自動的にリンク付きで蓄積されます。</sys:String>
+
+    <!-- Record 2: current_focus.md -->
+    <sys:String x:Key="Str_Memory_RecFocusHelpTitle">current_focus.md (現在のフォーカス)</sys:String>
+    <sys:String x:Key="Str_Memory_RecFocusHelpSubtitle">この案件の現在地・方針・手書きメモを管理する原本ファイルです。</sys:String>
+    <sys:String x:Key="Str_Memory_RecFocusTipTitle">編集のしかた</sys:String>
+    <sys:String x:Key="Str_Memory_RecFocusTipBody">右上の「エディターで開く」から直接編集できるほか、エディターの「フォーカスを更新」で AI に更新案を作らせることもできます。</sys:String>
+
+    <!-- Record 3: tasks.md -->
+    <sys:String x:Key="Str_Memory_RecTasksHelpTitle">tasks.md (タスク一覧)</sys:String>
+    <sys:String x:Key="Str_Memory_RecTasksHelpSubtitle">この案件のタスク正本です。ダッシュボード表示や外部 AI への再開要約の元データになります。</sys:String>
+    <sys:String x:Key="Str_Memory_RecTasksFlowTitle">タスクが反映される流れ</sys:String>
+    <sys:String x:Key="Str_Memory_RecTasksStep1Title">1. タスクを更新</sys:String>
+    <sys:String x:Key="Str_Memory_RecTasksStep1Desc">Asana 同期、ダッシュボード操作、または直接編集で tasks.md を更新</sys:String>
+    <sys:String x:Key="Str_Memory_RecTasksStep2Title">2. Curia が差分検知</sys:String>
+    <sys:String x:Key="Str_Memory_RecTasksStep2Desc">タスク ID・状態・期限の変化を自動で読み取り、履歴に記録</sys:String>
+    <sys:String x:Key="Str_Memory_RecTasksStep3Title">3. 再開要約へ反映</sys:String>
+    <sys:String x:Key="Str_Memory_RecTasksStep3Desc">focus.generated.md が自動再生成され、次回の外部 AI に最新状態が渡る</sys:String>
+    <sys:String x:Key="Str_Memory_RecTasksTipTitle">Asana 同期との併用について</sys:String>
+    <sys:String x:Key="Str_Memory_RecTasksTipBody">Asana 連携中の案件では、期限変更や完了はダッシュボードから操作すると Asana と tasks.md の両方が整合して安全です。</sys:String>
+
+    <!-- Record 4: Daily / Memory -->
+    <sys:String x:Key="Str_Memory_RecDailyHelpTitle">日次ログ・カテゴリ別メモリー</sys:String>
+    <sys:String x:Key="Str_Memory_RecDailyHelpSubtitle">タスクの変化や承認済みの引き継ぎ記録を、日付別 (daily/) やカテゴリ別 (memory/) に整理したファイルです。</sys:String>
+    <sys:String x:Key="Str_Memory_RecDailyFlowTitle">自動生成の仕組み</sys:String>
+    <sys:String x:Key="Str_Memory_RecDailySrcTitle">承認済み記録・タスク変化</sys:String>
+    <sys:String x:Key="Str_Memory_RecDailySrcSub">確認タブでの承認結果とタスクの更新差分</sys:String>
+    <sys:String x:Key="Str_Memory_RecDailyMidTitle">ledger.json</sys:String>
+    <sys:String x:Key="Str_Memory_RecDailyMidSub">Curia が管理する構造化データ</sys:String>
+    <sys:String x:Key="Str_Memory_RecDailyOutTitle">daily/ ・ memory/</sys:String>
+    <sys:String x:Key="Str_Memory_RecDailyOutSub">日付別ログと Fact / Lesson / Preference ごとの Markdown を生成</sys:String>
+    <sys:String x:Key="Str_Memory_RecDailyTipTitle">読み取り専用ファイルについて</sys:String>
+    <sys:String x:Key="Str_Memory_RecDailyTipBody">「自動生成 (読み取り専用)」と表示されるファイルは Curia が再生成するため直接編集しないでください。内容の訂正や除外は「確認」タブから行います。</sys:String>
+
+    <!-- Record 5: Decision logs -->
+    <sys:String x:Key="Str_Memory_RecDecisionHelpTitle">意思決定ログ (decision_log/)</sys:String>
+    <sys:String x:Key="Str_Memory_RecDecisionHelpSubtitle">「何を選び、なぜそう決めたか」を後から振り返れるように残す記録です。</sys:String>
+    <sys:String x:Key="Str_Memory_RecDecisionTitle">2 種類の意思決定ログ</sys:String>
+    <sys:String x:Key="Str_Memory_RecDecisionManualTitle">案件の意思決定ログ (編集可能)</sys:String>
+    <sys:String x:Key="Str_Memory_RecDecisionManualDesc">_ai-context/decision_log/ に保存される原本。エディターや会議メモ取り込みから作成・編集できます。</sys:String>
+    <sys:String x:Key="Str_Memory_RecDecisionApprovedTitle">承認済み決定 (approved.md)</sys:String>
+    <sys:String x:Key="Str_Memory_RecDecisionApprovedDesc">外部 AI から届いたハンドオフを「Decision」として承認すると自動生成される一覧です。</sys:String>
+    <sys:String x:Key="Str_Memory_RecDecisionTipTitle">テンプレートの活用</sys:String>
+    <sys:String x:Key="Str_Memory_RecDecisionTipBody">TEMPLATE.md は新しい意思決定ログを作るときのひな形です。決定が増えたら検索欄やグループ折りたたみで素早く探せます。</sys:String>
+
+    <!-- Record 6: History -->
+    <sys:String x:Key="Str_Memory_RecHistoryHelpTitle">履歴ファイル (history/)</sys:String>
+    <sys:String x:Key="Str_Memory_RecHistoryHelpSubtitle">Curia が自動生成ファイルを更新する直前のスナップショット履歴です。</sys:String>
+    <sys:String x:Key="Str_Memory_RecHistorySectionTitle">役割</sys:String>
+    <sys:String x:Key="Str_Memory_RecHistoryCardTitle">自動バックアップ・変更追跡</sys:String>
+    <sys:String x:Key="Str_Memory_RecHistoryCardDesc">MEMORY.md や focus.generated.md などが再生成される際、更新前の内容が自動で退避されます。万が一の差分確認に使えます。</sys:String>
+    <sys:String x:Key="Str_Memory_RecHistoryTipTitle">普段の扱い</sys:String>
+    <sys:String x:Key="Str_Memory_RecHistoryTipBody">完全に読み取り専用の退避ログなので、普段は気にしなくて大丈夫です。</sys:String>
+
+    <!-- Record 7: Core files -->
+    <sys:String x:Key="Str_Memory_RecCoreHelpTitle">プロジェクトの基本ファイル</sys:String>
+    <sys:String x:Key="Str_Memory_RecCoreHelpSubtitle">案件の概要や未解決の課題をまとめておく、人間が管理する原本ファイルです。</sys:String>
+    <sys:String x:Key="Str_Memory_RecCoreSectionTitle">主なファイルの役割</sys:String>
+    <sys:String x:Key="Str_Memory_RecCoreSummaryTitle">project_summary.md (概要)</sys:String>
+    <sys:String x:Key="Str_Memory_RecCoreSummaryDesc">案件の目的・背景・関係者・構成など、あまり頻繁に変わらない前提情報を記録します。</sys:String>
+    <sys:String x:Key="Str_Memory_RecCoreIssuesTitle">open_issues.md (課題)</sys:String>
+    <sys:String x:Key="Str_Memory_RecCoreIssuesDesc">未解決の疑問点・リスク・検討中の論点をまとめておき、解決したら整理します。</sys:String>
+    <sys:String x:Key="Str_Memory_RecCoreTipTitle">編集のしかた</sys:String>
+    <sys:String x:Key="Str_Memory_RecCoreTipBody">右上の「エディターで開く」から直接編集でき、フォルダーボタンからエクスプローラーで実ファイルを開くこともできます。</sys:String>
 
     <!-- ===== Wiki page ===== -->
     <sys:String x:Key="Str_Wiki_MenuNewDomain">新しいドメイン...</sys:String>
