@@ -31,6 +31,7 @@ public partial class MemoryViewModel : ObservableObject
         _config = config;
         _capture = capture;
         _queue = queue;
+        SelectedCategory = CategoryOptions.FirstOrDefault();
         WeakReferenceMessenger.Default.Register<LanguageChangedMessage>(this, (_, _) => RefreshLocalizedTexts());
     }
 
@@ -46,6 +47,9 @@ public partial class MemoryViewModel : ObservableObject
         OnPropertyChanged(nameof(ConsolidationReasonLine));
         OnPropertyChanged(nameof(ProposalPreview));
         OnPropertyChanged(nameof(ConsolidationPreview));
+        RebuildCategoryOptions();
+        Filter();
+        RebuildSharingItems();
         ProposalPreview?.RefreshAllLocalizedTexts();
         ConsolidationPreview?.RefreshLocalizedTexts();
     }
@@ -58,6 +62,12 @@ public partial class MemoryViewModel : ObservableObject
     [ObservableProperty] private string kind = "All";
     [ObservableProperty] private List<MemoryFile> files = [];
     [ObservableProperty] private MemoryFile? file;
+    [ObservableProperty] private List<MemoryFileGroup> fileGroups = [];
+    [ObservableProperty] private MemoryFileItem? selectedFileItem;
+    [ObservableProperty] private List<MemoryCategoryOption> categoryOptions = BuildCategoryOptions();
+    [ObservableProperty] private MemoryCategoryOption? selectedCategory;
+    [ObservableProperty] private List<MemoryFileItem> sharingItems = [];
+    [ObservableProperty] private MemoryFileItem? selectedSharingItem;
     [ObservableProperty] private string status = "";
     [ObservableProperty] private string root = "";
     [ObservableProperty] private bool enabled;
@@ -92,6 +102,7 @@ public partial class MemoryViewModel : ObservableObject
     public string[] ApproveCategories { get; } = ["Fact", "Lesson", "Preference", "Decision"];
 
     public bool IsFilesSection => SelectedSection == "Files";
+    public bool IsSharingSection => SelectedSection == "Sharing";
     public bool IsReviewSection => SelectedSection == "Review";
     public bool IsHandoffsReview => SelectedReviewKind == "Handoffs";
     public bool IsProposalsReview => SelectedReviewKind == "Proposals";
@@ -124,10 +135,15 @@ public partial class MemoryViewModel : ObservableObject
         }
     }
 
-    public bool HasFiles => Files.Count > 0;
-    public bool HasNoFiles => Files.Count == 0;
-    public bool HasSelectedFile => File != null;
-    public bool CanOpenEditor => Project != null && File?.Editable != null;
+    public bool HasFiles => FileGroups.Count > 0;
+    public bool HasNoFiles => FileGroups.Count == 0;
+    public bool HasSelectedFile => SelectedFileItem != null;
+    public bool CanOpenEditor => Project != null && SelectedFileItem?.Source.Editable != null;
+    public bool CanCopyFile => SelectedFileItem != null && !string.IsNullOrWhiteSpace(SelectedFileItem.Body);
+    public bool HasSharingItems => SharingItems.Count > 0;
+    public bool HasNoSharingItems => SharingItems.Count == 0;
+    public bool HasSelectedSharingItem => SelectedSharingItem != null;
+    public bool CanCopySharingItem => SelectedSharingItem != null && !string.IsNullOrWhiteSpace(SelectedSharingItem.Body);
     public bool HasQuery => !string.IsNullOrWhiteSpace(Query) || Kind != "All";
     public bool IsAiPreviewFilter => Kind == "Preview";
     public bool HasWorkstreams => Streams.Length > 1;
@@ -196,9 +212,41 @@ public partial class MemoryViewModel : ObservableObject
     [RelayCommand]
     private void SelectSection(string section)
     {
-        if (section is not ("Files" or "Review")) return;
+        if (section is not ("Files" or "Sharing" or "Review")) return;
         SelectedSection = section;
         if (section == "Review") AutoSelectNonEmptyReviewKind();
+    }
+
+    [RelayCommand]
+    private void SelectFileItem(MemoryFileItem? item)
+    {
+        if (item == null) return;
+        SelectedFileItem = item;
+        File = item.Source;
+    }
+
+    [RelayCommand]
+    private void CopyFileContent()
+    {
+        if (SelectedFileItem == null || string.IsNullOrWhiteSpace(SelectedFileItem.Body)) return;
+        try
+        {
+            System.Windows.Clipboard.SetText(SelectedFileItem.Body);
+            Status = Loc.Get("Str_Memory_CopiedStatus");
+        }
+        catch (Exception ex) { Status = ex.Message; }
+    }
+
+    [RelayCommand]
+    private void CopySharingContent()
+    {
+        if (SelectedSharingItem == null || string.IsNullOrWhiteSpace(SelectedSharingItem.Body)) return;
+        try
+        {
+            System.Windows.Clipboard.SetText(SelectedSharingItem.Body);
+            Status = Loc.Get("Str_Memory_CopiedStatus");
+        }
+        catch (Exception ex) { Status = ex.Message; }
     }
 
     [RelayCommand]
@@ -252,6 +300,7 @@ public partial class MemoryViewModel : ObservableObject
     {
         Query = "";
         Kind = "All";
+        SelectedCategory = CategoryOptions.FirstOrDefault();
     }
 
     [RelayCommand]
@@ -332,13 +381,34 @@ public partial class MemoryViewModel : ObservableObject
     partial void OnStreamChanged(string value) { if (!_switching && value != null) _ = ReloadAsync(true); }
     partial void OnQueryChanged(string value) { Filter(); OnPropertyChanged(nameof(HasQuery)); }
     partial void OnKindChanged(string value) { Filter(); OnPropertyChanged(nameof(HasQuery)); OnPropertyChanged(nameof(IsAiPreviewFilter)); }
+    partial void OnSelectedCategoryChanged(MemoryCategoryOption? value)
+    {
+        if (value != null && Kind != value.Key) Kind = value.Key;
+    }
     partial void OnFilesChanged(List<MemoryFile> value) { OnPropertyChanged(nameof(HasFiles)); OnPropertyChanged(nameof(HasNoFiles)); }
+    partial void OnFileGroupsChanged(List<MemoryFileGroup> value) { OnPropertyChanged(nameof(HasFiles)); OnPropertyChanged(nameof(HasNoFiles)); }
     partial void OnFileChanged(MemoryFile? value) { OnPropertyChanged(nameof(HasSelectedFile)); OnPropertyChanged(nameof(CanOpenEditor)); }
+    partial void OnSelectedFileItemChanged(MemoryFileItem? oldValue, MemoryFileItem? newValue)
+    {
+        if (oldValue != null) oldValue.IsSelected = false;
+        if (newValue != null) newValue.IsSelected = true;
+        File = newValue?.Source;
+        OnPropertyChanged(nameof(HasSelectedFile));
+        OnPropertyChanged(nameof(CanOpenEditor));
+        OnPropertyChanged(nameof(CanCopyFile));
+    }
+    partial void OnSharingItemsChanged(List<MemoryFileItem> value) { OnPropertyChanged(nameof(HasSharingItems)); OnPropertyChanged(nameof(HasNoSharingItems)); }
+    partial void OnSelectedSharingItemChanged(MemoryFileItem? value)
+    {
+        OnPropertyChanged(nameof(HasSelectedSharingItem));
+        OnPropertyChanged(nameof(CanCopySharingItem));
+    }
     partial void OnStatusChanged(string value) => OnPropertyChanged(nameof(HasStatus));
 
     partial void OnSelectedSectionChanged(string value)
     {
         OnPropertyChanged(nameof(IsFilesSection));
+        OnPropertyChanged(nameof(IsSharingSection));
         OnPropertyChanged(nameof(IsReviewSection));
     }
 
@@ -789,12 +859,279 @@ public partial class MemoryViewModel : ObservableObject
         ClearProposalSelection?.Invoke();
     }
 
+    private static readonly HashSet<string> SharingKinds = ["Preview", "Setup", "Activity"];
+    private static readonly Dictionary<string, bool> DefaultGroupExpanded = new()
+    {
+        ["Core"] = true,
+        ["Decision"] = true,
+        ["DailyMemory"] = true,
+        ["History"] = false,
+    };
+    private readonly Dictionary<string, bool> _groupExpandedState = new(DefaultGroupExpanded);
+    private readonly Dictionary<string, bool> _groupShowAllState = new();
+
+    private static List<MemoryCategoryOption> BuildCategoryOptions() =>
+    [
+        new("All", Loc.Get("Str_Memory_CategoryAll")),
+        new("Core", Loc.Get("Str_Memory_CategoryCore")),
+        new("DailyMemory", Loc.Get("Str_Memory_CategoryDailyMemory")),
+        new("Decision", Loc.Get("Str_Memory_CategoryDecisions")),
+        new("History", Loc.Get("Str_Memory_CategoryHistory")),
+    ];
+
+    private void RebuildCategoryOptions()
+    {
+        var currentKey = SelectedCategory?.Key ?? Kind;
+        CategoryOptions = BuildCategoryOptions();
+        SelectedCategory = CategoryOptions.FirstOrDefault(o => o.Key == currentKey) ?? CategoryOptions[0];
+    }
+
+    private static string GroupKeyFor(MemoryFile file) => file.Kind switch
+    {
+        "Focus" or "Summary" or "Issues" or "Tasks" => "Core",
+        "Decision" => "Decision",
+        "Daily" or "Memory" or "Index" => "DailyMemory",
+        "History" => "History",
+        _ => "DailyMemory",
+    };
+
+    private static string GroupTitleFor(string key) => key switch
+    {
+        "Core" => Loc.Get("Str_Memory_CategoryCore"),
+        "Decision" => Loc.Get("Str_Memory_CategoryDecisions"),
+        "DailyMemory" => Loc.Get("Str_Memory_CategoryDailyMemory"),
+        "History" => Loc.Get("Str_Memory_CategoryHistory"),
+        _ => key,
+    };
+
+    private static bool MatchesCategory(MemoryFile file, string kindFilter) => kindFilter switch
+    {
+        "All" => true,
+        "Core" => GroupKeyFor(file) == "Core",
+        "Decision" => file.Kind == "Decision",
+        "DailyMemory" => GroupKeyFor(file) == "DailyMemory",
+        "History" => file.Kind == "History",
+        _ => file.Kind == kindFilter,
+    };
+
+    private MemoryFileItem CreateRecordItem(MemoryFile f)
+    {
+        string badge;
+        string title;
+        string? secondary = null;
+
+        switch (f.Kind)
+        {
+            case "Focus":
+                badge = Loc.Get("Str_Memory_KindFocus");
+                title = f.Name;
+                break;
+            case "Summary":
+                badge = Loc.Get("Str_Memory_KindSummary");
+                title = f.Name;
+                break;
+            case "Issues":
+                badge = Loc.Get("Str_Memory_KindIssues");
+                title = f.Name;
+                break;
+            case "Tasks":
+                badge = Loc.Get("Str_Memory_KindTasks");
+                title = f.Name;
+                break;
+            case "Decision":
+                var decFile = f.Name.StartsWith("decision_log/", StringComparison.OrdinalIgnoreCase)
+                    ? f.Name["decision_log/".Length..]
+                    : f.Name;
+                if (decFile.Equals("TEMPLATE.md", StringComparison.OrdinalIgnoreCase))
+                {
+                    badge = Loc.Get("Str_Memory_TemplateBadge");
+                    title = decFile;
+                }
+                else
+                {
+                    var match = Regex.Match(decFile, @"^(\d{4}-\d{2}-\d{2})[_-](.+)\.md$");
+                    if (match.Success)
+                    {
+                        badge = match.Groups[1].Value;
+                        title = match.Groups[2].Value.Replace('_', ' ');
+                        secondary = decFile;
+                    }
+                    else
+                    {
+                        badge = Loc.Get("Str_Memory_KindDecision");
+                        title = decFile.EndsWith(".md", StringComparison.OrdinalIgnoreCase) ? decFile[..^3] : decFile;
+                    }
+                }
+                break;
+            case "Daily":
+                badge = Loc.Get("Str_Memory_KindDaily");
+                title = f.Name.StartsWith("daily/", StringComparison.OrdinalIgnoreCase)
+                    ? f.Name["daily/".Length..]
+                    : f.Name;
+                break;
+            case "Memory":
+                badge = Loc.Get("Str_Memory_KindMemory");
+                title = f.Name.StartsWith("memory/", StringComparison.OrdinalIgnoreCase)
+                    ? f.Name["memory/".Length..]
+                    : f.Name;
+                break;
+            case "Index":
+                badge = Loc.Get("Str_Memory_KindIndex");
+                title = f.Editable != null
+                    ? Loc.Get("Str_Memory_IndexManual")
+                    : f.Details.StartsWith("Missing", StringComparison.Ordinal)
+                        ? Loc.Get("Str_Memory_IndexMissing")
+                        : Loc.Get("Str_Memory_IndexGenerated");
+                break;
+            case "History":
+                badge = Loc.Get("Str_Memory_KindHistory");
+                title = f.Name.StartsWith("history/", StringComparison.OrdinalIgnoreCase)
+                    ? f.Name["history/".Length..]
+                    : f.Name;
+                break;
+            default:
+                badge = f.Kind;
+                title = f.Name;
+                break;
+        }
+
+        var isMissing = f.Details.StartsWith("Missing", StringComparison.Ordinal);
+        var statusBadge = isMissing
+            ? Loc.Get("Str_Memory_BadgeMissing")
+            : f.Editable != null
+                ? Loc.Get("Str_Memory_BadgeEditable")
+                : Loc.Get("Str_Memory_BadgeGenerated");
+
+        return new MemoryFileItem(f, badge, title, secondary, statusBadge, f.Details, f.Body,
+            isEditable: f.Editable != null, isMissing: isMissing, isSharedWithAi: false);
+    }
+
+    private MemoryFileItem CreateSharingItem(MemoryFile f)
+    {
+        if (f.Kind == "Preview" && f.Name == "Claude Code + Copilot")
+        {
+            return new MemoryFileItem(f, Loc.Get("Str_Memory_BadgeSharedWithAi"),
+                Loc.Get("Str_Memory_SharingResumeTitle"),
+                Loc.Get("Str_Memory_SharingResumeSub"),
+                Loc.Get("Str_Memory_BadgeSharedWithAi"),
+                Loc.Get("Str_Memory_SharingResumeSub"),
+                f.Body, isEditable: false, isMissing: false, isSharedWithAi: true);
+        }
+        if (f.Kind == "Preview" && f.Name == "Exclusions")
+        {
+            var opts = Snapshot?.Options;
+            var localizedBody = opts == null
+                ? f.Body
+                : string.Join("\n",
+                    Loc.Get("Str_Memory_ExclusionsAlwaysHeader"),
+                    Loc.Get("Str_Memory_ExclusionsAlwaysBody"),
+                    "",
+                    Loc.Get("Str_Memory_ExclusionsCurrentHeader"),
+                    opts.ShareTitles ? Loc.Get("Str_Memory_ExclusionsTitlesOn") : Loc.Get("Str_Memory_ExclusionsTitlesOff"),
+                    opts.ShareHandoffs ? Loc.Get("Str_Memory_ExclusionsHandoffsOn") : Loc.Get("Str_Memory_ExclusionsHandoffsOff"));
+            return new MemoryFileItem(f, Loc.Get("Str_Memory_BadgeLocalPolicy"),
+                Loc.Get("Str_Memory_SharingExclusionsTitle"),
+                Loc.Get("Str_Memory_SharingExclusionsSub"),
+                Loc.Get("Str_Memory_BadgeLocalPolicy"),
+                Loc.Get("Str_Memory_SharingExclusionsSub"),
+                localizedBody, isEditable: false, isMissing: false, isSharedWithAi: false);
+        }
+        if (f.Kind == "Setup")
+        {
+            return new MemoryFileItem(f, Loc.Get("Str_Memory_BadgeSetupGuide"),
+                Loc.Get("Str_Memory_SharingSetupTitle"),
+                Loc.Get("Str_Memory_SharingSetupSub"),
+                Loc.Get("Str_Memory_BadgeSetupGuide"),
+                Loc.Get("Str_Memory_SharingSetupSub"),
+                f.Body, isEditable: false, isMissing: false, isSharedWithAi: false);
+        }
+        if (f.Kind == "Activity" && f.Name == "Check-ins")
+        {
+            return new MemoryFileItem(f, Loc.Get("Str_Memory_BadgeLocalPolicy"),
+                Loc.Get("Str_Memory_SharingCheckinsTitle"),
+                Loc.Get("Str_Memory_SharingCheckinsSub"),
+                Loc.Get("Str_Memory_BadgeLocalPolicy"),
+                Loc.Get("Str_Memory_SharingCheckinsSub"),
+                f.Body, isEditable: false, isMissing: false, isSharedWithAi: false);
+        }
+        return new MemoryFileItem(f, Loc.Get("Str_Memory_BadgeLocalPolicy"),
+            Loc.Get("Str_Memory_SharingActivityTitle"),
+            Loc.Get("Str_Memory_SharingActivitySub"),
+            Loc.Get("Str_Memory_BadgeLocalPolicy"),
+            Loc.Get("Str_Memory_SharingActivitySub"),
+            f.Body, isEditable: false, isMissing: false, isSharedWithAi: false);
+    }
+
+    private void RebuildSharingItems()
+    {
+        var previousLabel = SelectedSharingItem?.Source.Label;
+        var items = _all.Where(f => SharingKinds.Contains(f.Kind)).Select(CreateSharingItem).ToList();
+        SharingItems = items;
+        SelectedSharingItem = items.FirstOrDefault(i => i.Source.Label == previousLabel) ?? items.FirstOrDefault();
+    }
+
     private void Filter()
     {
-        var current = File;
-        Files = _all.Where(f => (Kind == "All" || f.Kind == Kind) &&
-            (f.Name.Contains(Query, StringComparison.OrdinalIgnoreCase) || f.Body.Contains(Query, StringComparison.OrdinalIgnoreCase))).ToList();
-        File = Files.FirstOrDefault(f => f.Label == current?.Label) ?? Files.FirstOrDefault();
+        var currentLabel = SelectedFileItem?.Source.Label ?? File?.Label;
+        var isSearching = !string.IsNullOrWhiteSpace(Query);
+        var isCategoryFiltered = Kind != "All";
+
+        // Save current expanded / show-all states before rebuilding groups
+        foreach (var g in FileGroups)
+        {
+            _groupExpandedState[g.Key] = g.IsExpanded;
+            _groupShowAllState[g.Key] = g.IsShowingAll;
+        }
+
+        var hasExistingIndex = _all.Any(f => f.Kind == "Index" && !f.Details.StartsWith("Missing", StringComparison.Ordinal));
+        var recordFiles = _all
+            .Where(f => !SharingKinds.Contains(f.Kind))
+            .Where(f => !(hasExistingIndex && f.Kind == "Index" && f.Details.StartsWith("Missing", StringComparison.Ordinal)))
+            .Where(f => MatchesCategory(f, Kind))
+            .Where(f => !isSearching ||
+                        f.Name.Contains(Query, StringComparison.OrdinalIgnoreCase) ||
+                        f.Body.Contains(Query, StringComparison.OrdinalIgnoreCase))
+            .ToList();
+
+        Files = recordFiles;
+
+        var groupOrder = new[] { "Core", "DailyMemory", "Decision", "History" };
+        var groups = new List<MemoryFileGroup>();
+        var allItems = new List<MemoryFileItem>();
+
+        foreach (var key in groupOrder)
+        {
+            var groupFiles = recordFiles.Where(f => GroupKeyFor(f) == key).ToList();
+            if (groupFiles.Count == 0) continue;
+
+            // Keep TEMPLATE.md at the bottom of Decision logs so real dated decisions appear first
+            if (key == "Decision")
+            {
+                groupFiles = groupFiles
+                    .OrderBy(f => f.Name.EndsWith("TEMPLATE.md", StringComparison.OrdinalIgnoreCase) ? 1 : 0)
+                    .ToList();
+            }
+
+            var items = groupFiles.Select(CreateRecordItem).ToList();
+            allItems.AddRange(items);
+
+            var expanded = isSearching || isCategoryFiltered ||
+                           (_groupExpandedState.TryGetValue(key, out var savedExpanded) ? savedExpanded : DefaultGroupExpanded.GetValueOrDefault(key, true));
+            var showAll = isSearching || isCategoryFiltered ||
+                          (_groupShowAllState.TryGetValue(key, out var savedShowAll) && savedShowAll);
+
+            groups.Add(new MemoryFileGroup(key, GroupTitleFor(key), items, expanded, showAll, forceShowAll: isSearching || isCategoryFiltered));
+        }
+
+        FileGroups = groups;
+        var next = allItems.FirstOrDefault(i => i.Source.Label == currentLabel) ?? allItems.FirstOrDefault();
+        SelectedFileItem = next;
+    }
+
+    private static string CleanStatus(string? raw)
+    {
+        if (string.IsNullOrWhiteSpace(raw)) return "";
+        return raw.TrimStart(' ', '·', '\t').Trim();
     }
 
     [RelayCommand] private Task RefreshAsync() => ReloadAsync(false);
@@ -829,9 +1166,11 @@ public partial class MemoryViewModel : ObservableObject
         Ready = false;
         if (changed)
         {
-            _all = []; Files = []; File = null; Entry = null; Snapshot = null; Proposals = []; Proposal = null;
+            _all = []; Files = []; File = null; FileGroups = []; SelectedFileItem = null;
+            SharingItems = []; SelectedSharingItem = null;
+            Entry = null; Snapshot = null; Proposals = []; Proposal = null;
             ClearReviewState();
-            Query = ""; Kind = "All"; Root = "";
+            Query = ""; Kind = "All"; SelectedCategory = CategoryOptions.FirstOrDefault(); Root = "";
             Enabled = Intake = ShareTitles = ShareHandoffs = Tasks = McpHandoffs = false;
         }
         try
@@ -858,11 +1197,13 @@ public partial class MemoryViewModel : ObservableObject
                 OnPropertyChanged(nameof(HasUnsavedConnection));
             }
             _all = items;
+            RebuildSharingItems();
             Filter();
             Entry = null;
+            var cleaned = CleanStatus(data.Status);
             Status = items.Count == 0
-                ? Loc.Format("Str_Memory_StatusNoteFormat", data.Status, Loc.Get("Str_Memory_NoFilesYet"))
-                : data.Status;
+                ? Loc.Format("Str_Memory_StatusNoteFormat", cleaned, Loc.Get("Str_Memory_NoFilesYet"))
+                : cleaned;
             Ready = true;
         }
         catch (OperationCanceledException) { }
@@ -923,4 +1264,83 @@ public partial class MemoryViewModel : ObservableObject
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(FoldEvidenceLine)));
         }
     }
+}
+
+public sealed record MemoryCategoryOption(string Key, string Label);
+
+public sealed partial class MemoryFileItem : ObservableObject
+{
+    public MemoryFile Source { get; }
+    public string BadgeText { get; }
+    public string DisplayTitle { get; }
+    public string? SecondaryText { get; }
+    public string StatusBadgeText { get; }
+    public string DetailsText { get; }
+    public string Body { get; }
+    public bool IsEditable { get; }
+    public bool IsMissing { get; }
+    public bool IsSharedWithAi { get; }
+    public bool HasSecondaryText => !string.IsNullOrWhiteSpace(SecondaryText);
+
+    [ObservableProperty] private bool isSelected;
+
+    public MemoryFileItem(MemoryFile source, string badgeText, string displayTitle, string? secondaryText,
+        string statusBadgeText, string detailsText, string body,
+        bool isEditable, bool isMissing, bool isSharedWithAi)
+    {
+        Source = source;
+        BadgeText = badgeText;
+        DisplayTitle = displayTitle;
+        SecondaryText = secondaryText;
+        StatusBadgeText = statusBadgeText;
+        DetailsText = detailsText;
+        Body = body;
+        IsEditable = isEditable;
+        IsMissing = isMissing;
+        IsSharedWithAi = isSharedWithAi;
+    }
+}
+
+public sealed partial class MemoryFileGroup : ObservableObject
+{
+    public const int CompactLimit = 6;
+    private readonly List<MemoryFileItem> _allItems;
+    private readonly bool _forceShowAll;
+
+    public string Key { get; }
+    public string Title { get; }
+    public int TotalCount => _allItems.Count;
+
+    [ObservableProperty] private bool isExpanded;
+    [ObservableProperty] private bool isShowingAll;
+
+    public IReadOnlyList<MemoryFileItem> VisibleItems =>
+        _forceShowAll || IsShowingAll || _allItems.Count <= CompactLimit
+            ? _allItems
+            : _allItems.Take(CompactLimit).ToList();
+
+    public bool HasMoreToggle => !_forceShowAll && _allItems.Count > CompactLimit;
+
+    public string MoreToggleLabel => IsShowingAll
+        ? Loc.Get("Str_Memory_ShowLess")
+        : Loc.Format("Str_Memory_ShowMoreFormat", _allItems.Count - CompactLimit);
+
+    public MemoryFileGroup(string key, string title, List<MemoryFileItem> items, bool isExpanded, bool isShowingAll, bool forceShowAll)
+    {
+        Key = key;
+        Title = title;
+        _allItems = items;
+        _forceShowAll = forceShowAll;
+        this.isExpanded = isExpanded;
+        this.isShowingAll = isShowingAll;
+    }
+
+    partial void OnIsShowingAllChanged(bool value)
+    {
+        OnPropertyChanged(nameof(VisibleItems));
+        OnPropertyChanged(nameof(MoreToggleLabel));
+    }
+
+    [RelayCommand]
+    private void ToggleShowAll() => IsShowingAll = !IsShowingAll;
 }

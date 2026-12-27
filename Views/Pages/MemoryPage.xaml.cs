@@ -29,6 +29,11 @@ public partial class MemoryPage : System.Windows.Controls.UserControl
         memory.Refreshed += () => Dispatcher.InvokeAsync(() => { if (IsVisible) vm.AutoRefresh(); });
     }
 
+    private void OnHelpClick(object sender, RoutedEventArgs e)
+    {
+        MemoryHelpDialog.Show(Window.GetWindow(this));
+    }
+
     private void OnEntryMoreClick(object sender, RoutedEventArgs e)
     {
         if (sender is not FrameworkElement el || el.ContextMenu is not { } menu) return;

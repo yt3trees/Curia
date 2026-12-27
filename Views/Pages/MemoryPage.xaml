@@ -31,6 +31,124 @@
             <Setter Property="MinHeight" Value="40"/>
             <Setter Property="Padding" Value="12,8"/>
         </Style>
+
+        <!-- Clean read-only document viewer without harsh focus ring -->
+        <Style x:Key="DocumentViewerTextBox" TargetType="TextBox">
+            <Setter Property="IsReadOnly" Value="True"/>
+            <Setter Property="Background" Value="{DynamicResource AppSurface1}"/>
+            <Setter Property="Foreground" Value="{DynamicResource AppText}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource AppBorderSubtle}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Padding" Value="16,12"/>
+            <Setter Property="FontFamily" Value="Consolas, Yu Gothic UI"/>
+            <Setter Property="FontSize" Value="13.5"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+            <Setter Property="VerticalScrollBarVisibility" Value="Auto"/>
+            <Setter Property="HorizontalScrollBarVisibility" Value="Disabled"/>
+            <Setter Property="VerticalContentAlignment" Value="Top"/>
+            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="TextBox">
+                        <Border Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="8">
+                            <ScrollViewer x:Name="PART_ContentHost" Focusable="False"
+                                          Margin="{TemplateBinding Padding}"/>
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Collapsible category group in the left navigation -->
+        <Style x:Key="MemoryGroupExpander" TargetType="Expander">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Foreground" Value="{DynamicResource AppText}"/>
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="Margin" Value="0,0,0,8"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Expander">
+                        <StackPanel>
+                            <ToggleButton Height="32" HorizontalAlignment="Stretch" Cursor="Hand"
+                                          FocusVisualStyle="{StaticResource FocusRingInside}"
+                                          IsChecked="{Binding IsExpanded, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}">
+                                <ToggleButton.Template>
+                                    <ControlTemplate TargetType="ToggleButton">
+                                        <Border x:Name="Hdr" CornerRadius="8" Background="Transparent" Padding="8,0">
+                                            <DockPanel>
+                                                <ui:SymbolIcon x:Name="Chevron" DockPanel.Dock="Left"
+                                                               Symbol="ChevronRight16" FontSize="14" Margin="0,0,6,0"
+                                                               VerticalAlignment="Center"
+                                                               Foreground="{DynamicResource AppSubtext0}"/>
+                                                <ContentPresenter VerticalAlignment="Center"/>
+                                            </DockPanel>
+                                        </Border>
+                                        <ControlTemplate.Triggers>
+                                            <Trigger Property="IsChecked" Value="True">
+                                                <Setter TargetName="Chevron" Property="Symbol" Value="ChevronDown16"/>
+                                            </Trigger>
+                                            <Trigger Property="IsMouseOver" Value="True">
+                                                <Setter TargetName="Hdr" Property="Background" Value="{DynamicResource AppGhostHover}"/>
+                                            </Trigger>
+                                            <Trigger Property="IsPressed" Value="True">
+                                                <Setter TargetName="Hdr" Property="Background" Value="{DynamicResource AppGhostPressed}"/>
+                                            </Trigger>
+                                        </ControlTemplate.Triggers>
+                                    </ControlTemplate>
+                                </ToggleButton.Template>
+                                <ContentPresenter ContentSource="Header"/>
+                            </ToggleButton>
+                            <ContentPresenter x:Name="ExpandSite" Visibility="Collapsed" Margin="0,4,0,0"/>
+                        </StackPanel>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsExpanded" Value="True">
+                                <Setter TargetName="ExpandSite" Property="Visibility" Value="Visible"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Selectable file row inside a collapsible group -->
+        <Style x:Key="MemoryFileRowButton" TargetType="Button">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Padding" Value="10,7"/>
+            <Setter Property="Margin" Value="0,1"/>
+            <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRingInside}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="RowBg" CornerRadius="8" Background="{TemplateBinding Background}">
+                            <Grid>
+                                <Border x:Name="AccentBar" Width="3" CornerRadius="2" HorizontalAlignment="Left"
+                                        Margin="2,5,0,5" Background="{DynamicResource AppBlue}" Visibility="Collapsed"/>
+                                <ContentPresenter Margin="{TemplateBinding Padding}" VerticalAlignment="Center"/>
+                            </Grid>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                                <Setter TargetName="RowBg" Property="Background" Value="{DynamicResource SoftBlueBg}"/>
+                                <Setter TargetName="AccentBar" Property="Visibility" Value="Visible"/>
+                            </DataTrigger>
+                            <MultiDataTrigger>
+                                <MultiDataTrigger.Conditions>
+                                    <Condition Binding="{Binding IsSelected}" Value="False"/>
+                                    <Condition Binding="{Binding IsMouseOver, RelativeSource={RelativeSource Self}}" Value="True"/>
+                                </MultiDataTrigger.Conditions>
+                                <Setter TargetName="RowBg" Property="Background" Value="{DynamicResource AppRowHover}"/>
+                            </MultiDataTrigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
     </UserControl.Resources>
 
     <Grid>
@@ -69,6 +187,12 @@
                            ToolTip="{DynamicResource Str_Memory_RefreshTooltip}"
                            AutomationProperties.Name="{DynamicResource Str_Memory_RefreshAutomation}">
                     <ui:SymbolIcon Symbol="ArrowSync20" FontSize="18" Foreground="{DynamicResource AppText}"/>
+                </ui:Button>
+                <ui:Button Style="{StaticResource SecondaryButton}" Width="32" Padding="0" Margin="8,0,0,0"
+                           Click="OnHelpClick"
+                           ToolTip="{DynamicResource Str_Memory_HelpTooltip}"
+                           AutomationProperties.Name="{DynamicResource Str_Memory_HelpAutomation}">
+                    <ui:SymbolIcon Symbol="QuestionCircle20" FontSize="18" Foreground="{DynamicResource AppText}"/>
                 </ui:Button>
             </StackPanel>
 
@@ -188,21 +312,30 @@
             </StackPanel>
         </Border>
 
-        <!-- ===== 3. Top-level section switcher (Files / Review) ===== -->
-        <DockPanel Grid.Row="2" Margin="24,0,24,16">
+        <!-- ===== 3. Top-level 3-tab section switcher (Records / AI Sharing / Review) ===== -->
+        <DockPanel Grid.Row="2" Margin="24,0,24,12" LastChildFill="False">
             <Border DockPanel.Dock="Left" Style="{StaticResource SegmentTrack}">
                 <StackPanel Orientation="Horizontal">
-                    <ToggleButton Style="{StaticResource SegmentItem}" Content="{DynamicResource Str_Memory_FilesTab}"
+                    <ToggleButton Style="{StaticResource SegmentItem}" Content="{DynamicResource Str_Memory_RecordsTab}"
                                   IsChecked="{Binding IsFilesSection, Mode=OneWay}"
                                   Command="{Binding SelectSectionCommand}" CommandParameter="Files"/>
+                    <ToggleButton Style="{StaticResource SegmentItem}" Content="{DynamicResource Str_Memory_SharingTab}"
+                                  IsChecked="{Binding IsSharingSection, Mode=OneWay}"
+                                  Command="{Binding SelectSectionCommand}" CommandParameter="Sharing"/>
                     <ToggleButton Style="{StaticResource SegmentItem}" Content="{Binding ReviewSectionLabel}"
                                   IsChecked="{Binding IsReviewSection, Mode=OneWay}"
                                   Command="{Binding SelectSectionCommand}" CommandParameter="Review"/>
                 </StackPanel>
             </Border>
 
+            <!-- Wiki button on the right when in Records or Sharing -->
+            <ui:Button DockPanel.Dock="Right" Style="{StaticResource SecondaryButton}"
+                       Content="{DynamicResource Str_Memory_OpenWiki}" Margin="16,0,0,0"
+                       Command="{Binding WikiCommand}"
+                       Visibility="{Binding IsReviewSection, Converter={StaticResource InverseBoolToVisConverter}}"/>
+
             <!-- Sub-switcher when Review is active -->
-            <Border DockPanel.Dock="Right" Style="{StaticResource SegmentTrack}"
+            <Border DockPanel.Dock="Right" Style="{StaticResource SegmentTrack}" Margin="16,0,0,0"
                     Visibility="{Binding IsReviewSection, Converter={StaticResource BooleanToVisibilityConverter}}">
                 <StackPanel Orientation="Horizontal">
                     <ToggleButton Style="{StaticResource SegmentItem}" Content="{Binding HandoffsTabLabel}"
@@ -221,38 +354,40 @@
         <!-- ===== 4. Main content area ===== -->
         <Grid Grid.Row="3" Margin="24,0,24,16">
 
-            <!-- ===== SECTION A: Files and AI Previews ===== -->
+            <!-- ===== SECTION A: Project Records (Grouped & Collapsible) ===== -->
             <Grid Visibility="{Binding IsFilesSection, Converter={StaticResource BooleanToVisibilityConverter}}">
                 <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
                     <RowDefinition Height="Auto"/>
                     <RowDefinition Height="*"/>
                 </Grid.RowDefinitions>
 
-                <!-- Filter bar -->
+                <!-- 1-line role explanation -->
                 <DockPanel Grid.Row="0" Margin="0,0,0,12">
+                    <ui:SymbolIcon DockPanel.Dock="Left" Symbol="FolderOpen20" FontSize="15"
+                                   Foreground="{DynamicResource AppSubtext0}" Margin="0,1,8,0" VerticalAlignment="Top"/>
+                    <TextBlock Text="{DynamicResource Str_Memory_RecordsBanner}"
+                               Style="{StaticResource FieldHint}" TextWrapping="Wrap"/>
+                </DockPanel>
+
+                <!-- Filter bar -->
+                <DockPanel Grid.Row="1" Margin="0,0,0,12">
                     <ComboBox DockPanel.Dock="Left" Style="{StaticResource InputComboBox}"
-                              ItemsSource="{Binding Kinds}" SelectedItem="{Binding Kind}"
-                              MinWidth="124" Margin="0,0,8,0"
+                              ItemsSource="{Binding CategoryOptions}" SelectedItem="{Binding SelectedCategory}"
+                              DisplayMemberPath="Label"
+                              MinWidth="160" Margin="0,0,8,0"
                               ToolTip="{DynamicResource Str_Memory_FilterByCategory}" AutomationProperties.Name="{DynamicResource Str_Memory_Category}"/>
-                    <ToggleButton DockPanel.Dock="Left" Style="{StaticResource FilterChip}"
-                                  Content="{DynamicResource Str_Memory_AiPreviewChip}" Margin="0,0,8,0"
-                                  IsChecked="{Binding IsAiPreviewFilter, Mode=OneWay}"
-                                  Command="{Binding ToggleAiPreviewFilterCommand}"
-                                  Visibility="{Binding IsConnectionEnabled, Converter={StaticResource BooleanToVisibilityConverter}}"
-                                  ToolTip="{DynamicResource Str_Memory_AiPreviewTooltip}"/>
-                    <ui:Button DockPanel.Dock="Right" Style="{StaticResource SecondaryButton}"
-                               Content="{DynamicResource Str_Memory_OpenWiki}" Margin="8,0,0,0"
-                               Command="{Binding WikiCommand}"/>
-                    <ui:Button DockPanel.Dock="Right" Style="{StaticResource SecondaryButton}"
-                               Content="{DynamicResource Str_Memory_OpenInEditor}" Margin="8,0,0,0"
-                               Command="{Binding EditorCommand}" IsEnabled="{Binding CanOpenEditor}"/>
+                    <ui:Button DockPanel.Dock="Right" Style="{StaticResource TextButton}"
+                               Content="{DynamicResource Str_Memory_ClearFilter}" Margin="8,0,0,0"
+                               Command="{Binding ClearSearchCommand}"
+                               Visibility="{Binding HasQuery, Converter={StaticResource BooleanToVisibilityConverter}}"/>
                     <ui:TextBox Style="{StaticResource InputUiTextBox}"
                                 PlaceholderText="{DynamicResource Str_Memory_SearchPlaceholder}"
                                 Text="{Binding Query, UpdateSourceTrigger=PropertyChanged}"/>
                 </DockPanel>
 
-                <!-- Empty state for Files -->
-                <Border Grid.Row="1" Style="{StaticResource Card}"
+                <!-- Empty state for Records -->
+                <Border Grid.Row="2" Style="{StaticResource Card}"
                         Visibility="{Binding HasNoFiles, Converter={StaticResource BooleanToVisibilityConverter}}">
                     <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" MaxWidth="420">
                         <TextBlock Text="{DynamicResource Str_Memory_NoFilesTitle}" FontSize="16" FontWeight="SemiBold"
@@ -266,58 +401,226 @@
                     </StackPanel>
                 </Border>
 
-                <!-- 2-pane file viewer -->
-                <Grid Grid.Row="1" Visibility="{Binding HasFiles, Converter={StaticResource BooleanToVisibilityConverter}}">
+                <!-- 2-pane grouped file viewer -->
+                <Grid Grid.Row="2" Visibility="{Binding HasFiles, Converter={StaticResource BooleanToVisibilityConverter}}">
                     <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="320" MinWidth="220"/>
+                        <ColumnDefinition Width="340" MinWidth="240"/>
+                        <ColumnDefinition Width="16"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+
+                    <!-- Left: Collapsible groups -->
+                    <Border Grid.Column="0" Style="{StaticResource Card}" Padding="8,8,4,8">
+                        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                            <ItemsControl ItemsSource="{Binding FileGroups}" Margin="0,0,12,0">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Expander Style="{StaticResource MemoryGroupExpander}" IsExpanded="{Binding IsExpanded, Mode=TwoWay}">
+                                            <Expander.Header>
+                                                <DockPanel>
+                                                    <Border DockPanel.Dock="Right" CornerRadius="10" Padding="7,1"
+                                                            Background="{DynamicResource AppSurface2}" VerticalAlignment="Center">
+                                                        <TextBlock Text="{Binding TotalCount}" FontSize="11" FontWeight="SemiBold"
+                                                                   Foreground="{DynamicResource AppSubtext0}"/>
+                                                    </Border>
+                                                    <TextBlock Text="{Binding Title}" FontSize="12" FontWeight="SemiBold"
+                                                               VerticalAlignment="Center" Foreground="{DynamicResource AppSubtext0}"/>
+                                                </DockPanel>
+                                            </Expander.Header>
+
+                                            <StackPanel>
+                                                <ItemsControl ItemsSource="{Binding VisibleItems}">
+                                                    <ItemsControl.ItemTemplate>
+                                                        <DataTemplate>
+                                                            <Button Style="{StaticResource MemoryFileRowButton}"
+                                                                    Command="{Binding DataContext.SelectFileItemCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                                    CommandParameter="{Binding}">
+                                                                <DockPanel>
+                                                                    <Border DockPanel.Dock="Left" Style="{StaticResource Badge}" Margin="0,0,8,0"
+                                                                            VerticalAlignment="Center">
+                                                                        <TextBlock Text="{Binding BadgeText}" Style="{StaticResource BadgeText}"/>
+                                                                    </Border>
+                                                                    <TextBlock Text="{Binding DisplayTitle}" VerticalAlignment="Center"
+                                                                               TextTrimming="CharacterEllipsis" FontSize="13.5"
+                                                                               Foreground="{DynamicResource AppText}"/>
+                                                                </DockPanel>
+                                                            </Button>
+                                                        </DataTemplate>
+                                                    </ItemsControl.ItemTemplate>
+                                                </ItemsControl>
+
+                                                <ui:Button Style="{StaticResource TextButton}" HorizontalAlignment="Stretch"
+                                                           HorizontalContentAlignment="Center" Margin="0,2,0,4"
+                                                           Content="{Binding MoreToggleLabel}"
+                                                           Command="{Binding ToggleShowAllCommand}"
+                                                           Visibility="{Binding HasMoreToggle, Converter={StaticResource BooleanToVisibilityConverter}}"/>
+                                            </StackPanel>
+                                        </Expander>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </ScrollViewer>
+                    </Border>
+
+                    <!-- Right: Document viewer -->
+                    <Border Grid.Column="2" Style="{StaticResource Card}" Padding="16">
+                        <Grid>
+                            <TextBlock Text="{DynamicResource Str_Memory_SelectFilePrompt}"
+                                       Style="{StaticResource FieldHint}" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                       Visibility="{Binding HasSelectedFile, Converter={StaticResource InverseBoolToVisConverter}}"/>
+
+                            <DockPanel Visibility="{Binding HasSelectedFile, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                <DockPanel DockPanel.Dock="Top" Margin="0,0,0,12">
+                                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top" Margin="12,0,0,0">
+                                        <ui:Button Style="{StaticResource SecondaryButton}" Content="{DynamicResource Str_Memory_CopyContent}"
+                                                   Command="{Binding CopyFileContentCommand}" IsEnabled="{Binding CanCopyFile}"/>
+                                        <ui:Button Style="{StaticResource PrimaryButton}" Content="{DynamicResource Str_Memory_OpenInEditor}"
+                                                   Margin="8,0,0,0" Command="{Binding EditorCommand}"
+                                                   Visibility="{Binding CanOpenEditor, Converter={StaticResource BooleanToVisibilityConverter}}"/>
+                                    </StackPanel>
+                                    <StackPanel>
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock Text="{Binding SelectedFileItem.DisplayTitle}" FontSize="17" FontWeight="SemiBold"
+                                                       Foreground="{DynamicResource AppText}" TextTrimming="CharacterEllipsis"
+                                                       VerticalAlignment="Center"/>
+                                            <Border Style="{StaticResource Badge}" Margin="10,0,0,0" VerticalAlignment="Center">
+                                                <TextBlock Text="{Binding SelectedFileItem.StatusBadgeText}" Style="{StaticResource BadgeText}"/>
+                                            </Border>
+                                        </StackPanel>
+                                        <TextBlock Text="{Binding SelectedFileItem.DetailsText}" Style="{StaticResource FieldHint}"
+                                                   TextWrapping="Wrap" Margin="0,4,0,0"/>
+                                    </StackPanel>
+                                </DockPanel>
+
+                                <TextBox Style="{StaticResource DocumentViewerTextBox}"
+                                         Text="{Binding SelectedFileItem.Body, Mode=OneWay}"/>
+                            </DockPanel>
+                        </Grid>
+                    </Border>
+                </Grid>
+            </Grid>
+
+            <!-- ===== SECTION B: AI Sharing (What AI Sees / Exclusions / Setup) ===== -->
+            <Grid Visibility="{Binding IsSharingSection, Converter={StaticResource BooleanToVisibilityConverter}}">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                </Grid.RowDefinitions>
+
+                <!-- 1-line role explanation -->
+                <DockPanel Grid.Row="0" Margin="0,0,0,12">
+                    <ui:SymbolIcon DockPanel.Dock="Left" Symbol="Share20" FontSize="15"
+                                   Foreground="{DynamicResource AppBlue}" Margin="0,1,8,0" VerticalAlignment="Top"/>
+                    <TextBlock Text="{DynamicResource Str_Memory_SharingBanner}"
+                               Style="{StaticResource FieldHint}" TextWrapping="Wrap"/>
+                </DockPanel>
+
+                <!-- Empty state when AI sharing is off -->
+                <Border Grid.Row="1" Style="{StaticResource Card}"
+                        Visibility="{Binding HasNoSharingItems, Converter={StaticResource BooleanToVisibilityConverter}}">
+                    <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" MaxWidth="460">
+                        <TextBlock Text="{DynamicResource Str_Memory_SharingOffTitle}" FontSize="16" FontWeight="SemiBold"
+                                   HorizontalAlignment="Center" Foreground="{DynamicResource AppText}"/>
+                        <TextBlock Text="{DynamicResource Str_Memory_SharingOffHint}"
+                                   Style="{StaticResource FieldHint}" HorizontalAlignment="Center"
+                                   TextAlignment="Center" TextWrapping="Wrap" Margin="0,8,0,16"/>
+                        <ui:Button Style="{StaticResource PrimaryButton}" Content="{DynamicResource Str_Memory_OpenConnectionSettings}"
+                                   HorizontalAlignment="Center" Command="{Binding ToggleConnectionCommand}"/>
+                    </StackPanel>
+                </Border>
+
+                <!-- 2-pane AI Sharing viewer -->
+                <Grid Grid.Row="1" Visibility="{Binding HasSharingItems, Converter={StaticResource BooleanToVisibilityConverter}}">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="340" MinWidth="240"/>
                         <ColumnDefinition Width="16"/>
                         <ColumnDefinition Width="*"/>
                     </Grid.ColumnDefinitions>
 
                     <Border Grid.Column="0" Style="{StaticResource Card}" Padding="8">
                         <ListBox Style="{StaticResource PickList}" ItemContainerStyle="{StaticResource FlexiblePickRow}"
-                                 ItemsSource="{Binding Files}" SelectedItem="{Binding File}"
+                                 ItemsSource="{Binding SharingItems}" SelectedItem="{Binding SelectedSharingItem}"
                                  ScrollViewer.HorizontalScrollBarVisibility="Disabled">
                             <ListBox.ItemTemplate>
                                 <DataTemplate>
-                                    <DockPanel>
-                                        <Border DockPanel.Dock="Left" Style="{StaticResource Badge}" Margin="0,0,8,0"
-                                                VerticalAlignment="Center">
-                                            <TextBlock Text="{Binding Kind}" Style="{StaticResource BadgeText}"/>
-                                        </Border>
-                                        <TextBlock Text="{Binding Name}" VerticalAlignment="Center"
-                                                   TextTrimming="CharacterEllipsis" Foreground="{DynamicResource AppText}"/>
-                                    </DockPanel>
+                                    <StackPanel Margin="0,2">
+                                        <DockPanel Margin="0,0,0,4">
+                                            <Border DockPanel.Dock="Right" VerticalAlignment="Center" Margin="8,0,0,0">
+                                                <Border.Style>
+                                                    <Style TargetType="Border" BasedOn="{StaticResource Badge}">
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding IsSharedWithAi}" Value="True">
+                                                                <Setter Property="Background" Value="{DynamicResource SoftBlueBg}"/>
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </Border.Style>
+                                                <TextBlock Text="{Binding BadgeText}" Style="{StaticResource BadgeText}"/>
+                                            </Border>
+                                            <TextBlock Text="{Binding DisplayTitle}" FontSize="14" FontWeight="SemiBold"
+                                                       TextTrimming="CharacterEllipsis" Foreground="{DynamicResource AppText}"/>
+                                        </DockPanel>
+                                        <TextBlock Text="{Binding SecondaryText}" Style="{StaticResource FieldHint}"
+                                                   FontSize="12" TextWrapping="Wrap"/>
+                                    </StackPanel>
                                 </DataTemplate>
                             </ListBox.ItemTemplate>
                         </ListBox>
                     </Border>
 
                     <Border Grid.Column="2" Style="{StaticResource Card}" Padding="16">
-                        <DockPanel>
-                            <StackPanel DockPanel.Dock="Top" Margin="0,0,0,12"
-                                        Visibility="{Binding HasSelectedFile, Converter={StaticResource BooleanToVisibilityConverter}}">
-                                <TextBlock Text="{Binding File.Name}" FontSize="17" FontWeight="SemiBold"
-                                           Foreground="{DynamicResource AppText}" TextTrimming="CharacterEllipsis"/>
-                                <TextBlock Text="{Binding File.Details}" Style="{StaticResource FieldHint}"
-                                           TextWrapping="Wrap" Margin="0,4,0,0"/>
-                            </StackPanel>
-                            <TextBox Style="{StaticResource ReadOnlyTextBox}" IsReadOnly="True"
-                                     Text="{Binding File.Body, Mode=OneWay}"
-                                     TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"
-                                     VerticalContentAlignment="Top" Height="Auto"
-                                     Padding="12" FontFamily="Consolas, Yu Gothic UI" FontSize="14"/>
+                        <DockPanel Visibility="{Binding HasSelectedSharingItem, Converter={StaticResource BooleanToVisibilityConverter}}">
+                            <DockPanel DockPanel.Dock="Top" Margin="0,0,0,12">
+                                <ui:Button DockPanel.Dock="Right" Style="{StaticResource SecondaryButton}"
+                                           Content="{DynamicResource Str_Memory_CopyContent}" Margin="12,0,0,0"
+                                           VerticalAlignment="Top"
+                                           Command="{Binding CopySharingContentCommand}" IsEnabled="{Binding CanCopySharingItem}"/>
+                                <StackPanel>
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="{Binding SelectedSharingItem.DisplayTitle}" FontSize="17" FontWeight="SemiBold"
+                                                   Foreground="{DynamicResource AppText}" VerticalAlignment="Center"/>
+                                        <Border Margin="10,0,0,0" VerticalAlignment="Center">
+                                            <Border.Style>
+                                                <Style TargetType="Border" BasedOn="{StaticResource Badge}">
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding SelectedSharingItem.IsSharedWithAi}" Value="True">
+                                                            <Setter Property="Background" Value="{DynamicResource SoftBlueBg}"/>
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </Border.Style>
+                                            <TextBlock Text="{Binding SelectedSharingItem.StatusBadgeText}" Style="{StaticResource BadgeText}"/>
+                                        </Border>
+                                    </StackPanel>
+                                    <TextBlock Text="{Binding SelectedSharingItem.DetailsText}" Style="{StaticResource FieldHint}"
+                                               TextWrapping="Wrap" Margin="0,4,0,0"/>
+                                </StackPanel>
+                            </DockPanel>
+
+                            <TextBox Style="{StaticResource DocumentViewerTextBox}"
+                                     Text="{Binding SelectedSharingItem.Body, Mode=OneWay}"/>
                         </DockPanel>
                     </Border>
                 </Grid>
             </Grid>
 
-            <!-- ===== SECTION B: Review ===== -->
+            <!-- ===== SECTION C: Review (Handoffs / Task Proposals / Duplicates) ===== -->
             <Grid Visibility="{Binding IsReviewSection, Converter={StaticResource BooleanToVisibilityConverter}}">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                </Grid.RowDefinitions>
 
-                <!-- B1. Handoffs -->
-                <Grid Visibility="{Binding IsHandoffsReview, Converter={StaticResource BooleanToVisibilityConverter}}">
-                    <!-- Empty state -->
+                <!-- 1-line role explanation -->
+                <DockPanel Grid.Row="0" Margin="0,0,0,12">
+                    <ui:SymbolIcon DockPanel.Dock="Left" Symbol="CheckmarkSquare20" FontSize="15"
+                                   Foreground="{DynamicResource AppGreen}" Margin="0,1,8,0" VerticalAlignment="Top"/>
+                    <TextBlock Text="{DynamicResource Str_Memory_ReviewBanner}"
+                               Style="{StaticResource FieldHint}" TextWrapping="Wrap"/>
+                </DockPanel>
+
+                <!-- C1. Handoffs -->
+                <Grid Grid.Row="1" Visibility="{Binding IsHandoffsReview, Converter={StaticResource BooleanToVisibilityConverter}}">
                     <Border Style="{StaticResource Card}"
                             Visibility="{Binding HasNoHandoffEntries, Converter={StaticResource BooleanToVisibilityConverter}}">
                         <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" MaxWidth="440">
@@ -332,10 +635,9 @@
                         </StackPanel>
                     </Border>
 
-                    <!-- 2-pane Handoff review -->
                     <Grid Visibility="{Binding HasHandoffEntries, Converter={StaticResource BooleanToVisibilityConverter}}">
                         <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="320" MinWidth="220"/>
+                            <ColumnDefinition Width="340" MinWidth="240"/>
                             <ColumnDefinition Width="16"/>
                             <ColumnDefinition Width="*"/>
                         </Grid.ColumnDefinitions>
@@ -364,12 +666,10 @@
 
                         <Border Grid.Column="2" Style="{StaticResource Card}" Padding="16">
                             <Grid>
-                                <!-- Prompt when nothing is selected -->
                                 <TextBlock Text="{DynamicResource Str_Memory_SelectHandoff}"
                                            Style="{StaticResource FieldHint}" HorizontalAlignment="Center" VerticalAlignment="Center"
                                            Visibility="{Binding HasSelectedEntry, Converter={StaticResource InverseBoolToVisConverter}}"/>
 
-                                <!-- Detail & 3-action review panel -->
                                 <DockPanel Visibility="{Binding HasSelectedEntry, Converter={StaticResource BooleanToVisibilityConverter}}">
                                     <StackPanel DockPanel.Dock="Bottom" Margin="0,16,0,0">
                                         <TextBlock Text="{DynamicResource Str_Memory_SummaryEditable}" Style="{StaticResource FieldLabel}" Margin="0,0,0,4"/>
@@ -450,9 +750,8 @@
                     </Grid>
                 </Grid>
 
-                <!-- B2. Task proposals -->
-                <Grid Visibility="{Binding IsProposalsReview, Converter={StaticResource BooleanToVisibilityConverter}}">
-                    <!-- Empty state -->
+                <!-- C2. Task proposals -->
+                <Grid Grid.Row="1" Visibility="{Binding IsProposalsReview, Converter={StaticResource BooleanToVisibilityConverter}}">
                     <Border Style="{StaticResource Card}"
                             Visibility="{Binding HasNoProposals, Converter={StaticResource BooleanToVisibilityConverter}}">
                         <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" MaxWidth="440">
@@ -464,7 +763,6 @@
                         </StackPanel>
                     </Border>
 
-                    <!-- Unified proposal list & single action bar -->
                     <Grid Visibility="{Binding HasProposals, Converter={StaticResource BooleanToVisibilityConverter}}">
                         <Grid.RowDefinitions>
                             <RowDefinition Height="*"/>
@@ -555,9 +853,8 @@
                     </Grid>
                 </Grid>
 
-                <!-- B3. Duplicates (Consolidation) -->
-                <Grid Visibility="{Binding IsDuplicatesReview, Converter={StaticResource BooleanToVisibilityConverter}}">
-                    <!-- Empty state -->
+                <!-- C3. Duplicates (Consolidation) -->
+                <Grid Grid.Row="1" Visibility="{Binding IsDuplicatesReview, Converter={StaticResource BooleanToVisibilityConverter}}">
                     <Border Style="{StaticResource Card}"
                             Visibility="{Binding HasNoConsolidationCandidates, Converter={StaticResource BooleanToVisibilityConverter}}">
                         <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" MaxWidth="440">
@@ -569,10 +866,9 @@
                         </StackPanel>
                     </Border>
 
-                    <!-- 2-pane merge editor -->
                     <Grid Visibility="{Binding HasConsolidationCandidates, Converter={StaticResource BooleanToVisibilityConverter}}">
                         <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="320" MinWidth="220"/>
+                            <ColumnDefinition Width="340" MinWidth="240"/>
                             <ColumnDefinition Width="16"/>
                             <ColumnDefinition Width="*"/>
                         </Grid.ColumnDefinitions>
