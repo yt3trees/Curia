@@ -9,10 +9,8 @@ namespace Curia.Services;
 
 public class ContextCompressionLayerService
 {
-    private const string CclHeader = "## Context Compression Layer";
     private static readonly UTF8Encoding Utf8NoBom = new(false);
     private static readonly Assembly Assembly = typeof(ContextCompressionLayerService).Assembly;
-    private static readonly string[] EmbeddedSkillNames = ["project-context"];
     private readonly ConfigService _configService;
 
     public ContextCompressionLayerService(ConfigService configService)
@@ -24,8 +22,6 @@ public class ContextCompressionLayerService
         string projectName,
         string tier,
         string category,
-        bool force,
-        bool resetSkills = false,
         CancellationToken ct = default)
     {
         return await Task.Run(() =>
@@ -39,7 +35,7 @@ public class ContextCompressionLayerService
                 var obsidianRoot = Environment.ExpandEnvironmentVariables(paths.ObsidianVaultRoot);
 
                 SetupWorkspace(obsidianRoot, localRoot, result.Logs);
-                var projectSetupOk = SetupProject(projectName, tier, category, localRoot, syncRoot, obsidianRoot, force, resetSkills, result.Logs);
+                var projectSetupOk = SetupProject(projectName, tier, category, localRoot, syncRoot, obsidianRoot, result.Logs);
                 if (!projectSetupOk)
                 {
                     result.Success = false;
@@ -79,11 +75,9 @@ public class ContextCompressionLayerService
         string localRoot,
         string boxRoot,
         string obsidianRoot,
-        bool force,
-        bool resetSkills,
         List<string> logs)
     {
-        logs.Add($"[DEBUG] SetupProject: name={projectName} tier={tier} category={category} force={force}");
+        logs.Add($"[DEBUG] SetupProject: name={projectName} tier={tier} category={category}");
         var categoryPrefix = category == "domain" ? "_domains" : "";
         var projectSubPath = tier == "mini"
             ? Path.Combine(categoryPrefix, "_mini", projectName)
@@ -116,72 +110,11 @@ public class ContextCompressionLayerService
         EnsureDirectory(Path.Combine(projectRoot, "_ai-context"), logs);
         EnsureJunction(contextJunction, obsidianAiContext, logs);
 
-        var targets = new[]
-        {
-            Path.Combine(projectRoot, "AGENTS.md"),
-            Path.Combine(projectRoot, "shared", "AGENTS.md")
-        };
-        foreach (var mdPath in targets)
-        {
-            AppendCclSectionIfNeeded(mdPath, projectName, logs);
-        }
-
-        try
-        {
-            SetupCliSkills(projectRoot, boxProjectRoot, force, resetSkills, logs);
-        }
-        catch (Exception ex)
-        {
-            Debug.WriteLine($"[SetupCliSkills] {ex}");
-            logs.Add($"[WARN] Skill deployment encountered an error: {ex.Message}");
-        }
-
-        SetupCliSkillsJunctions(projectRoot, boxProjectRoot, force, logs);
+        SetupCliSkillsJunctions(projectRoot, boxProjectRoot, logs);
         return true;
     }
 
-    private static void SetupCliSkills(string localProjectRoot, string boxProjectRoot, bool force, bool resetSkills, List<string> logs)
-    {
-        force |= resetSkills;
-        logs.Add($"[DEBUG] boxProjectRoot={boxProjectRoot}");
-        foreach (var cli in new[] { ".claude", ".codex", ".gemini", ".github" })
-        {
-            var dstSkillsDir = CollaborationPaths.Child(boxProjectRoot, $"{cli}/skills");
-            EnsureDirectory(dstSkillsDir, logs);
-            foreach (var skillName in EmbeddedSkillNames)
-            {
-                var skillFiles = ReadEmbeddedSkillFiles(skillName);
-                if (skillFiles.Count == 0)
-                {
-                    logs.Add($"[WARN] Skill template not found: {skillName}");
-                    continue;
-                }
-
-                var dstSkillDir = CollaborationPaths.Child(dstSkillsDir, skillName);
-                var existedBefore = File.Exists(Path.Combine(dstSkillDir, "SKILL.md"));
-
-                if (existedBefore && !force)
-                {
-                    logs.Add($"[SKIP] {cli}/skills/{skillName} already exists.");
-                    continue;
-                }
-
-                foreach (var (relativePath, content) in skillFiles)
-                {
-                    var dstFile = CollaborationPaths.Child(dstSkillDir, relativePath);
-                    if (!force && File.Exists(dstFile)) continue;
-                    EnsureDirectory(Path.GetDirectoryName(dstFile)!, logs);
-                    File.WriteAllText(dstFile, content, Utf8NoBom);
-                }
-
-                logs.Add(existedBefore
-                    ? $"[UPDATE] {cli}/skills/{skillName} (overwritten)"
-                    : $"[CREATE] {cli}/skills/{skillName}");
-            }
-        }
-    }
-
-    private static void SetupCliSkillsJunctions(string localProjectRoot, string boxProjectRoot, bool force, List<string> logs)
+    private static void SetupCliSkillsJunctions(string localProjectRoot, string boxProjectRoot, List<string> logs)
     {
         foreach (var cli in new[] { ".claude", ".codex", ".gemini", ".github" })
         {
@@ -203,7 +136,7 @@ public class ContextCompressionLayerService
                 localEntryExists = false;
             }
 
-            logs.Add($"[DEBUG] {cli}: localExists={localEntryExists} attr={localAttr} force={force}");
+            logs.Add($"[DEBUG] {cli}: localExists={localEntryExists} attr={localAttr}");
 
             if (localEntryExists)
             {
@@ -257,57 +190,6 @@ public class ContextCompressionLayerService
         }
     }
 
-    private static void AppendCclSectionIfNeeded(string mdPath, string projectName, List<string> logs)
-    {
-        if (!File.Exists(mdPath))
-        {
-            logs.Add($"[INFO] {mdPath} not found; skipped CCL append.");
-            return;
-        }
-
-        try
-        {
-            var content = File.ReadAllText(mdPath, new UTF8Encoding(false));
-            if (content.Contains(CclHeader, StringComparison.Ordinal))
-            {
-                logs.Add($"[SKIP] {mdPath} already contains CCL section.");
-                return;
-            }
-
-            if (content.Trim() != BuildAgentsTemplate(projectName).Trim())
-            {
-                logs.Add($"[SKIP] Custom instructions preserved: {mdPath}. Review Memory setup separately.");
-                return;
-            }
-            var appended = content.TrimEnd() + Environment.NewLine + Environment.NewLine + LoadCclSection() + Environment.NewLine;
-            File.WriteAllText(mdPath, appended, new UTF8Encoding(false));
-            logs.Add($"[UPDATE] Appended CCL section to {mdPath}");
-        }
-        catch (Exception ex)
-        {
-            Debug.WriteLine($"[AppendCclSectionIfNeeded] {ex}");
-            logs.Add($"[WARN] Failed to append CCL section: {mdPath}");
-        }
-    }
-
-    private static string LoadCclSection()
-    {
-        try
-        {
-            var snippet = ReadCclAssetText("templates/CLAUDE_MD_SNIPPET.md");
-            if (string.IsNullOrWhiteSpace(snippet))
-                return CclSectionFallback;
-
-            var match = Regex.Match(snippet, "(?s)```markdown\\r?\\n(.*?)\\r?\\n```");
-            return match.Success ? match.Groups[1].Value : CclSectionFallback;
-        }
-        catch (Exception ex)
-        {
-            Debug.WriteLine($"[LoadCclSection] {ex}");
-            return CclSectionFallback;
-        }
-    }
-
     public static string BuildAgentsTemplate(string projectName)
     {
         try
@@ -335,34 +217,6 @@ public class ContextCompressionLayerService
 - Project: {{projectName}} / Created: {{DateTime.Now:yyyy-MM-dd}}
 """;
         }
-    }
-
-    /// <summary>
-    /// Reads all files for a skill using MANIFEST for discovery, ReadCclAssetText for content.
-    /// MANIFEST lists relative paths (e.g. "reference/decision-log.md"), one per line.
-    /// </summary>
-    private static List<(string RelativePath, string Content)> ReadEmbeddedSkillFiles(string skillName)
-    {
-        var manifest = ReadCclAssetText($"skills/{skillName}/MANIFEST");
-        if (manifest != null)
-        {
-            var results = new List<(string, string)>();
-            foreach (var line in manifest.Split('\n'))
-            {
-                var relativePath = line.Trim().Replace('/', Path.DirectorySeparatorChar);
-                if (string.IsNullOrEmpty(relativePath)) continue;
-                var content = ReadCclAssetText($"skills/{skillName}/{line.Trim()}");
-                if (content != null) results.Add((relativePath, content));
-            }
-            return results;
-        }
-
-        // Fallback for skills without MANIFEST: try SKILL.md only
-        var skillContent = ReadCclAssetText($"skills/{skillName}/SKILL.md");
-        if (skillContent != null)
-            return [("SKILL.md", skillContent)];
-
-        return [];
     }
 
     private static string? ReadCclAssetText(string relativePath)
@@ -710,36 +564,8 @@ Last Update: YYYY-MM-DD
 | `_ai-context/context/project_summary.md` | Project overview and goals | Read first |
 | `_ai-context/context/current_focus.md` | Current focus and near-term tasks | Every session |
 | `_ai-context/context/decision_log/` | Decision records (latest first) | On key decisions |
-| `_ai-context/obsidian_notes/tasks.md` | Tasks (workstreams use `workstreams/<id>/tasks.md`) | Legacy mode |
+| `_ai-context/obsidian_notes/tasks.md` | Tasks (workstreams use `workstreams/<id>/tasks.md`) | On demand |
 | `_ai-context/curia.local.md` | Optional local connection. Generated resume and private memory live separately. | Check first |
 | `_ai-context/context/file_map.md` | This map | When needed |
-""";
-
-    private const string CclSectionFallback = """
-## Context Compression Layer
-
-If `_ai-context/curia.local.md` exists directly under this work root, read it first. Use only that Curia connection for context and handoffs. Skip legacy session instructions, global snapshots and automatic Focus updates, even if the connection is disabled. Never search other roots.
-
-### Session Start (legacy mode only)
-
-Before responding to the first message, read in order:
-
-1. `_ai-context/context/current_focus.md`
-   (shared_work mode: prefer `workstreams/<workstreamId>/current_focus.md` when the
-   workstream is known; fall back to the root `current_focus.md`)
-2. `_ai-context/context/project_summary.md`
-3. `_ai-context/context/open_issues.md` (if it exists)
-4. `_ai-context/obsidian_notes/tasks.md` (if it exists)
-5. Other files on demand only.
-
-After reading, present a 1-2 line summary of open items (factor in any tensions).
-If focus is 3+ days old, ask about progress once.
-If any context file is oversized, suggest archiving to `focus_history/`.
-
-### Active Behaviors
-
-Decision logging, session-end focus updates, Obsidian knowledge integration,
-and Asana focus sync are handled by the `/project-context` skill.
-Invoke `/project-context` at the start of a session to activate these behaviors.
 """;
 }

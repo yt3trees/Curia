@@ -90,15 +90,6 @@ public partial class SetupViewModel : ObservableObject
     [ObservableProperty]
     private bool newAlsoRunAiContext = true;
 
-    [ObservableProperty]
-    private bool newAiContextForce = false;
-
-    [ObservableProperty]
-    private bool newAiContextResetSkills = false;
-
-    public bool NewAiContextForceEnabled => NewAlsoRunAiContext && !IsRunning;
-    public bool NewAiContextResetSkillsEnabled => NewAlsoRunAiContext && !IsRunning;
-
     // --- Check / Archive / Convert 共通: プロジェクト名リスト ---
 
     public ObservableCollection<string> ProjectNames { get; } = [];
@@ -214,18 +205,11 @@ public partial class SetupViewModel : ObservableObject
         }
         // LoadProjectNamesAsync が ProjectNames.Clear() を呼ぶと ComboBox 双方向バインディングで
         // NewProjectName がリセットされる。async 処理前にスナップショットを取る。
-        if (NewAlsoRunAiContext && NewAiContextResetSkills
-            && !AppDialog.Confirm(AppDialog.FindOwner(), Loc.Get("Str_Setup_RestoreContextTitle"),
-                Loc.Format("Str_Setup_RestoreContextMessageFormat", NewProjectName),
-                Loc.Get("Str_Setup_SetUpAndRestore"), isDelete: true)) return;
-
         LastSetup = null;
         var projectName = NewProjectName;
         var tier = NewTier;
         var category = NewCategory;
         var alsoRunAiContext = NewAlsoRunAiContext;
-        var aiContextForce = NewAiContextForce;
-        var aiContextResetSkills = NewAiContextResetSkills;
 
         await RunScript(async () =>
         {
@@ -255,8 +239,6 @@ public partial class SetupViewModel : ObservableObject
                         projectName,
                         tier,
                         category,
-                        aiContextForce,
-                        aiContextResetSkills,
                         _cts!.Token);
 
                     foreach (var log in contextResult.Logs)
@@ -633,16 +615,8 @@ public partial class SetupViewModel : ObservableObject
         }
     }
 
-    partial void OnNewAlsoRunAiContextChanged(bool value)
-    {
-        OnPropertyChanged(nameof(NewAiContextForceEnabled));
-        OnPropertyChanged(nameof(NewAiContextResetSkillsEnabled));
-    }
-
     partial void OnIsRunningChanged(bool value)
     {
-        OnPropertyChanged(nameof(NewAiContextForceEnabled));
-        OnPropertyChanged(nameof(NewAiContextResetSkillsEnabled));
         OnPropertyChanged(nameof(CanManageWorkstreams));
         OnPropertyChanged(nameof(CanDetectBoxProjects));
     }

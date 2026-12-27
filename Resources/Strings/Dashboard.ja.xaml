@@ -328,9 +328,6 @@
     <sys:String x:Key="Str_Setup_ExternalSharedPaths">外部共有パス</sys:String>
     <sys:String x:Key="Str_Setup_OnePathPerLine">1 行に 1 パス</sys:String>
     <sys:String x:Key="Str_Setup_AlsoAiContext">AI コンテキストも設定する</sys:String>
-    <sys:String x:Key="Str_Setup_UpdateContextFiles">プロジェクトコンテキストのファイルを更新</sys:String>
-    <sys:String x:Key="Str_Setup_UpdateContextFilesTooltip">Curia が導入するファイルを上書きします</sys:String>
-    <sys:String x:Key="Str_Setup_RestoreContextFiles">同梱のプロジェクトコンテキストを復元 (他のスキルは維持)</sys:String>
     <sys:String x:Key="Str_Setup_SetUpProject">プロジェクトをセットアップ</sys:String>
     <sys:String x:Key="Str_Setup_MemorySharingHint">メモリー共有は任意です。2 つの Curia スキルを導入する前に、作業ルートを選び権限を確認してください。</sys:String>
     <sys:String x:Key="Str_Setup_ConfigureMemory">メモリーを設定</sys:String>
@@ -374,9 +371,6 @@
     <sys:String x:Key="Str_Setup_SelectUniqueProject">一意なプロジェクトを選ぶか、メモリーを直接開いてください。</sys:String>
     <sys:String x:Key="Str_Setup_MemoryDisabled">メモリー接続を無効にしました。プロジェクト移動後、メモリーから再接続してください。</sys:String>
     <sys:String x:Key="Str_Setup_ErrorEnterProjectName">[エラー] プロジェクト名を入力してください。</sys:String>
-    <sys:String x:Key="Str_Setup_RestoreContextTitle">同梱のプロジェクトコンテキストを復元しますか？</sys:String>
-    <sys:String x:Key="Str_Setup_RestoreContextMessageFormat">「{0}」のプロジェクトコンテキストスキルが Curia のバージョンで上書きされます。それらのファイルへの編集は失われます。他のスキルはそのままです。</sys:String>
-    <sys:String x:Key="Str_Setup_SetUpAndRestore">セットアップして復元</sys:String>
     <sys:String x:Key="Str_Setup_ConfigureSharingHint">共有はメモリーで任意に設定できます。既存の権限は変わりません。</sys:String>
     <sys:String x:Key="Str_Setup_AiContextStarting">[AI コンテキスト設定] C# ネイティブのコンテキスト設定を開始...</sys:String>
     <sys:String x:Key="Str_Setup_ErrorFormat">[エラー] {0}</sys:String>

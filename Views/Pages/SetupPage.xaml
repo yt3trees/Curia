@@ -100,10 +100,6 @@
 
                             <CheckBox Style="{StaticResource InputCheckBox}" Margin="0,24,0,0" Content="{DynamicResource Str_Setup_AlsoAiContext}" IsChecked="{Binding NewAlsoRunAiContext}"
                                       IsEnabled="{Binding IsRunning, Converter={StaticResource InverseBoolConverter}}"/>
-                            <CheckBox Style="{StaticResource InputCheckBox}" Margin="24,8,0,0" Content="{DynamicResource Str_Setup_UpdateContextFiles}" IsChecked="{Binding NewAiContextForce}"
-                                      IsEnabled="{Binding NewAiContextForceEnabled}" ToolTip="{DynamicResource Str_Setup_UpdateContextFilesTooltip}"/>
-                            <CheckBox Style="{StaticResource InputCheckBox}" Margin="24,8,0,0" Content="{DynamicResource Str_Setup_RestoreContextFiles}"
-                                      IsChecked="{Binding NewAiContextResetSkills}" IsEnabled="{Binding NewAiContextResetSkillsEnabled}"/>
 
                             <ui:Button Style="{StaticResource PrimaryButton}" Margin="0,24,0,0" HorizontalAlignment="Right" Content="{DynamicResource Str_Setup_SetUpProject}"
                                        Command="{Binding RunNewCommand}" IsEnabled="{Binding IsRunning, Converter={StaticResource InverseBoolConverter}}"/>

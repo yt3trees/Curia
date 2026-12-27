@@ -19,7 +19,8 @@ public class AgentHubService
         Converters = { new JsonStringEnumConverter() }
     };
 
-    private static readonly string[] BuiltInSkillNames = ["project-context", "curia-resume", "curia-remember"];
+    private static readonly string[] BuiltInSkillNames = ["curia-resume", "curia-remember"];
+    private static readonly string[] RetiredBuiltInSkillNames = ["project-context"];
     private static readonly Assembly _assembly = typeof(AgentHubService).Assembly;
 
     private readonly ConfigService _configService;
@@ -269,6 +270,7 @@ public class AgentHubService
     public void EnsureBuiltInSkills(bool collaborationOnly = false)
     {
         EnsureDir(SkillsDir);
+        CleanupRetiredBuiltInSkills();
         foreach (var skillName in BuiltInSkillNames)
         {
             if (collaborationOnly && !skillName.StartsWith("curia-")) continue;
@@ -314,6 +316,27 @@ public class AgentHubService
 
             File.WriteAllText(metaPath,
                 JsonSerializer.Serialize(meta, JsonOptions), new UTF8Encoding(false));
+        }
+    }
+
+    private void CleanupRetiredBuiltInSkills()
+    {
+        foreach (var skillName in RetiredBuiltInSkillNames)
+        {
+            var skillDir = Path.Combine(SkillsDir, skillName);
+            var metaPath = Path.Combine(skillDir, "meta.json");
+            if (!File.Exists(metaPath)) continue;
+            try
+            {
+                var meta = JsonSerializer.Deserialize<SkillDefinition>(
+                    File.ReadAllText(metaPath, new UTF8Encoding(false)), JsonOptions);
+                if (meta?.IsBuiltIn == true)
+                    TryDeleteDirectory(skillDir);
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine($"[AgentHubService] Failed to clean up retired skill {skillName}: {ex.Message}");
+            }
         }
     }
 

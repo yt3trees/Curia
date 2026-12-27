@@ -328,9 +328,6 @@
     <sys:String x:Key="Str_Setup_ExternalSharedPaths">External shared paths</sys:String>
     <sys:String x:Key="Str_Setup_OnePathPerLine">One path per line</sys:String>
     <sys:String x:Key="Str_Setup_AlsoAiContext">Set up AI context too</sys:String>
-    <sys:String x:Key="Str_Setup_UpdateContextFiles">Update project-context files</sys:String>
-    <sys:String x:Key="Str_Setup_UpdateContextFilesTooltip">Overwrites the files that Curia installs</sys:String>
-    <sys:String x:Key="Str_Setup_RestoreContextFiles">Restore bundled project-context files (keep other skills)</sys:String>
     <sys:String x:Key="Str_Setup_SetUpProject">Set up project</sys:String>
     <sys:String x:Key="Str_Setup_MemorySharingHint">Memory sharing is optional. Select a work root and review permissions before installing the two Curia skills.</sys:String>
     <sys:String x:Key="Str_Setup_ConfigureMemory">Configure Memory</sys:String>
@@ -374,9 +371,6 @@
     <sys:String x:Key="Str_Setup_SelectUniqueProject">Select a unique project or open Memory directly.</sys:String>
     <sys:String x:Key="Str_Setup_MemoryDisabled">Memory connections disabled. Reconnect from Memory after moving the project.</sys:String>
     <sys:String x:Key="Str_Setup_ErrorEnterProjectName">[ERROR] Please enter a project name.</sys:String>
-    <sys:String x:Key="Str_Setup_RestoreContextTitle">Restore the bundled project-context files?</sys:String>
-    <sys:String x:Key="Str_Setup_RestoreContextMessageFormat">The project-context skill in “{0}” is overwritten with the version in Curia. Your edits to those files are lost. Other skills stay as they are.</sys:String>
-    <sys:String x:Key="Str_Setup_SetUpAndRestore">Set up and restore</sys:String>
     <sys:String x:Key="Str_Setup_ConfigureSharingHint">Configure optional sharing in Memory. Existing permissions are unchanged.</sys:String>
     <sys:String x:Key="Str_Setup_AiContextStarting">[AI Context Setup] Starting native C# context setup...</sys:String>
     <sys:String x:Key="Str_Setup_ErrorFormat">[ERROR] {0}</sys:String>
