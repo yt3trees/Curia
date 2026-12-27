@@ -22,37 +22,161 @@ public class ProjectDiscoveryService
 {
     private readonly ConfigService _configService;
 
+    private readonly object _cacheLock = new();
     private List<ProjectInfo>? _cache;
-    private DateTime _cacheTime = DateTime.MinValue;
+    private long _cacheTimestampMs;
+    private long _cacheGeneration;
+    private long _scanIdCounter;
+    private Task<List<ProjectInfo>>? _inFlightTask;
+    private long _inFlightGeneration;
+    private long _inFlightScanId;
+    private bool _inFlightIsForce;
     private const int CacheTtlSeconds = 300; // 5 minutes
+    private const long CacheTtlMilliseconds = CacheTtlSeconds * 1000L;
+    internal const int DefaultMaxGitScanDepth = 6;
+
+    private static readonly HashSet<string> ExcludedGitScanDirNames = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ".git",
+        "node_modules",
+        "bin",
+        "obj",
+        ".vs",
+        "packages",
+        "TestResults",
+        ".venv",
+        "venv",
+        "__pycache__",
+        ".idea",
+        ".next",
+        ".nuxt",
+        ".cache",
+        ".gradle",
+        ".pytest_cache",
+        ".mypy_cache",
+        ".ruff_cache",
+        ".tox",
+        ".terraform",
+        "bower_components",
+        ".nuget",
+    };
 
     public ProjectDiscoveryService(ConfigService configService)
     {
         _configService = configService;
     }
 
-    public async Task<List<ProjectInfo>> GetProjectInfoListAsync(bool force = false, CancellationToken ct = default)
+    public Task<List<ProjectInfo>> GetProjectInfoListAsync(bool force = false, CancellationToken ct = default)
     {
-        if (!force && _cache != null && (DateTime.Now - _cacheTime).TotalSeconds < CacheTtlSeconds)
-            return _cache;
+        if (ct.IsCancellationRequested)
+            return Task.FromCanceled<List<ProjectInfo>>(ct);
 
-        var result = await Task.Run(() => ScanProjects(), ct);
-        _cache = result;
-        _cacheTime = DateTime.Now;
-        return result;
+        Task<List<ProjectInfo>> scanTask;
+        lock (_cacheLock)
+        {
+            if (!force && IsCacheValidLocked())
+                return Task.FromResult(_cache!);
+
+            scanTask = GetOrStartScanTaskLocked(force);
+        }
+
+        return ct.CanBeCanceled ? scanTask.WaitAsync(ct) : scanTask;
     }
 
     public List<ProjectInfo> GetProjectInfoList(bool force = false)
     {
-        if (!force && _cache != null && (DateTime.Now - _cacheTime).TotalSeconds < CacheTtlSeconds)
-            return _cache;
+        Task<List<ProjectInfo>> scanTask;
+        lock (_cacheLock)
+        {
+            if (!force && IsCacheValidLocked())
+                return _cache!;
 
-        _cache = ScanProjects();
-        _cacheTime = DateTime.Now;
-        return _cache;
+            scanTask = GetOrStartScanTaskLocked(force);
+        }
+
+        return scanTask.GetAwaiter().GetResult();
     }
 
-    public void InvalidateCache() => _cache = null;
+    public void InvalidateCache()
+    {
+        lock (_cacheLock)
+        {
+            _cache = null;
+            _cacheTimestampMs = 0;
+            _cacheGeneration++;
+        }
+    }
+
+    private bool IsCacheValidLocked()
+        => _cache != null && (Environment.TickCount64 - _cacheTimestampMs) < CacheTtlMilliseconds;
+
+    private Task<List<ProjectInfo>> GetOrStartScanTaskLocked(bool force)
+    {
+        if (_inFlightTask != null && _inFlightGeneration == _cacheGeneration)
+        {
+            if (!force || _inFlightIsForce)
+                return _inFlightTask;
+        }
+
+        if (force)
+            _cacheGeneration++;
+
+        var previousTask = _inFlightTask;
+        var generation = _cacheGeneration;
+        var scanId = ++_scanIdCounter;
+
+        var task = Task.Run(() => ExecuteScanAsync(previousTask, generation, scanId));
+        _inFlightTask = task;
+        _inFlightGeneration = generation;
+        _inFlightScanId = scanId;
+        _inFlightIsForce = force;
+        return task;
+    }
+
+    private async Task<List<ProjectInfo>> ExecuteScanAsync(
+        Task<List<ProjectInfo>>? previousTask,
+        long generation,
+        long scanId)
+    {
+        try
+        {
+            if (previousTask != null)
+            {
+                try
+                {
+                    await previousTask.ConfigureAwait(false);
+                }
+                catch
+                {
+                    // 先行スキャンの例外は先行呼び出し元へ返るため、後続スキャンを継続する
+                }
+            }
+
+            var result = await ScanProjectsAsync().ConfigureAwait(false);
+
+            lock (_cacheLock)
+            {
+                if (generation == _cacheGeneration)
+                {
+                    _cache = result;
+                    _cacheTimestampMs = Environment.TickCount64;
+                }
+            }
+
+            return result;
+        }
+        finally
+        {
+            lock (_cacheLock)
+            {
+                if (_inFlightScanId == scanId)
+                {
+                    _inFlightTask = null;
+                    _inFlightIsForce = false;
+                }
+            }
+        }
+    }
 
     // =====================================================================
     // Phase 5: PowerShell スクリプトのネイティブ移植
@@ -518,24 +642,38 @@ public class ProjectDiscoveryService
         var psCommand = $"New-Item -ItemType Junction -Path '{EscapeSingleQuotes(linkPath)}' -Target '{EscapeSingleQuotes(targetPath)}' -Force | Out-Null";
         var encoded = Convert.ToBase64String(System.Text.Encoding.Unicode.GetBytes(psCommand));
 
-        var process = Process.Start(new ProcessStartInfo
+        using var process = new Process
         {
-            FileName = "powershell.exe",
-            Arguments = $"-NonInteractive -NoProfile -EncodedCommand {encoded}",
-            CreateNoWindow = true,
-            UseShellExecute = false,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true
-        });
+            StartInfo = new ProcessStartInfo
+            {
+                FileName = "powershell.exe",
+                Arguments = $"-NonInteractive -NoProfile -EncodedCommand {encoded}",
+                CreateNoWindow = true,
+                UseShellExecute = false,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true
+            }
+        };
 
-        if (process == null)
+        var stderrBuilder = new StringBuilder();
+        process.ErrorDataReceived += (_, e) =>
+        {
+            if (e.Data != null)
+            {
+                if (stderrBuilder.Length > 0) stderrBuilder.AppendLine();
+                stderrBuilder.Append(e.Data);
+            }
+        };
+
+        if (!process.Start())
         {
             return (false, "failed to start PowerShell process");
         }
 
-        process.WaitForExit();
+        process.BeginErrorReadLine();
         var stdout = process.StandardOutput.ReadToEnd().Trim();
-        var stderr = process.StandardError.ReadToEnd().Trim();
+        process.WaitForExit();
+        var stderr = stderrBuilder.ToString().Trim();
         var created = Directory.Exists(linkPath) && (new DirectoryInfo(linkPath).Attributes & FileAttributes.ReparsePoint) != 0;
 
         if (process.ExitCode == 0 && created)
@@ -672,7 +810,71 @@ public class ProjectDiscoveryService
         }
     }
 
-    private List<ProjectInfo> ScanProjects()
+    /// <summary>
+    /// 指定ルート配下の .git ディレクトリを持つリポジトリルートパスを枝刈り付きで探索する。
+    /// node_modules / bin / obj / .git 内部などの不要ディレクトリへ降りず、深さ上限で打ち切る。
+    /// </summary>
+    internal static List<string> FindGitRepositoryPaths(string rootDir, int maxDepth = DefaultMaxGitScanDepth)
+    {
+        var repos = new List<string>();
+        if (string.IsNullOrWhiteSpace(rootDir) || !Directory.Exists(rootDir))
+            return repos;
+
+        var queue = new Queue<(string Dir, int Depth)>();
+        queue.Enqueue((rootDir, 0));
+
+        while (queue.Count > 0)
+        {
+            var (currentDir, depth) = queue.Dequeue();
+
+            if (depth >= maxDepth)
+            {
+                try
+                {
+                    if (Directory.Exists(Path.Combine(currentDir, ".git")))
+                        repos.Add(currentDir);
+                }
+                catch (Exception ex)
+                {
+                    Debug.WriteLine($"[FindGitRepositoryPaths] {currentDir}: {ex.Message}");
+                }
+                continue;
+            }
+
+            try
+            {
+                var foundGit = false;
+                foreach (var subDir in Directory.EnumerateDirectories(currentDir))
+                {
+                    var name = Path.GetFileName(subDir);
+                    if (string.IsNullOrEmpty(name)) continue;
+
+                    if (string.Equals(name, ".git", StringComparison.OrdinalIgnoreCase))
+                    {
+                        if (!foundGit)
+                        {
+                            foundGit = true;
+                            repos.Add(currentDir);
+                        }
+                        continue;
+                    }
+
+                    if (ExcludedGitScanDirNames.Contains(name))
+                        continue;
+
+                    queue.Enqueue((subDir, depth + 1));
+                }
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine($"[FindGitRepositoryPaths] {currentDir}: {ex.Message}");
+            }
+        }
+
+        return repos;
+    }
+
+    private async Task<List<ProjectInfo>> ScanProjectsAsync()
     {
         var root = _configService.LoadSettings().LocalProjectsRoot;
         var projects = new List<ProjectInfo>();
@@ -712,12 +914,15 @@ public class ProjectDiscoveryService
         }
 
         // 並び順: _INHOUSE → domain-full → domain-mini → regular (full+mini混在, alphabetical)
-        return projects
+        var ordered = projects
             .OrderBy(p => p.Name == "_INHOUSE" ? 0 :
                           p.Category == "domain" && p.Tier == "full" ? 1 :
                           p.Category == "domain" && p.Tier == "mini" ? 2 : 3)
             .ThenBy(p => p.Name)
             .ToList();
+
+        await PopulateUncommittedReposAsync(ordered).ConfigureAwait(false);
+        return ordered;
     }
 
     private static ProjectInfo BuildProjectInfo(string name, string path, string tier, string category, DateTime now)
@@ -741,8 +946,6 @@ public class ProjectDiscoveryService
             summaryAge = (int)(now - fi.LastWriteTime).TotalDays;
         }
 
-        var uncommittedRepoPaths = GetUncommittedRepoPaths(path);
-
         return new ProjectInfo
         {
             Name = name, Tier = tier, Category = category, Path = path,
@@ -758,46 +961,66 @@ public class ProjectDiscoveryService
             FocusHistoryDates = GetFileDates(Path.Combine(aiCtxContent, "focus_history")),
             DecisionLogDates = GetFileDates(Path.Combine(aiCtxContent, "decision_log")),
             ExternalSharedPaths = ReadExternalSharedPaths(path),
-            HasUncommittedChanges = uncommittedRepoPaths.Count > 0,
-            UncommittedRepoPaths = uncommittedRepoPaths,
             Workstreams = BuildWorkstreams(aiCtxContent, now)
         };
     }
 
-    private static List<string> GetUncommittedRepoPaths(string projectPath)
+    private static async Task PopulateUncommittedReposAsync(List<ProjectInfo> projects)
     {
-        var devSource = Path.Combine(projectPath, "development", "source");
-        if (!Directory.Exists(devSource)) return [];
+        var targets = new List<(int ProjectIndex, string RepoPath, string RelativePath)>();
 
-        var dirtyPaths = new List<string>();
-
-        try
+        for (int i = 0; i < projects.Count; i++)
         {
-            foreach (var gitDir in Directory.EnumerateDirectories(devSource, ".git", SearchOption.AllDirectories))
-            {
-                var repoPath = Path.GetDirectoryName(gitDir);
-                if (string.IsNullOrWhiteSpace(repoPath)) continue;
-                if (!IsGitRepositoryDirty(repoPath)) continue;
+            var devSource = Path.Combine(projects[i].Path, "development", "source");
+            if (!Directory.Exists(devSource)) continue;
 
+            foreach (var repoPath in FindGitRepositoryPaths(devSource))
+            {
                 var relative = repoPath.Length > devSource.Length
                     ? repoPath[devSource.Length..].TrimStart('\\', '/')
                     : ".";
-
-                dirtyPaths.Add(relative.Replace('\\', '/'));
+                targets.Add((i, repoPath, relative.Replace('\\', '/')));
             }
         }
-        catch (Exception ex)
+
+        if (targets.Count == 0)
+            return;
+
+        var isDirtyResults = new bool[targets.Count];
+        var maxConcurrency = Math.Clamp(Environment.ProcessorCount, 4, 8);
+
+        await Parallel.ForEachAsync(
+            Enumerable.Range(0, targets.Count),
+            new ParallelOptions { MaxDegreeOfParallelism = maxConcurrency },
+            async (index, _) =>
+            {
+                isDirtyResults[index] = await IsGitRepositoryDirtyAsync(targets[index].RepoPath).ConfigureAwait(false);
+            }).ConfigureAwait(false);
+
+        var dirtyByProject = new List<string>?[projects.Count];
+        for (int i = 0; i < targets.Count; i++)
         {
-            Debug.WriteLine($"[GetUncommittedRepoPaths] {ex.Message}");
+            if (!isDirtyResults[i]) continue;
+            var projectIndex = targets[i].ProjectIndex;
+            dirtyByProject[projectIndex] ??= [];
+            dirtyByProject[projectIndex]!.Add(targets[i].RelativePath);
         }
 
-        return dirtyPaths
-            .Distinct(StringComparer.OrdinalIgnoreCase)
-            .OrderBy(p => p)
-            .ToList();
+        for (int i = 0; i < projects.Count; i++)
+        {
+            var raw = dirtyByProject[i];
+            if (raw == null || raw.Count == 0) continue;
+
+            var dirtyPaths = raw
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .OrderBy(p => p)
+                .ToList();
+            projects[i].UncommittedRepoPaths = dirtyPaths;
+            projects[i].HasUncommittedChanges = dirtyPaths.Count > 0;
+        }
     }
 
-    private static bool IsGitRepositoryDirty(string repoPath)
+    private static async Task<bool> IsGitRepositoryDirtyAsync(string repoPath)
     {
         try
         {
@@ -816,10 +1039,17 @@ public class ProjectDiscoveryService
                 }
             };
 
-            process.Start();
-            var stdout = process.StandardOutput.ReadToEnd();
-            var stderr = process.StandardError.ReadToEnd();
-            process.WaitForExit();
+            if (!process.Start())
+                return false;
+
+            var stdoutTask = process.StandardOutput.ReadToEndAsync();
+            var stderrTask = process.StandardError.ReadToEndAsync();
+
+            await Task.WhenAll(stdoutTask, stderrTask).ConfigureAwait(false);
+            await process.WaitForExitAsync().ConfigureAwait(false);
+
+            var stdout = stdoutTask.Result;
+            var stderr = stderrTask.Result;
 
             if (process.ExitCode != 0)
             {

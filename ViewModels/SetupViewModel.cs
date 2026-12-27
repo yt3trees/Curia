@@ -37,6 +37,7 @@ public partial class SetupViewModel : ObservableObject
     private CancellationTokenSource? _cts;
     private readonly SemaphoreSlim _manageWorkstreamsLoadLock = new(1, 1);
     private readonly AsyncInitializationGate _initialization = new();
+    private bool _suppressManageProjectNameChange;
 
     // 内部用プロジェクト情報リスト (Tier/Category 自動判定)
     private List<ProjectInfo> _projectInfos = [];
@@ -151,14 +152,24 @@ public partial class SetupViewModel : ObservableObject
     /// <summary>プロジェクト名リストを非同期で読み込む。ページ表示時に呼ぶ。</summary>
     public async Task LoadProjectNamesAsync()
     {
-        _projectInfos = await Task.Run(() => _discoveryService.GetProjectInfoList());
-        ProjectNames.Clear();
-        foreach (var p in _projectInfos)
-            ProjectNames.Add(p.Name);
+        _projectInfos = await _discoveryService.GetProjectInfoListAsync();
 
-        if (string.IsNullOrWhiteSpace(ManageProjectName) && ProjectNames.Count > 0)
-            ManageProjectName = ProjectNames[0];
+        _suppressManageProjectNameChange = true;
+        try
+        {
+            ProjectNames.Clear();
+            foreach (var p in _projectInfos)
+                ProjectNames.Add(p.Name);
 
+            if (string.IsNullOrWhiteSpace(ManageProjectName) && ProjectNames.Count > 0)
+                ManageProjectName = ProjectNames[0];
+        }
+        finally
+        {
+            _suppressManageProjectNameChange = false;
+        }
+
+        OnPropertyChanged(nameof(CanManageWorkstreams));
         await LoadManageWorkstreamsAsync();
     }
 
@@ -354,7 +365,7 @@ public partial class SetupViewModel : ObservableObject
     [RelayCommand]
     private async Task ReloadWorkstreams()
     {
-        await RunScript(LoadManageWorkstreamsAsync);
+        await RunScript(() => LoadManageWorkstreamsAsync(forceRefresh: true));
     }
 
     [RelayCommand]
@@ -607,6 +618,7 @@ public partial class SetupViewModel : ObservableObject
     partial void OnManageProjectNameChanged(string value)
     {
         OnPropertyChanged(nameof(CanManageWorkstreams));
+        if (_suppressManageProjectNameChange) return;
         _ = LoadManageWorkstreamsSafeAsync();
     }
 
@@ -622,27 +634,22 @@ public partial class SetupViewModel : ObservableObject
         }
     }
 
-    private async Task LoadManageWorkstreamsAsync()
+    private async Task LoadManageWorkstreamsAsync(bool forceRefresh = false)
     {
         await _manageWorkstreamsLoadLock.WaitAsync();
         try
         {
-            var project = GetManageProject();
-
-            ManageWorkstreams.Clear();
-            if (project == null)
+            if (!forceRefresh && GetManageProject() == null)
             {
+                ManageWorkstreams.Clear();
                 OnPropertyChanged(nameof(HasManageWorkstreams));
                 return;
             }
 
-            var refreshed = await Task.Run(() =>
-            {
-                _discoveryService.InvalidateCache();
-                return _discoveryService.GetProjectInfoList();
-            });
-
+            var refreshed = await _discoveryService.GetProjectInfoListAsync(force: forceRefresh);
             _projectInfos = refreshed;
+
+            ManageWorkstreams.Clear();
             var current = _projectInfos.FirstOrDefault(p => p.Name == ManageProjectName);
             if (current == null)
             {
