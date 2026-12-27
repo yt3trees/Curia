@@ -1,15 +1,11 @@
 using System.Diagnostics;
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Input;
-using System.Windows.Media;
+using Wpf.Ui.Controls;
 using Curia.Models;
 using Curia.Services;
-
-using Button = System.Windows.Controls.Button;
-using Brush = System.Windows.Media.Brush;
-using Brushes = System.Windows.Media.Brushes;
-using HorizontalAlignment = System.Windows.HorizontalAlignment;
+using Curia.Views.Controls;
+using TextBlock = System.Windows.Controls.TextBlock;
 
 namespace Curia.Views;
 
@@ -23,141 +19,34 @@ internal static class TeamViewDialog
         AsanaSyncService asanaSyncService,
         TeamTaskParser teamTaskParser)
     {
-        var appResources = Application.Current.Resources;
-        var surface  = (Brush)appResources["AppSurface0"];
-        var surface1 = (Brush)appResources["AppSurface1"];
-        var surface2 = (Brush)appResources["AppSurface2"];
-        var text     = (Brush)appResources["AppText"];
-        var subtext  = (Brush)appResources["AppSubtext0"];
-        var blue     = appResources.Contains("AppBlue") ? (Brush)appResources["AppBlue"] : surface2;
-        var red      = appResources.Contains("AppRed") ? (Brush)appResources["AppRed"] : Brushes.OrangeRed;
-
         var teamTasksFilePath = System.IO.Path.Combine(obsidianProjectPath, "team-tasks.md");
-        Window dialogWindow = null!;
+        var dialog = new AppDialog("Team", owner, AppDialog.WideWidth) { Subtitle = projectName };
 
-        // ===== タイトルバー =====
-        var titleBar = new Grid { Background = surface1, Height = 38 };
-        titleBar.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        titleBar.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        titleBar.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        titleBar.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        var status = dialog.Add(DialogParts.Caption(""));
+        var members = new WrapPanel();
+        dialog.Fill(DialogParts.Scroll(members), 640);
+        dialog.AllowResize(560, 400);
 
-        var titleText = new TextBlock
+        var syncButton = dialog.AddAction("Sync now", DialogAction.Secondary);
+        dialog.AddCancel("Close");
+
+        void ShowTasks()
         {
-            Text = $"Team View - {projectName}",
-            Foreground = text,
-            FontSize = 14,
-            FontWeight = FontWeights.SemiBold,
-            VerticalAlignment = VerticalAlignment.Center,
-            Margin = new Thickness(12, 0, 0, 0)
-        };
-        Grid.SetColumn(titleText, 0);
-        Grid.SetColumnSpan(titleText, 2);
+            var (cards, lastSync) = teamTaskParser.Parse(teamTasksFilePath);
+            members.Children.Clear();
+            foreach (var card in cards) members.Children.Add(BuildMemberCard(card));
 
-        var syncBtn = new Wpf.Ui.Controls.Button
-        {
-            Content = "Sync",
-            Appearance = Wpf.Ui.Controls.ControlAppearance.Secondary,
-            Height = 26,
-            Padding = new Thickness(12, 0, 12, 0),
-            VerticalAlignment = VerticalAlignment.Center,
-            Margin = new Thickness(0, 0, 8, 0)
-        };
-        Grid.SetColumn(syncBtn, 2);
+            status.Text = cards.Count > 0 ? $"Last synced: {lastSync ?? "-"}"
+                : System.IO.File.Exists(teamTasksFilePath) ? $"No open tasks. Last synced: {lastSync ?? "-"}"
+                : "Not synced yet. Select Sync now to get the tasks from Asana.";
+        }
 
-        var closeBtn = new Button
-        {
-            Content = "✕",
-            Width = 34,
-            Height = 26,
-            Margin = new Thickness(0, 0, 8, 0),
-            VerticalAlignment = VerticalAlignment.Center,
-            Background = Brushes.Transparent,
-            BorderThickness = new Thickness(0),
-            Foreground = subtext,
-            FontSize = 13,
-            IsCancel = true
-        };
-        Grid.SetColumn(closeBtn, 3);
-
-        titleBar.Children.Add(titleText);
-        titleBar.Children.Add(syncBtn);
-        titleBar.Children.Add(closeBtn);
-
-        // ===== Last Sync / ステータス =====
-        var statusText = new TextBlock
-        {
-            Foreground = subtext,
-            FontSize = 11,
-            Margin = new Thickness(12, 4, 12, 4)
-        };
-
-        // ===== カードエリア =====
-        var scrollView = new ScrollViewer
-        {
-            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
-            HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
-            Margin = new Thickness(8, 4, 8, 8)
-        };
-
-        var membersPanel = new WrapPanel
-        {
-            Orientation = Orientation.Horizontal
-        };
-        scrollView.Content = membersPanel;
-
-        // ===== ルートレイアウト =====
-        var root = new Grid { Background = surface };
-        root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });   // titleBar
-        root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });   // statusText
-        root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) }); // scrollView
-
-        Grid.SetRow(titleBar, 0);
-        Grid.SetRow(statusText, 1);
-        Grid.SetRow(scrollView, 2);
-
-        root.Children.Add(titleBar);
-        root.Children.Add(statusText);
-        root.Children.Add(scrollView);
-
-        // ===== ダイアログウィンドウ =====
-        dialogWindow = new Window
-        {
-            Title = "",
-            Owner = owner,
-            ShowInTaskbar = false,
-            WindowStartupLocation = WindowStartupLocation.CenterOwner,
-            ResizeMode = ResizeMode.CanResize,
-            WindowStyle = WindowStyle.None,
-            MinWidth = 560,
-            MinHeight = 400,
-            Width = 960,
-            Height = 600,
-            Background = surface,
-            Foreground = text,
-            BorderBrush = surface2,
-            BorderThickness = new Thickness(1),
-            Content = root
-        };
-
-        System.Windows.Shell.WindowChrome.SetWindowChrome(dialogWindow,
-            new System.Windows.Shell.WindowChrome
-            {
-                CaptionHeight = 0,
-                ResizeBorderThickness = new Thickness(4),
-                GlassFrameThickness = new Thickness(0),
-                UseAeroCaptionButtons = false
-            });
-
-        // ===== 初期データ表示 =====
-        LoadAndDisplayTeamTasks(membersPanel, statusText, teamTasksFilePath, teamTaskParser, appResources, text, subtext, red, blue);
-
-        // ===== Sync処理 =====
         async Task RunSyncAsync()
         {
-            syncBtn.IsEnabled = false;
-            statusText.Text = "Syncing...";
-            statusText.Foreground = blue;
+            syncButton.IsEnabled = false;
+            syncButton.Content = "Syncing...";
+            dialog.ShowError("");
+            status.Text = "Syncing...";
             try
             {
                 await Task.Run(async () =>
@@ -166,215 +55,88 @@ internal static class TeamViewDialog
                         projectName,
                         teamView,
                         line => Application.Current.Dispatcher.InvokeAsync(
-                            () => statusText.Text = line.TrimEnd())));
-
-                Application.Current.Dispatcher.Invoke(() =>
-                    LoadAndDisplayTeamTasks(membersPanel, statusText, teamTasksFilePath, teamTaskParser, appResources, text, subtext, red, blue));
+                            () => status.Text = line.TrimEnd())));
+                ShowTasks();
             }
             catch (Exception ex)
             {
-                Application.Current.Dispatcher.Invoke(() =>
-                {
-                    statusText.Text = $"Sync error: {ex.Message}";
-                    statusText.Foreground = red;
-                });
+                ShowTasks();
+                dialog.ShowError($"The team tasks weren’t synced. {ex.Message}");
             }
             finally
             {
-                Application.Current.Dispatcher.Invoke(() => syncBtn.IsEnabled = true);
+                syncButton.IsEnabled = true;
+                syncButton.Content = "Sync now";
             }
         }
 
-        // ===== イベント =====
-        closeBtn.Click += (_, _) => dialogWindow.Close();
-
-        titleBar.MouseLeftButtonDown += (_, ev) =>
-        {
-            if (ev.LeftButton == MouseButtonState.Pressed) dialogWindow.DragMove();
-        };
-
-        syncBtn.Click += async (_, _) => await RunSyncAsync();
-
+        ShowTasks();
+        syncButton.Click += async (_, _) => await RunSyncAsync();
         // ウィンドウ表示時に自動Sync
-        dialogWindow.ContentRendered += async (_, _) => await RunSyncAsync();
-
-        dialogWindow.ShowDialog();
+        dialog.ContentRendered += async (_, _) => await RunSyncAsync();
+        dialog.ShowDialog();
     }
 
-    private static void LoadAndDisplayTeamTasks(
-        WrapPanel membersPanel,
-        TextBlock statusText,
-        string filePath,
-        TeamTaskParser parser,
-        ResourceDictionary appResources,
-        Brush text,
-        Brush subtext,
-        Brush redBrush,
-        Brush blueBrush)
+    private static Border BuildMemberCard(TeamMemberCard member)
     {
-        var surface1 = (Brush)appResources["AppSurface1"];
-        var surface2 = (Brush)appResources["AppSurface2"];
-
-        var (members, lastSync) = parser.Parse(filePath);
-
-        membersPanel.Children.Clear();
-
-        if (members.Count == 0)
+        var stack = new StackPanel
         {
-            statusText.Text = System.IO.File.Exists(filePath)
-                ? "No tasks found. Last Sync: " + (lastSync ?? "--")
-                : "team-tasks.md not found. Click Sync to fetch.";
-            statusText.Foreground = subtext;
-            return;
-        }
-
-        statusText.Text = $"Last Sync: {lastSync ?? "--"}";
-        statusText.Foreground = subtext;
-
-        foreach (var member in members)
-        {
-            var card = BuildMemberCard(member, text, subtext, surface1, surface2, redBrush, blueBrush);
-            membersPanel.Children.Add(card);
-        }
-    }
-
-    private static Border BuildMemberCard(
-        TeamMemberCard member,
-        Brush text,
-        Brush subtext,
-        Brush surface1,
-        Brush surface2,
-        Brush redBrush,
-        Brush blueBrush)
-    {
-        var stack = new StackPanel();
-
-        // ヘッダー
-        var header = new TextBlock
-        {
-            Text = $"{member.MemberName} ({member.TaskCount})",
-            Foreground = text,
-            FontSize = 13,
-            FontWeight = FontWeights.SemiBold,
-            Margin = new Thickness(8, 7, 8, 4),
-            TextTrimming = TextTrimming.CharacterEllipsis
+            Children = { DialogParts.WithTrailing(OneLine(DialogParts.Heading(member.MemberName)), DialogParts.Badge($"{member.TaskCount}")) },
         };
-        stack.Children.Add(header);
-
-        var separator = new Border
-        {
-            Background = surface2,
-            Height = 1,
-            Margin = new Thickness(4, 0, 4, 0)
-        };
-        stack.Children.Add(separator);
 
         // タスクを Asana プロジェクトごとにグループ化して表示
-        var groups = member.Tasks
-            .GroupBy(t => string.IsNullOrWhiteSpace(t.ProjectTag) ? "(no project)" : t.ProjectTag)
-            .ToList();
-
-        foreach (var group in groups)
+        foreach (var group in member.Tasks.GroupBy(t => string.IsNullOrWhiteSpace(t.ProjectTag) ? "(no project)" : t.ProjectTag))
         {
-            // プロジェクトセクションヘッダー
-            var sectionHeader = new TextBlock
-            {
-                Text = group.Key,
-                Foreground = blueBrush,
-                FontSize = 11,
-                FontWeight = FontWeights.SemiBold,
-                Margin = new Thickness(8, 6, 8, 2),
-                TextTrimming = TextTrimming.CharacterEllipsis,
-                Opacity = 0.85
-            };
-            stack.Children.Add(sectionHeader);
-
-            foreach (var task in group)
-            {
-                var taskRow = BuildTaskRow(task, text, subtext, redBrush, blueBrush);
-                stack.Children.Add(taskRow);
-            }
+            var header = OneLine(DialogParts.Caption(group.Key));
+            header.Margin = new Thickness(0, 12, 0, 0);
+            stack.Children.Add(header);
+            foreach (var task in group) stack.Children.Add(BuildTaskRow(task));
         }
 
-        // 下部パディング
-        stack.Children.Add(new Border { Height = 4 });
-
-        return new Border
-        {
-            Background = surface1,
-            BorderBrush = surface2,
-            BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(4),
-            Margin = new Thickness(4),
-            Width = 300,
-            Child = stack
-        };
+        var card = DialogParts.Panel(stack, padding: 16);
+        card.Width = 352;
+        card.Margin = new Thickness(0, 0, 12, 12);
+        card.VerticalAlignment = VerticalAlignment.Top;
+        return card;
     }
 
-    private static FrameworkElement BuildTaskRow(
-        TeamTaskItem task,
-        Brush text,
-        Brush subtext,
-        Brush redBrush,
-        Brush blueBrush)
+    private static FrameworkElement BuildTaskRow(TeamTaskItem task)
     {
-        var outerStack = new StackPanel { Margin = new Thickness(14, 1, 8, 3) };
-
-        // タスク名
-        var nameText = new TextBlock
-        {
-            Text = task.Name,
-            Foreground = text,
-            FontSize = 12,
-            TextTrimming = TextTrimming.CharacterEllipsis,
-            ToolTip = task.Name
-        };
-        outerStack.Children.Add(nameText);
-
-        // Due date + Asana リンク行
-        var duePanelStack = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 1, 0, 0) };
-
-        var dueBrush = task.IsOverdue ? redBrush : subtext;
-        var dueLabel = new TextBlock
-        {
-            Text = "Due: " + task.DueDisplay,
-            Foreground = dueBrush,
-            FontSize = 11
-        };
-        duePanelStack.Children.Add(dueLabel);
-
+        var due = new StackPanel { Orientation = Orientation.Horizontal };
         if (task.IsOverdue)
         {
-            duePanelStack.Children.Add(new TextBlock
-            {
-                Text = " ⚠",
-                Foreground = redBrush,
-                FontSize = 11
-            });
+            var warning = DialogParts.Icon(SymbolRegular.Warning16, 16, "AppRed");
+            warning.Margin = new Thickness(0, 0, 4, 0);
+            due.Children.Add(warning);
         }
+        due.Children.Add(DialogParts.Caption(
+            task.IsOverdue ? $"Overdue: {task.DueDisplay}" : $"Due: {task.DueDisplay}",
+            task.IsOverdue ? "AppRed" : "AppSubtext0"));
 
-        if (!string.IsNullOrWhiteSpace(task.AsanaGid))
+        var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { OneLine(DialogParts.Text(task.Name)), due } };
+        if (string.IsNullOrWhiteSpace(task.AsanaGid))
         {
-            var asanaIcon = new Wpf.Ui.Controls.SymbolIcon
-            {
-                Symbol = Wpf.Ui.Controls.SymbolRegular.Open24,
-                FontSize = 13,
-                Foreground = blueBrush,
-                Margin = new Thickness(4, 0, 0, 0),
-                VerticalAlignment = VerticalAlignment.Center,
-                Cursor = System.Windows.Input.Cursors.Hand,
-                ToolTip = "Open in Asana"
-            };
-            asanaIcon.MouseLeftButtonUp += (_, _) =>
-            {
-                try { Process.Start(new ProcessStartInfo(task.AsanaUrl) { UseShellExecute = true }); }
-                catch { }
-            };
-            duePanelStack.Children.Add(asanaIcon);
+            text.Margin = new Thickness(0, 4, 0, 4);
+            return text;
         }
 
-        outerStack.Children.Add(duePanelStack);
+        var open = DialogParts.IconButton(SymbolRegular.Open20, "Open in Asana");
+        System.Windows.Automation.AutomationProperties.SetName(open, $"Open {task.Name} in Asana");
+        open.Click += (_, _) =>
+        {
+            try { Process.Start(new ProcessStartInfo(task.AsanaUrl) { UseShellExecute = true }); }
+            catch { }
+        };
+        var row = DialogParts.WithTrailing(text, open);
+        row.Margin = new Thickness(0, 4, 0, 4);
+        return row;
+    }
 
-        return outerStack;
+    private static TextBlock OneLine(TextBlock text)
+    {
+        text.TextWrapping = TextWrapping.NoWrap;
+        text.TextTrimming = TextTrimming.CharacterEllipsis;
+        text.ToolTip = text.Text;
+        return text;
     }
 }

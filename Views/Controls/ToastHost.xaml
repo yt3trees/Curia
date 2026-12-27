@@ -1,0 +1,63 @@
+<UserControl x:Class="Curia.Views.Controls.ToastHost"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+             xmlns:svc="clr-namespace:Curia.Services"
+             HorizontalAlignment="Right" VerticalAlignment="Top"
+             Focusable="False">
+
+    <!-- Newest first. The empty area lets clicks through to the page. -->
+    <ItemsControl x:Name="ToastList" ItemsSource="{Binding Items}" Focusable="False">
+        <ItemsControl.ItemTemplate>
+            <DataTemplate DataType="{x:Type svc:ToastItem}">
+                <Border Width="360" Margin="0,0,0,8" Padding="16,8,8,8"
+                        CornerRadius="12"
+                        Background="{DynamicResource color.float}"
+                        BorderBrush="{DynamicResource AppBorderSubtle}" BorderThickness="1"
+                        Loaded="OnToastLoaded"
+                        MouseEnter="OnToastHoverChanged" MouseLeave="OnToastHoverChanged"
+                        IsKeyboardFocusWithinChanged="OnToastFocusChanged">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <ui:SymbolIcon x:Name="KindIcon" Symbol="CheckmarkCircle20" FontSize="20"
+                                       VerticalAlignment="Top" Margin="0,6,8,6"
+                                       Foreground="{DynamicResource AppGreen}" />
+                        <TextBlock x:Name="MessageText" Grid.Column="1" Text="{Binding Message}"
+                                   FontSize="14" LineHeight="20" TextWrapping="Wrap"
+                                   TextTrimming="CharacterEllipsis" MaxHeight="120"
+                                   ToolTip="{Binding Message}"
+                                   VerticalAlignment="Center" Margin="0,6"
+                                   Foreground="{DynamicResource AppText}"
+                                   AutomationProperties.LiveSetting="Polite" />
+                        <ui:Button Grid.Column="2" Style="{StaticResource SecondaryButton}"
+                                   Background="{DynamicResource AppSurface2}"
+                                   Margin="8,0,0,0" VerticalAlignment="Top"
+                                   Content="{Binding ActionLabel}"
+                                   IsEnabled="{Binding CanAct}"
+                                   Click="OnActionClick"
+                                   Visibility="{Binding HasAction, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                        <ui:Button Grid.Column="3" Style="{StaticResource IconButton}"
+                                   Margin="4,0,0,0" VerticalAlignment="Top"
+                                   ToolTip="Close" AutomationProperties.Name="Close"
+                                   IsEnabled="{Binding CanAct}"
+                                   Click="OnCloseClick">
+                            <ui:SymbolIcon Symbol="Dismiss20" FontSize="20" />
+                        </ui:Button>
+                    </Grid>
+                </Border>
+                <DataTemplate.Triggers>
+                    <DataTrigger Binding="{Binding Kind}" Value="{x:Static svc:ToastKind.Error}">
+                        <Setter TargetName="KindIcon" Property="Symbol" Value="ErrorCircle20" />
+                        <Setter TargetName="KindIcon" Property="Foreground" Value="{DynamicResource AppRed}" />
+                        <Setter TargetName="MessageText" Property="AutomationProperties.LiveSetting" Value="Assertive" />
+                    </DataTrigger>
+                </DataTemplate.Triggers>
+            </DataTemplate>
+        </ItemsControl.ItemTemplate>
+    </ItemsControl>
+</UserControl>

@@ -124,7 +124,7 @@ public partial class GitReposViewModel : ObservableObject
     {
         if (Repos.Count == 0)
         {
-            StatusText = "まずスキャンを実行してください。";
+            StatusText = "Scan for repositories first.";
             return;
         }
         if (SelectedProject == null) return;
@@ -132,7 +132,7 @@ public partial class GitReposViewModel : ObservableObject
         var sharedPath = Path.Combine(SelectedProject.Path, "shared");
         if (!Directory.Exists(sharedPath))
         {
-            StatusText = $"shared/ フォルダが見つかりません ({SelectedProject.Name})";
+            StatusText = $"The shared/ folder wasn’t found ({SelectedProject.Name}).";
             return;
         }
 
@@ -181,7 +181,7 @@ public partial class GitReposViewModel : ObservableObject
     {
         if (SelectedProject == null)
         {
-            StatusText = "プロジェクトを選択してください。";
+            StatusText = "Select a project first.";
             return;
         }
 
@@ -189,7 +189,7 @@ public partial class GitReposViewModel : ObservableObject
         var jsonPath = Path.Combine(sharedPath, "git_repos.json");
         if (!File.Exists(jsonPath))
         {
-            StatusText = "shared/git_repos.json が見つかりません。";
+            StatusText = "shared/git_repos.json wasn’t found. Scan and save the list first.";
             return;
         }
 
@@ -225,7 +225,7 @@ public partial class GitReposViewModel : ObservableObject
     {
         if (Repos.Count == 0)
         {
-            StatusText = "まずスキャンを実行してください。";
+            StatusText = "Scan for repositories first.";
             return;
         }
 
@@ -273,14 +273,14 @@ public partial class GitReposViewModel : ObservableObject
         var target = repo ?? SelectedRepo;
         if (target == null)
         {
-            StatusText = "Openするリポジトリを選択してください。";
+            StatusText = "Select a repository to open.";
             return;
         }
 
         var resolvedPath = ResolveRepoPath(target);
         if (string.IsNullOrEmpty(resolvedPath) || !Directory.Exists(resolvedPath))
         {
-            StatusText = $"フォルダが見つかりません: {target.RepoName}";
+            StatusText = $"The folder wasn’t found: {target.RepoName}";
             return;
         }
 
@@ -306,14 +306,14 @@ public partial class GitReposViewModel : ObservableObject
         var target = repo ?? SelectedRepo;
         if (target == null)
         {
-            StatusText = "Terminalを開くリポジトリを選択してください。";
+            StatusText = "Select a repository to open in the terminal.";
             return;
         }
 
         var resolvedPath = ResolveRepoPath(target);
         if (string.IsNullOrEmpty(resolvedPath) || !Directory.Exists(resolvedPath))
         {
-            StatusText = $"フォルダが見つかりません: {target.RepoName}";
+            StatusText = $"The folder wasn’t found: {target.RepoName}";
             return;
         }
 
@@ -325,7 +325,7 @@ public partial class GitReposViewModel : ObservableObject
             return;
         }
 
-        StatusText = "Terminal起動に失敗しました。";
+        StatusText = "The terminal couldn’t be opened.";
     }
 
     // --- スキャンロジック ---

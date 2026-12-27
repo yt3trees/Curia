@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Threading;
@@ -53,12 +54,6 @@ public class WikiLintIssueViewModel
     public string Severity { get; set; } = "";
     public string Description { get; set; } = "";
     public string? PagePath { get; set; }
-    public string SeverityColor => Severity switch
-    {
-        "High"   => "#F38BA8",
-        "Medium" => "#FAB387",
-        _        => "#A6E3A1"
-    };
 }
 
 public sealed class WikiCardViewModel
@@ -79,7 +74,7 @@ public sealed class WikiCardViewModel
     public DateTime? LastUpdated { get; }
     public string ProjectName => Project.DisplayName;
     public string CardTitle => $"{ProjectName} / {Domain}";
-    public string PageCountText => $"{PageCount} {(PageCount == 1 ? "page" : "pages")}";
+    public string UpdatedDateText => LastUpdated?.ToString("yyyy/MM/dd", CultureInfo.InvariantCulture) ?? "-";
     public string LastUpdatedText => LastUpdated.HasValue
         ? FormatLastUpdated(LastUpdated.Value)
         : "No updates";
@@ -118,10 +113,13 @@ public partial class WikiViewModel : ObservableObject
     // ── プロジェクト選択 ──────────────────────────────
     [ObservableProperty] private ObservableCollection<ProjectInfo> projects = [];
     [ObservableProperty] private ObservableCollection<WikiCardViewModel> wikiCards = [];
-    [ObservableProperty] private ProjectInfo? selectedProject;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(ShowLanding), nameof(ShowDomainChoice), nameof(ShowCreateForm), nameof(ShowWiki), nameof(ShowSelectors))]
+    private ProjectInfo? selectedProject;
     [ObservableProperty] private ObservableCollection<string> domains = [];
-    [ObservableProperty] private string? selectedDomain;
-    [ObservableProperty] private bool hasWiki;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(ShowLanding), nameof(ShowDomainChoice), nameof(ShowCreateForm), nameof(ShowWiki), nameof(ShowSelectors))]
+    private string? selectedDomain;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(ShowLanding), nameof(ShowDomainChoice), nameof(ShowCreateForm), nameof(ShowWiki), nameof(ShowSelectors))]
+    private bool hasWiki;
     [ObservableProperty] private string wikiRoot = "";
 
     // ── タブ切替 ──────────────────────────────────────
@@ -185,7 +183,8 @@ public partial class WikiViewModel : ObservableObject
     [ObservableProperty] private ObservableCollection<WikiQueryRecord> sessionPreviewRecords = [];
     [ObservableProperty] private bool isQuerying;
     [ObservableProperty] private bool hasQueryAnswer;
-    [ObservableProperty] private WikiQueryRecord? lastQueryRecord;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(CanSaveAnswer))] private WikiQueryRecord? lastQueryRecord;
+    public bool CanSaveAnswer => LastQueryRecord != null;
     [ObservableProperty] private bool hasMoreHistory;
     [ObservableProperty] private WikiQueryRecord? selectedQueryRecord;
 
@@ -196,8 +195,13 @@ public partial class WikiViewModel : ObservableObject
 
     // ── Lint タブ ─────────────────────────────────────
     [ObservableProperty] private ObservableCollection<WikiLintIssueViewModel> lintIssues = [];
-    [ObservableProperty] private string lintLastRun = "Not run yet";
+    [ObservableProperty] private string lintLastRunText = "Not run yet";
     [ObservableProperty] private bool isLinting;
+    [ObservableProperty] private bool showLintHigh = true;
+    [ObservableProperty] private bool showLintMedium = true;
+    [ObservableProperty] private bool showLintLow = true;
+    [ObservableProperty] private string lintEmptyText = "Run lint to look for broken links, orphans and old pages.";
+    private readonly List<WikiLintIssueViewModel> _allLintIssues = [];
     [ObservableProperty] private int lintHighCount;
     [ObservableProperty] private int lintMediumCount;
     [ObservableProperty] private int lintLowCount;
@@ -214,12 +218,20 @@ public partial class WikiViewModel : ObservableObject
 
     // ── Wiki 初期化 ───────────────────────────────────
     [ObservableProperty] private string newWikiDomain = "";
-    [ObservableProperty] private bool isCreatingNewDomain;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(ShowLanding), nameof(ShowDomainChoice), nameof(ShowCreateForm), nameof(ShowWiki), nameof(ShowSelectors))]
+    private bool isCreatingNewDomain;
 
     public bool IsProjectSelected => SelectedProject != null;
     public bool IsDomainSelected  => !string.IsNullOrEmpty(SelectedDomain);
     public bool IsLanding => SelectedProject == null;
     public bool HasWikiCards => WikiCards.Count > 0;
+
+    // 画面の状態。同時に出るのは1つだけ
+    public bool ShowLanding      => !IsProjectSelected && !IsCreatingNewDomain;
+    public bool ShowDomainChoice => IsProjectSelected && !IsDomainSelected && !IsCreatingNewDomain;
+    public bool ShowCreateForm   => IsCreatingNewDomain || (IsDomainSelected && !HasWiki);
+    public bool ShowWiki         => HasWiki && !IsCreatingNewDomain;
+    public bool ShowSelectors    => IsProjectSelected && !IsCreatingNewDomain;
 
     public WikiViewModel(
         ProjectDiscoveryService discovery,
@@ -442,8 +454,8 @@ public partial class WikiViewModel : ObservableObject
     [RelayCommand] private void SwitchToLint()    => ActiveTab = WikiTab.Lint;
     [RelayCommand] private void SwitchToPrompts() => ActiveTab = WikiTab.Prompts;
 
-    [RelayCommand] private void ShowCreateDomain() => IsCreatingNewDomain = true;
-    [RelayCommand] private void CancelCreateDomain() => IsCreatingNewDomain = false;
+    [RelayCommand] private void ShowCreateDomain() { StatusText = ""; IsCreatingNewDomain = true; }
+    [RelayCommand] private void CancelCreateDomain() { StatusText = ""; IsCreatingNewDomain = false; }
 
     [RelayCommand]
     private void ReturnToWikiLanding()
@@ -950,15 +962,14 @@ public partial class WikiViewModel : ObservableObject
             var indexLabel = $"{i + 1}/{reviewItems.Count}";
             var extraInfo = $"Source: {Path.GetFileName(sourceFilePath)}\nPath: {item.Path}\nType: {(item.IsNew ? "New page" : "Update page")}";
             var dialogTitle = item.IsNew
-                ? $"Review New Wiki Page ({indexLabel})"
-                : $"Review Updated Wiki Page ({indexLabel})";
+                ? $"Review new wiki page ({indexLabel})"
+                : $"Review updated wiki page ({indexLabel})";
 
             var dialogTask = await owner.Dispatcher.InvokeAsync(() =>
                 ProposalReviewDialog.ShowAsync(
                     owner,
                     proposal,
                     dialogTitle,
-                    titleIcon: item.IsNew ? "＋" : "⟳",
                     extraInfo: extraInfo));
             var (apply, _) = await dialogTask;
 
@@ -1027,11 +1038,11 @@ public partial class WikiViewModel : ObservableObject
     [RelayCommand]
     private async Task InitializeWiki()
     {
-        if (SelectedProject == null) return;
+        if (SelectedProject == null) { StatusText = "Choose the project for this wiki."; return; }
         var contextPath = GetContextPath(SelectedProject);
-        if (contextPath == null) { StatusText = "Could not find context path for project."; return; }
+        if (contextPath == null) { StatusText = "This project has no AI context folder. Run Setup for the project, then try again."; return; }
 
-        if (string.IsNullOrWhiteSpace(NewWikiDomain)) { StatusText = "Domain name is required."; return; }
+        if (string.IsNullOrWhiteSpace(NewWikiDomain)) { StatusText = "Enter a domain name."; return; }
 
         IsLoading = true;
         try
@@ -1052,7 +1063,7 @@ public partial class WikiViewModel : ObservableObject
         }
         catch (Exception ex)
         {
-            StatusText = $"Error: {ex.Message}";
+            StatusText = $"The domain could not be created. {ex.Message}";
         }
         finally { IsLoading = false; }
     }
@@ -1060,6 +1071,8 @@ public partial class WikiViewModel : ObservableObject
     // ────────────────────────────────────────────────
     // Query タブ
     // ────────────────────────────────────────────────
+
+    public const string QueryErrorPrefix = "The question could not be answered. ";
 
     [RelayCommand]
     private async Task RunQuery()
@@ -1096,7 +1109,7 @@ public partial class WikiViewModel : ObservableObject
             {
                 AskedAt = DateTime.Now,
                 Question = QueryText,
-                Answer = $"Error: {ex.Message}",
+                Answer = QueryErrorPrefix + ex.Message,
                 ReferencedPages = []
             });
             HasQueryAnswer = true;
@@ -1271,21 +1284,22 @@ public partial class WikiViewModel : ObservableObject
         _cts = new CancellationTokenSource();
 
         IsLinting = true;
-        LintIssues.Clear();
+        _allLintIssues.Clear();
+        ApplyLintFilter();
         StatusText = "Running lint...";
         try
         {
             var progress = new Progress<string>(msg => StatusText = msg);
             var result = await _lintService.RunLint(WikiRoot, IsAiEnabled, progress, _cts.Token);
 
-            LintLastRun = result.RunAt.ToString("yyyy-MM-dd HH:mm");
+            LintLastRunText = "Last run " + result.RunAt.ToString("MMM d, yyyy, HH:mm", CultureInfo.InvariantCulture);
             LintHighCount   = result.Issues.Count(i => i.Severity == WikiLintSeverity.High);
             LintMediumCount = result.Issues.Count(i => i.Severity == WikiLintSeverity.Medium);
             LintLowCount    = result.Issues.Count(i => i.Severity == WikiLintSeverity.Low);
 
             foreach (var issue in result.Issues)
             {
-                LintIssues.Add(new WikiLintIssueViewModel
+                _allLintIssues.Add(new WikiLintIssueViewModel
                 {
                     Category    = issue.Category,
                     Severity    = issue.Severity.ToString(),
@@ -1294,13 +1308,31 @@ public partial class WikiViewModel : ObservableObject
                 });
             }
 
-            StatusText = result.IsEmpty ? "Lint complete. No issues found." : $"Lint complete. {result.Issues.Count} issues found.";
+            StatusText = result.IsEmpty ? "Lint complete. No issues found." : $"Lint complete. {result.Issues.Count} {(result.Issues.Count == 1 ? "issue" : "issues")} found.";
         }
         catch (Exception ex)
         {
-            StatusText = $"Lint error: {ex.Message}";
+            StatusText = $"Lint stopped. {ex.Message}";
         }
-        finally { IsLinting = false; }
+        finally { IsLinting = false; ApplyLintFilter(); }
+    }
+
+    partial void OnShowLintHighChanged(bool value)   => ApplyLintFilter();
+    partial void OnShowLintMediumChanged(bool value) => ApplyLintFilter();
+    partial void OnShowLintLowChanged(bool value)    => ApplyLintFilter();
+
+    /// <summary>選ばれた重さの指摘だけを表に出す。件数は全体のまま。</summary>
+    private void ApplyLintFilter()
+    {
+        LintIssues.Clear();
+        foreach (var issue in _allLintIssues)
+            if (issue.Severity switch { "High" => ShowLintHigh, "Medium" => ShowLintMedium, _ => ShowLintLow })
+                LintIssues.Add(issue);
+
+        LintEmptyText = IsLinting ? "Checking pages..."
+            : _allLintIssues.Count > 0 ? "No issues match the selected severities."
+            : LintLastRunText == "Not run yet" ? "Run lint to look for broken links, orphans and old pages."
+            : "No issues found.";
     }
 
     // ────────────────────────────────────────────────
@@ -1371,7 +1403,7 @@ public partial class WikiViewModel : ObservableObject
         PromptImportSystemPrefix = PromptImportSystemSuffix = PromptImportUserSuffix = "";
         PromptQuerySystemPrefix  = PromptQuerySystemSuffix  = PromptQueryUserSuffix  = "";
         PromptLintSystemPrefix   = PromptLintSystemSuffix   = PromptLintUserSuffix   = "";
-        PromptStatusText = "Reset to defaults (not saved). Click Save to apply.";
+        PromptStatusText = "Reset, not saved yet. Choose Save prompts to apply.";
     }
 
     // ── Wiki Schema ───────────────────────────────────

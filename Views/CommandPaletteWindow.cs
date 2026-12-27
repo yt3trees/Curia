@@ -4,12 +4,11 @@ using System.Windows.Input;
 using System.Windows.Media;
 using Curia.Models;
 using Curia.ViewModels;
+using Curia.Views.Controls;
 using Curia.Views.Pages;
-using WpfBrush = System.Windows.Media.Brush;
 using WpfBrushes = System.Windows.Media.Brushes;
 using WpfKeyEventArgs = System.Windows.Input.KeyEventArgs;
 using WpfListBox = System.Windows.Controls.ListBox;
-using WpfListBoxItem = System.Windows.Controls.ListBoxItem;
 using System.ComponentModel;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -53,16 +52,20 @@ public class CommandPaletteWindow : Window
         ResizeMode            = ResizeMode.NoResize;
         SizeToContent         = SizeToContent.Height;
         MinHeight             = 0;
-        Width                 = 640;
+        Width                 = AppDialog.ReadWidth;
         MaxHeight             = 520;
+        AllowsTransparency    = true;
+        Background            = WpfBrushes.Transparent;
+        UseLayoutRounding     = true;
+        FontFamily            = mainWindow.FontFamily;
         Topmost               = true;
         ShowInTaskbar         = false;
         WindowStartupLocation = WindowStartupLocation.Manual;
 
-        // ── 位置: 検索ボックス（行高さ約40px）の中心がモニター中央に来るよう配置 ───
+        // ── 位置: 検索ボックス（行高さ約50px）の中心がモニター中央に来るよう配置 ───
         var workArea = SystemParameters.WorkArea;
         Left = workArea.Left + (workArea.Width - Width) / 2;
-        Top  = workArea.Top  + (workArea.Height / 2) - 20;
+        Top  = workArea.Top  + (workArea.Height / 2) - 24;
 
         // ── UI 構築 ──────────────────────────────────────────────────────
         Content = BuildContent();
@@ -116,38 +119,47 @@ public class CommandPaletteWindow : Window
 
     private FrameworkElement BuildContent()
     {
-        this.SetResourceReference(Window.BackgroundProperty, "AppSurface0");
-
         var root = new Grid();
         root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });  // 検索ボックス
-        root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });  // セパレータ
-        root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star), MaxHeight = 400 }); // コンテンツ
+        root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });  // 区切り線
+        root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star), MaxHeight = 416 }); // 一覧
 
         // ── 検索ボックス行 ────────────────────────────────────────────────
-        var searchRow = new Border { Padding = new Thickness(8, 8, 8, 8) };
-        searchRow.SetResourceReference(Border.BackgroundProperty, "AppBackground");
-
         _searchBox = new System.Windows.Controls.TextBox
         {
-            FontSize        = 15,
-            Padding         = new Thickness(4, 4, 4, 4),
-            BorderThickness = new Thickness(0),
-            AcceptsReturn   = false,
+            FontSize         = 17,
+            Padding          = new Thickness(0),
+            BorderThickness  = new Thickness(0),
+            Background       = WpfBrushes.Transparent,
+            FocusVisualStyle = null,
+            AcceptsReturn    = false,
+            VerticalAlignment = VerticalAlignment.Center,
+            Template         = BuildBareTextBoxTemplate(),
         };
-        _searchBox.SetResourceReference(System.Windows.Controls.TextBox.BackgroundProperty, "AppBackground");
+        DialogParts.Named(_searchBox, "Search commands");
         _searchBox.SetResourceReference(System.Windows.Controls.TextBox.ForegroundProperty, "AppText");
+        _searchBox.SetResourceReference(System.Windows.Controls.Primitives.TextBoxBase.CaretBrushProperty, "AppText");
         _searchBox.TextChanged += (_, _) =>
         {
             if (!_suppressTextChanged) _viewModel.SearchText = _searchBox.Text;
         };
         _searchBox.PreviewKeyDown += OnSearchBoxKeyDown;
-        searchRow.Child = _searchBox;
-        Grid.SetRow(searchRow, 0);
+
+        var searchIcon = DialogParts.Icon(Wpf.Ui.Controls.SymbolRegular.Search20);
+        searchIcon.Margin = new Thickness(0, 0, 8, 0);
+        DockPanel.SetDock(searchIcon, Dock.Left);
+        var escHint = DialogParts.Caption("Esc to close");
+        escHint.VerticalAlignment = VerticalAlignment.Center;
+        escHint.Margin = new Thickness(8, 0, 0, 0);
+        DockPanel.SetDock(escHint, Dock.Right);
+        var searchRow = new DockPanel
+        {
+            MinHeight = 24, Margin = new Thickness(16, 12, 16, 12),
+            Children = { searchIcon, escHint, _searchBox },
+        };
         root.Children.Add(searchRow);
 
-        // ── セパレータ ────────────────────────────────────────────────────
-        var separator = new Border { Height = 1 };
-        separator.SetResourceReference(Border.BackgroundProperty, "AppSurface1");
+        var separator = DialogParts.Divider();
         Grid.SetRow(separator, 1);
         root.Children.Add(separator);
 
@@ -156,16 +168,15 @@ public class CommandPaletteWindow : Window
         Grid.SetRow(contentArea, 2);
         root.Children.Add(contentArea);
 
-        // コマンドリスト
-        _commandList = new WpfListBox
-        {
-            BorderThickness = new Thickness(0),
-            Padding         = new Thickness(0, 4, 0, 4),
-        };
-        ScrollViewer.SetHorizontalScrollBarVisibility(_commandList, ScrollBarVisibility.Disabled);
-        _commandList.SetResourceReference(WpfListBox.BackgroundProperty, "AppSurface0");
+        // コマンドリスト。件数が多いので、見える行だけを作る
+        _commandList = DialogParts.PickList("Commands", double.PositiveInfinity);
+        _commandList.Background = WpfBrushes.Transparent;
+        _commandList.Padding = new Thickness(8);
+        _commandList.Focusable = false;
+        ScrollViewer.SetCanContentScroll(_commandList, true);
+        VirtualizingPanel.SetScrollUnit(_commandList, ScrollUnit.Pixel);
         _commandList.ItemTemplate = BuildItemTemplate();
-        _commandList.ItemContainerStyle = BuildItemContainerStyle();
+        _commandList.SetResourceReference(ItemsControl.ItemContainerStyleProperty, "CommandRow");
         _commandList.SetBinding(WpfListBox.ItemsSourceProperty,
             new System.Windows.Data.Binding(nameof(_viewModel.FilteredCommands)));
         _commandList.SetBinding(WpfListBox.SelectedItemProperty,
@@ -199,17 +210,10 @@ public class CommandPaletteWindow : Window
         conversationScroll.Tag = "conversationScroll";
         contentArea.Children.Add(conversationScroll);
 
-        // ── 外枠ボーダーオーバーレイ ─────────────────────────────────────
-        var borderOverlay = new Border
-        {
-            BorderThickness  = new Thickness(1),
-            IsHitTestVisible = false,
-        };
-        borderOverlay.SetResourceReference(Border.BorderBrushProperty, "AppSurface2");
-        Grid.SetRowSpan(borderOverlay, 3);
-        root.Children.Add(borderOverlay);
-
-        return root;
+        var card = new Border { Child = root, CornerRadius = new CornerRadius(12), BorderThickness = new Thickness(1) };
+        card.SetResourceReference(Border.BackgroundProperty, "color.float");
+        card.SetResourceReference(Border.BorderBrushProperty, "AppBorderSubtle");
+        return card;
     }
 
     private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
@@ -428,52 +432,39 @@ public class CommandPaletteWindow : Window
         return result.Trim();
     }
 
-    private DataTemplate BuildItemTemplate()
+    /// <summary>左に名前、右にショートカットキー。</summary>
+    private static DataTemplate BuildItemTemplate()
     {
-        var factory = new FrameworkElementFactory(typeof(Border));
-        factory.SetValue(Border.PaddingProperty, new Thickness(12, 6, 12, 6));
-        factory.SetValue(Border.BackgroundProperty, WpfBrushes.Transparent);
+        static FrameworkElementFactory TextFactory(string path, double fontSize, string colorKey)
+        {
+            var factory = new FrameworkElementFactory(typeof(TextBlock));
+            factory.SetValue(TextBlock.FontSizeProperty, fontSize);
+            factory.SetValue(VerticalAlignmentProperty, VerticalAlignment.Center);
+            factory.SetBinding(TextBlock.TextProperty, new System.Windows.Data.Binding(path));
+            factory.SetResourceReference(TextBlock.ForegroundProperty, colorKey);
+            return factory;
+        }
 
-        var textFactory = new FrameworkElementFactory(typeof(TextBlock));
-        textFactory.SetValue(TextBlock.FontSizeProperty, 13.0);
-        textFactory.SetBinding(TextBlock.TextProperty,
-            new System.Windows.Data.Binding(nameof(CommandItem.Display)));
-        textFactory.SetResourceReference(TextBlock.ForegroundProperty, "AppText");
+        var shortcut = TextFactory(nameof(CommandItem.Shortcut), 12, "AppSubtext0");
+        shortcut.SetValue(DockPanel.DockProperty, Dock.Right);
+        shortcut.SetValue(MarginProperty, new Thickness(8, 0, 8, 0)); // 右の 8 は送りの棒のぶん
+        var name = TextFactory(nameof(CommandItem.Display), 14, "AppText");
+        name.SetValue(TextBlock.TextTrimmingProperty, TextTrimming.CharacterEllipsis);
 
-        factory.AppendChild(textFactory);
-
-        return new DataTemplate { VisualTree = factory };
+        var row = new FrameworkElementFactory(typeof(DockPanel));
+        row.AppendChild(shortcut);
+        row.AppendChild(name);
+        return new DataTemplate { VisualTree = row };
     }
 
-    private Style BuildItemContainerStyle()
+    /// <summary>枠も面も持たない入力欄。窓の一番上の行そのものが欄に見えるようにする。</summary>
+    private static ControlTemplate BuildBareTextBoxTemplate()
     {
-        var style = new Style(typeof(WpfListBoxItem));
-
-        // ControlTemplate: Border の Background を ListBoxItem.Background に TemplateBinding する
-        var template = new ControlTemplate(typeof(WpfListBoxItem));
-        var borderFactory = new FrameworkElementFactory(typeof(Border));
-        borderFactory.SetValue(Border.BackgroundProperty, new TemplateBindingExtension(System.Windows.Controls.Control.BackgroundProperty));
-        borderFactory.SetValue(Border.SnapsToDevicePixelsProperty, true);
-        borderFactory.AppendChild(new FrameworkElementFactory(typeof(ContentPresenter)));
-        template.VisualTree = borderFactory;
-        style.Setters.Add(new Setter(WpfListBoxItem.TemplateProperty, template));
-
-        // デフォルト背景
-        style.Setters.Add(new Setter(WpfListBoxItem.BackgroundProperty, WpfBrushes.Transparent));
-
-        // 選択時: Style トリガーで ListBoxItem.Background を変更 (名前付き要素参照不要)
-        var selectedTrigger = new Trigger { Property = WpfListBoxItem.IsSelectedProperty, Value = true };
-        selectedTrigger.Setters.Add(new Setter(WpfListBoxItem.BackgroundProperty,
-            new DynamicResourceExtension("AppSurface1")));
-        style.Triggers.Add(selectedTrigger);
-
-        // ホバー時
-        var hoverTrigger = new Trigger { Property = WpfListBoxItem.IsMouseOverProperty, Value = true };
-        hoverTrigger.Setters.Add(new Setter(WpfListBoxItem.BackgroundProperty,
-            new DynamicResourceExtension("AppSurface2")));
-        style.Triggers.Add(hoverTrigger);
-
-        return style;
+        var host = new FrameworkElementFactory(typeof(ScrollViewer), "PART_ContentHost");
+        host.SetValue(FocusableProperty, false);
+        host.SetValue(ScrollViewer.HorizontalScrollBarVisibilityProperty, ScrollBarVisibility.Hidden);
+        host.SetValue(ScrollViewer.VerticalScrollBarVisibilityProperty, ScrollBarVisibility.Hidden);
+        return new ControlTemplate(typeof(System.Windows.Controls.TextBox)) { VisualTree = host };
     }
 
     private void OnSearchBoxKeyDown(object sender, WpfKeyEventArgs e)

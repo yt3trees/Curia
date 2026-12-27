@@ -144,6 +144,29 @@ public class ProposalInboxService
     }
 
     /// <summary>
+    /// Reject した提案を Pending に戻す。対象のファイルが変わっていたら戻さず false を返す。
+    /// </summary>
+    public async Task<bool> RestoreRejectedAsync(ProposalItem item)
+    {
+        await _gate.WaitAsync();
+        try
+        {
+            if (IsStale(item)) return false;
+
+            item.Status = ProposalStatus.Pending;
+            Directory.CreateDirectory(ProposalsDir);
+            WriteItem(Path.Combine(ProposalsDir, $"{item.Id}.json"), item);
+            var archived = Path.Combine(ArchiveDir, $"{item.Id}.json");
+            if (File.Exists(archived)) File.Delete(archived);
+            _pendingCount = LoadFromDir(ProposalsDir).Count(p => p.Status == ProposalStatus.Pending);
+        }
+        finally { _gate.Release(); }
+
+        Notify(_pendingCount);
+        return true;
+    }
+
+    /// <summary>
     /// Pending 提案のターゲットファイルが生成後に手動更新されていたら Expired に落とす。
     /// 起動時とインボックス表示時に実行する。
     /// </summary>

@@ -12,6 +12,7 @@ using Wpf.Ui.Controls;
 using Curia.Models;
 using Curia.Services;
 using Curia.ViewModels;
+using Curia.Views.Controls;
 using WpfUserControl = System.Windows.Controls.UserControl;
 
 namespace Curia.Views.Pages;
@@ -33,6 +34,7 @@ public partial class DashboardPage : WpfUserControl, INavigableView<DashboardVie
     private readonly ScheduleService _scheduleService;
     private readonly PomodoroViewModel _pomodoroViewModel;
     private readonly ProposalSchedulerService _proposalSchedulerService;
+    private readonly ToastService _toastService;
 
     public DashboardPage(
         DashboardViewModel viewModel,
@@ -48,7 +50,8 @@ public partial class DashboardPage : WpfUserControl, INavigableView<DashboardVie
         TrayService trayService,
         ScheduleService scheduleService,
         PomodoroViewModel pomodoroViewModel,
-        ProposalSchedulerService proposalSchedulerService)
+        ProposalSchedulerService proposalSchedulerService,
+        ToastService toastService)
     {
         ViewModel = viewModel;
         _llmClientService = llmClientService;
@@ -64,6 +67,7 @@ public partial class DashboardPage : WpfUserControl, INavigableView<DashboardVie
         _scheduleService = scheduleService;
         _pomodoroViewModel = pomodoroViewModel;
         _proposalSchedulerService = proposalSchedulerService;
+        _toastService = toastService;
         DataContext = ViewModel;
 
         ViewModel.OnOpenInEditor = project =>
@@ -79,7 +83,6 @@ public partial class DashboardPage : WpfUserControl, INavigableView<DashboardVie
         };
 
         InitializeComponent();
-        InitAutoRefreshCombo();
         InitPomodoro();
     }
 
@@ -95,11 +98,14 @@ public partial class DashboardPage : WpfUserControl, INavigableView<DashboardVie
     private void OnPomodoroTick(TimeSpan remaining)
     {
         var state = _pomodoroViewModel.PomodoroService.State;
-        PomodoroIcon.Text      = state == PomodoroState.Break ? "☕" : (state == PomodoroState.Paused ? "⏸" : "▶");
+        PomodoroIcon.Symbol = state switch
+        {
+            PomodoroState.Break  => SymbolRegular.DrinkCoffee20,
+            PomodoroState.Paused => SymbolRegular.Pause20,
+            _                    => SymbolRegular.Play20,
+        };
         PomodoroTimerText.Text = $"{(int)remaining.TotalMinutes:D2}:{remaining.Seconds:D2}";
         _floatWindow?.UpdateDisplay(remaining, state);
-        // フロートで Pause/Resume した場合にツールバーアイコンを同期
-        if (state == PomodoroState.Paused) PomodoroIcon.Text = "⏸";
     }
 
     private void OnPomodoroSessionCompleted(PomodoroSession session)
@@ -107,7 +113,7 @@ public partial class DashboardPage : WpfUserControl, INavigableView<DashboardVie
         _floatWindow?.Close();
         _floatWindow = null;
 
-        PomodoroIcon.Text = "🍅";
+        PomodoroIcon.Symbol = SymbolRegular.Timer20;
         PomodoroTimerText.Text = $"{_pomodoroViewModel.SelectedDurationMinutes:D2}:00";
         PomodoroInterruptBtn.Visibility = System.Windows.Visibility.Collapsed;
 
@@ -128,7 +134,7 @@ public partial class DashboardPage : WpfUserControl, INavigableView<DashboardVie
             if (dialog.ShowDialog() == true && dialog.Result != null)
             {
                 _pomodoroViewModel.StartSession(dialog.Result);
-                PomodoroIcon.Text = "▶";
+                PomodoroIcon.Symbol = SymbolRegular.Play20;
                 PomodoroInterruptBtn.Visibility = System.Windows.Visibility.Visible;
 
                 _floatWindow?.Close();
@@ -140,20 +146,20 @@ public partial class DashboardPage : WpfUserControl, INavigableView<DashboardVie
         else if (state == PomodoroState.Running)
         {
             _pomodoroViewModel.Pause();
-            PomodoroIcon.Text = "⏸";
+            PomodoroIcon.Symbol = SymbolRegular.Pause20;
             // 非表示になっていたら再表示
             if (_floatWindow?.IsVisible == false) _floatWindow.Show();
         }
         else if (state == PomodoroState.Paused)
         {
             _pomodoroViewModel.PomodoroService.Resume();
-            PomodoroIcon.Text = "▶";
+            PomodoroIcon.Symbol = SymbolRegular.Play20;
             if (_floatWindow?.IsVisible == false) _floatWindow.Show();
         }
         else if (state == PomodoroState.Break)
         {
             _pomodoroViewModel.Interrupt();
-            PomodoroIcon.Text = "🍅";
+            PomodoroIcon.Symbol = SymbolRegular.Timer20;
             PomodoroTimerText.Text = $"{_pomodoroViewModel.SelectedDurationMinutes:D2}:00";
             PomodoroInterruptBtn.Visibility = System.Windows.Visibility.Collapsed;
             _floatWindow?.Close();
@@ -175,7 +181,7 @@ public partial class DashboardPage : WpfUserControl, INavigableView<DashboardVie
         else
         {
             _pomodoroViewModel.Interrupt();
-            PomodoroIcon.Text = "🍅";
+            PomodoroIcon.Symbol = SymbolRegular.Timer20;
             PomodoroTimerText.Text = $"{_pomodoroViewModel.SelectedDurationMinutes:D2}:00";
             PomodoroInterruptBtn.Visibility = System.Windows.Visibility.Collapsed;
             _floatWindow?.Close();
@@ -186,130 +192,28 @@ public partial class DashboardPage : WpfUserControl, INavigableView<DashboardVie
     private static string? ShowPomodoroEndChoiceDialog(Window owner)
     {
         string? result = null;
-
-        var res = Application.Current.Resources;
-        System.Windows.Media.Brush Bg()    => res["AppSurface0"] as System.Windows.Media.Brush ?? System.Windows.Media.Brushes.Black;
-        System.Windows.Media.Brush Surf1() => res["AppSurface1"] as System.Windows.Media.Brush ?? System.Windows.Media.Brushes.DimGray;
-        System.Windows.Media.Brush Surf2() => res["AppSurface2"] as System.Windows.Media.Brush ?? System.Windows.Media.Brushes.Gray;
-        System.Windows.Media.Brush Txt()   => res["AppText"]     as System.Windows.Media.Brush ?? System.Windows.Media.Brushes.White;
-        System.Windows.Media.Brush Sub()   => res["AppSubtext0"] as System.Windows.Media.Brush ?? System.Windows.Media.Brushes.LightGray;
-        System.Windows.Media.Brush Acc()   => res.Contains("AppPeach")
-            ? res["AppPeach"] as System.Windows.Media.Brush ?? Txt()
-            : Txt();
-
-        // メインウィンドウがオフスクリーン (トレイ収納中) のときは CenterScreen にフォールバック
-        bool ownerVisible = owner.Left > -10000;
-        var dlg = new Window
+        // メインウィンドウがオフスクリーン (トレイ収納中) のときは画面の中央に出す
+        var dialog = new AppDialog("How did the session end?", owner.Left > -10000 ? owner : null)
         {
-            Owner = ownerVisible ? owner : null,
-            WindowStyle = WindowStyle.None,
-            ResizeMode = ResizeMode.NoResize,
-            SizeToContent = SizeToContent.Height,
-            MinHeight = 0,
-            Width = 340,
-            ShowInTaskbar = false,
-            WindowStartupLocation = ownerVisible
-                ? WindowStartupLocation.CenterOwner
-                : WindowStartupLocation.CenterScreen,
-            Background = Bg(),
+            ShowsCloseButton = false,
         };
+        dialog.Add(DialogParts.Text("Finished early saves it as done with the time you spent. Interrupted saves it as not finished."));
 
-        // タイトルバー
-        var titleBar = new System.Windows.Controls.Grid { Height = 36, Background = Surf1(), Cursor = System.Windows.Input.Cursors.SizeAll };
-        titleBar.ColumnDefinitions.Add(new ColumnDefinition { Width = System.Windows.GridLength.Auto });
-        titleBar.ColumnDefinitions.Add(new ColumnDefinition { Width = new System.Windows.GridLength(1, System.Windows.GridUnitType.Star) });
-        titleBar.ColumnDefinitions.Add(new ColumnDefinition { Width = System.Windows.GridLength.Auto });
-
-        var iconTb = new System.Windows.Controls.TextBlock { Text = "🍅", FontSize = 12, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 6, 0) };
-        System.Windows.Controls.Grid.SetColumn(iconTb, 0);
-        var titleTb = new System.Windows.Controls.TextBlock { Text = "End Session", Foreground = Txt(), FontWeight = FontWeights.SemiBold, FontSize = 13, VerticalAlignment = VerticalAlignment.Center };
-        System.Windows.Controls.Grid.SetColumn(titleTb, 1);
-        var closeX = new System.Windows.Controls.Button { Content = "✕", Width = 36, Height = 36, Background = System.Windows.Media.Brushes.Transparent, BorderBrush = System.Windows.Media.Brushes.Transparent, Foreground = Sub(), FontSize = 12, Cursor = System.Windows.Input.Cursors.Hand };
-        closeX.Click += (_, _) => dlg.Close();
-        System.Windows.Controls.Grid.SetColumn(closeX, 2);
-        titleBar.Children.Add(iconTb);
-        titleBar.Children.Add(titleTb);
-        titleBar.Children.Add(closeX);
-        titleBar.MouseLeftButtonDown += (_, e2) => { if (e2.ButtonState == MouseButtonState.Pressed) dlg.DragMove(); };
-
-        // コンテンツ
-        var body = new System.Windows.Controls.StackPanel { Margin = new Thickness(16, 12, 16, 16) };
-        body.Children.Add(new System.Windows.Controls.TextBlock
-        {
-            Text = "How did the session end?",
-            Foreground = Sub(),
-            FontSize = 12,
-            Margin = new Thickness(0, 0, 0, 12)
-        });
-
-        var btnRow = new System.Windows.Controls.StackPanel { Orientation = System.Windows.Controls.Orientation.Horizontal, HorizontalAlignment = System.Windows.HorizontalAlignment.Right };
-
-        System.Windows.Controls.Button MakeBtn(string label, bool primary)
-        {
-            var bg = primary ? Acc() : Surf1();
-            var fg = primary ? System.Windows.Media.Brushes.Black : Txt();
-            return new System.Windows.Controls.Button
-            {
-                Content = label,
-                MinWidth = 80,
-                Height = 28,
-                Padding = new Thickness(10, 0, 10, 0),
-                FontSize = 12,
-                Background = bg,
-                Foreground = fg,
-                BorderBrush = Surf2(),
-                BorderThickness = new Thickness(1),
-                Cursor = System.Windows.Input.Cursors.Hand,
-            };
-        }
-
-        var interruptBtn = MakeBtn("Interrupted", false);
-        interruptBtn.Click += (_, _) => { result = "interrupt"; dlg.Close(); };
-
-        var earlyBtn = MakeBtn("Finished Early ✓", true);
-        earlyBtn.Margin = new Thickness(8, 0, 0, 0);
-        earlyBtn.Click += (_, _) => { result = "early"; dlg.Close(); };
-
-        btnRow.Children.Add(interruptBtn);
-        btnRow.Children.Add(earlyBtn);
-        body.Children.Add(btnRow);
-
-        // ルートグリッド
-        var root = new System.Windows.Controls.Grid();
-        root.RowDefinitions.Add(new RowDefinition { Height = System.Windows.GridLength.Auto });
-        root.RowDefinitions.Add(new RowDefinition { Height = System.Windows.GridLength.Auto });
-        System.Windows.Controls.Grid.SetRow(titleBar, 0);
-        System.Windows.Controls.Grid.SetRow(body, 1);
-        root.Children.Add(titleBar);
-        root.Children.Add(body);
-
-        var border = new System.Windows.Controls.Border { BorderBrush = Surf2(), BorderThickness = new Thickness(1), IsHitTestVisible = false };
-        System.Windows.Controls.Grid.SetRowSpan(border, 2);
-        root.Children.Add(border);
-
-        dlg.Content = root;
-        dlg.KeyDown += (_, e2) => { if (e2.Key == Key.Escape) dlg.Close(); };
-        dlg.ShowDialog();
+        void AddChoice(string label, DialogAction kind, string value)
+            => dialog.AddAction(label, kind).Click += (_, _) => { result = value; dialog.Accept(); };
+        AddChoice("Finished early", DialogAction.Primary, "early");
+        AddChoice("Interrupted", DialogAction.Secondary, "interrupt");
+        var cancel = dialog.AddCancel("Keep going");
+        dialog.Loaded += (_, _) => cancel.Focus();
+        dialog.ShowDialog();
         return result;
-    }
-
-    private void InitAutoRefreshCombo()
-    {
-        foreach (ComboBoxItem item in AutoRefreshComboBox.Items)
-        {
-            if (item.Tag is string s && s == ViewModel.AutoRefreshMinutes.ToString())
-            {
-                AutoRefreshComboBox.SelectedItem = item;
-                return;
-            }
-        }
-        AutoRefreshComboBox.SelectedIndex = 0; // Off
     }
 
     private static DateTime? _planMyDayShownToday;
 
     private async void OnLoaded(object sender, RoutedEventArgs e)
     {
+        UpdateLayoutMode();
         await ViewModel.EnsureInitializedAsync();
 
         // Morning autopilot (temporarily disabled — re-enable when dialog sizing is fixed)
@@ -321,28 +225,115 @@ public partial class DashboardPage : WpfUserControl, INavigableView<DashboardVie
         // }
     }
 
-    private void OnRefreshClick(object sender, RoutedEventArgs e)
-        => _ = ViewModel.RefreshAsync(force: true);
+    private void OnUnloaded(object sender, RoutedEventArgs e)
+        => _toastService.RightInset = 0;
 
-    private void OnAutoRefreshChanged(object sender, SelectionChangedEventArgs e)
+    // ===== 幅による並べ替え =====
+
+    private const double TodayWidth = 360;
+    private const double PaneGap = 24;
+    private const double NarrowBodyWidth = 840;
+
+    private void OnRootSizeChanged(object sender, SizeChangedEventArgs e) => UpdateLayoutMode();
+
+    /// <summary>広いときは左右 (Projects | Today)。狭いときは上下に積み、Today を上 (最大で半分の高さ) にする。</summary>
+    private void UpdateLayoutMode()
     {
-        if (AutoRefreshComboBox.SelectedItem is ComboBoxItem item &&
-            item.Tag is string s && int.TryParse(s, out int val))
+        var width = RootGrid.ActualWidth - BodyGrid.Margin.Left - BodyGrid.Margin.Right;
+        var height = RootGrid.ActualHeight - RootGrid.RowDefinitions[0].ActualHeight - BodyGrid.Margin.Bottom;
+        if (width <= 0 || height <= 0) return;
+        var narrow = width < NarrowBodyWidth;
+
+        GapColumn.Width   = new GridLength(narrow ? 0 : PaneGap);
+        TodayColumn.Width = new GridLength(narrow ? 0 : TodayWidth);
+        TopRow.Height     = narrow ? GridLength.Auto : new GridLength(1, GridUnitType.Star);
+        GapRow.Height     = new GridLength(narrow ? PaneGap : 0);
+        BottomRow.Height  = narrow ? new GridLength(1, GridUnitType.Star) : new GridLength(0);
+
+        Grid.SetColumn(TodayPane, narrow ? 0 : 2);
+        Grid.SetRow(ProjectsPane, narrow ? 2 : 0);
+        TodayPane.MaxHeight = narrow ? Math.Floor((height - PaneGap) / 2) : double.PositiveInfinity;
+
+        // Tab の順を見た目の順に合わせる
+        KeyboardNavigation.SetTabIndex(TodayPane, narrow ? 0 : 1);
+        KeyboardNavigation.SetTabIndex(ProjectsPane, narrow ? 1 : 0);
+
+        // 知らせが Today の行に重なると続けて完了できないので、左右に並ぶときは Today の左に出す
+        if (IsLoaded) _toastService.RightInset = narrow ? 0 : TodayWidth + PaneGap;
+    }
+
+    // ===== 「…」メニュー =====
+
+    private void OnMoreClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is not FrameworkElement { ContextMenu: { } menu } button) return;
+        menu.PlacementTarget = button;
+        menu.Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom;
+        menu.IsOpen = true;
+    }
+
+    private void OnAutoRefreshMenuOpened(object sender, RoutedEventArgs e)
+    {
+        if (sender is not System.Windows.Controls.MenuItem parent) return;
+        foreach (var item in parent.Items.OfType<System.Windows.Controls.MenuItem>())
+            item.IsChecked = item.Tag as string == ViewModel.AutoRefreshMinutes.ToString();
+    }
+
+    private void OnAutoRefreshMenuClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { Tag: string s } && int.TryParse(s, out int minutes))
+            ViewModel.SetAutoRefreshMinutes(minutes);
+    }
+
+    private void OnWorkstreamMenuOpened(object sender, RoutedEventArgs e)
+    {
+        if (sender is not System.Windows.Controls.MenuItem parent) return;
+        parent.Items.Clear();
+        foreach (var name in ViewModel.WorkstreamFilterItems)
         {
-            ViewModel.AutoRefreshMinutes = val;
-            ViewModel.SetupAutoRefresh();
+            var item = new System.Windows.Controls.MenuItem
+            {
+                // 文字列のままだと _ がアクセスキーとして消える
+                Header = new System.Windows.Controls.TextBlock { Text = name },
+                IsChecked = name == ViewModel.SelectedWorkstreamFilter,
+            };
+            item.Click += (_, _) => ViewModel.SelectedWorkstreamFilter = name;
+            parent.Items.Add(item);
         }
     }
 
+    private void OnClearWorkstreamFilterClick(object sender, RoutedEventArgs e)
+        => ViewModel.SelectedWorkstreamFilter = "All Workstreams";
+
+    // ボタン (Tag) とメニュー (DataContext) のどちらから呼ばれても、行の中身を取り出す
+    private static ProjectCardViewModel? GetCard(object sender)
+        => sender is FrameworkElement fe
+            ? fe.Tag as ProjectCardViewModel ?? fe.DataContext as ProjectCardViewModel
+            : null;
+
+    private static TodayQueueTask? GetTask(object sender)
+        => sender is FrameworkElement fe
+            ? fe.Tag as TodayQueueTask ?? fe.DataContext as TodayQueueTask
+            : null;
+
+    private void OnRefreshClick(object sender, RoutedEventArgs e)
+        => _ = ViewModel.RefreshAsync(force: true);
+
     private void OnHideProject(object sender, RoutedEventArgs e)
     {
-        if (sender is FrameworkElement { Tag: ProjectCardViewModel card })
-            ViewModel.HideProject(card);
+        if (GetCard(sender) is not { } card || card.IsHidden) return;
+        ViewModel.HideProject(card);
+        _toastService.ShowSuccess($"“{card.Info.Name}” is hidden", "Undo", toast =>
+        {
+            ViewModel.UnhideProject(card);
+            _toastService.Close(toast);
+            return Task.CompletedTask;
+        });
     }
 
     private void OnUnhideProject(object sender, RoutedEventArgs e)
     {
-        if (sender is FrameworkElement { Tag: ProjectCardViewModel card })
+        if (GetCard(sender) is { } card)
             ViewModel.UnhideProject(card);
     }
 
@@ -351,26 +342,26 @@ public partial class DashboardPage : WpfUserControl, INavigableView<DashboardVie
 
     private void OnOpenDirClick(object sender, RoutedEventArgs e)
     {
-        if (sender is FrameworkElement { Tag: ProjectCardViewModel card })
+        if (GetCard(sender) is { } card)
             ViewModel.OpenDirectory(card);
     }
 
     private void OnDirMenuVSCode(object sender, RoutedEventArgs e)
     {
-        if (GetCardFromMenuItem(sender) is { } card)
+        if (GetCard(sender) is { } card)
             ViewModel.OpenVSCode(card);
     }
 
     private void OnDirMenuWorkRoot(object sender, RoutedEventArgs e)
     {
-        if (GetCardFromMenuItem(sender) is { } card)
+        if (GetCard(sender) is { } card)
             ViewModel.OpenWorkRoot(card);
     }
 
     private async void OnDirMenuCreateTodayGeneralWork(object sender, RoutedEventArgs e)
     {
-        if (GetCardFromMenuItem(sender) is not { } card) return;
-        var featureName = await ShowWorkFolderFeatureDialogAsync($"Create General Work Folder ({card.Info.Name})");
+        if (GetCard(sender) is not { } card) return;
+        var featureName = await ShowWorkFolderFeatureDialogAsync(card.Info.Name);
         if (string.IsNullOrWhiteSpace(featureName)) return;
 
         var folder = ViewModel.CreateTodayGeneralWorkFolder(card, featureName);
@@ -389,7 +380,7 @@ public partial class DashboardPage : WpfUserControl, INavigableView<DashboardVie
 
     private void OnTermClick(object sender, RoutedEventArgs e)
     {
-        if (sender is FrameworkElement { Tag: ProjectCardViewModel card })
+        if (GetCard(sender) is { } card)
             ViewModel.OpenTerminal(card);
     }
 
@@ -397,23 +388,13 @@ public partial class DashboardPage : WpfUserControl, INavigableView<DashboardVie
     {
         if (sender is not System.Windows.Controls.MenuItem mi) return;
         var agent = mi.Tag as string ?? "";
-        if (GetCardFromMenuItem(sender) is { } card)
+        if (GetCard(sender) is { } card)
             ViewModel.OpenAgentTerminal(card, agent);
-    }
-
-    private static ProjectCardViewModel? GetCardFromMenuItem(object sender)
-    {
-        if (sender is System.Windows.Controls.MenuItem mi &&
-            mi.Parent is System.Windows.Controls.ContextMenu cm &&
-            cm.PlacementTarget is FrameworkElement fe &&
-            fe.Tag is ProjectCardViewModel card)
-            return card;
-        return null;
     }
 
     private void OnOpenFocusClick(object sender, RoutedEventArgs e)
     {
-        if (sender is not FrameworkElement { Tag: ProjectCardViewModel card }) return;
+        if (GetCard(sender) is not { } card) return;
         if (string.IsNullOrWhiteSpace(card.FocusFile) || !File.Exists(card.FocusFile)) return;
         if (Window.GetWindow(this) is MainWindow mw)
             mw.NavigateToEditorAndOpenFile(card.Info, card.FocusFile);
@@ -421,7 +402,7 @@ public partial class DashboardPage : WpfUserControl, INavigableView<DashboardVie
 
     private void OnOpenSummaryClick(object sender, RoutedEventArgs e)
     {
-        if (sender is not FrameworkElement { Tag: ProjectCardViewModel card }) return;
+        if (GetCard(sender) is not { } card) return;
         if (string.IsNullOrWhiteSpace(card.SummaryFile) || !File.Exists(card.SummaryFile)) return;
         if (Window.GetWindow(this) is MainWindow mw)
             mw.NavigateToEditorAndOpenFile(card.Info, card.SummaryFile);
@@ -430,7 +411,7 @@ public partial class DashboardPage : WpfUserControl, INavigableView<DashboardVie
     private async void OnAutoUpdateFocusClickAsync(object sender, RoutedEventArgs e)
     {
         e.Handled = true;
-        if (sender is not FrameworkElement { Tag: ProjectCardViewModel card }) return;
+        if (GetCard(sender) is not { } card) return;
         if (card.IsAutoUpdatingFocus) return;
         if (Window.GetWindow(this) is not Window owner) return;
 
@@ -442,7 +423,7 @@ public partial class DashboardPage : WpfUserControl, INavigableView<DashboardVie
             var refineHistory = new List<(string instruction, string result)>();
 
             var (apply, content) = await Views.ProposalReviewDialog.ShowAsync(
-                owner, result, $"Auto-update Focus — {card.DisplayName}", "⟳",
+                owner, result, $"Focus update for {card.DisplayName}",
                 refineFunc: async (_, instructions) =>
                     await ViewModel.RefineAutoUpdateFocusProposalAsync(result, instructions, refineHistory, cts.Token));
 
@@ -454,11 +435,7 @@ public partial class DashboardPage : WpfUserControl, INavigableView<DashboardVie
         catch (OperationCanceledException) { }
         catch (Exception ex)
         {
-            System.Windows.MessageBox.Show(
-                $"Auto-update focus failed:\n{ex.Message}",
-                "Auto-update Focus",
-                System.Windows.MessageBoxButton.OK,
-                System.Windows.MessageBoxImage.Error);
+            _toastService.ShowError($"The focus for “{card.DisplayName}” wasn’t updated. {ex.Message}");
         }
         finally
         {
@@ -488,12 +465,25 @@ public partial class DashboardPage : WpfUserControl, INavigableView<DashboardVie
         if (sender is not FrameworkElement { Tag: ProposalItem item }) return;
         try
         {
-            await ViewModel.RejectProposalAsync(item);
+            await RejectProposalWithUndoAsync(item);
         }
         catch (Exception ex)
         {
             Debug.WriteLine($"[Dashboard] Reject proposal failed: {ex}");
+            _toastService.ShowError("The proposal couldn’t be rejected. Try again.");
         }
+    }
+
+    private async Task RejectProposalWithUndoAsync(ProposalItem item)
+    {
+        await ViewModel.RejectProposalAsync(item);
+        _toastService.ShowSuccess($"Rejected the focus update for “{item.ProjectName}”", "Undo", async toast =>
+        {
+            if (await ViewModel.RestoreProposalAsync(item))
+                _toastService.Close(toast);
+            else
+                _toastService.Update(toast, ToastKind.Error, "The file changed, so the proposal wasn’t restored.");
+        });
     }
 
     private async Task ReviewProposalAsync(ProposalItem item)
@@ -505,61 +495,57 @@ public partial class DashboardPage : WpfUserControl, INavigableView<DashboardVie
             if (ProposalInboxService.IsStale(item))
             {
                 await ViewModel.ExpireProposalAsync(item);
-                System.Windows.MessageBox.Show(
-                    "This proposal has expired because the target file was modified after it was generated.",
-                    "Proposal Inbox",
-                    System.Windows.MessageBoxButton.OK,
-                    System.Windows.MessageBoxImage.Information);
+                _toastService.ShowError($"The proposal for “{item.ProjectName}” expired because the file changed after it was made.");
                 return;
             }
 
             var result = item.ToFocusUpdateResult();
             bool rejected = false;
             var (apply, content) = await Views.ProposalReviewDialog.ShowAsync(
-                owner, result, $"Proposal — {item.Title}", "✦",
+                owner, result, item.Title,
                 extraInfo: $"Created {item.CreatedAgoText}",
                 onReject: () => rejected = true);
 
             if (rejected)
             {
-                await ViewModel.RejectProposalAsync(item);
+                await RejectProposalWithUndoAsync(item);
                 return;
             }
             if (!apply) return;
 
             var (ok, message) = await ViewModel.AcceptProposalAsync(item, content ?? result.ProposedContent);
             if (!ok)
-                System.Windows.MessageBox.Show(
-                    message,
-                    "Proposal Inbox",
-                    System.Windows.MessageBoxButton.OK,
-                    System.Windows.MessageBoxImage.Information);
+                _toastService.ShowError(message);
         }
         catch (Exception ex)
         {
-            System.Windows.MessageBox.Show(
-                $"Failed to process the proposal:\n{ex.Message}",
-                "Proposal Inbox",
-                System.Windows.MessageBoxButton.OK,
-                System.Windows.MessageBoxImage.Error);
+            _toastService.ShowError($"The proposal for “{item.ProjectName}” wasn’t applied. {ex.Message}");
         }
     }
 
-    private void OnActivityBarClick(object sender, MouseButtonEventArgs e)
+    private void OnActivityBarClick(object sender, RoutedEventArgs e)
     {
-        if (sender is FrameworkElement { Tag: ProjectCardViewModel card })
+        if (GetCard(sender) is { } card)
             ViewModel.OpenInTimeline(card);
     }
 
-    private async void OnUncommittedBadgeClick(object sender, MouseButtonEventArgs e)
+    // 名前の下の行。出しているものに合わせて開く。リンク切れは開く先がないので、内容は ToolTip で示す
+    private void OnProjectSubLineClick(object sender, RoutedEventArgs e)
     {
-        if (sender is not FrameworkElement { DataContext: ProjectCardViewModel card }) return;
+        if (GetCard(sender) is not { } card) return;
+        if (card.IssueKind == "uncommitted") OnUncommittedBadgeClick(sender, e);
+        else if (card.IssueKind == "none") OnProjectDecisionLogClick(sender, e);
+    }
+
+    private async void OnUncommittedBadgeClick(object sender, RoutedEventArgs e)
+    {
+        if (GetCard(sender) is not { } card) return;
         await ShowUncommittedDetailsDialogAsync(card);
     }
 
     private async void OnProjectDecisionLogClick(object sender, RoutedEventArgs e)
     {
-        if (sender is not FrameworkElement { Tag: ProjectCardViewModel card }) return;
+        if (GetCard(sender) is not { } card) return;
         var entries = await _decisionLogService.GetDecisionLogsAsync(card.Info.AiContextContentPath);
         DecisionLogViewerDialog.ShowDialog(Window.GetWindow(this), card.Info.Name, entries, file =>
         {
@@ -570,7 +556,7 @@ public partial class DashboardPage : WpfUserControl, INavigableView<DashboardVie
 
     private void OnTeamViewClick(object sender, RoutedEventArgs e)
     {
-        if (sender is not FrameworkElement { Tag: ProjectCardViewModel card }) return;
+        if (GetCard(sender) is not { } card) return;
         if (!card.HasTeamView) return;
 
         var asanaConfig = _configService.LoadAsanaProjectConfig(card.Info);
@@ -652,11 +638,9 @@ public partial class DashboardPage : WpfUserControl, INavigableView<DashboardVie
                 if (ModifiedCount > 0) parts.Add($"modified {ModifiedCount}");
                 if (UntrackedCount > 0) parts.Add($"untracked {UntrackedCount}");
                 if (ConflictCount > 0) parts.Add($"conflicts {ConflictCount}");
-                return string.Join(" | ", parts);
+                return string.Join(" · ", parts);
             }
         }
-
-        public string DisplayLabel => $"{RelativePath}  ({SummaryText})";
     }
 
     private async void OnShowCaptureLogClick(object sender, RoutedEventArgs e)
@@ -677,265 +661,57 @@ public partial class DashboardPage : WpfUserControl, INavigableView<DashboardVie
             entries = ParseCaptureLog(content);
         }
 
-        var appResources = Application.Current.Resources;
-        var surface  = (System.Windows.Media.Brush)appResources["AppSurface0"];
-        var surface1 = (System.Windows.Media.Brush)appResources["AppSurface1"];
-        var surface2 = (System.Windows.Media.Brush)appResources["AppSurface2"];
-        var text     = (System.Windows.Media.Brush)appResources["AppText"];
-        var subtext  = (System.Windows.Media.Brush)appResources["AppSubtext0"];
-        var accent   = appResources.Contains("AppPeach")
-            ? (System.Windows.Media.Brush)appResources["AppPeach"]
-            : text;
-
-        // タイトルバー
-        var titleBar = new Grid { Background = surface1, Height = 38 };
-        titleBar.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        titleBar.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        titleBar.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-
-        var titleIcon = new System.Windows.Controls.TextBlock
+        var dialog = new AppDialog("Capture log", Window.GetWindow(this), AppDialog.ReadWidth);
+        var openButton = dialog.AddAction("Open in Editor", DialogAction.Secondary);
+        openButton.IsEnabled = File.Exists(logPath);
+        openButton.Click += (_, _) =>
         {
-            Text = "●",
-            Foreground = accent,
-            FontSize = 11,
-            Margin = new Thickness(12, 0, 8, 0),
-            VerticalAlignment = VerticalAlignment.Center
+            try { Process.Start(new ProcessStartInfo(logPath) { UseShellExecute = true }); }
+            catch (Exception ex) { Debug.WriteLine($"[Dashboard] Failed to open capture log: {ex.Message}"); }
+            dialog.Close();
         };
-        Grid.SetColumn(titleIcon, 0);
+        dialog.AddCancel("Close");
 
-        var titleText = new System.Windows.Controls.TextBlock
+        if (entries.Count == 0)
         {
-            Text = "Capture Log",
-            Foreground = text,
-            FontSize = 14,
-            FontWeight = FontWeights.SemiBold,
-            VerticalAlignment = VerticalAlignment.Center
-        };
-        Grid.SetColumn(titleText, 1);
-
-        var closeBtn = new System.Windows.Controls.Button
-        {
-            Content = "✕",
-            Width = 34,
-            Height = 26,
-            Margin = new Thickness(0, 0, 10, 0),
-            VerticalAlignment = VerticalAlignment.Center,
-            Background = System.Windows.Media.Brushes.Transparent,
-            BorderThickness = new Thickness(0),
-            Foreground = subtext,
-            FontSize = 13
-        };
-        Grid.SetColumn(closeBtn, 2);
-        titleBar.Children.Add(titleIcon);
-        titleBar.Children.Add(titleText);
-        titleBar.Children.Add(closeBtn);
-
-        // エントリリスト
-        var helperText = new System.Windows.Controls.TextBlock
-        {
-            Text = entries.Count == 0
-                ? "No captures yet."
-                : $"{entries.Count} entries (newest first)",
-            Foreground = subtext,
-            FontSize = 12,
-            Margin = new Thickness(0, 0, 0, 6)
-        };
-
-        var entryList = new System.Windows.Controls.ListBox
-        {
-            MinHeight = 160,
-            MaxHeight = 200,
-            Background = surface1,
-            Foreground = text,
-            BorderBrush = surface2,
-            BorderThickness = new Thickness(1),
-            FontSize = 12
-        };
-        entryList.ItemTemplate = new DataTemplate(typeof(CaptureLogEntry))
-        {
-            VisualTree = new FrameworkElementFactory(typeof(System.Windows.Controls.TextBlock))
-        };
-        if (entryList.ItemTemplate.VisualTree is FrameworkElementFactory entryTextFactory)
-        {
-            entryTextFactory.SetBinding(System.Windows.Controls.TextBlock.TextProperty, new System.Windows.Data.Binding(nameof(CaptureLogEntry.DisplayLabel)));
-            entryTextFactory.SetValue(System.Windows.Controls.TextBlock.TextWrappingProperty, TextWrapping.NoWrap);
-            entryTextFactory.SetValue(System.Windows.Controls.TextBlock.TextTrimmingProperty, TextTrimming.CharacterEllipsis);
-            entryTextFactory.SetValue(System.Windows.Controls.TextBlock.FontSizeProperty, 12.0);
+            dialog.Add(DialogParts.Text("Nothing captured yet. What you save with Quick Capture is listed here."));
+            dialog.ShowDialog();
+            return;
         }
-        entryList.ItemContainerStyle = new Style(typeof(System.Windows.Controls.ListBoxItem))
+
+        dialog.Subtitle = entries.Count == 1 ? "1 capture" : $"{entries.Count} captures";
+        var list = dialog.Add(DialogParts.PickList("Captures"));
+        foreach (var entry in entries)
         {
-            Setters =
+            var preview = DialogParts.Text(entry.Preview);
+            preview.TextWrapping = TextWrapping.NoWrap;
+            preview.TextTrimming = TextTrimming.CharacterEllipsis;
+            var row = new ListBoxItem
             {
-                new Setter(System.Windows.Controls.Control.HorizontalContentAlignmentProperty, System.Windows.HorizontalAlignment.Stretch),
-                new Setter(System.Windows.Controls.Control.PaddingProperty, new Thickness(0)),
-                new Setter(System.Windows.Controls.Control.BackgroundProperty, System.Windows.Media.Brushes.Transparent),
-                new Setter(System.Windows.Controls.Control.TemplateProperty, new ControlTemplate(typeof(System.Windows.Controls.ListBoxItem))
-                {
-                    VisualTree = new FrameworkElementFactory(typeof(Border), "Bd")
-                })
-            }
-        };
-        if (entryList.ItemContainerStyle.Setters
-            .OfType<Setter>()
-            .FirstOrDefault(s => s.Property == System.Windows.Controls.Control.TemplateProperty)?.Value is ControlTemplate entryItemTemplate &&
-            entryItemTemplate.VisualTree is FrameworkElementFactory itemBorderFactory)
-        {
-            itemBorderFactory.SetValue(Border.BackgroundProperty, System.Windows.Media.Brushes.Transparent);
-            itemBorderFactory.SetValue(Border.BorderBrushProperty, System.Windows.Media.Brushes.Transparent);
-            itemBorderFactory.SetValue(Border.BorderThicknessProperty, new Thickness(1));
-            itemBorderFactory.SetValue(Border.MarginProperty, new Thickness(2, 1, 2, 1));
-            itemBorderFactory.SetValue(Border.PaddingProperty, new Thickness(8, 4, 8, 4));
-            itemBorderFactory.SetValue(Border.CornerRadiusProperty, new CornerRadius(2));
-
-            var presenterFactory = new FrameworkElementFactory(typeof(ContentPresenter));
-            presenterFactory.SetValue(ContentPresenter.HorizontalAlignmentProperty, System.Windows.HorizontalAlignment.Stretch);
-            presenterFactory.SetValue(ContentPresenter.VerticalAlignmentProperty, VerticalAlignment.Center);
-            itemBorderFactory.AppendChild(presenterFactory);
-
-            entryItemTemplate.Triggers.Add(new Trigger
-            {
-                Property = System.Windows.Controls.ListBoxItem.IsSelectedProperty,
-                Value = true,
-                Setters =
-                {
-                    new Setter(Border.BackgroundProperty, surface1, "Bd"),
-                    new Setter(Border.BorderBrushProperty, surface2, "Bd")
-                }
-            });
-
-            var hoverTrigger = new MultiTrigger();
-            hoverTrigger.Conditions.Add(new Condition(System.Windows.Controls.ListBoxItem.IsMouseOverProperty, true));
-            hoverTrigger.Conditions.Add(new Condition(System.Windows.Controls.ListBoxItem.IsSelectedProperty, false));
-            hoverTrigger.Setters.Add(new Setter(Border.BackgroundProperty, surface, "Bd"));
-            hoverTrigger.Setters.Add(new Setter(Border.BorderBrushProperty, surface2, "Bd"));
-            entryItemTemplate.Triggers.Add(hoverTrigger);
+                Content = DialogParts.WithTrailing(preview, DialogParts.Caption(entry.DisplayTime)),
+                Tag = entry,
+            };
+            list.Items.Add(DialogParts.Named(row, $"{entry.DisplayTime} {entry.Preview}"));
         }
-        foreach (var entry in entries) entryList.Items.Add(entry);
 
-        // フルコンテンツ表示
-        var detailBox = new System.Windows.Controls.TextBox
-        {
-            Margin = new Thickness(0, 8, 0, 0),
-            MinHeight = 160,
-            MaxHeight = 200,
-            IsReadOnly = true,
-            TextWrapping = TextWrapping.Wrap,
-            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
-            Background = surface1,
-            Foreground = text,
-            BorderBrush = surface2,
-            BorderThickness = new Thickness(1),
-            FontFamily = new System.Windows.Media.FontFamily("Consolas"),
-            FontSize = 12,
-            Text = entries.Count == 0 ? "(no captures)" : "(select an entry)"
-        };
-
-        entryList.SelectionChanged += (_, _) =>
-        {
-            if (entryList.SelectedItem is CaptureLogEntry sel)
-                detailBox.Text = sel.Content;
-        };
-
-        var contentPanel = new StackPanel
-        {
-            Margin = new Thickness(16, 12, 16, 10),
-            Children = { helperText, entryList, detailBox }
-        };
-
-        // フッター
-        var openEditorBtn = new Wpf.Ui.Controls.Button
-        {
-            Content = "Open in Editor",
-            Appearance = Wpf.Ui.Controls.ControlAppearance.Primary,
-            MinWidth = 130,
-            Height = 32,
-            Margin = new Thickness(0, 0, 8, 0),
-            IsEnabled = File.Exists(logPath)
-        };
-        var closeFooterBtn = new Wpf.Ui.Controls.Button
-        {
-            Content = "Close",
-            Appearance = Wpf.Ui.Controls.ControlAppearance.Secondary,
-            MinWidth = 100,
-            Height = 32,
-            IsCancel = true
-        };
-        var footer = new StackPanel
-        {
-            Orientation = System.Windows.Controls.Orientation.Horizontal,
-            HorizontalAlignment = System.Windows.HorizontalAlignment.Right,
-            Margin = new Thickness(16, 0, 16, 12),
-            Children = { openEditorBtn, closeFooterBtn }
-        };
-
-        var root = new Grid { Background = surface };
-        root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        Grid.SetRow(titleBar, 0);
-        Grid.SetRow(contentPanel, 1);
-        Grid.SetRow(footer, 2);
-        root.Children.Add(titleBar);
-        root.Children.Add(contentPanel);
-        root.Children.Add(footer);
-
-        var owner = Window.GetWindow(this);
-        var dialogWindow = new Window
-        {
-            Title = "",
-            Owner = owner,
-            ShowInTaskbar = false,
-            WindowStartupLocation = WindowStartupLocation.CenterOwner,
-            ResizeMode = ResizeMode.NoResize,
-            WindowStyle = WindowStyle.None,
-            Width = 600,
-            Background = surface,
-            Foreground = text,
-            BorderBrush = surface2,
-            BorderThickness = new Thickness(1),
-            SizeToContent = SizeToContent.Height,
-            Content = root
-        };
-
-        System.Windows.Shell.WindowChrome.SetWindowChrome(dialogWindow,
-            new System.Windows.Shell.WindowChrome
-            {
-                CaptionHeight = 0,
-                ResizeBorderThickness = new Thickness(0),
-                GlassFrameThickness = new Thickness(0),
-                UseAeroCaptionButtons = false
-            });
-
-        openEditorBtn.Click += (_, _) =>
-        {
-            try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(logPath) { UseShellExecute = true }); }
-            catch { }
-            dialogWindow.Close();
-        };
-        closeBtn.Click += (_, _) => dialogWindow.Close();
-        closeFooterBtn.Click += (_, _) => dialogWindow.Close();
-        titleBar.MouseLeftButtonDown += (_, ev) =>
-        {
-            if (ev.LeftButton == System.Windows.Input.MouseButtonState.Pressed)
-                dialogWindow.DragMove();
-        };
-
-        _ = dialogWindow.ShowDialog();
+        var detail = dialog.Add(DialogParts.ReadOnlyText("", wrap: true));
+        detail.Height = 200;
+        list.SelectionChanged += (_, _) => detail.Text = ((list.SelectedItem as ListBoxItem)?.Tag as CaptureLogEntry)?.Content ?? "";
+        list.SelectedIndex = 0;
+        dialog.Loaded += (_, _) => DialogParts.FocusSelected(list);
+        dialog.ShowDialog();
     }
 
     private sealed class CaptureLogEntry
     {
         public string Timestamp { get; init; } = "";
         public string Content { get; init; } = "";
-        public string DisplayLabel
-        {
-            get
-            {
-                var first = Content.Split('\n').FirstOrDefault(l => !string.IsNullOrWhiteSpace(l)) ?? "";
-                var preview = first.Length > 60 ? first[..60] + "…" : first;
-                return string.IsNullOrWhiteSpace(preview) ? $"{Timestamp}  (empty)" : $"{Timestamp}  {preview}";
-            }
-        }
+        public string Preview
+            => Content.Split('\n').FirstOrDefault(l => !string.IsNullOrWhiteSpace(l))?.Trim() ?? "(empty)";
+        public string DisplayTime
+            => DateTime.TryParse(Timestamp, CultureInfo.InvariantCulture, DateTimeStyles.None, out var time)
+                ? time.ToString("yyyy/MM/dd HH:mm", CultureInfo.InvariantCulture)
+                : Timestamp;
     }
 
     private static List<CaptureLogEntry> ParseCaptureLog(string content)
@@ -970,239 +746,63 @@ public partial class DashboardPage : WpfUserControl, INavigableView<DashboardVie
     {
         var items = await Task.Run(() => BuildUncommittedRepoStatusItems(card));
 
-        var appResources = Application.Current.Resources;
-        var surface = (System.Windows.Media.Brush)appResources["AppSurface0"];
-        var surface1 = (System.Windows.Media.Brush)appResources["AppSurface1"];
-        var surface2 = (System.Windows.Media.Brush)appResources["AppSurface2"];
-        var text = (System.Windows.Media.Brush)appResources["AppText"];
-        var subtext = (System.Windows.Media.Brush)appResources["AppSubtext0"];
-        var accent = appResources.Contains("AppPeach")
-            ? (System.Windows.Media.Brush)appResources["AppPeach"]
-            : text;
-
-        var repoList = new System.Windows.Controls.ListBox
+        var dialog = new AppDialog("Uncommitted changes", Window.GetWindow(this), AppDialog.WideWidth)
         {
-            Margin = new Thickness(0, 8, 0, 0),
-            MinHeight = 120,
-            MaxHeight = 240,
-            Background = surface1,
-            Foreground = text,
-            BorderBrush = surface2,
-            BorderThickness = new Thickness(1),
-            FontSize = 12,
-            DisplayMemberPath = nameof(RepoStatusDialogItem.DisplayLabel)
+            Subtitle = card.Info.Name,
         };
-        foreach (var item in items) repoList.Items.Add(item);
-
-        var detailsBox = new System.Windows.Controls.TextBox
+        if (items.Count == 0)
         {
-            Margin = new Thickness(0, 8, 0, 0),
-            MinHeight = 210,
-            MaxHeight = 290,
-            IsReadOnly = true,
-            TextWrapping = TextWrapping.NoWrap,
-            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
-            HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
-            Background = surface1,
-            Foreground = text,
-            BorderBrush = surface2,
-            BorderThickness = new Thickness(1),
-            FontFamily = new System.Windows.Media.FontFamily("Consolas"),
-            FontSize = 12
-        };
-
-        var selectedRepoText = new System.Windows.Controls.TextBlock
-        {
-            Foreground = text,
-            FontWeight = FontWeights.SemiBold,
-            Margin = new Thickness(0, 8, 0, 0)
-        };
-
-        var folderPathText = new System.Windows.Controls.TextBlock
-        {
-            Foreground = subtext,
-            Margin = new Thickness(0, 6, 0, 0),
-            TextTrimming = TextTrimming.CharacterEllipsis
-        };
-
-        var helper = new System.Windows.Controls.TextBlock
-        {
-            Text = "Dirty repositories and current git status",
-            Foreground = subtext,
-            FontSize = 12
-        };
-
-        var titleBar = new Grid { Background = surface1, Height = 38 };
-        titleBar.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        titleBar.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        titleBar.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-
-        var titleIcon = new System.Windows.Controls.TextBlock
-        {
-            Text = "●",
-            Foreground = accent,
-            FontSize = 11,
-            Margin = new Thickness(12, 0, 8, 0),
-            VerticalAlignment = VerticalAlignment.Center
-        };
-        Grid.SetColumn(titleIcon, 0);
-
-        var titleText = new System.Windows.Controls.TextBlock
-        {
-            Text = $"Uncommitted Changes ({card.Info.Name})",
-            Foreground = text,
-            FontSize = 14,
-            FontWeight = FontWeights.SemiBold,
-            VerticalAlignment = VerticalAlignment.Center
-        };
-        Grid.SetColumn(titleText, 1);
-
-        var closeButton = new System.Windows.Controls.Button
-        {
-            Content = "✕",
-            Width = 34,
-            Height = 26,
-            Margin = new Thickness(0, 0, 10, 0),
-            VerticalAlignment = VerticalAlignment.Center,
-            Background = System.Windows.Media.Brushes.Transparent,
-            BorderThickness = new Thickness(0),
-            Foreground = subtext,
-            FontSize = 13
-        };
-        Grid.SetColumn(closeButton, 2);
-
-        titleBar.Children.Add(titleIcon);
-        titleBar.Children.Add(titleText);
-        titleBar.Children.Add(closeButton);
-
-        var contentPanel = new System.Windows.Controls.StackPanel
-        {
-            Margin = new Thickness(16, 12, 16, 10),
-            Children =
-            {
-                helper,
-                repoList,
-                selectedRepoText,
-                detailsBox,
-                folderPathText
-            }
-        };
-
-        var openFolderButton = new Wpf.Ui.Controls.Button
-        {
-            Content = "Open Folder",
-            Appearance = Wpf.Ui.Controls.ControlAppearance.Primary,
-            MinWidth = 120,
-            Height = 32,
-            Margin = new Thickness(0, 0, 8, 0)
-        };
-
-        var closeFooterButton = new Wpf.Ui.Controls.Button
-        {
-            Content = "Close",
-            Appearance = Wpf.Ui.Controls.ControlAppearance.Secondary,
-            MinWidth = 110,
-            Height = 32,
-            IsCancel = true
-        };
-
-        var footer = new System.Windows.Controls.StackPanel
-        {
-            Orientation = System.Windows.Controls.Orientation.Horizontal,
-            HorizontalAlignment = System.Windows.HorizontalAlignment.Right,
-            Margin = new Thickness(16, 0, 16, 12),
-            Children = { openFolderButton, closeFooterButton }
-        };
-
-        var root = new Grid { Background = surface };
-        root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        Grid.SetRow(titleBar, 0);
-        Grid.SetRow(contentPanel, 1);
-        Grid.SetRow(footer, 2);
-        root.Children.Add(titleBar);
-        root.Children.Add(contentPanel);
-        root.Children.Add(footer);
-
-        var owner = Window.GetWindow(this);
-        var dialogWindow = new Window
-        {
-            Title = "",
-            Owner = owner,
-            ShowInTaskbar = false,
-            WindowStartupLocation = WindowStartupLocation.CenterOwner,
-            ResizeMode = ResizeMode.NoResize,
-            WindowStyle = WindowStyle.None,
-            MinWidth = 760,
-            Width = 760,
-            Height = 670,
-            Background = surface,
-            Foreground = text,
-            BorderBrush = surface2,
-            BorderThickness = new Thickness(1),
-            Content = root
-        };
-
-        RepoStatusDialogItem? selectedItem = null;
-
-        void ApplySelection(RepoStatusDialogItem? item)
-        {
-            selectedItem = item;
-            if (item == null)
-            {
-                detailsBox.Text = "No dirty repositories found.";
-                selectedRepoText.Text = "No repositories";
-                folderPathText.Text = "";
-                openFolderButton.IsEnabled = false;
-                return;
-            }
-
-            selectedRepoText.Text = item.DisplayLabel;
-            detailsBox.Text = item.Details;
-            folderPathText.Text = item.FullPath;
-            openFolderButton.IsEnabled = Directory.Exists(item.FullPath);
+            dialog.Add(DialogParts.Text("No uncommitted changes were found. They may have been committed since the last refresh."));
+            dialog.AddCancel("Close");
+            dialog.ShowDialog();
+            return;
         }
 
-        repoList.SelectionChanged += (_, _) =>
+        var list = dialog.Add(DialogParts.PickList("Repositories", maxHeight: 168));
+        foreach (var item in items)
         {
-            ApplySelection(repoList.SelectedItem as RepoStatusDialogItem);
-        };
+            var name = DialogParts.Text(item.RelativePath == "." ? "development/source" : item.RelativePath);
+            name.TextWrapping = TextWrapping.NoWrap;
+            name.TextTrimming = TextTrimming.CharacterEllipsis;
+            var row = new ListBoxItem
+            {
+                Content = DialogParts.WithTrailing(name, DialogParts.Caption(item.SummaryText)),
+                Tag = item,
+            };
+            list.Items.Add(DialogParts.Named(row, $"{name.Text}, {item.SummaryText}"));
+        }
 
-        openFolderButton.Click += (_, _) =>
+        var details = dialog.Add(DialogParts.ReadOnlyText("", wrap: false));
+        details.Height = 280;
+        var folderPath = dialog.Add(DialogParts.Caption(""), gap: 8);
+
+        RepoStatusDialogItem? Selected() => (list.SelectedItem as ListBoxItem)?.Tag as RepoStatusDialogItem;
+
+        var openButton = dialog.AddAction("Open folder", DialogAction.Secondary);
+        openButton.Click += (_, _) =>
         {
-            if (selectedItem == null) return;
-            if (!Directory.Exists(selectedItem.FullPath)) return;
+            if (Selected() is not { } item || !Directory.Exists(item.FullPath)) return;
             try
             {
-                Process.Start(new ProcessStartInfo("explorer.exe", $"\"{selectedItem.FullPath}\"")
-                {
-                    UseShellExecute = true
-                });
+                Process.Start(new ProcessStartInfo("explorer.exe", $"\"{item.FullPath}\"") { UseShellExecute = true });
             }
             catch (Exception ex)
             {
                 Debug.WriteLine($"[Dashboard] Failed to open repo folder: {ex.Message}");
             }
         };
+        dialog.AddCancel("Close");
 
-        closeButton.Click += (_, _) => dialogWindow.Close();
-        closeFooterButton.Click += (_, _) => dialogWindow.Close();
-        titleBar.MouseLeftButtonDown += (_, ev) =>
+        list.SelectionChanged += (_, _) =>
         {
-            if (ev.LeftButton == MouseButtonState.Pressed) dialogWindow.DragMove();
+            var item = Selected();
+            details.Text = item?.Details ?? "";
+            folderPath.Text = item?.FullPath ?? "";
+            openButton.IsEnabled = item != null && Directory.Exists(item.FullPath);
         };
-
-        if (items.Count > 0)
-        {
-            repoList.SelectedIndex = 0;
-        }
-        else
-        {
-            ApplySelection(null);
-        }
-
-        _ = dialogWindow.ShowDialog();
+        list.SelectedIndex = 0;
+        dialog.Loaded += (_, _) => DialogParts.FocusSelected(list);
+        dialog.ShowDialog();
     }
 
     private static List<RepoStatusDialogItem> BuildUncommittedRepoStatusItems(ProjectCardViewModel card)
@@ -1352,12 +952,12 @@ public partial class DashboardPage : WpfUserControl, INavigableView<DashboardVie
         {
             content = $"Failed to read scan log:\n{ex.Message}";
         }
-        Views.ProposalReviewDialog.ShowTextDialog(owner, "Proposal Scan Log", content, scrollToEnd: true);
+        AppDialog.ForText(owner, "Proposal scan log", content, wrap: false, scrollToEnd: true).ShowDialog();
     }
 
     private void OnTodayQueueOpenAsana(object sender, RoutedEventArgs e)
     {
-        if (sender is FrameworkElement { Tag: TodayQueueTask task } &&
+        if (GetTask(sender) is { } task &&
             !string.IsNullOrWhiteSpace(task.AsanaUrl))
         {
             try { Process.Start(new ProcessStartInfo(task.AsanaUrl) { UseShellExecute = true }); }
@@ -1370,264 +970,34 @@ public partial class DashboardPage : WpfUserControl, INavigableView<DashboardVie
 
     internal async Task ShowAddTaskDialogAsync(string? initialProjectName = null)
     {
-        var appResources = Application.Current.Resources;
-        var surface  = (System.Windows.Media.Brush)appResources["AppSurface0"];
-        var surface1 = (System.Windows.Media.Brush)appResources["AppSurface1"];
-        var surface2 = (System.Windows.Media.Brush)appResources["AppSurface2"];
-        var text     = (System.Windows.Media.Brush)appResources["AppText"];
-        var subtext  = (System.Windows.Media.Brush)appResources["AppSubtext0"];
-        var accent   = appResources.Contains("AppPeach")
-            ? (System.Windows.Media.Brush)appResources["AppPeach"]
-            : text;
-
         var asanaGlobal = _configService.LoadAsanaGlobalConfig();
         bool asanaEnabled = !string.IsNullOrWhiteSpace(asanaGlobal.AsanaToken);
 
-        // ── Controls ──────────────────────────────────────────────────────
-        System.Windows.Controls.TextBlock MakeLabel(string t) => new()
-        {
-            Text = t, Foreground = subtext, FontSize = 11,
-            Margin = new Thickness(0, 0, 0, 2)
-        };
+        var taskNameBox = DialogParts.Input();
+        var notesBox = DialogParts.TextArea(80);
+        var projectCombo      = DialogParts.Combo();
+        var asanaProjectCombo = DialogParts.Combo();
+        var sectionCombo      = DialogParts.Combo();
+        projectCombo.IsEnabled = asanaProjectCombo.IsEnabled = sectionCombo.IsEnabled = false;
+        var due = new DueDateInput();
 
-        var taskNameBox = new System.Windows.Controls.TextBox
-        {
-            Background = surface1, Foreground = text,
-            BorderBrush = surface2, BorderThickness = new Thickness(1),
-            Padding = new Thickness(6, 4, 6, 4),
-            FontSize = 13, Margin = new Thickness(0, 4, 0, 0)
-        };
-
-        var notesBox = new System.Windows.Controls.TextBox
-        {
-            Background = surface1, Foreground = text,
-            BorderBrush = surface2, BorderThickness = new Thickness(1),
-            Padding = new Thickness(6, 4, 6, 4),
-            FontSize = 12, Margin = new Thickness(0, 4, 0, 0),
-            AcceptsReturn = true, TextWrapping = TextWrapping.Wrap,
-            Height = 80, VerticalScrollBarVisibility = ScrollBarVisibility.Auto
-        };
-
-        var projectCombo = new System.Windows.Controls.ComboBox
-        {
-            Background = surface1, Foreground = text,
-            BorderBrush = surface2, FontSize = 12,
-            Margin = new Thickness(0, 4, 0, 0), IsEnabled = false
-        };
-
-        var asanaProjectCombo = new System.Windows.Controls.ComboBox
-        {
-            Background = surface1, Foreground = text,
-            BorderBrush = surface2, FontSize = 12,
-            Margin = new Thickness(0, 4, 0, 0), IsEnabled = false
-        };
-        var sectionCombo = new System.Windows.Controls.ComboBox
-        {
-            Background = surface1, Foreground = text,
-            BorderBrush = surface2, FontSize = 12,
-            Margin = new Thickness(0, 4, 0, 0), IsEnabled = false
-        };
-
-        var dueDatePicker = new System.Windows.Controls.DatePicker
-        {
-            Background = surface1, Foreground = text,
-            FontSize = 12, Margin = new Thickness(0, 4, 0, 0),
-            Width = 160
-        };
-        var setTimeCheckBox = new System.Windows.Controls.CheckBox
-        {
-            Content = "Set time",
-            Foreground = subtext, FontSize = 11,
-            VerticalAlignment = VerticalAlignment.Center,
-            Margin = new Thickness(10, 0, 0, 0)
-        };
-        var dueDateRow = new StackPanel
-        {
-            Orientation = Orientation.Horizontal,
-            Children = { dueDatePicker, setTimeCheckBox }
-        };
-
-        System.Windows.Controls.ComboBox BuildTimeCombo(int width) =>
-            new()
-            {
-                Background = surface1, Foreground = text,
-                BorderBrush = surface2, FontSize = 12,
-                Width = width
-            };
-
-        var hourCombo   = BuildTimeCombo(80);
-        var minuteCombo = BuildTimeCombo(80);
-        foreach (var h in Enumerable.Range(0, 24)) hourCombo.Items.Add(h.ToString("00"));
-        foreach (var m in new[] { "00", "15", "30", "45" }) minuteCombo.Items.Add(m);
-        hourCombo.SelectedIndex   = 9;  // default 09:00
-        minuteCombo.SelectedIndex = 0;
-
-        var timePickerRow = new StackPanel
-        {
-            Orientation = Orientation.Horizontal,
-            Margin = new Thickness(0, 4, 0, 0),
-            Visibility = Visibility.Collapsed,
-            Children =
-            {
-                hourCombo,
-                new System.Windows.Controls.TextBlock
-                {
-                    Text = ":", Foreground = text, FontSize = 13,
-                    VerticalAlignment = VerticalAlignment.Center,
-                    Margin = new Thickness(4, 0, 4, 0)
-                },
-                minuteCombo
-            }
-        };
-
-        setTimeCheckBox.Checked   += (_, _) => timePickerRow.Visibility = Visibility.Visible;
-        setTimeCheckBox.Unchecked += (_, _) => timePickerRow.Visibility = Visibility.Collapsed;
-
-        // ── Quick date buttons ────────────────────────────────────────────
-        static DateTime NextWeekday(DayOfWeek day)
-        {
-            int delta = ((int)day - (int)DateTime.Today.DayOfWeek + 7) % 7;
-            return DateTime.Today.AddDays(delta);
-        }
-        Wpf.Ui.Controls.Button MakeQuickBtn(string label) => new()
-        {
-            Content = label,
-            Appearance = Wpf.Ui.Controls.ControlAppearance.Secondary,
-            Padding = new Thickness(8, 0, 8, 0),
-            Height = 22, FontSize = 11,
-            Margin = new Thickness(0, 0, 4, 0),
-            VerticalContentAlignment = VerticalAlignment.Center
-        };
-        var todayBtn    = MakeQuickBtn("Today");
-        var tomorrowBtn = MakeQuickBtn("Tomorrow");
-        var thisFriBtn  = MakeQuickBtn("This Fri");
-        todayBtn.Click    += (_, _) => dueDatePicker.SelectedDate = DateTime.Today;
-        tomorrowBtn.Click += (_, _) => dueDatePicker.SelectedDate = DateTime.Today.AddDays(1);
-        thisFriBtn.Click  += (_, _) => dueDatePicker.SelectedDate = NextWeekday(DayOfWeek.Friday);
-        var quickDateRow = new StackPanel
-        {
-            Orientation = Orientation.Horizontal,
-            Margin = new Thickness(0, 4, 0, 0),
-            Children = { todayBtn, tomorrowBtn, thisFriBtn }
-        };
-
-        var errorText = new System.Windows.Controls.TextBlock
-        {
-            Foreground = accent, FontSize = 11, TextWrapping = TextWrapping.Wrap,
-            Margin = new Thickness(0, 8, 0, 0), Visibility = Visibility.Collapsed
-        };
-
-        var contentPanel = new StackPanel { Margin = new Thickness(16, 12, 16, 8) };
-        contentPanel.Children.Add(MakeLabel("Task name"));
-        contentPanel.Children.Add(taskNameBox);
-        contentPanel.Children.Add(new StackPanel
-        {
-            Margin = new Thickness(0, 8, 0, 0),
-            Children = { MakeLabel("Notes (optional)"), notesBox }
-        });
-        contentPanel.Children.Add(new StackPanel
-        {
-            Margin = new Thickness(0, 8, 0, 0),
-            Children = { MakeLabel("Project"), projectCombo }
-        });
+        // ── Dialog ────────────────────────────────────────────────────────
+        var dialog = new AppDialog("Add task", Window.GetWindow(this));
+        var nameField = dialog.Add(new DialogField("Task name (required)", taskNameBox));
+        dialog.Add(new DialogField("Notes", notesBox));
+        var projectField = dialog.Add(new DialogField("Project", projectCombo));
         if (asanaEnabled)
         {
-            contentPanel.Children.Add(new StackPanel
-            {
-                Margin = new Thickness(0, 8, 0, 0),
-                Children = { MakeLabel("Asana project"), asanaProjectCombo }
-            });
-            contentPanel.Children.Add(new StackPanel
-            {
-                Margin = new Thickness(0, 8, 0, 0),
-                Children = { MakeLabel("Section"), sectionCombo }
-            });
+            dialog.Add(new DialogField("Asana project", asanaProjectCombo));
+            dialog.Add(new DialogField("Section", sectionCombo));
         }
-        contentPanel.Children.Add(new StackPanel
-        {
-            Margin = new Thickness(0, 8, 0, 0),
-            Children = { MakeLabel("Due date (optional)"), dueDateRow, quickDateRow, timePickerRow }
-        });
-        contentPanel.Children.Add(errorText);
+        dialog.Add(due.Field);
 
-        // ── Title bar ─────────────────────────────────────────────────────
-        var titleBar = new Grid { Background = surface1, Height = 38 };
-        titleBar.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        titleBar.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        var createBtn = dialog.AddAction("Create task", DialogAction.Primary, isDefault: true);
+        var cancelBtn = dialog.AddCancel();
 
-        var titleText = new System.Windows.Controls.TextBlock
-        {
-            Text = "Add Task", Foreground = text, FontSize = 14,
-            FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center,
-            Margin = new Thickness(14, 0, 0, 0)
-        };
-        var closeTitleBtn = new System.Windows.Controls.Button
-        {
-            Content = "✕", Width = 34, Height = 26,
-            Margin = new Thickness(0, 0, 10, 0), VerticalAlignment = VerticalAlignment.Center,
-            Background = System.Windows.Media.Brushes.Transparent,
-            BorderThickness = new Thickness(0), Foreground = subtext, FontSize = 13
-        };
-        Grid.SetColumn(titleText, 0);
-        Grid.SetColumn(closeTitleBtn, 1);
-        titleBar.Children.Add(titleText);
-        titleBar.Children.Add(closeTitleBtn);
-
-        // ── Footer ────────────────────────────────────────────────────────
-        var createBtn = new Wpf.Ui.Controls.Button
-        {
-            Content = "Create",
-            Appearance = Wpf.Ui.Controls.ControlAppearance.Primary,
-            MinWidth = 100, Height = 32, Margin = new Thickness(0, 0, 8, 0), IsDefault = true
-        };
-        var cancelBtn = new Wpf.Ui.Controls.Button
-        {
-            Content = "Cancel",
-            Appearance = Wpf.Ui.Controls.ControlAppearance.Secondary,
-            MinWidth = 100, Height = 32, IsCancel = true
-        };
-        var footer = new StackPanel
-        {
-            Orientation = Orientation.Horizontal,
-            HorizontalAlignment = System.Windows.HorizontalAlignment.Right,
-            Margin = new Thickness(16, 0, 16, 12),
-            Children = { createBtn, cancelBtn }
-        };
-
-        var root = new Grid { Background = surface };
-        root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        Grid.SetRow(titleBar, 0);
-        Grid.SetRow(contentPanel, 1);
-        Grid.SetRow(footer, 2);
-        root.Children.Add(titleBar);
-        root.Children.Add(contentPanel);
-        root.Children.Add(footer);
-
-        var dialogWindow = new Window
-        {
-            Title = "",
-            Owner = Window.GetWindow(this),
-            ShowInTaskbar = false,
-            WindowStartupLocation = WindowStartupLocation.CenterOwner,
-            ResizeMode = ResizeMode.NoResize,
-            SizeToContent = SizeToContent.Height,
-            WindowStyle = WindowStyle.None,
-            MinHeight = 0,
-            MinWidth = 420, Width = 420,
-            Background = surface,
-            Foreground = text,
-            BorderBrush = surface2,
-            BorderThickness = new Thickness(1),
-            Content = root
-        };
-
-        titleBar.MouseLeftButtonDown += (_, e) =>
-        {
-            if (e.ButtonState == System.Windows.Input.MouseButtonState.Pressed)
-                dialogWindow.DragMove();
-        };
+        taskNameBox.TextChanged += (_, _) => nameField.ClearError();
+        projectCombo.SelectionChanged += (_, _) => projectField.ClearError();
 
         // ── Project loading ───────────────────────────────────────────────
         List<AsanaProjectMeta> allAsanaProjects = [];
@@ -1711,59 +1081,45 @@ public partial class DashboardPage : WpfUserControl, INavigableView<DashboardVie
         };
 
         // ── Create handler ────────────────────────────────────────────────
+        void SetBusy(bool busy)
+        {
+            createBtn.Content = busy ? "Creating..." : "Create task";
+            createBtn.IsEnabled = !busy;
+            cancelBtn.IsEnabled = !busy;
+        }
+
         createBtn.Click += async (_, _) =>
         {
             var taskName = taskNameBox.Text.Trim();
-            if (string.IsNullOrWhiteSpace(taskName))
+            // Asana 未設定またはプロジェクト未選択 → ローカルタスク
+            var asanaProject = asanaEnabled && asanaProjectCombo.SelectedItem is AsanaProjectMeta meta
+                && !string.IsNullOrWhiteSpace(meta.Gid) ? meta : null;
+            var localProject = projectCombo.SelectedItem as ProjectInfo;
+
+            // 足りない所を全部一度に示し、最初の欄へ移る
+            dialog.ShowError("");
+            if (taskName.Length == 0) nameField.ShowError("Enter a task name.");
+            if (asanaProject == null && localProject == null) projectField.ShowError("Select a project.");
+            due.Validate();
+            if (new[] { nameField, projectField, due.Field }.FirstOrDefault(f => f.HasError) is { } first)
             {
-                errorText.Text = "Task name is required.";
-                errorText.Visibility = Visibility.Visible;
+                first.FocusInput();
                 return;
             }
 
-            createBtn.IsEnabled = false;
-            cancelBtn.IsEnabled = false;
-            errorText.Visibility = Visibility.Collapsed;
-
+            SetBusy(true);
+            string error;
             try
             {
                 CaptureRouteResult result;
 
-                // ── Due date / time 計算 ──────────────────────────────────────
-                var selectedDate = dueDatePicker.SelectedDate;
-                var hasTime = setTimeCheckBox.IsChecked == true;
-                if (hasTime && selectedDate == null)
-                {
-                    errorText.Text = "Select a due date when setting time.";
-                    errorText.Visibility = Visibility.Visible;
-                    createBtn.IsEnabled = true;
-                    cancelBtn.IsEnabled = true;
-                    return;
-                }
-                string dueOn = "", dueAt = "";
-                if (selectedDate.HasValue)
-                {
-                    if (hasTime)
-                    {
-                        var h   = int.Parse((string)hourCombo.SelectedItem!);
-                        var m   = int.Parse((string)minuteCombo.SelectedItem!);
-                        var dto = new DateTimeOffset(
-                            selectedDate.Value.Year, selectedDate.Value.Month, selectedDate.Value.Day,
-                            h, m, 0, DateTimeOffset.Now.Offset);
-                        dueAt = dto.ToString("yyyy-MM-ddTHH:mm:ss.fffzzz");
-                    }
-                    else
-                    {
-                        dueOn = selectedDate.Value.ToString("yyyy-MM-dd");
-                    }
-                }
-
-                if (asanaEnabled && asanaProjectCombo.SelectedItem is AsanaProjectMeta asanaProject
-                    && !string.IsNullOrWhiteSpace(asanaProject.Gid))
+                if (asanaProject != null)
                 {
                     var selectedSection = sectionCombo.SelectedItem as AsanaSectionMeta;
                     var sectionGid  = selectedSection?.Gid ?? "";
                     var sectionName = string.IsNullOrEmpty(sectionGid) ? "" : (selectedSection?.Name ?? "");
+
+                    var (dueOn, dueAt) = due.ToAsana();
 
                     var preview = new AsanaTaskCreatePreview
                     {
@@ -1782,92 +1138,133 @@ public partial class DashboardPage : WpfUserControl, INavigableView<DashboardVie
                 }
                 else
                 {
-                    // Asana 未設定またはプロジェクト未選択 → ローカルタスク
-                    if (projectCombo.SelectedItem is not ProjectInfo localProject)
-                    {
-                        errorText.Text = "Select a project.";
-                        errorText.Visibility = Visibility.Visible;
-                        createBtn.IsEnabled = true;
-                        cancelBtn.IsEnabled = true;
-                        return;
-                    }
-
                     var classification = new CaptureClassification
                     {
                         Category    = "task",
-                        ProjectName = localProject.Name,
+                        ProjectName = localProject!.Name,
                         Summary     = taskName,
-                        DueOn       = dueOn
+                        // tasks.md の期限は日付だけ。時刻を付けていても日付は残す
+                        DueOn       = due.Date?.ToString("yyyy-MM-dd") ?? ""
                     };
                     result = await _captureService.CreateLocalTaskAsync(classification, taskName);
                 }
 
                 if (result.Success)
                 {
-                    dialogWindow.DialogResult = true;
-                    dialogWindow.Close();
+                    dialog.Accept();
                     await ViewModel.LoadTodayQueueAsync();
                     var tipBody = string.IsNullOrWhiteSpace(result.AsanaTaskUrl)
                         ? taskName
                         : $"{taskName}\n{result.AsanaTaskUrl}";
                     _trayService.ShowBalloonTip("Task Created", tipBody);
+                    return;
                 }
-                else
-                {
-                    errorText.Text = result.Message;
-                    errorText.Visibility = Visibility.Visible;
-                    createBtn.IsEnabled = true;
-                    cancelBtn.IsEnabled = true;
-                }
+                error = result.Message;
             }
             catch (Exception ex)
             {
-                errorText.Text = ex.Message;
-                errorText.Visibility = Visibility.Visible;
-                createBtn.IsEnabled = true;
-                cancelBtn.IsEnabled = true;
+                error = ex.Message;
             }
+
+            SetBusy(false);
+            if (dialog.IsVisible) dialog.ShowError(error);
+            // 待つ間に窓を閉じていたら、失敗が伝わるように知らせで出す
+            else _toastService.ShowError($"“{taskName}” wasn’t created. {error}");
         };
 
-        cancelBtn.Click     += (_, _) => { dialogWindow.DialogResult = false; dialogWindow.Close(); };
-        closeTitleBtn.Click += (_, _) => { dialogWindow.DialogResult = false; dialogWindow.Close(); };
-
-        dialogWindow.Loaded += (_, _) => taskNameBox.Focus();
-        dialogWindow.ShowDialog();
+        dialog.Loaded += (_, _) => taskNameBox.Focus();
+        dialog.ShowDialog();
     }
+
+    // ===== 完了と Undo =====
 
     private async void OnTodayQueueDoneClick(object sender, RoutedEventArgs e)
     {
-        if (sender is not FrameworkElement { Tag: TodayQueueTask task }) return;
+        if (GetTask(sender) is not { } task) return;
 
-        var confirmMsg = task.IsLocalOnly
-            ? $"Mark as done?\n[{task.ProjectShortName}] {task.Title}"
-            : $"Mark as done in Asana?\n[{task.ProjectShortName}] {task.Title}";
-        var confirm = System.Windows.MessageBox.Show(
-            confirmMsg,
-            "Confirm Done",
-            System.Windows.MessageBoxButton.YesNo,
-            System.Windows.MessageBoxImage.Question);
-        if (confirm != System.Windows.MessageBoxResult.Yes) return;
+        // 行が消えたあと、キーボードの位置を次の行に移すために覚えておく
+        var row = TodayList.ItemContainerGenerator.ContainerFromItem(task) as ListBoxItem;
+        var focusIndex = row?.IsKeyboardFocusWithin == true ? TodayList.Items.IndexOf(task) : -1;
 
-        if (sender is UIElement btn) btn.IsEnabled = false;
-        await ViewModel.CompleteTaskAsync(task);
+        await CompleteTaskWithToastAsync(task, null);
+        if (focusIndex >= 0) FocusTodayRow(focusIndex);
     }
+
+    private async Task CompleteTaskWithToastAsync(TodayQueueTask task, ToastItem? toast)
+    {
+        CompletionResult? result;
+        try
+        {
+            result = await ViewModel.CompleteTaskAsync(task);
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine($"[Dashboard] Complete task failed: {ex}");
+            result = new CompletionResult(false, "Something went wrong.", null);
+        }
+        if (result == null) return; // 同じタスクを処理中
+
+        var title = task.DisplayMainTitle;
+        if (result is { Success: true, Completion: { } completion })
+        {
+            var message = result.Message.Length == 0
+                ? $"“{title}” is done"
+                : $"“{title}” is done in Asana, but {char.ToLowerInvariant(result.Message[0])}{result.Message[1..]}";
+            Notify(toast, ToastKind.Success, message, "Undo", t => UndoCompletionAsync(completion, t));
+        }
+        else
+        {
+            Notify(toast, ToastKind.Error, $"“{title}” wasn’t completed. {result.Message}", "Try again",
+                t => CompleteTaskWithToastAsync(task, t));
+        }
+    }
+
+    private async Task UndoCompletionAsync(TaskCompletion completion, ToastItem toast)
+    {
+        var result = await ViewModel.UndoCompletionAsync(completion);
+        var title = completion.Task.DisplayMainTitle;
+        if (result.Success)
+            _toastService.Update(toast, ToastKind.Success, $"“{title}” is open again");
+        else if (result.CanRetry)
+            _toastService.Update(toast, ToastKind.Error, $"“{title}” wasn’t restored. {result.Message}", "Try again",
+                t => UndoCompletionAsync(completion, t));
+        else
+            _toastService.Update(toast, ToastKind.Error, $"“{title}”: {result.Message}");
+    }
+
+    // 「Try again」から来たときは、出ている知らせをそのまま差し替える
+    private void Notify(ToastItem? toast, ToastKind kind, string message, string actionLabel, Func<ToastItem, Task> action)
+    {
+        if (toast != null) _toastService.Update(toast, kind, message, actionLabel, action);
+        else if (kind == ToastKind.Success) _toastService.ShowSuccess(message, actionLabel, action);
+        else _toastService.ShowError(message, actionLabel, action);
+    }
+
+    private void FocusTodayRow(int index)
+        => Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Input, () =>
+        {
+            // 待つ間に利用者が別の場所へ移っていたら動かさない
+            if (!IsVisible || TodayList.Items.Count == 0) return;
+            if (Keyboard.FocusedElement is DependencyObject current && current is not Window
+                && !TodayList.IsKeyboardFocusWithin && IsAncestorOf(current)) return;
+
+            var container = TodayList.ItemContainerGenerator.ContainerFromIndex(
+                Math.Min(index, TodayList.Items.Count - 1)) as ListBoxItem;
+            container?.Focus();
+        });
 
     private void OnTodayQueueSnoozeClick(object sender, RoutedEventArgs e)
     {
-        if (sender is not FrameworkElement { Tag: TodayQueueTask task }) return;
+        if (GetTask(sender) is not { } task) return;
         _ = ViewModel.SnoozeTaskAsync(task);
     }
 
     private async void OnTodayQueueChangeDueDateClick(object sender, RoutedEventArgs e)
     {
-        if (sender is not System.Windows.Controls.MenuItem { Tag: TodayQueueTask task }) return;
+        if (GetTask(sender) is not { } task) return;
         if (task.IsLocalOnly)
         {
-            System.Windows.MessageBox.Show(
-                "Due date update is only available for Asana tasks.",
-                "Not Supported", MessageBoxButton.OK, MessageBoxImage.Information);
+            _toastService.ShowError($"“{task.DisplayMainTitle}” is a local task, so its due date can’t be changed here. Edit tasks.md instead.");
             return;
         }
         await ShowChangeDueDateDialogAsync(task);
@@ -1875,243 +1272,45 @@ public partial class DashboardPage : WpfUserControl, INavigableView<DashboardVie
 
     private async Task ShowChangeDueDateDialogAsync(TodayQueueTask task)
     {
-        var appResources = Application.Current.Resources;
-        var surface  = (System.Windows.Media.Brush)appResources["AppSurface0"];
-        var surface1 = (System.Windows.Media.Brush)appResources["AppSurface1"];
-        var surface2 = (System.Windows.Media.Brush)appResources["AppSurface2"];
-        var text     = (System.Windows.Media.Brush)appResources["AppText"];
-        var subtext  = (System.Windows.Media.Brush)appResources["AppSubtext0"];
-        var accent   = appResources.Contains("AppPeach")
-            ? (System.Windows.Media.Brush)appResources["AppPeach"] : text;
+        var due = new DueDateInput(initial: task.DueDate,
+            initialHasTime: task.DueDate is { } current && current.TimeOfDay != TimeSpan.Zero);
+        var dialog = new AppDialog("Change due date", Window.GetWindow(this)) { Subtitle = task.DisplayMainTitle };
+        dialog.Add(due.Field);
 
-        System.Windows.Controls.TextBlock MakeLabel(string t) => new()
-        {
-            Text = t, Foreground = subtext, FontSize = 11, Margin = new Thickness(0, 0, 0, 2)
-        };
+        var saveBtn = dialog.AddAction("Save due date", DialogAction.Primary, isDefault: true);
+        var cancelBtn = dialog.AddCancel();
 
-        // ── Date / time controls ──────────────────────────────────────────
-        var picker = new System.Windows.Controls.DatePicker
+        void SetBusy(bool busy)
         {
-            Background = surface1, Foreground = text,
-            FontSize = 12, Width = 160,
-            SelectedDate = task.DueDate?.Date
-        };
-        var setTimeChk = new System.Windows.Controls.CheckBox
-        {
-            Content = "Set time", Foreground = subtext, FontSize = 11,
-            VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(10, 0, 0, 0)
-        };
-        var pickerRow = new StackPanel
-        {
-            Orientation = Orientation.Horizontal,
-            Margin = new Thickness(0, 4, 0, 0),
-            Children = { picker, setTimeChk }
-        };
-
-        static DateTime NextWeekday(DayOfWeek day)
-        {
-            int delta = ((int)day - (int)DateTime.Today.DayOfWeek + 7) % 7;
-            return DateTime.Today.AddDays(delta);
+            saveBtn.Content = busy ? "Saving..." : "Save due date";
+            saveBtn.IsEnabled = cancelBtn.IsEnabled = !busy;
         }
-        Wpf.Ui.Controls.Button MakeQuickBtn(string label) => new()
-        {
-            Content = label,
-            Appearance = Wpf.Ui.Controls.ControlAppearance.Secondary,
-            Padding = new Thickness(8, 0, 8, 0),
-            Height = 22, FontSize = 11, Margin = new Thickness(0, 0, 4, 0),
-            VerticalContentAlignment = VerticalAlignment.Center
-        };
-        var todayBtn    = MakeQuickBtn("Today");
-        var tomorrowBtn = MakeQuickBtn("Tomorrow");
-        var thisFriBtn  = MakeQuickBtn("This Fri");
-        todayBtn.Click    += (_, _) => picker.SelectedDate = DateTime.Today;
-        tomorrowBtn.Click += (_, _) => picker.SelectedDate = DateTime.Today.AddDays(1);
-        thisFriBtn.Click  += (_, _) => picker.SelectedDate = NextWeekday(DayOfWeek.Friday);
-        var quickRow = new StackPanel
-        {
-            Orientation = Orientation.Horizontal,
-            Margin = new Thickness(0, 4, 0, 0),
-            Children = { todayBtn, tomorrowBtn, thisFriBtn }
-        };
-
-        System.Windows.Controls.ComboBox BuildTimeCombo(int width) => new()
-        {
-            Background = surface1, Foreground = text,
-            BorderBrush = surface2, FontSize = 12, Width = width
-        };
-        var hourCombo   = BuildTimeCombo(80);
-        var minuteCombo = BuildTimeCombo(80);
-        foreach (var h in Enumerable.Range(0, 24)) hourCombo.Items.Add(h.ToString("00"));
-        foreach (var m in new[] { "00", "15", "30", "45" }) minuteCombo.Items.Add(m);
-
-        // pre-populate time if task has an exact time
-        if (task.DueDate.HasValue && task.DueDate.Value.TimeOfDay != TimeSpan.Zero)
-        {
-            setTimeChk.IsChecked    = true;
-            hourCombo.SelectedIndex = task.DueDate.Value.Hour;
-            minuteCombo.SelectedIndex = new[] { 0, 15, 30, 45 }
-                .Select((v, i) => (v, i))
-                .OrderBy(x => Math.Abs(x.v - task.DueDate.Value.Minute))
-                .First().i;
-        }
-        else
-        {
-            hourCombo.SelectedIndex   = 9;
-            minuteCombo.SelectedIndex = 0;
-        }
-
-        var timeRow = new StackPanel
-        {
-            Orientation = Orientation.Horizontal,
-            Margin = new Thickness(0, 4, 0, 0),
-            Visibility = setTimeChk.IsChecked == true ? Visibility.Visible : Visibility.Collapsed,
-            Children =
-            {
-                hourCombo,
-                new System.Windows.Controls.TextBlock
-                {
-                    Text = ":", Foreground = text, FontSize = 13,
-                    VerticalAlignment = VerticalAlignment.Center,
-                    Margin = new Thickness(4, 0, 4, 0)
-                },
-                minuteCombo
-            }
-        };
-        setTimeChk.Checked   += (_, _) => timeRow.Visibility = Visibility.Visible;
-        setTimeChk.Unchecked += (_, _) => timeRow.Visibility = Visibility.Collapsed;
-
-        var errorText = new System.Windows.Controls.TextBlock
-        {
-            Foreground = accent, FontSize = 11, TextWrapping = TextWrapping.Wrap,
-            Margin = new Thickness(0, 8, 0, 0), Visibility = Visibility.Collapsed
-        };
-
-        // ── Content panel ─────────────────────────────────────────────────
-        var taskLabel = new System.Windows.Controls.TextBlock
-        {
-            Text = task.DisplayMainTitle, Foreground = text, FontSize = 12,
-            TextTrimming = TextTrimming.CharacterEllipsis,
-            Margin = new Thickness(0, 0, 0, 8)
-        };
-        var contentPanel = new StackPanel { Margin = new Thickness(16, 12, 16, 8) };
-        contentPanel.Children.Add(taskLabel);
-        contentPanel.Children.Add(MakeLabel("Due date"));
-        contentPanel.Children.Add(pickerRow);
-        contentPanel.Children.Add(quickRow);
-        contentPanel.Children.Add(timeRow);
-        contentPanel.Children.Add(errorText);
-
-        // ── Title bar ─────────────────────────────────────────────────────
-        var titleBar = new Grid { Background = surface1, Height = 38 };
-        titleBar.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        titleBar.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        var titleText = new System.Windows.Controls.TextBlock
-        {
-            Text = "Change Due Date", Foreground = text, FontSize = 14,
-            FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center,
-            Margin = new Thickness(14, 0, 0, 0)
-        };
-        var closeTitleBtn = new System.Windows.Controls.Button
-        {
-            Content = "✕", Width = 34, Height = 26,
-            Margin = new Thickness(0, 0, 10, 0), VerticalAlignment = VerticalAlignment.Center,
-            Background = System.Windows.Media.Brushes.Transparent,
-            BorderThickness = new Thickness(0), Foreground = subtext, FontSize = 13
-        };
-        Grid.SetColumn(titleText, 0); Grid.SetColumn(closeTitleBtn, 1);
-        titleBar.Children.Add(titleText); titleBar.Children.Add(closeTitleBtn);
-
-        // ── Footer ────────────────────────────────────────────────────────
-        var saveBtn = new Wpf.Ui.Controls.Button
-        {
-            Content = "Save",
-            Appearance = Wpf.Ui.Controls.ControlAppearance.Primary,
-            MinWidth = 100, Height = 32, Margin = new Thickness(0, 0, 8, 0), IsDefault = true
-        };
-        var cancelBtn = new Wpf.Ui.Controls.Button
-        {
-            Content = "Cancel",
-            Appearance = Wpf.Ui.Controls.ControlAppearance.Secondary,
-            MinWidth = 100, Height = 32, IsCancel = true
-        };
-        var footer = new StackPanel
-        {
-            Orientation = Orientation.Horizontal,
-            HorizontalAlignment = System.Windows.HorizontalAlignment.Right,
-            Margin = new Thickness(16, 0, 16, 12),
-            Children = { saveBtn, cancelBtn }
-        };
-
-        var root = new Grid { Background = surface };
-        root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        Grid.SetRow(titleBar, 0); Grid.SetRow(contentPanel, 1); Grid.SetRow(footer, 2);
-        root.Children.Add(titleBar); root.Children.Add(contentPanel); root.Children.Add(footer);
-
-        var dialogWindow = new Window
-        {
-            Title = "", Owner = Window.GetWindow(this), ShowInTaskbar = false,
-            WindowStartupLocation = WindowStartupLocation.CenterOwner,
-            ResizeMode = ResizeMode.NoResize, SizeToContent = SizeToContent.Height,
-            WindowStyle = WindowStyle.None, MinHeight = 0,
-            MinWidth = 380, Width = 380,
-            Background = surface, Foreground = text,
-            BorderBrush = surface2, BorderThickness = new Thickness(1),
-            Content = root
-        };
-        titleBar.MouseLeftButtonDown += (_, e2) =>
-        {
-            if (e2.ButtonState == System.Windows.Input.MouseButtonState.Pressed)
-                dialogWindow.DragMove();
-        };
 
         saveBtn.Click += async (_, _) =>
         {
-            var hasTime = setTimeChk.IsChecked == true;
-            if (hasTime && picker.SelectedDate == null)
+            dialog.ShowError("");
+            if (!due.Validate())
             {
-                errorText.Text = "Select a due date when setting time.";
-                errorText.Visibility = Visibility.Visible;
+                due.Field.FocusInput();
                 return;
             }
-            saveBtn.IsEnabled = false; cancelBtn.IsEnabled = false;
-            errorText.Visibility = Visibility.Collapsed;
 
-            string dueOn = "", dueAt = "";
-            if (picker.SelectedDate.HasValue)
-            {
-                if (hasTime)
-                {
-                    var h = int.Parse((string)hourCombo.SelectedItem!);
-                    var m = int.Parse((string)minuteCombo.SelectedItem!);
-                    var dto = new DateTimeOffset(
-                        picker.SelectedDate.Value.Year, picker.SelectedDate.Value.Month,
-                        picker.SelectedDate.Value.Day, h, m, 0, DateTimeOffset.Now.Offset);
-                    dueAt = dto.ToString("yyyy-MM-ddTHH:mm:ss.fffzzz");
-                }
-                else
-                {
-                    dueOn = picker.SelectedDate.Value.ToString("yyyy-MM-dd");
-                }
-            }
-
-            var (ok, msg) = await ViewModel.ChangeDueDateAsync(task, dueOn, dueAt);
+            SetBusy(true);
+            var (dueOn, dueAt) = due.ToAsana();
+            var (ok, message) = await ViewModel.ChangeDueDateAsync(task, dueOn, dueAt);
             if (ok)
             {
-                dialogWindow.DialogResult = true;
-                dialogWindow.Close();
+                dialog.Accept();
+                return;
             }
-            else
-            {
-                errorText.Text = msg;
-                errorText.Visibility = Visibility.Visible;
-                saveBtn.IsEnabled = true; cancelBtn.IsEnabled = true;
-            }
+            SetBusy(false);
+            if (dialog.IsVisible) dialog.ShowError(message);
+            else _toastService.ShowError($"The due date of “{task.DisplayMainTitle}” wasn’t changed. {message}");
         };
-        cancelBtn.Click     += (_, _) => { dialogWindow.DialogResult = false; dialogWindow.Close(); };
-        closeTitleBtn.Click += (_, _) => { dialogWindow.DialogResult = false; dialogWindow.Close(); };
-        dialogWindow.ShowDialog();
+
+        dialog.Loaded += (_, _) => due.Field.FocusInput();
+        dialog.ShowDialog();
+        await Task.CompletedTask;
     }
 
     private void OnUnsnoozeAllClick(object sender, RoutedEventArgs e)
@@ -2119,13 +1318,13 @@ public partial class DashboardPage : WpfUserControl, INavigableView<DashboardVie
 
     private void OnToggleWorkstream(object sender, RoutedEventArgs e)
     {
-        if (sender is FrameworkElement { Tag: ProjectCardViewModel card })
+        if (GetCard(sender) is { } card)
             card.IsWorkstreamExpanded = !card.IsWorkstreamExpanded;
     }
 
     private void OnToggleShowClosedWorkstreams(object sender, RoutedEventArgs e)
     {
-        if (sender is FrameworkElement { Tag: ProjectCardViewModel card })
+        if (GetCard(sender) is { } card)
             card.ShowClosedWorkstreams = !card.ShowClosedWorkstreams;
     }
 
@@ -2163,7 +1362,7 @@ public partial class DashboardPage : WpfUserControl, INavigableView<DashboardVie
         var card = FindAncestorDataContext<ProjectCardViewModel>(fe);
         if (card == null) return;
 
-        var featureName = await ShowWorkFolderFeatureDialogAsync($"Create Workstream Work Folder ({ws.Label})");
+        var featureName = await ShowWorkFolderFeatureDialogAsync($"{card.Info.Name} · {ws.Label}");
         if (string.IsNullOrWhiteSpace(featureName)) return;
 
         var folder = ViewModel.CreateTodayWorkstreamWorkFolder(card, ws, featureName);
@@ -2180,223 +1379,52 @@ public partial class DashboardPage : WpfUserControl, INavigableView<DashboardVie
         }
     }
 
-    private Task<string?> ShowWorkFolderFeatureDialogAsync(string title)
+    private Task<string?> ShowWorkFolderFeatureDialogAsync(string target)
     {
-        var appResources = Application.Current.Resources;
-        var surface = (System.Windows.Media.Brush)appResources["AppSurface0"];
-        var surface1 = (System.Windows.Media.Brush)appResources["AppSurface1"];
-        var surface2 = (System.Windows.Media.Brush)appResources["AppSurface2"];
-        var text = (System.Windows.Media.Brush)appResources["AppText"];
-        var subtext = (System.Windows.Media.Brush)appResources["AppSubtext0"];
-        var accent = appResources.Contains("AppBlue")
-            ? (System.Windows.Media.Brush)appResources["AppBlue"]
-            : text;
+        var input = DialogParts.Input();
+        var dialog = new AppDialog("Create a work folder", Window.GetWindow(this)) { Subtitle = target };
+        var prefix = DialogParts.Text($"{DateTime.Today:yyyyMMdd}_", "AppSubtext0");
+        prefix.Margin = new Thickness(0, 0, 4, 0);
+        DockPanel.SetDock(prefix, Dock.Left);
+        var field = dialog.Add(new DialogField("Folder name", input, new DockPanel { Children = { prefix, input } }));
 
-        var input = new System.Windows.Controls.TextBox
+        string? result = null;
+        dialog.AddAction("Create folder", DialogAction.Primary, isDefault: true).Click += (_, _) =>
         {
-            Text = "",
-            Margin = new Thickness(0, 10, 0, 0),
-            HorizontalAlignment = System.Windows.HorizontalAlignment.Stretch,
-            FontSize = 14,
-            Padding = new Thickness(10, 7, 10, 7),
-            Background = surface1,
-            Foreground = text,
-            BorderBrush = surface2,
-            BorderThickness = new Thickness(1)
-        };
-
-        var helper = new System.Windows.Controls.TextBlock
-        {
-            Text = "Enter the suffix for folder name format yyyyMMdd_xxx:",
-            Foreground = subtext,
-            Margin = new Thickness(0, 0, 0, 0),
-            FontSize = 13
-        };
-
-        var titleBar = new Grid
-        {
-            Background = surface1,
-            Height = 38
-        };
-        titleBar.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        titleBar.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        titleBar.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-
-        var titleIcon = new System.Windows.Controls.TextBlock
-        {
-            Text = "◆",
-            Foreground = accent,
-            FontSize = 12,
-            Margin = new Thickness(12, 0, 8, 0),
-            VerticalAlignment = VerticalAlignment.Center
-        };
-        Grid.SetColumn(titleIcon, 0);
-
-        var titleText = new System.Windows.Controls.TextBlock
-        {
-            Text = title,
-            Foreground = text,
-            FontSize = 16,
-            FontWeight = FontWeights.SemiBold,
-            VerticalAlignment = VerticalAlignment.Center
-        };
-        Grid.SetColumn(titleText, 1);
-
-        var closeButton = new System.Windows.Controls.Button
-        {
-            Content = "✕",
-            Width = 34,
-            Height = 26,
-            Margin = new Thickness(0, 0, 10, 0),
-            VerticalAlignment = VerticalAlignment.Center,
-            Background = System.Windows.Media.Brushes.Transparent,
-            BorderThickness = new Thickness(0),
-            Foreground = subtext,
-            FontSize = 13
-        };
-        Grid.SetColumn(closeButton, 2);
-
-        titleBar.Children.Add(titleIcon);
-        titleBar.Children.Add(titleText);
-        titleBar.Children.Add(closeButton);
-
-        var contentPanel = new StackPanel
-        {
-            Margin = new Thickness(18, 14, 18, 10),
-            Children =
+            var name = input.Text.Trim();
+            if (name.Length == 0)
             {
-                helper,
-                input
-            }
-        };
-
-        var createButton = new Wpf.Ui.Controls.Button
-        {
-            Content = "Create",
-            Appearance = Wpf.Ui.Controls.ControlAppearance.Primary,
-            MinWidth = 120,
-            Height = 34,
-            Margin = new Thickness(0, 0, 8, 0),
-            IsDefault = true
-        };
-
-        var cancelButton = new Wpf.Ui.Controls.Button
-        {
-            Content = "Cancel",
-            Appearance = Wpf.Ui.Controls.ControlAppearance.Secondary,
-            MinWidth = 120,
-            Height = 34,
-            IsCancel = true
-        };
-
-        var footer = new StackPanel
-        {
-            Orientation = Orientation.Horizontal,
-            HorizontalAlignment = System.Windows.HorizontalAlignment.Right,
-            Margin = new Thickness(18, 0, 18, 14),
-            Children = { createButton, cancelButton }
-        };
-
-        var root = new Grid
-        {
-            Background = surface
-        };
-        root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        Grid.SetRow(titleBar, 0);
-        Grid.SetRow(contentPanel, 1);
-        Grid.SetRow(footer, 2);
-        root.Children.Add(titleBar);
-        root.Children.Add(contentPanel);
-        root.Children.Add(footer);
-
-        var owner = Window.GetWindow(this);
-        var dialogWindow = new Window
-        {
-            Title = "",
-            Owner = owner,
-            ShowInTaskbar = false,
-            WindowStartupLocation = WindowStartupLocation.CenterOwner,
-            ResizeMode = ResizeMode.NoResize,
-            SizeToContent = SizeToContent.Height,
-            WindowStyle = WindowStyle.None,
-            MinWidth = 500,
-            MinHeight = 0,
-            Width = 500,
-            Background = surface,
-            Foreground = text,
-            BorderBrush = surface2,
-            BorderThickness = new Thickness(1),
-            Content = root
-        };
-
-        string? value = null;
-        createButton.Click += (_, _) =>
-        {
-            var trimmed = input.Text.Trim();
-            if (string.IsNullOrWhiteSpace(trimmed))
-            {
-                input.Focus();
+                field.ShowError("Enter a name to follow the date.");
+                field.FocusInput();
                 return;
             }
-            value = trimmed;
-            dialogWindow.DialogResult = true;
-            dialogWindow.Close();
+            result = name;
+            dialog.Accept();
         };
-
-        cancelButton.Click += (_, _) =>
-        {
-            dialogWindow.DialogResult = false;
-            dialogWindow.Close();
-        };
-
-        closeButton.Click += (_, _) =>
-        {
-            dialogWindow.DialogResult = false;
-            dialogWindow.Close();
-        };
-
-        titleBar.MouseLeftButtonDown += (_, e) =>
-        {
-            if (e.LeftButton == MouseButtonState.Pressed)
-                dialogWindow.DragMove();
-        };
-
-        _ = dialogWindow.ShowDialog();
-        return Task.FromResult(value);
+        dialog.AddCancel();
+        input.TextChanged += (_, _) => field.ClearError();
+        dialog.Loaded += (_, _) => input.Focus();
+        dialog.ShowDialog();
+        return Task.FromResult(result);
     }
 
     // ===== Pinned Folders ドラッグ&ドロップ =====
 
     private System.Windows.Point _pinDragStart;
 
-    // ボタン上ではドラッグを開始しない
-    private static bool IsOverButton(RoutedEventArgs e)
-    {
-        var source = e.OriginalSource as DependencyObject;
-        while (source != null)
-        {
-            if (source is System.Windows.Controls.Primitives.ButtonBase) return true;
-            source = VisualTreeHelper.GetParent(source);
-        }
-        return false;
-    }
-
     private void OnPinnedChipMouseDown(object sender, MouseButtonEventArgs e)
     {
-        if (IsOverButton(e)) return;
         _pinDragStart = e.GetPosition(null);
     }
 
     private void OnPinnedChipMouseMove(object sender, System.Windows.Input.MouseEventArgs e)
     {
         if (e.LeftButton != MouseButtonState.Pressed) return;
-        if (IsOverButton(e)) return;
         if (sender is not FrameworkElement { DataContext: PinnedFolder pf }) return;
         var diff = e.GetPosition(null) - _pinDragStart;
         if (Math.Abs(diff.X) < SystemParameters.MinimumHorizontalDragDistance &&
             Math.Abs(diff.Y) < SystemParameters.MinimumVerticalDragDistance) return;
+        Mouse.Capture(null); // 押したままのボタンを離し、ドラッグの後に開かないようにする
         DragDrop.DoDragDrop((DependencyObject)sender, pf, System.Windows.DragDropEffects.Move);
     }
 
@@ -2425,31 +1453,36 @@ public partial class DashboardPage : WpfUserControl, INavigableView<DashboardVie
 
     private void OnOpenPinnedFolderClick(object sender, RoutedEventArgs e)
     {
-        if (sender is FrameworkElement { Tag: PinnedFolder pf })
+        if (sender is FrameworkElement { DataContext: PinnedFolder pf })
             ViewModel.OpenPinnedFolder(pf);
     }
 
-    private void OnUnpinFolderClick(object sender, RoutedEventArgs e)
+    private void OnClearPinnedFolders(object sender, RoutedEventArgs e)
     {
-        if (sender is FrameworkElement { Tag: PinnedFolder pf })
-            ViewModel.UnpinFolder(pf);
+        var before = ViewModel.SnapshotPinnedFolders();
+        if (before.Count == 0) return;
+        ViewModel.ClearPinnedFolders();
+        ShowPinUndo(before.Count == 1 ? "1 pinned folder cleared" : $"{before.Count} pinned folders cleared", before, before);
     }
 
-    private void OnClearPinnedFolders(object sender, RoutedEventArgs e)
-        => ViewModel.ClearPinnedFolders();
+    private void OnUnpinFromMenuClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is not FrameworkElement { DataContext: PinnedFolder pf }) return;
+        var before = ViewModel.SnapshotPinnedFolders();
+        if (!before.Contains(pf)) return;
+        ViewModel.UnpinFolder(pf);
+        ShowPinUndo($"“{pf.Folder}” is unpinned", before, [pf]);
+    }
+
+    private void ShowPinUndo(string message, IReadOnlyList<PinnedFolder> before, IReadOnlyList<PinnedFolder> removed)
+        => _toastService.ShowSuccess(message, "Undo", toast =>
+        {
+            ViewModel.RestorePinnedFolders(before, removed);
+            _toastService.Close(toast);
+            return Task.CompletedTask;
+        });
 
     // ===== Pinned Folders リモート共有 (PC 間同期) =====
-
-    private void OnPinnedChipContextMenuOpening(object sender, ContextMenuEventArgs e)
-    {
-        if (sender is not Border { DataContext: PinnedFolder pf, ContextMenu: { } menu }) return;
-        // Items: [Share to Remote, Remove from Remote, Separator, Unpin]
-        if (menu.Items.Count < 2) return;
-        if (menu.Items[0] is System.Windows.Controls.MenuItem share)
-            share.Visibility = pf.IsShared ? Visibility.Collapsed : Visibility.Visible;
-        if (menu.Items[1] is System.Windows.Controls.MenuItem unshare)
-            unshare.Visibility = pf.IsShared ? Visibility.Visible : Visibility.Collapsed;
-    }
 
     private void OnSharePinClick(object sender, RoutedEventArgs e)
     {
@@ -2463,12 +1496,6 @@ public partial class DashboardPage : WpfUserControl, INavigableView<DashboardVie
             ViewModel.UnsharePinnedFolder(pf);
     }
 
-    private void OnUnpinFromMenuClick(object sender, RoutedEventArgs e)
-    {
-        if (sender is FrameworkElement { DataContext: PinnedFolder pf })
-            ViewModel.UnpinFolder(pf);
-    }
-
     private void OnImportRemotePinsClick(object sender, RoutedEventArgs e)
     {
         var candidates = ViewModel.GetRemotePinCandidates();
@@ -2478,146 +1505,48 @@ public partial class DashboardPage : WpfUserControl, INavigableView<DashboardVie
 
     private void ShowRemotePinImportDialog(List<RemotePinCandidate> candidates)
     {
-        var appResources = Application.Current.Resources;
-        var surface = (System.Windows.Media.Brush)appResources["AppSurface0"];
-        var surface1 = (System.Windows.Media.Brush)appResources["AppSurface1"];
-        var surface2 = (System.Windows.Media.Brush)appResources["AppSurface2"];
-        var text = (System.Windows.Media.Brush)appResources["AppText"];
-        var subtext = (System.Windows.Media.Brush)appResources["AppSubtext0"];
-        var accent = appResources.Contains("AppOverlay2")
-            ? (System.Windows.Media.Brush)appResources["AppOverlay2"]
-            : text;
+        var dialog = new AppDialog("Import pins from other PCs", Window.GetWindow(this));
+        dialog.Add(DialogParts.Text("Select the folders to pin on this PC."));
 
-        var listBox = new System.Windows.Controls.ListBox
+        // 複数選べるので、左のチェックで選ぶ
+        var checks = candidates.Select(candidate =>
         {
-            Margin = new Thickness(0, 10, 0, 0),
-            MinHeight = 80,
-            MaxHeight = 260,
-            Background = surface1,
-            Foreground = text,
-            BorderBrush = surface2,
-            BorderThickness = new Thickness(1),
-            FontSize = 12,
-            SelectionMode = System.Windows.Controls.SelectionMode.Multiple,
-            DisplayMemberPath = nameof(RemotePinCandidate.DisplayLabel),
-            ItemsSource = candidates,
-        };
-        foreach (var candidate in candidates)
-            listBox.SelectedItems.Add(candidate);
+            var check = DialogParts.Check(candidate.DisplayLabel, isChecked: true);
+            check.Tag = candidate;
+            check.Height = 40;
+            check.Margin = new Thickness(8, 0, 8, 0);
+            check.ToolTip = candidate.Pin.FullPath;
+            return check;
+        }).ToList();
+        var rows = new StackPanel();
+        foreach (var check in checks) rows.Children.Add(check);
+        var panel = dialog.Add(DialogParts.Panel(DialogParts.Scroll(rows), padding: 4));
+        panel.MaxHeight = 248;
 
-        var titleBar = new Grid { Background = surface1, Height = 38 };
-        titleBar.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        titleBar.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        titleBar.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-
-        var titleIcon = new System.Windows.Controls.TextBlock
+        var importButton = dialog.AddAction("", DialogAction.Primary, isDefault: true);
+        void UpdateCount()
         {
-            Text = "☁", Foreground = accent, FontSize = 13,
-            Margin = new Thickness(12, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center
-        };
-        Grid.SetColumn(titleIcon, 0);
-
-        var titleText = new System.Windows.Controls.TextBlock
-        {
-            Text = "Import Remote Pins", Foreground = text, FontSize = 14,
-            FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center
-        };
-        Grid.SetColumn(titleText, 1);
-
-        var closeButton = new System.Windows.Controls.Button
-        {
-            Content = "✕", Width = 34, Height = 26,
-            Margin = new Thickness(0, 0, 10, 0), VerticalAlignment = VerticalAlignment.Center,
-            Background = System.Windows.Media.Brushes.Transparent,
-            BorderThickness = new Thickness(0), Foreground = subtext, FontSize = 13
-        };
-        Grid.SetColumn(closeButton, 2);
-
-        titleBar.Children.Add(titleIcon);
-        titleBar.Children.Add(titleText);
-        titleBar.Children.Add(closeButton);
-
-        var helper = new System.Windows.Controls.TextBlock
-        {
-            Text = "Pins shared from other PCs. Select the ones to add on this PC:",
-            Foreground = subtext, FontSize = 12,
-            TextWrapping = TextWrapping.Wrap,
-        };
-
-        var contentPanel = new StackPanel
-        {
-            Margin = new Thickness(16, 12, 16, 8),
-            Children = { helper, listBox }
-        };
-
-        var importButton = new Wpf.Ui.Controls.Button
-        {
-            Content = "Import Selected",
-            Appearance = Wpf.Ui.Controls.ControlAppearance.Primary,
-            MinWidth = 120, Height = 32,
-            Margin = new Thickness(0, 0, 8, 0), IsDefault = true
-        };
-        var cancelButton = new Wpf.Ui.Controls.Button
-        {
-            Content = "Cancel",
-            Appearance = Wpf.Ui.Controls.ControlAppearance.Secondary,
-            MinWidth = 100, Height = 32, IsCancel = true
-        };
-
-        var footer = new StackPanel
-        {
-            Orientation = Orientation.Horizontal,
-            HorizontalAlignment = System.Windows.HorizontalAlignment.Right,
-            Margin = new Thickness(16, 0, 16, 12),
-            Children = { importButton, cancelButton }
-        };
-
-        var root = new Grid { Background = surface };
-        root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        Grid.SetRow(titleBar, 0);
-        Grid.SetRow(contentPanel, 1);
-        Grid.SetRow(footer, 2);
-        root.Children.Add(titleBar);
-        root.Children.Add(contentPanel);
-        root.Children.Add(footer);
-
-        var owner = Window.GetWindow(this);
-        var dialogWindow = new Window
-        {
-            Title = "",
-            Owner = owner,
-            ShowInTaskbar = false,
-            WindowStartupLocation = WindowStartupLocation.CenterOwner,
-            ResizeMode = ResizeMode.NoResize,
-            SizeToContent = SizeToContent.Height,
-            WindowStyle = WindowStyle.None,
-            MinHeight = 0,
-            MinWidth = 480, Width = 480,
-            Background = surface,
-            Foreground = text,
-            BorderBrush = surface2,
-            BorderThickness = new Thickness(1),
-            Content = root
-        };
+            var count = checks.Count(c => c.IsChecked == true);
+            importButton.Content = count == 1 ? "Import 1 pin" : $"Import {count} pins";
+            if (count > 0) dialog.ShowError("");
+        }
+        UpdateCount();
+        foreach (var check in checks) check.Click += (_, _) => UpdateCount();
 
         importButton.Click += (_, _) =>
         {
-            var selected = listBox.SelectedItems.Cast<RemotePinCandidate>().ToList();
-            if (selected.Count == 0) return;
+            var selected = checks.Where(c => c.IsChecked == true).Select(c => (RemotePinCandidate)c.Tag).ToList();
+            if (selected.Count == 0)
+            {
+                dialog.ShowError("Select at least one folder.");
+                return;
+            }
             ViewModel.ImportRemotePins(selected);
-            dialogWindow.DialogResult = true;
-            dialogWindow.Close();
+            dialog.Accept();
         };
-        cancelButton.Click += (_, _) => { dialogWindow.DialogResult = false; dialogWindow.Close(); };
-        closeButton.Click += (_, _) => { dialogWindow.DialogResult = false; dialogWindow.Close(); };
-        titleBar.MouseLeftButtonDown += (_, ev) =>
-        {
-            if (ev.LeftButton == MouseButtonState.Pressed) dialogWindow.DragMove();
-        };
-
-        _ = dialogWindow.ShowDialog();
+        dialog.AddCancel();
+        dialog.Loaded += (_, _) => checks[0].Focus();
+        dialog.ShowDialog();
     }
 
     private async void OnPinWorkstreamFolderClick(object sender, RoutedEventArgs e)
@@ -2630,16 +1559,12 @@ public partial class DashboardPage : WpfUserControl, INavigableView<DashboardVie
         var folders = await ViewModel.GetRecentWorkFoldersAsync(card.Info.Path, ws.Id);
         if (folders.Count == 0)
         {
-            System.Windows.MessageBox.Show(
-                "No recent work folders found.",
-                "Pin Work Folder",
-                System.Windows.MessageBoxButton.OK,
-                System.Windows.MessageBoxImage.Information);
+            _toastService.ShowError($"No recent work folders were found for “{ws.Label}”. Create one first, or pin a folder by path.");
             return;
         }
 
         var picked = await ShowPinFolderPickerDialogAsync(
-            $"Pin Workstream Folder ({ws.Label})",
+            $"{card.Info.Name} · {ws.Label}",
             folders,
             limit => ViewModel.GetRecentWorkFoldersAsync(card.Info.Path, ws.Id, limit));
         if (picked is null) return;
@@ -2656,27 +1581,21 @@ public partial class DashboardPage : WpfUserControl, INavigableView<DashboardVie
         var card = FindAncestorDataContext<ProjectCardViewModel>(fe);
         if (card is null) return;
 
-        var picked = ShowPinByFullPathDialog($"Pin Workstream Folder ({ws.Label})");
+        var picked = ShowPinByFullPathDialog($"{card.Info.Name} · {ws.Label}");
         if (picked is null) return;
         ViewModel.PinFolder(card, ws, picked.Value.FolderName, picked.Value.FullPath);
     }
 
-    private async void OnPinGeneralWorkFolderClick(object sender, RoutedEventArgs e)
-    {
-        if (sender is not FrameworkElement { Tag: ProjectCardViewModel card }) return;
-        await PinGeneralWorkFolderAsync(card);
-    }
-
     private async void OnDirMenuPinGeneralWorkFolder(object sender, RoutedEventArgs e)
     {
-        if (GetCardFromMenuItem(sender) is { } card)
+        if (GetCard(sender) is { } card)
             await PinGeneralWorkFolderAsync(card);
     }
 
     private void OnPinGeneralWorkFolderByPathClick(object sender, RoutedEventArgs e)
     {
-        if (GetCardFromMenuItem(sender) is not { } card) return;
-        var picked = ShowPinByFullPathDialog($"Pin General Work Folder ({card.Info.Name})");
+        if (GetCard(sender) is not { } card) return;
+        var picked = ShowPinByFullPathDialog(card.Info.Name);
         if (picked is null) return;
         ViewModel.PinFolder(card, workstream: null, picked.Value.FolderName, picked.Value.FullPath);
     }
@@ -2686,16 +1605,12 @@ public partial class DashboardPage : WpfUserControl, INavigableView<DashboardVie
         var folders = await ViewModel.GetRecentWorkFoldersAsync(card.Info.Path, workstreamId: null);
         if (folders.Count == 0)
         {
-            System.Windows.MessageBox.Show(
-                "No recent work folders found.",
-                "Pin Work Folder",
-                System.Windows.MessageBoxButton.OK,
-                System.Windows.MessageBoxImage.Information);
+            _toastService.ShowError($"No recent work folders were found for “{card.Info.Name}”. Create one first, or pin a folder by path.");
             return;
         }
 
         var picked = await ShowPinFolderPickerDialogAsync(
-            $"Pin General Work Folder ({card.Info.Name})",
+            card.Info.Name,
             folders,
             limit => ViewModel.GetRecentWorkFoldersAsync(card.Info.Path, null, limit));
         if (picked is null) return;
@@ -2703,170 +1618,82 @@ public partial class DashboardPage : WpfUserControl, INavigableView<DashboardVie
         ViewModel.PinFolder(card, workstream: null, picked.Value.FolderName, picked.Value.FullPath);
     }
 
+    /// <summary>名前の先頭の日付 (yyyyMMdd) を、近い日は経過、遠い日は日付で表す。</summary>
+    private static string DescribeFolderDate(string folderName)
+    {
+        if (folderName.Length < 8 || !DateTime.TryParseExact(folderName[..8], "yyyyMMdd",
+                CultureInfo.InvariantCulture, DateTimeStyles.None, out var date))
+            return "";
+        return (DateTime.Today - date).Days switch
+        {
+            0 => "Today",
+            1 => "Yesterday",
+            > 1 and < 7 and var days => $"{days} days ago",
+            _ => date.ToString(date.Year == DateTime.Today.Year ? "MMM d" : "MMM d, yyyy", CultureInfo.InvariantCulture),
+        };
+    }
+
     private Task<(string FolderName, string FullPath)?> ShowPinFolderPickerDialogAsync(
-        string title,
+        string target,
         List<(string FolderName, string FullPath)> initialFolders,
         Func<int, Task<List<(string FolderName, string FullPath)>>>? loader = null)
     {
-        var appResources = Application.Current.Resources;
-        var surface = (System.Windows.Media.Brush)appResources["AppSurface0"];
-        var surface1 = (System.Windows.Media.Brush)appResources["AppSurface1"];
-        var surface2 = (System.Windows.Media.Brush)appResources["AppSurface2"];
-        var text = (System.Windows.Media.Brush)appResources["AppText"];
-        var subtext = (System.Windows.Media.Brush)appResources["AppSubtext0"];
-        var accent = appResources.Contains("AppOverlay2")
-            ? (System.Windows.Media.Brush)appResources["AppOverlay2"]
-            : text;
-
         // 現在のフォルダリスト (Show more で上書きされる)
         var currentFolders = initialFolders;
         const int step = 10;
 
-        var listBox = new System.Windows.Controls.ListBox
+        var dialog = new AppDialog("Pin a work folder", Window.GetWindow(this)) { Subtitle = target };
+
+        var listBox = dialog.Add(DialogParts.PickList("Work folders"));
+
+        void FillList(int selectedIndex)
         {
-            Margin = new Thickness(0, 10, 0, 0),
-            MinHeight = 80,
-            MaxHeight = 220,
-            Background = surface1,
-            Foreground = text,
-            BorderBrush = surface2,
-            BorderThickness = new Thickness(1),
-            FontSize = 12,
-        };
-        foreach (var (folderName, _) in currentFolders)
-            listBox.Items.Add(folderName);
-        if (listBox.Items.Count > 0) listBox.SelectedIndex = 0;
+            listBox.Items.Clear();
+            foreach (var (name, _) in currentFolders)
+            {
+                var label = new System.Windows.Controls.TextBlock
+                {
+                    Text = name, TextTrimming = TextTrimming.CharacterEllipsis,
+                    VerticalAlignment = VerticalAlignment.Center
+                };
+                listBox.Items.Add(DialogParts.Named(new ListBoxItem
+                {
+                    Content = DialogParts.WithTrailing(label, DialogParts.Caption(DescribeFolderDate(name))),
+                    ToolTip = name,
+                }, name));
+            }
+            listBox.SelectedIndex = Math.Min(selectedIndex, listBox.Items.Count - 1);
+        }
+        FillList(0);
 
-        var titleBar = new Grid { Background = surface1, Height = 38 };
-        titleBar.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        titleBar.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        titleBar.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-
-        var titleIcon = new System.Windows.Controls.TextBlock
+        var showMoreBtn = dialog.Add(new Wpf.Ui.Controls.Button
         {
-            Text = "★", Foreground = accent, FontSize = 13,
-            Margin = new Thickness(12, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center
-        };
-        Grid.SetColumn(titleIcon, 0);
-
-        var titleText = new System.Windows.Controls.TextBlock
-        {
-            Text = title, Foreground = text, FontSize = 14,
-            FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center
-        };
-        Grid.SetColumn(titleText, 1);
-
-        var closeButton = new System.Windows.Controls.Button
-        {
-            Content = "✕", Width = 34, Height = 26,
-            Margin = new Thickness(0, 0, 10, 0), VerticalAlignment = VerticalAlignment.Center,
-            Background = System.Windows.Media.Brushes.Transparent,
-            BorderThickness = new Thickness(0), Foreground = subtext, FontSize = 13
-        };
-        Grid.SetColumn(closeButton, 2);
-
-        titleBar.Children.Add(titleIcon);
-        titleBar.Children.Add(titleText);
-        titleBar.Children.Add(closeButton);
-
-        var helper = new System.Windows.Controls.TextBlock
-        {
-            Text = "Select a folder to pin:",
-            Foreground = subtext, FontSize = 12,
-        };
-
-        var showMoreBtn = new Wpf.Ui.Controls.Button
-        {
-            Content = "Show more...",
-            Appearance = Wpf.Ui.Controls.ControlAppearance.Secondary,
-            FontSize = 11,
-            Height = 28,
-            Padding = new Thickness(10, 0, 10, 0),
-            Margin = new Thickness(0, 6, 0, 0),
+            Style = (Style)Application.Current.FindResource("TextButton"),
+            Content = "Show more",
             HorizontalAlignment = System.Windows.HorizontalAlignment.Left,
-            VerticalContentAlignment = VerticalAlignment.Center,
-            Visibility = loader != null ? Visibility.Visible : Visibility.Collapsed,
-            IsEnabled = initialFolders.Count >= step,
-        };
-
-        var contentPanel = new StackPanel
-        {
-            Margin = new Thickness(16, 12, 16, 8),
-            Children = { helper, listBox, showMoreBtn }
-        };
-
-        var pinButton = new Wpf.Ui.Controls.Button
-        {
-            Content = "Pin",
-            Appearance = Wpf.Ui.Controls.ControlAppearance.Primary,
-            MinWidth = 100, Height = 32,
-            Margin = new Thickness(0, 0, 8, 0), IsDefault = true
-        };
-        var cancelButton = new Wpf.Ui.Controls.Button
-        {
-            Content = "Cancel",
-            Appearance = Wpf.Ui.Controls.ControlAppearance.Secondary,
-            MinWidth = 100, Height = 32, IsCancel = true
-        };
-
-        var footer = new StackPanel
-        {
-            Orientation = Orientation.Horizontal,
-            HorizontalAlignment = System.Windows.HorizontalAlignment.Right,
-            Margin = new Thickness(16, 0, 16, 12),
-            Children = { pinButton, cancelButton }
-        };
-
-        var root = new Grid { Background = surface };
-        root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        Grid.SetRow(titleBar, 0);
-        Grid.SetRow(contentPanel, 1);
-        Grid.SetRow(footer, 2);
-        root.Children.Add(titleBar);
-        root.Children.Add(contentPanel);
-        root.Children.Add(footer);
-
-        var owner = Window.GetWindow(this);
-        var dialogWindow = new Window
-        {
-            Title = "",
-            Owner = owner,
-            ShowInTaskbar = false,
-            WindowStartupLocation = WindowStartupLocation.CenterOwner,
-            ResizeMode = ResizeMode.NoResize,
-            SizeToContent = SizeToContent.Height,
-            WindowStyle = WindowStyle.None,
-            MinWidth = 420, Width = 420,
-            Background = surface,
-            Foreground = text,
-            BorderBrush = surface2,
-            BorderThickness = new Thickness(1),
-            Content = root
-        };
+            Visibility = loader != null && initialFolders.Count >= step ? Visibility.Visible : Visibility.Collapsed,
+        }, gap: 8);
 
         (string FolderName, string FullPath)? result = null;
+        var wantsPath = false;
 
-        pinButton.Click += (_, _) =>
+        void Pick()
         {
             if (listBox.SelectedIndex < 0) return;
             result = currentFolders[listBox.SelectedIndex];
-            dialogWindow.DialogResult = true;
-            dialogWindow.Close();
-        };
-        cancelButton.Click += (_, _) => { dialogWindow.DialogResult = false; dialogWindow.Close(); };
-        closeButton.Click += (_, _) => { dialogWindow.DialogResult = false; dialogWindow.Close(); };
-        listBox.MouseDoubleClick += (_, _) =>
+            dialog.Accept();
+        }
+
+        dialog.AddHelper("Enter a path...").Click += (_, _) => { wantsPath = true; dialog.Close(); };
+        dialog.AddAction("Pin folder", DialogAction.Primary).Click += (_, _) => Pick();
+        dialog.AddCancel();
+
+        DialogParts.PickOnDoubleClick(listBox, Pick);
+        listBox.KeyDown += (_, e) =>
         {
-            if (listBox.SelectedIndex < 0) return;
-            result = currentFolders[listBox.SelectedIndex];
-            dialogWindow.DialogResult = true;
-            dialogWindow.Close();
-        };
-        titleBar.MouseLeftButtonDown += (_, ev) =>
-        {
-            if (ev.LeftButton == MouseButtonState.Pressed) dialogWindow.DragMove();
+            if (e.Key != Key.Enter) return;
+            e.Handled = true;
+            Pick();
         };
 
         showMoreBtn.Click += async (_, _) =>
@@ -2875,225 +1702,71 @@ public partial class DashboardPage : WpfUserControl, INavigableView<DashboardVie
             showMoreBtn.IsEnabled = false;
             var nextLimit = currentFolders.Count + step;
             var more = await loader(nextLimit);
-            currentFolders = more;
             var prevIndex = listBox.SelectedIndex;
-            listBox.Items.Clear();
-            foreach (var (name, _) in currentFolders)
-                listBox.Items.Add(name);
-            listBox.SelectedIndex = prevIndex >= 0 ? prevIndex : 0;
-            // まだ取得できる可能性があれば再度有効化
-            showMoreBtn.IsEnabled = more.Count >= nextLimit;
+            currentFolders = more;
+            FillList(Math.Max(prevIndex, 0));
+            showMoreBtn.IsEnabled = true;
+            // もう取れるものがなければ消す
+            if (more.Count < nextLimit) showMoreBtn.Visibility = Visibility.Collapsed;
         };
 
-        _ = dialogWindow.ShowDialog();
-        return Task.FromResult(result);
+        dialog.Loaded += (_, _) => DialogParts.FocusSelected(listBox);
+        dialog.ShowDialog();
+
+        return Task.FromResult(wantsPath ? ShowPinByFullPathDialog(target) : result);
     }
 
-    private (string FolderName, string FullPath)? ShowPinByFullPathDialog(string title)
+    private (string FolderName, string FullPath)? ShowPinByFullPathDialog(string target)
     {
-        var appResources = Application.Current.Resources;
-        var surface  = (System.Windows.Media.Brush)appResources["AppSurface0"];
-        var surface1 = (System.Windows.Media.Brush)appResources["AppSurface1"];
-        var surface2 = (System.Windows.Media.Brush)appResources["AppSurface2"];
-        var text     = (System.Windows.Media.Brush)appResources["AppText"];
-        var subtext  = (System.Windows.Media.Brush)appResources["AppSubtext0"];
-        var accent   = appResources.Contains("AppOverlay2")
-            ? (System.Windows.Media.Brush)appResources["AppOverlay2"]
-            : text;
-
-        // --- タイトルバー ---
-        var titleBar = new Grid { Background = surface1, Height = 38 };
-        titleBar.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        titleBar.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        titleBar.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-
-        var titleIcon = new System.Windows.Controls.TextBlock
+        static string NameOf(string path)
         {
-            Text = "★", Foreground = accent, FontSize = 13,
-            Margin = new Thickness(12, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center
-        };
-        Grid.SetColumn(titleIcon, 0);
+            var name = Path.GetFileName(path.TrimEnd('\\', '/'));
+            return string.IsNullOrWhiteSpace(name) ? path : name;
+        }
 
-        var titleText = new System.Windows.Controls.TextBlock
-        {
-            Text = title, Foreground = text, FontSize = 14,
-            FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center
-        };
-        Grid.SetColumn(titleText, 1);
+        var pathBox = DialogParts.Input();
+        var browseButton = DialogParts.Button("Browse...");
+        var dialog = new AppDialog("Pin a folder by path", Window.GetWindow(this)) { Subtitle = target };
+        var field = dialog.Add(new DialogField("Folder path", pathBox, DialogParts.WithTrailing(pathBox, browseButton)));
+        var nameText = dialog.Add(DialogParts.Caption(""), gap: 4);
+        nameText.MinHeight = 16;
 
-        var closeButton = new System.Windows.Controls.Button
-        {
-            Content = "✕", Width = 34, Height = 26,
-            Margin = new Thickness(0, 0, 10, 0), VerticalAlignment = VerticalAlignment.Center,
-            Background = System.Windows.Media.Brushes.Transparent,
-            BorderThickness = new Thickness(0), Foreground = subtext, FontSize = 13
-        };
-        Grid.SetColumn(closeButton, 2);
-
-        titleBar.Children.Add(titleIcon);
-        titleBar.Children.Add(titleText);
-        titleBar.Children.Add(closeButton);
-
-        // --- コンテンツ ---
-        var helper = new System.Windows.Controls.TextBlock
-        {
-            Text = "Enter or browse for the folder to pin:",
-            Foreground = subtext, FontSize = 12,
-            Margin = new Thickness(0, 0, 0, 8)
-        };
-
-        var pathBox = new System.Windows.Controls.TextBox
-        {
-            FontSize = 12,
-            Height = 30,
-            Background = surface1,
-            Foreground = text,
-            BorderBrush = surface2,
-            BorderThickness = new Thickness(1),
-            Padding = new Thickness(6, 4, 6, 4),
-            VerticalContentAlignment = VerticalAlignment.Center,
-        };
-
-        var browseButton = new Wpf.Ui.Controls.Button
-        {
-            Content = "Browse...",
-            Appearance = Wpf.Ui.Controls.ControlAppearance.Secondary,
-            FontSize = 12,
-            Height = 30,
-            MinHeight = 0,
-            Padding = new Thickness(10, 0, 10, 0),
-            Margin = new Thickness(6, 0, 0, 0),
-            VerticalContentAlignment = VerticalAlignment.Center,
-        };
-
-        var pathRow = new DockPanel { LastChildFill = true };
-        DockPanel.SetDock(browseButton, Dock.Right);
-        pathRow.Children.Add(browseButton);
-        pathRow.Children.Add(pathBox);
-
-        var folderNameCaption = new System.Windows.Controls.TextBlock
-        {
-            Text = "Folder Name:",
-            Foreground = subtext, FontSize = 11,
-            Margin = new Thickness(0, 10, 0, 2)
-        };
-
-        var folderNameLabel = new System.Windows.Controls.TextBlock
-        {
-            Foreground = text, FontSize = 12,
-            FontStyle = FontStyles.Italic
-        };
-
-        var contentPanel = new StackPanel
-        {
-            Margin = new Thickness(16, 12, 16, 8),
-        };
-        contentPanel.Children.Add(helper);
-        contentPanel.Children.Add(pathRow);
-        contentPanel.Children.Add(folderNameCaption);
-        contentPanel.Children.Add(folderNameLabel);
-
-        // --- フッター ---
-        var pinButton = new Wpf.Ui.Controls.Button
-        {
-            Content = "Pin",
-            Appearance = Wpf.Ui.Controls.ControlAppearance.Primary,
-            MinWidth = 100, Height = 32,
-            Margin = new Thickness(0, 0, 8, 0), IsDefault = true
-        };
-        var cancelButton = new Wpf.Ui.Controls.Button
-        {
-            Content = "Cancel",
-            Appearance = Wpf.Ui.Controls.ControlAppearance.Secondary,
-            MinWidth = 100, Height = 32, IsCancel = true,
-            Margin = new Thickness(0)
-        };
-
-        var footer = new StackPanel
-        {
-            Orientation = Orientation.Horizontal,
-            HorizontalAlignment = System.Windows.HorizontalAlignment.Right,
-            Margin = new Thickness(16, 0, 16, 12),
-        };
-        footer.Children.Add(pinButton);
-        footer.Children.Add(cancelButton);
-
-        var root = new Grid { Background = surface };
-        root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        Grid.SetRow(titleBar, 0);
-        Grid.SetRow(contentPanel, 1);
-        Grid.SetRow(footer, 2);
-        root.Children.Add(titleBar);
-        root.Children.Add(contentPanel);
-        root.Children.Add(footer);
-
-        var owner = Window.GetWindow(this);
-        var dialogWindow = new Window
-        {
-            Title = "",
-            Owner = owner,
-            ShowInTaskbar = false,
-            WindowStartupLocation = WindowStartupLocation.CenterOwner,
-            ResizeMode = ResizeMode.NoResize,
-            SizeToContent = SizeToContent.Height,
-            WindowStyle = WindowStyle.None,
-            MinWidth = 480, MinHeight = 0, Width = 480,
-            Background = surface,
-            Foreground = text,
-            BorderBrush = surface2,
-            BorderThickness = new Thickness(1),
-            Content = root
-        };
-        (string FolderName, string FullPath)? result = null;
-
-        // パス入力変更 → フォルダ名ラベル自動更新
         pathBox.TextChanged += (_, _) =>
         {
-            var p = pathBox.Text.TrimEnd('\\', '/');
-            folderNameLabel.Text = string.IsNullOrWhiteSpace(p) ? "" : Path.GetFileName(p);
+            field.ClearError();
+            var path = pathBox.Text.Trim();
+            nameText.Text = path.Length == 0 ? "" : $"Shown as “{NameOf(path)}”";
         };
-
         browseButton.Click += (_, _) =>
         {
-            using var dlg = new System.Windows.Forms.FolderBrowserDialog
+            using var picker = new System.Windows.Forms.FolderBrowserDialog
             {
                 Description = "Select folder to pin",
                 UseDescriptionForTitle = true,
                 SelectedPath = Directory.Exists(pathBox.Text) ? pathBox.Text : ""
             };
-            if (dlg.ShowDialog() == System.Windows.Forms.DialogResult.OK)
-                pathBox.Text = dlg.SelectedPath;
+            if (picker.ShowDialog() == System.Windows.Forms.DialogResult.OK)
+                pathBox.Text = picker.SelectedPath;
         };
 
-        pinButton.Click += (_, _) =>
+        (string FolderName, string FullPath)? result = null;
+        dialog.AddAction("Pin folder", DialogAction.Primary, isDefault: true).Click += (_, _) =>
         {
             var fullPath = pathBox.Text.Trim();
-            if (string.IsNullOrWhiteSpace(fullPath)) return;
             if (!Directory.Exists(fullPath))
             {
-                System.Windows.MessageBox.Show(
-                    $"Folder not found:\n{fullPath}",
-                    "Pin Folder",
-                    System.Windows.MessageBoxButton.OK,
-                    System.Windows.MessageBoxImage.Warning);
+                field.ShowError(fullPath.Length == 0
+                    ? "Enter a folder path."
+                    : "This folder wasn’t found. Check the path or browse for it.");
+                field.FocusInput();
                 return;
             }
-            var folderName = Path.GetFileName(fullPath.TrimEnd('\\', '/'));
-            if (string.IsNullOrWhiteSpace(folderName)) folderName = fullPath;
-            result = (folderName, fullPath);
-            dialogWindow.DialogResult = true;
-            dialogWindow.Close();
+            result = (NameOf(fullPath), fullPath);
+            dialog.Accept();
         };
-        cancelButton.Click += (_, _) => { dialogWindow.DialogResult = false; dialogWindow.Close(); };
-        closeButton.Click  += (_, _) => { dialogWindow.DialogResult = false; dialogWindow.Close(); };
-        titleBar.MouseLeftButtonDown += (_, ev) =>
-        {
-            if (ev.LeftButton == MouseButtonState.Pressed) dialogWindow.DragMove();
-        };
-
-        _ = dialogWindow.ShowDialog();
+        dialog.AddCancel();
+        dialog.Loaded += (_, _) => pathBox.Focus();
+        dialog.ShowDialog();
         return result;
     }
 
@@ -3108,69 +1781,6 @@ public partial class DashboardPage : WpfUserControl, INavigableView<DashboardVie
             cur = VisualTreeHelper.GetParent(cur);
         }
         return null;
-    }
-
-    // Today Queue 高さモード切り替え (Fixed ⇔ Resizable)
-    private bool _isQueueResizable = false;
-    private const double FixedQueueHeight = 220;
-    private bool _isDraggingSplitter = false;
-    private System.Windows.Point _splitterDragStart;
-    private double _splitterDragStartRow4Height;
-
-    private void OnQueueSplitterMouseDown(object sender, MouseButtonEventArgs e)
-    {
-        if (!_isQueueResizable) return;
-        _isDraggingSplitter = true;
-        _splitterDragStart = e.GetPosition(RootGrid);
-        _splitterDragStartRow4Height = RootGrid.RowDefinitions[4].ActualHeight;
-        ((Border)sender).CaptureMouse();
-        e.Handled = true;
-    }
-
-    private void OnQueueSplitterMouseMove(object sender, System.Windows.Input.MouseEventArgs e)
-    {
-        if (!_isDraggingSplitter) return;
-        var current = e.GetPosition(RootGrid);
-        var deltaY = current.Y - _splitterDragStart.Y;
-        // 上ドラッグ (deltaY < 0) → Queue が大きくなる
-        var newHeight = _splitterDragStartRow4Height - deltaY;
-        newHeight = Math.Clamp(newHeight, 60, RootGrid.ActualHeight - 100);
-        RootGrid.RowDefinitions[4].Height = new GridLength(newHeight);
-        e.Handled = true;
-    }
-
-    private void OnQueueSplitterMouseUp(object sender, MouseButtonEventArgs e)
-    {
-        if (!_isDraggingSplitter) return;
-        _isDraggingSplitter = false;
-        ((Border)sender).ReleaseMouseCapture();
-        e.Handled = true;
-    }
-
-    private void OnToggleQueueResize(object sender, RoutedEventArgs e)
-    {
-        _isQueueResizable = !_isQueueResizable;
-
-        if (_isQueueResizable)
-        {
-            // リサイズモード: GridSplitter を表示、高さを明示的に設定
-            QueueSplitter.Visibility = Visibility.Visible;
-            TodayQueueBorder.MaxHeight = double.PositiveInfinity;
-            TodayQueueBorder.MinHeight = 60;
-            RootGrid.RowDefinitions[4].Height = new GridLength(FixedQueueHeight);
-            QueueResizeToggleBtn.Content = "📌";
-            QueueResizeToggleBtn.ToolTip = "Switch to fixed height";
-        }
-        else
-        {
-            // 固定モード: GridSplitter を非表示、MaxHeight/MinHeight で高さを固定
-            QueueSplitter.Visibility = Visibility.Collapsed;
-            TodayQueueBorder.MaxHeight = FixedQueueHeight;
-            TodayQueueBorder.MinHeight = FixedQueueHeight;
-            RootGrid.RowDefinitions[4].Height = GridLength.Auto;
-            QueueResizeToggleBtn.Content = "↕";
-            QueueResizeToggleBtn.ToolTip = "Switch to resizable mode";
-        }
     }
 
     // ===== Context Briefing =====
@@ -3279,7 +1889,7 @@ public partial class DashboardPage : WpfUserControl, INavigableView<DashboardVie
 
     private async void OnBriefingClickAsync(object sender, RoutedEventArgs e)
     {
-        if (sender is not FrameworkElement { Tag: ProjectCardViewModel card })
+        if (GetCard(sender) is not { } card)
             return;
         await ShowBriefingForProjectCoreAsync(card.Info);
     }
@@ -3290,7 +1900,7 @@ public partial class DashboardPage : WpfUserControl, INavigableView<DashboardVie
             return;
 
         using var cts = new System.Threading.CancellationTokenSource();
-        var loadingWindow = BuildBriefingLoadingWindow(cts);
+        var loadingWindow = AppDialog.Loading(Window.GetWindow(this), $"Briefing for {project.Name}", "Reading the project’s files", cts.Cancel);
         loadingWindow.Show();
 
         try
@@ -3299,11 +1909,7 @@ public partial class DashboardPage : WpfUserControl, INavigableView<DashboardVie
             if (!data.HasCoreContext)
             {
                 if (loadingWindow.IsVisible) loadingWindow.Close();
-                MessageBox.Show(
-                    "No context files found for this project. Create a current_focus.md to get started.",
-                    "Briefing",
-                    MessageBoxButton.OK,
-                    MessageBoxImage.Information);
+                _toastService.ShowError($"“{project.Name}” has no context files to brief you from. Create a current_focus.md first.");
                 return;
             }
 
@@ -3317,11 +1923,7 @@ public partial class DashboardPage : WpfUserControl, INavigableView<DashboardVie
             if (string.IsNullOrWhiteSpace(response))
             {
                 if (loadingWindow.IsVisible) loadingWindow.Close();
-                MessageBox.Show(
-                    "Could not generate briefing. Please try again.",
-                    "Briefing - Error",
-                    MessageBoxButton.OK,
-                    MessageBoxImage.Warning);
+                _toastService.ShowError($"The briefing for “{project.Name}” came back empty. Try again.");
                 return;
             }
 
@@ -3335,22 +1937,15 @@ public partial class DashboardPage : WpfUserControl, INavigableView<DashboardVie
         catch (InvalidOperationException ex)
         {
             if (loadingWindow.IsVisible) loadingWindow.Close();
-            var result = MessageBox.Show(
-                $"AI features are enabled but API key is not configured.\n\n{ex.Message}\n\nGo to Settings?",
-                "Briefing - Error",
-                MessageBoxButton.YesNo,
-                MessageBoxImage.Warning);
-            if (result == MessageBoxResult.Yes && Window.GetWindow(this) is MainWindow mw)
+            if (AppDialog.Confirm(Window.GetWindow(this), "Open Settings to fix the AI connection?",
+                    $"The briefing couldn’t be made. {ex.Message}", "Open Settings", isDelete: false)
+                && Window.GetWindow(this) is MainWindow mw)
                 mw.NavigateToSettings();
         }
         catch (Exception ex)
         {
             if (loadingWindow.IsVisible) loadingWindow.Close();
-            MessageBox.Show(
-                $"Failed to generate briefing: {ex.Message}",
-                "Briefing - Error",
-                MessageBoxButton.OK,
-                MessageBoxImage.Error);
+            _toastService.ShowError($"The briefing for “{project.Name}” couldn’t be made. {ex.Message}");
         }
     }
 
@@ -3689,319 +2284,48 @@ public partial class DashboardPage : WpfUserControl, INavigableView<DashboardVie
         return sb.ToString().TrimEnd();
     }
 
-    private Window BuildBriefingLoadingWindow(System.Threading.CancellationTokenSource cts)
-    {
-        var appResources = Application.Current.Resources;
-        var surface = (System.Windows.Media.Brush)appResources["AppSurface0"];
-        var surface1 = (System.Windows.Media.Brush)appResources["AppSurface1"];
-        var surface2 = (System.Windows.Media.Brush)appResources["AppSurface2"];
-        var text = (System.Windows.Media.Brush)appResources["AppText"];
-        var subtext = (System.Windows.Media.Brush)appResources["AppSubtext0"];
-
-        var titleBar = new Grid { Background = surface1, Height = 38 };
-        titleBar.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        titleBar.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-
-        var titleIcon = new System.Windows.Controls.TextBlock
-        {
-            Text = "💡",
-            FontSize = 13,
-            Margin = new Thickness(12, 0, 8, 0),
-            VerticalAlignment = VerticalAlignment.Center
-        };
-        Grid.SetColumn(titleIcon, 0);
-
-        var titleText = new System.Windows.Controls.TextBlock
-        {
-            Text = "Briefing",
-            Foreground = text,
-            FontSize = 14,
-            FontWeight = FontWeights.SemiBold,
-            VerticalAlignment = VerticalAlignment.Center
-        };
-        Grid.SetColumn(titleText, 1);
-        titleBar.Children.Add(titleIcon);
-        titleBar.Children.Add(titleText);
-
-        var loadingText = new System.Windows.Controls.TextBlock
-        {
-            Text = "Reading project context...",
-            Foreground = subtext,
-            FontSize = 13,
-            Margin = new Thickness(0, 0, 0, 14),
-            HorizontalAlignment = System.Windows.HorizontalAlignment.Center
-        };
-
-        var cancelBtn = new Wpf.Ui.Controls.Button
-        {
-            Content = "Cancel",
-            Appearance = Wpf.Ui.Controls.ControlAppearance.Secondary,
-            MinWidth = 100,
-            Height = 32,
-            HorizontalAlignment = System.Windows.HorizontalAlignment.Center
-        };
-
-        var content = new StackPanel
-        {
-            Margin = new Thickness(24, 18, 24, 18),
-            Children = { loadingText, cancelBtn }
-        };
-
-        var root = new Grid { Background = surface };
-        root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        Grid.SetRow(titleBar, 0);
-        Grid.SetRow(content, 1);
-        root.Children.Add(titleBar);
-        root.Children.Add(content);
-
-        var owner = Window.GetWindow(this);
-        var win = new Window
-        {
-            Title = "",
-            Owner = owner,
-            ShowInTaskbar = false,
-            WindowStartupLocation = WindowStartupLocation.CenterOwner,
-            ResizeMode = ResizeMode.NoResize,
-            SizeToContent = SizeToContent.Height,
-            WindowStyle = WindowStyle.None,
-            Width = 360,
-            Background = surface,
-            Foreground = text,
-            BorderBrush = surface2,
-            BorderThickness = new Thickness(1),
-            Content = root
-        };
-
-        cancelBtn.Click += (_, _) => { cts.Cancel(); win.Close(); };
-        titleBar.MouseLeftButtonDown += (_, ev) =>
-        {
-            if (ev.LeftButton == MouseButtonState.Pressed) win.DragMove();
-        };
-
-        return win;
-    }
-
     private void ShowBriefingDialog(ProjectInfo project, string markdown)
     {
         var mw = Window.GetWindow(this) as MainWindow;
-        var appResources = Application.Current.Resources;
-        var surface = (System.Windows.Media.Brush)appResources["AppSurface0"];
-        var surface1 = (System.Windows.Media.Brush)appResources["AppSurface1"];
-        var surface2 = (System.Windows.Media.Brush)appResources["AppSurface2"];
-        var (text, subtext) = ResolveDashboardMarkdownTextBrushes(surface, appResources);
 
-        var titleBar = new Grid { Background = surface1, Height = 38 };
-        titleBar.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        titleBar.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        titleBar.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-
-        var titleIcon = new System.Windows.Controls.TextBlock
-        {
-            Text = "💡",
-            FontSize = 13,
-            Margin = new Thickness(12, 0, 8, 0),
-            VerticalAlignment = VerticalAlignment.Center
-        };
-        Grid.SetColumn(titleIcon, 0);
-
-        var titleText = new System.Windows.Controls.TextBlock
-        {
-            Text = $"Briefing: {project.Name}",
-            Foreground = text,
-            FontSize = 14,
-            FontWeight = FontWeights.SemiBold,
-            VerticalAlignment = VerticalAlignment.Center,
-            Margin = new Thickness(0, 0, 8, 0),
-            TextTrimming = TextTrimming.CharacterEllipsis
-        };
-        Grid.SetColumn(titleText, 1);
-
-        var closeButton = new System.Windows.Controls.Button
-        {
-            Content = "✕",
-            Width = 34,
-            Height = 26,
-            Margin = new Thickness(0, 0, 10, 0),
-            VerticalAlignment = VerticalAlignment.Center,
-            Background = System.Windows.Media.Brushes.Transparent,
-            BorderThickness = new Thickness(0),
-            Foreground = subtext,
-            FontSize = 13
-        };
-        Grid.SetColumn(closeButton, 2);
-
-        titleBar.Children.Add(titleIcon);
-        titleBar.Children.Add(titleText);
-        titleBar.Children.Add(closeButton);
-
-        FrameworkElement contentBody;
+        FrameworkElement content;
         try
         {
-            contentBody = BuildBriefingMarkdownPanel(markdown);
+            content = DialogParts.Scroll(BuildBriefingMarkdownPanel(markdown));
         }
         catch
         {
-            contentBody = new System.Windows.Controls.TextBox
-            {
-                Text = markdown,
-                IsReadOnly = true,
-                TextWrapping = TextWrapping.Wrap,
-                VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
-                HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
-                Background = surface1,
-                Foreground = text,
-                BorderBrush = surface2,
-                BorderThickness = new Thickness(1),
-                Padding = new Thickness(10),
-                FontFamily = new System.Windows.Media.FontFamily("Consolas"),
-                FontSize = 12,
-                Margin = new Thickness(16, 12, 16, 8)
-            };
+            content = DialogParts.ReadOnlyText(markdown, wrap: true);
         }
 
-        var scroller = new ScrollViewer
-        {
-            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
-            HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
-            Padding = new Thickness(0, 4, 0, 0),
-            Content = contentBody
-        };
+        var dialog = new AppDialog($"Briefing for {project.Name}", Window.GetWindow(this), AppDialog.ReadWidth);
+        dialog.Add(DialogParts.AiLabel());
+        dialog.Fill(content, 640);
+        dialog.AllowResize(480, 460);
 
-        var copyBtn = new Wpf.Ui.Controls.Button
-        {
-            Content = "Copy",
-            Appearance = Wpf.Ui.Controls.ControlAppearance.Secondary,
-            MinWidth = 90,
-            Height = 32,
-            Margin = new Thickness(0, 0, 8, 0)
-        };
-
-        var debugBtn = new Wpf.Ui.Controls.Button
-        {
-            Content = "View Debug",
-            Appearance = Wpf.Ui.Controls.ControlAppearance.Secondary,
-            Height = 32,
-            Padding = new Thickness(10, 0, 10, 0),
-            ToolTip = "Show LLM prompt/response"
-        };
-
-        var openEditorBtn = new Wpf.Ui.Controls.Button
-        {
-            Content = "Open in Editor",
-            Appearance = Wpf.Ui.Controls.ControlAppearance.Secondary,
-            MinWidth = 130,
-            Height = 32,
-            Margin = new Thickness(0, 0, 8, 0)
-        };
-
-        var closeFooterBtn = new Wpf.Ui.Controls.Button
-        {
-            Content = "Close",
-            Appearance = Wpf.Ui.Controls.ControlAppearance.Secondary,
-            MinWidth = 90,
-            Height = 32
-        };
-
-        var rightButtons = new StackPanel
-        {
-            Orientation = Orientation.Horizontal,
-            HorizontalAlignment = System.Windows.HorizontalAlignment.Right,
-            Children = { copyBtn, openEditorBtn, closeFooterBtn }
-        };
-
-        var footer = new Grid
-        {
-            Margin = new Thickness(16, 8, 16, 12)
-        };
-        footer.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        footer.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        footer.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        Grid.SetColumn(debugBtn, 0);
-        Grid.SetColumn(rightButtons, 2);
-        footer.Children.Add(debugBtn);
-        footer.Children.Add(rightButtons);
-
-        var root = new Grid { Background = surface };
-        root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
-        root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        Grid.SetRow(titleBar, 0);
-        Grid.SetRow(scroller, 1);
-        Grid.SetRow(footer, 2);
-        root.Children.Add(titleBar);
-        root.Children.Add(scroller);
-        root.Children.Add(footer);
-
-        var owner = Window.GetWindow(this);
-        var dialog = new Window
-        {
-            Title = "",
-            Owner = owner,
-            ShowInTaskbar = false,
-            WindowStartupLocation = WindowStartupLocation.CenterOwner,
-            ResizeMode = ResizeMode.CanResize,
-            WindowStyle = WindowStyle.None,
-            Width = 700,
-            Height = 560,
-            MinWidth = 620,
-            MinHeight = 460,
-            Background = surface,
-            Foreground = text,
-            BorderBrush = surface2,
-            BorderThickness = new Thickness(1),
-            Content = root
-        };
-
-        System.Windows.Shell.WindowChrome.SetWindowChrome(dialog,
-            new System.Windows.Shell.WindowChrome
-            {
-                CaptionHeight = 0,
-                ResizeBorderThickness = new Thickness(4),
-                GlassFrameThickness = new Thickness(0),
-                UseAeroCaptionButtons = false
-            });
-
-        copyBtn.Click += (_, _) => System.Windows.Clipboard.SetText(markdown);
-        debugBtn.Click += (_, _) =>
-        {
-            var sb = new StringBuilder();
-            sb.AppendLine("=== SYSTEM PROMPT ===");
-            sb.AppendLine(_llmClientService.LastSystemPrompt);
-            sb.AppendLine();
-            sb.AppendLine("=== USER PROMPT ===");
-            sb.AppendLine(_llmClientService.LastUserPrompt);
-            sb.AppendLine();
-            sb.AppendLine("=== RESPONSE ===");
-            sb.AppendLine(_llmClientService.LastResponse);
-            ShowWhatsNextLogDialog("Briefing Debug Log", sb.ToString());
-        };
-        openEditorBtn.Click += (_, _) =>
+        dialog.AddHelper("View debug").Click += (_, _) => ShowWhatsNextLogDialog("Briefing debug log", LastLlmLog());
+        DialogParts.CopyOnClick(dialog.AddAction("Copy", DialogAction.Secondary), () => markdown);
+        dialog.AddAction("Open in Editor", DialogAction.Secondary).Click += (_, _) =>
         {
             dialog.Close();
             mw?.NavigateToEditor(project);
             mw?.Activate();
         };
-        closeButton.Click += (_, _) => dialog.Close();
-        closeFooterBtn.Click += (_, _) => dialog.Close();
-        titleBar.MouseLeftButtonDown += (_, ev) =>
-        {
-            if (ev.LeftButton == MouseButtonState.Pressed) dialog.DragMove();
-        };
-
-        _ = dialog.ShowDialog();
+        dialog.AddCancel("Close");
+        dialog.ShowDialog();
     }
+
+    private string LastLlmLog() => DialogParts.JoinDebugLog(
+        ("SYSTEM PROMPT", _llmClientService.LastSystemPrompt),
+        ("USER PROMPT", _llmClientService.LastUserPrompt),
+        ("RESPONSE", _llmClientService.LastResponse));
 
     private FrameworkElement BuildBriefingMarkdownPanel(string markdown)
     {
         var appResources = Application.Current.Resources;
-        var surface = (System.Windows.Media.Brush)appResources["AppSurface0"];
-        var (text, subtext) = ResolveDashboardMarkdownTextBrushes(surface, appResources);
-        var sectionBg = (System.Windows.Media.Brush)appResources["AppSurface1"];
-        var sectionBorder = (System.Windows.Media.Brush)appResources["AppSurface2"];
-        var itemBg = appResources.Contains("AppSurface0")
-            ? (System.Windows.Media.Brush)appResources["AppSurface0"]
-            : sectionBg;
+        var sectionBg = (System.Windows.Media.Brush)appResources["AppSurface0"];
+        var itemBg = (System.Windows.Media.Brush)appResources["AppSurface1"];
+        var (text, subtext) = ResolveDashboardMarkdownTextBrushes(sectionBg, appResources);
         var red = appResources.Contains("AppRed")
             ? (System.Windows.Media.Brush)appResources["AppRed"]
             : text;
@@ -4009,7 +2333,7 @@ public partial class DashboardPage : WpfUserControl, INavigableView<DashboardVie
             ? (System.Windows.Media.Brush)appResources["AppYellow"]
             : text;
 
-        var panel = new StackPanel { Margin = new Thickness(16, 12, 16, 8) };
+        var panel = new StackPanel();
         var sectionStack = new StackPanel();
         var lines = markdown.Replace("\r\n", "\n").Split('\n');
         var hasSection = false;
@@ -4019,16 +2343,9 @@ public partial class DashboardPage : WpfUserControl, INavigableView<DashboardVie
         void FlushSection()
         {
             if (sectionStack.Children.Count == 0) return;
-            panel.Children.Add(new Border
-            {
-                Background = sectionBg,
-                BorderBrush = sectionBorder,
-                BorderThickness = new Thickness(1),
-                CornerRadius = new CornerRadius(6),
-                Padding = new Thickness(14, 12, 14, 10),
-                Margin = new Thickness(0, 0, 0, 12),
-                Child = sectionStack
-            });
+            var section = DialogParts.Panel(sectionStack, padding: 16);
+            if (panel.Children.Count > 0) section.Margin = new Thickness(0, 8, 0, 0);
+            panel.Children.Add(section);
             sectionStack = new StackPanel();
         }
 
@@ -4048,37 +2365,39 @@ public partial class DashboardPage : WpfUserControl, INavigableView<DashboardVie
             var isSuggestedStepsSection = currentSectionTitle.Contains("Suggested next steps", StringComparison.OrdinalIgnoreCase)
                 || currentSectionTitle.Contains("次にやること", StringComparison.Ordinal)
                 || currentSectionTitle.Contains("次のステップ", StringComparison.Ordinal);
-            var isWhereOrKeyContextSection = currentSectionTitle.Contains("Where you left off", StringComparison.OrdinalIgnoreCase)
-                || currentSectionTitle.Contains("Key context", StringComparison.OrdinalIgnoreCase)
-                || currentSectionTitle.Contains("直近の状況", StringComparison.Ordinal)
-                || currentSectionTitle.Contains("重要コンテキスト", StringComparison.Ordinal);
 
             if (isSuggestedStepsSection && MarkdownNumberedRx.IsMatch(cleanLine))
             {
                 var stepText = FormatSuggestedStepLine(cleanLine);
                 var stepPriority = GetDuePriority(stepText);
-                var stepDisplay = stepPriority == 2 ? $"⚠ {stepText}" : stepText;
                 var stepBlock = new System.Windows.Controls.TextBlock
                 {
-                    Text = stepDisplay,
+                    Text = stepText,
                     TextWrapping = TextWrapping.Wrap,
-                    FontSize = 12,
-                    FontWeight = FontWeights.Normal,
-                    LineHeight = 20,
+                    FontSize = 15,
+                    LineHeight = 24,
                     Foreground = ResolveDueBrush(stepText, text, yellow, red),
                 };
+                var stepRow = new DockPanel();
+                if (stepPriority == 2)
+                {
+                    var warning = DialogParts.Icon(SymbolRegular.Warning20, 20, "AppYellow");
+                    warning.VerticalAlignment = VerticalAlignment.Top;
+                    warning.Margin = new Thickness(0, 2, 4, 0);
+                    DockPanel.SetDock(warning, Dock.Left);
+                    stepRow.Children.Add(warning);
+                }
+                stepRow.Children.Add(stepBlock);
 
                 currentStepPanel = new StackPanel();
-                currentStepPanel.Children.Add(stepBlock);
+                currentStepPanel.Children.Add(stepRow);
 
                 sectionStack.Children.Add(new Border
                 {
                     Background = itemBg,
-                    BorderBrush = sectionBorder,
-                    BorderThickness = new Thickness(1),
-                    CornerRadius = new CornerRadius(4),
-                    Padding = new Thickness(10, 7, 10, 7),
-                    Margin = new Thickness(6, 0, 0, 6),
+                    CornerRadius = new CornerRadius(8),
+                    Padding = new Thickness(12, 8, 12, 8),
+                    Margin = new Thickness(0, 0, 0, 8),
                     Child = currentStepPanel
                 });
                 continue;
@@ -4090,8 +2409,8 @@ public partial class DashboardPage : WpfUserControl, INavigableView<DashboardVie
                 {
                     Text = $"• {cleanLine[2..]}",
                     TextWrapping = TextWrapping.Wrap,
-                    FontSize = 12,
-                    LineHeight = 19,
+                    FontSize = 15,
+                    LineHeight = 24,
                     Margin = new Thickness(0, 4, 0, 0),
                     Foreground = ResolveDueBrush(cleanLine, subtext, yellow, red)
                 });
@@ -4101,8 +2420,8 @@ public partial class DashboardPage : WpfUserControl, INavigableView<DashboardVie
             var block = new System.Windows.Controls.TextBlock
             {
                 TextWrapping = TextWrapping.Wrap,
-                FontSize = 12,
-                LineHeight = 19,
+                FontSize = 15,
+                LineHeight = 24,
             };
 
             if (string.IsNullOrWhiteSpace(cleanLine))
@@ -4117,44 +2436,29 @@ public partial class DashboardPage : WpfUserControl, INavigableView<DashboardVie
             {
                 block.Text = cleanLine.TrimStart('#', ' ');
                 block.FontWeight = FontWeights.SemiBold;
-                block.FontSize = 14;
-                block.LineHeight = 20;
-                block.Margin = new Thickness(0, 1, 0, 7);
+                block.FontSize = 17;
+                block.LineHeight = 24;
+                block.Margin = new Thickness(0, 0, 0, 8);
                 block.Foreground = text;
             }
             else if (cleanLine.StartsWith("- ", StringComparison.Ordinal))
             {
                 block.Text = $"• {cleanLine[2..]}";
-                block.Margin = new Thickness(10, 0, 0, 2);
+                block.Margin = new Thickness(8, 0, 0, 4);
                 block.Foreground = ResolveDueBrush(cleanLine, text, yellow, red);
-                if (isWhereOrKeyContextSection)
-                {
-                    block.FontSize = 13;
-                    block.LineHeight = 20;
-                }
             }
             else if (MarkdownNumberedRx.IsMatch(cleanLine))
             {
                 currentStepPanel = null;
                 block.Text = cleanLine;
-                block.Margin = new Thickness(10, 0, 0, 2);
+                block.Margin = new Thickness(8, 0, 0, 4);
                 block.Foreground = ResolveDueBrush(cleanLine, text, yellow, red);
-                if (isWhereOrKeyContextSection)
-                {
-                    block.FontSize = 13;
-                    block.LineHeight = 20;
-                }
             }
             else
             {
                 block.Text = cleanLine;
-                block.Margin = new Thickness(0, 0, 0, 2);
+                block.Margin = new Thickness(0, 0, 0, 4);
                 block.Foreground = text;
-                if (isWhereOrKeyContextSection)
-                {
-                    block.FontSize = 13;
-                    block.LineHeight = 20;
-                }
             }
 
             sectionStack.Children.Add(block);
@@ -4167,8 +2471,8 @@ public partial class DashboardPage : WpfUserControl, INavigableView<DashboardVie
             {
                 Text = markdown,
                 TextWrapping = TextWrapping.Wrap,
-                FontSize = 12,
-                LineHeight = 19,
+                FontSize = 15,
+                LineHeight = 24,
                 Foreground = text
             });
         }
@@ -4270,16 +2574,12 @@ public partial class DashboardPage : WpfUserControl, INavigableView<DashboardVie
         var projects = ViewModel.Projects.Select(c => c.Info).ToList();
         if (projects.Count == 0)
         {
-            System.Windows.MessageBox.Show(
-                "No projects found. Please wait for the dashboard to load.",
-                "What's Next",
-                System.Windows.MessageBoxButton.OK,
-                System.Windows.MessageBoxImage.Information);
+            _toastService.ShowError("No projects to look at yet. Wait for the dashboard to load, then try again.");
             return;
         }
 
         using var cts = new System.Threading.CancellationTokenSource();
-        var loadingWindow = BuildWhatsNextLoadingWindow(cts);
+        var loadingWindow = AppDialog.Loading(Window.GetWindow(this), "What’s next", "Reading tasks and focus files", cts.Cancel);
         loadingWindow.Show();
 
         try
@@ -4309,20 +2609,12 @@ public partial class DashboardPage : WpfUserControl, INavigableView<DashboardVie
         catch (InvalidOperationException ex)
         {
             if (loadingWindow.IsVisible) loadingWindow.Close();
-            System.Windows.MessageBox.Show(
-                $"AI features error: {ex.Message}\n\nPlease check Settings > LLM API.",
-                "What's Next - Error",
-                System.Windows.MessageBoxButton.OK,
-                System.Windows.MessageBoxImage.Error);
+            _toastService.ShowError($"The suggestions couldn’t be made. {ex.Message} Check Settings > LLM API.");
         }
         catch (Exception ex)
         {
             if (loadingWindow.IsVisible) loadingWindow.Close();
-            System.Windows.MessageBox.Show(
-                $"Failed to get suggestions: {ex.Message}",
-                "What's Next - Error",
-                System.Windows.MessageBoxButton.OK,
-                System.Windows.MessageBoxImage.Error);
+            _toastService.ShowError($"The suggestions couldn’t be made. {ex.Message}");
         }
     }
 
@@ -4514,504 +2806,44 @@ public partial class DashboardPage : WpfUserControl, INavigableView<DashboardVie
         }
     }
 
-    private Window BuildWhatsNextLoadingWindow(System.Threading.CancellationTokenSource cts)
-    {
-        var appResources = Application.Current.Resources;
-        var surface = (System.Windows.Media.Brush)appResources["AppSurface0"];
-        var surface1 = (System.Windows.Media.Brush)appResources["AppSurface1"];
-        var surface2 = (System.Windows.Media.Brush)appResources["AppSurface2"];
-        var text = (System.Windows.Media.Brush)appResources["AppText"];
-        var subtext = (System.Windows.Media.Brush)appResources["AppSubtext0"];
-
-        var titleBar = new Grid { Background = surface1, Height = 38 };
-        titleBar.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        titleBar.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-
-        var titleIcon = new System.Windows.Controls.TextBlock
-        {
-            Text = "✨",
-            FontSize = 13,
-            Margin = new Thickness(12, 0, 8, 0),
-            VerticalAlignment = VerticalAlignment.Center
-        };
-        Grid.SetColumn(titleIcon, 0);
-
-        var titleText = new System.Windows.Controls.TextBlock
-        {
-            Text = "What's Next",
-            Foreground = text,
-            FontSize = 14,
-            FontWeight = FontWeights.SemiBold,
-            VerticalAlignment = VerticalAlignment.Center
-        };
-        Grid.SetColumn(titleText, 1);
-
-        titleBar.Children.Add(titleIcon);
-        titleBar.Children.Add(titleText);
-
-        var loadingText = new System.Windows.Controls.TextBlock
-        {
-            Text = "Analyzing your projects...",
-            Foreground = subtext,
-            FontSize = 13,
-            Margin = new Thickness(0, 0, 0, 14),
-            HorizontalAlignment = System.Windows.HorizontalAlignment.Center
-        };
-
-        var cancelBtn = new Wpf.Ui.Controls.Button
-        {
-            Content = "Cancel",
-            Appearance = Wpf.Ui.Controls.ControlAppearance.Secondary,
-            MinWidth = 100,
-            Height = 32,
-            HorizontalAlignment = System.Windows.HorizontalAlignment.Center
-        };
-
-        var content = new StackPanel
-        {
-            Margin = new Thickness(24, 18, 24, 18),
-            Children = { loadingText, cancelBtn }
-        };
-
-        var root = new Grid { Background = surface };
-        root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        Grid.SetRow(titleBar, 0);
-        Grid.SetRow(content, 1);
-        root.Children.Add(titleBar);
-        root.Children.Add(content);
-
-        var owner = Window.GetWindow(this);
-        var win = new Window
-        {
-            Title = "",
-            Owner = owner,
-            ShowInTaskbar = false,
-            WindowStartupLocation = WindowStartupLocation.CenterOwner,
-            ResizeMode = ResizeMode.NoResize,
-            SizeToContent = SizeToContent.Height,
-            WindowStyle = WindowStyle.None,
-            Width = 340,
-            Background = surface,
-            Foreground = text,
-            BorderBrush = surface2,
-            BorderThickness = new Thickness(1),
-            Content = root
-        };
-
-        cancelBtn.Click += (_, _) => { cts.Cancel(); win.Close(); };
-        titleBar.MouseLeftButtonDown += (_, ev) =>
-        {
-            if (ev.LeftButton == MouseButtonState.Pressed) win.DragMove();
-        };
-
-        return win;
-    }
-
     private void ShowWhatsNextResultsDialog(List<WhatsNextSuggestion> suggestions, string rawResponse)
     {
         var mw = Window.GetWindow(this) as MainWindow;
-
         var appResources = Application.Current.Resources;
-        var surface = (System.Windows.Media.Brush)appResources["AppSurface0"];
-        var surface1 = (System.Windows.Media.Brush)appResources["AppSurface1"];
-        var surface2 = (System.Windows.Media.Brush)appResources["AppSurface2"];
-        var (text, subtext) = ResolveDashboardMarkdownTextBrushes(surface, appResources);
-        var accent = appResources.Contains("AppBlue")
-            ? (System.Windows.Media.Brush)appResources["AppBlue"]
-            : text;
+        var (text, subtext) = ResolveDashboardMarkdownTextBrushes(
+            (System.Windows.Media.Brush)appResources["color.float"], appResources);
 
-        var titleBar = new Grid { Background = surface1, Height = 38 };
-        titleBar.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        titleBar.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        titleBar.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-
-        var titleIcon = new System.Windows.Controls.TextBlock
-        {
-            Text = "✨",
-            FontSize = 13,
-            Margin = new Thickness(12, 0, 8, 0),
-            VerticalAlignment = VerticalAlignment.Center
-        };
-        Grid.SetColumn(titleIcon, 0);
-
-        var titleText = new System.Windows.Controls.TextBlock
-        {
-            Text = "What's Next",
-            Foreground = text,
-            FontSize = 14,
-            FontWeight = FontWeights.SemiBold,
-            VerticalAlignment = VerticalAlignment.Center
-        };
-        Grid.SetColumn(titleText, 1);
-
-        var closeButton = new System.Windows.Controls.Button
-        {
-            Content = "✕",
-            Width = 34,
-            Height = 26,
-            Margin = new Thickness(0, 0, 10, 0),
-            VerticalAlignment = VerticalAlignment.Center,
-            Background = System.Windows.Media.Brushes.Transparent,
-            BorderThickness = new Thickness(0),
-            Foreground = subtext,
-            FontSize = 13
-        };
-        Grid.SetColumn(closeButton, 2);
-
-        titleBar.Children.Add(titleIcon);
-        titleBar.Children.Add(titleText);
-        titleBar.Children.Add(closeButton);
-
-        var suggestionsPanel = new StackPanel();
-        Window? dialogWindow = null;
+        var dialog = new AppDialog("What’s next", Window.GetWindow(this), AppDialog.ReadWidth);
+        dialog.MaxHeight = Math.Min(dialog.MaxHeight, 640);
+        dialog.Add(DialogParts.AiLabel());
 
         if (suggestions.Count == 0)
         {
-            var fallback = new System.Windows.Controls.TextBox
-            {
-                Text = string.IsNullOrWhiteSpace(rawResponse) ? "(No suggestions)" : rawResponse,
-                IsReadOnly = true,
-                TextWrapping = TextWrapping.Wrap,
-                Background = surface1,
-                Foreground = text,
-                BorderBrush = surface2,
-                BorderThickness = new Thickness(1),
-                Padding = new Thickness(8),
-                FontSize = 12,
-                Margin = new Thickness(16, 12, 16, 8),
-                MaxHeight = 400
-            };
-            suggestionsPanel.Children.Add(fallback);
+            dialog.Add(DialogParts.ReadOnlyText(
+                string.IsNullOrWhiteSpace(rawResponse) ? "(No suggestions)" : rawResponse, wrap: true)).MaxHeight = 400;
         }
-        else
+        for (var i = 0; i < suggestions.Count; i++)
         {
-            for (int i = 0; i < suggestions.Count; i++)
-            {
-                var suggestion = suggestions[i];
-
-                if (i > 0)
-                    suggestionsPanel.Children.Add(new Border
-                    {
-                        Height = 1,
-                        Background = surface2,
-                        Margin = new Thickness(16, 0, 16, 0)
-                    });
-
-                var cardGrid = new Grid { Margin = new Thickness(16, 10, 16, 10) };
-                cardGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-                cardGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-                cardGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-
-                var numBlock = new System.Windows.Controls.TextBlock
+            var suggestion = suggestions[i];
+            if (i > 0) dialog.Add(DialogParts.Divider(), gap: 0);
+            var row = DialogParts.ResultRow(DialogParts.Text($"{i + 1}", "AppSubtext0"),
+                suggestion.Action, suggestion.Project, suggestion.Reason, text, subtext, () =>
                 {
-                    Text = $"{i + 1}.",
-                    Foreground = subtext,
-                    FontSize = 13,
-                    FontWeight = FontWeights.Bold,
-                    VerticalAlignment = VerticalAlignment.Top,
-                    Margin = new Thickness(0, 2, 10, 0),
-                    MinWidth = 22
-                };
-                Grid.SetColumn(numBlock, 0);
-
-                var bodyPanel = new StackPanel { VerticalAlignment = VerticalAlignment.Top };
-
-                var projectHeader = new System.Windows.Controls.TextBlock
-                {
-                    Text = $"[{suggestion.Project}]",
-                    Foreground = accent,
-                    FontSize = 11,
-                    FontWeight = FontWeights.SemiBold,
-                    TextTrimming = TextTrimming.CharacterEllipsis
-                };
-
-                var actionBlock = new System.Windows.Controls.TextBlock
-                {
-                    Text = suggestion.Action,
-                    Foreground = text,
-                    FontSize = 13,
-                    FontWeight = FontWeights.SemiBold,
-                    TextWrapping = TextWrapping.Wrap,
-                    Margin = new Thickness(0, 2, 0, 0)
-                };
-
-                var reasonBlock = new System.Windows.Controls.TextBlock
-                {
-                    Text = suggestion.Reason,
-                    Foreground = subtext,
-                    FontSize = 12,
-                    TextWrapping = TextWrapping.Wrap,
-                    Margin = new Thickness(0, 3, 0, 0)
-                };
-
-                bodyPanel.Children.Add(projectHeader);
-                bodyPanel.Children.Add(actionBlock);
-                bodyPanel.Children.Add(reasonBlock);
-                Grid.SetColumn(bodyPanel, 1);
-
-                var openBtn = new Wpf.Ui.Controls.Button
-                {
-                    Content = "Open ▶",
-                    Appearance = Wpf.Ui.Controls.ControlAppearance.Secondary,
-                    FontSize = 11,
-                    Height = 28,
-                    Padding = new Thickness(10, 0, 10, 0),
-                    VerticalAlignment = VerticalAlignment.Top,
-                    Margin = new Thickness(10, 0, 0, 0)
-                };
-                Grid.SetColumn(openBtn, 2);
-
-                var capturedSuggestion = suggestion;
-                openBtn.Click += (_, _) =>
-                {
-                    NavigateToSuggestionDirect(mw, capturedSuggestion);
+                    NavigateToSuggestionDirect(mw, suggestion);
                     mw?.Activate();
-                };
-
-                cardGrid.Children.Add(numBlock);
-                cardGrid.Children.Add(bodyPanel);
-                cardGrid.Children.Add(openBtn);
-                suggestionsPanel.Children.Add(cardGrid);
-            }
+                });
+            dialog.Add(new Decorator { Child = row }, gap: 0);
         }
 
-        var scrollViewer = new ScrollViewer
-        {
-            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
-            HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
-            MaxHeight = 480,
-            Content = suggestionsPanel
-        };
-
-        var copyBtn = new Wpf.Ui.Controls.Button
-        {
-            Content = "Copy",
-            Appearance = Wpf.Ui.Controls.ControlAppearance.Secondary,
-            MinWidth = 90,
-            Height = 32,
-            Margin = new Thickness(0, 0, 8, 0)
-        };
-
-        var logBtn = new Wpf.Ui.Controls.Button
-        {
-            Content = "Debug Log",
-            Appearance = Wpf.Ui.Controls.ControlAppearance.Secondary,
-            Height = 32,
-            Padding = new Thickness(10, 0, 10, 0),
-            ToolTip = "Show LLM prompt log"
-        };
-
-        var closeFooterBtn = new Wpf.Ui.Controls.Button
-        {
-            Content = "Close",
-            Appearance = Wpf.Ui.Controls.ControlAppearance.Secondary,
-            MinWidth = 90,
-            Height = 32
-        };
-
-        var footerGrid = new Grid { Margin = new Thickness(16, 8, 16, 12) };
-        footerGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        footerGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        footerGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-
-        Grid.SetColumn(logBtn, 0);
-
-        var rightBtns = new StackPanel
-        {
-            Orientation = Orientation.Horizontal,
-            HorizontalAlignment = System.Windows.HorizontalAlignment.Right,
-            Children = { copyBtn, closeFooterBtn }
-        };
-        Grid.SetColumn(rightBtns, 2);
-
-        footerGrid.Children.Add(logBtn);
-        footerGrid.Children.Add(rightBtns);
-
-        var root = new Grid { Background = surface };
-        root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
-        root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        Grid.SetRow(titleBar, 0);
-        Grid.SetRow(scrollViewer, 1);
-        Grid.SetRow(footerGrid, 2);
-        root.Children.Add(titleBar);
-        root.Children.Add(scrollViewer);
-        root.Children.Add(footerGrid);
-
-        var owner = Window.GetWindow(this);
-        dialogWindow = new Window
-        {
-            Title = "",
-            Owner = owner,
-            ShowInTaskbar = false,
-            WindowStartupLocation = WindowStartupLocation.CenterOwner,
-            ResizeMode = ResizeMode.NoResize,
-            SizeToContent = SizeToContent.Height,
-            WindowStyle = WindowStyle.None,
-            MinWidth = 680,
-            Width = 680,
-            Background = surface,
-            Foreground = text,
-            BorderBrush = surface2,
-            BorderThickness = new Thickness(1),
-            Content = root
-        };
-
-        copyBtn.Click += (_, _) =>
-        {
-            var clipText = BuildWhatsNextClipboardText(suggestions, rawResponse);
-            System.Windows.Clipboard.SetText(clipText);
-        };
-
-        logBtn.Click += (_, _) =>
-        {
-            var sb = new StringBuilder();
-            sb.AppendLine("=== SYSTEM PROMPT ===");
-            sb.AppendLine(_llmClientService.LastSystemPrompt);
-            sb.AppendLine();
-            sb.AppendLine("=== USER PROMPT ===");
-            sb.AppendLine(_llmClientService.LastUserPrompt);
-            sb.AppendLine();
-            sb.AppendLine("=== RESPONSE ===");
-            sb.AppendLine(_llmClientService.LastResponse);
-            ShowWhatsNextLogDialog("LLM Debug Log", sb.ToString());
-        };
-
-        closeButton.Click += (_, _) => dialogWindow.Close();
-        closeFooterBtn.Click += (_, _) => dialogWindow.Close();
-        titleBar.MouseLeftButtonDown += (_, ev) =>
-        {
-            if (ev.LeftButton == MouseButtonState.Pressed) dialogWindow.DragMove();
-        };
-
-        dialogWindow.Show();
+        dialog.AddHelper("View debug").Click += (_, _) => ShowWhatsNextLogDialog("What’s next debug log", LastLlmLog());
+        DialogParts.CopyOnClick(dialog.AddAction("Copy", DialogAction.Secondary),
+            () => BuildWhatsNextClipboardText(suggestions, rawResponse));
+        dialog.AddCancel("Close");
+        dialog.Show();
     }
 
     private void ShowWhatsNextLogDialog(string title, string message)
-    {
-        var appResources = Application.Current.Resources;
-        var surface  = (System.Windows.Media.Brush)appResources["AppSurface0"];
-        var surface1 = (System.Windows.Media.Brush)appResources["AppSurface1"];
-        var surface2 = (System.Windows.Media.Brush)appResources["AppSurface2"];
-        var text     = (System.Windows.Media.Brush)appResources["AppText"];
-        var subtext  = (System.Windows.Media.Brush)appResources["AppSubtext0"];
-
-        var titleBar = new Grid { Background = surface1, Height = 38 };
-        titleBar.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        titleBar.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        titleBar.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-
-        var titleIcon = new Wpf.Ui.Controls.SymbolIcon
-        {
-            Symbol = Wpf.Ui.Controls.SymbolRegular.Bug24,
-            FontSize = 16,
-            Foreground = text,
-            Margin = new Thickness(12, 0, 8, 0),
-            VerticalAlignment = VerticalAlignment.Center
-        };
-        Grid.SetColumn(titleIcon, 0);
-
-        var titleText = new System.Windows.Controls.TextBlock
-        {
-            Text = title,
-            Foreground = text,
-            FontSize = 14,
-            FontWeight = FontWeights.SemiBold,
-            VerticalAlignment = VerticalAlignment.Center
-        };
-        Grid.SetColumn(titleText, 1);
-
-        var closeBtn = new System.Windows.Controls.Button
-        {
-            Content = "✕", Width = 34, Height = 26,
-            Margin = new Thickness(0, 0, 10, 0), VerticalAlignment = VerticalAlignment.Center,
-            Background = System.Windows.Media.Brushes.Transparent,
-            BorderThickness = new Thickness(0), Foreground = subtext, FontSize = 13
-        };
-        Grid.SetColumn(closeBtn, 2);
-
-        titleBar.Children.Add(titleIcon);
-        titleBar.Children.Add(titleText);
-        titleBar.Children.Add(closeBtn);
-
-        var textBox = new System.Windows.Controls.TextBox
-        {
-            Text = message,
-            IsReadOnly = true,
-            TextWrapping = TextWrapping.Wrap,
-            AcceptsReturn = true,
-            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
-            HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
-            Background = surface1,
-            Foreground = text,
-            BorderBrush = surface2,
-            BorderThickness = new Thickness(1),
-            Padding = new Thickness(8),
-            FontFamily = new System.Windows.Media.FontFamily("Consolas, 'Courier New', monospace"),
-            FontSize = 12,
-            MinHeight = 80,
-            MaxHeight = 400
-        };
-
-        var okButton = new Wpf.Ui.Controls.Button
-        {
-            Content = "OK",
-            Appearance = Wpf.Ui.Controls.ControlAppearance.Primary,
-            MinWidth = 80, Height = 32,
-            IsDefault = true, IsCancel = true
-        };
-
-        var footer = new StackPanel
-        {
-            Orientation = Orientation.Horizontal,
-            HorizontalAlignment = System.Windows.HorizontalAlignment.Right,
-            Margin = new Thickness(16, 0, 16, 12),
-            Children = { okButton }
-        };
-
-        var contentPanel = new StackPanel { Margin = new Thickness(16, 12, 16, 8) };
-        contentPanel.Children.Add(textBox);
-
-        var root = new Grid { Background = surface };
-        root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        Grid.SetRow(titleBar, 0);
-        Grid.SetRow(contentPanel, 1);
-        Grid.SetRow(footer, 2);
-        root.Children.Add(titleBar);
-        root.Children.Add(contentPanel);
-        root.Children.Add(footer);
-
-        var owner = Window.GetWindow(this);
-        var logWindow = new Window
-        {
-            Title = "",
-            Owner = owner,
-            ShowInTaskbar = false,
-            WindowStartupLocation = WindowStartupLocation.CenterOwner,
-            ResizeMode = ResizeMode.NoResize,
-            SizeToContent = SizeToContent.Height,
-            WindowStyle = WindowStyle.None,
-            MinWidth = 680,
-            Width = 680,
-            Background = surface,
-            Foreground = text,
-            BorderBrush = surface2,
-            BorderThickness = new Thickness(1),
-            Content = root
-        };
-
-        closeBtn.Click += (_, _) => logWindow.Close();
-        okButton.Click += (_, _) => logWindow.Close();
-        titleBar.MouseLeftButtonDown += (_, ev) =>
-        {
-            if (ev.LeftButton == MouseButtonState.Pressed) logWindow.DragMove();
-        };
-
-        _ = logWindow.ShowDialog();
-    }
+        => AppDialog.ForText(Window.GetWindow(this), title, message, wrap: true).ShowDialog();
 
     private void NavigateToSuggestionDirect(MainWindow? mw, WhatsNextSuggestion suggestion)
     {
@@ -5173,7 +3005,7 @@ public partial class DashboardPage : WpfUserControl, INavigableView<DashboardVie
         if (scheduleHint == null) return;  // user cancelled
 
         using var cts = new System.Threading.CancellationTokenSource();
-        var loadingWindow = BuildTimeBlockLoadingWindow(cts);
+        var loadingWindow = AppDialog.Loading(Window.GetWindow(this), "Planning your day", "Reading tasks and focus files", cts.Cancel);
         loadingWindow.Show();
 
         var userPrompt = "";
@@ -5197,20 +3029,12 @@ public partial class DashboardPage : WpfUserControl, INavigableView<DashboardVie
         catch (InvalidOperationException ex)
         {
             if (loadingWindow.IsVisible) loadingWindow.Close();
-            System.Windows.MessageBox.Show(
-                $"AI features error: {ex.Message}\n\nPlease check Settings > LLM API.",
-                "Plan My Day - Error",
-                System.Windows.MessageBoxButton.OK,
-                System.Windows.MessageBoxImage.Error);
+            _toastService.ShowError($"The plan couldn’t be made. {ex.Message} Check Settings > LLM API.");
         }
         catch (Exception ex)
         {
             if (loadingWindow.IsVisible) loadingWindow.Close();
-            System.Windows.MessageBox.Show(
-                $"Failed to generate plan: {ex.Message}",
-                "Plan My Day - Error",
-                System.Windows.MessageBoxButton.OK,
-                System.Windows.MessageBoxImage.Error);
+            _toastService.ShowError($"The plan couldn’t be made. {ex.Message}");
         }
     }
 
@@ -5386,159 +3210,20 @@ public partial class DashboardPage : WpfUserControl, INavigableView<DashboardVie
         }
     }
 
-    private Window BuildTimeBlockLoadingWindow(System.Threading.CancellationTokenSource cts)
-    {
-        var appResources = Application.Current.Resources;
-        var surface  = (System.Windows.Media.Brush)appResources["AppSurface0"];
-        var surface1 = (System.Windows.Media.Brush)appResources["AppSurface1"];
-        var surface2 = (System.Windows.Media.Brush)appResources["AppSurface2"];
-        var text     = (System.Windows.Media.Brush)appResources["AppText"];
-        var subtext  = (System.Windows.Media.Brush)appResources["AppSubtext0"];
-
-        var titleBar = new Grid { Background = surface1, Height = 38 };
-        titleBar.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        titleBar.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-
-        var titleIcon = new System.Windows.Controls.TextBlock
-        {
-            Text = "☀",
-            FontSize = 13,
-            Margin = new Thickness(12, 0, 8, 0),
-            VerticalAlignment = VerticalAlignment.Center
-        };
-        Grid.SetColumn(titleIcon, 0);
-
-        var titleText = new System.Windows.Controls.TextBlock
-        {
-            Text = "Plan My Day",
-            Foreground = text,
-            FontSize = 14,
-            FontWeight = FontWeights.SemiBold,
-            VerticalAlignment = VerticalAlignment.Center
-        };
-        Grid.SetColumn(titleText, 1);
-
-        titleBar.Children.Add(titleIcon);
-        titleBar.Children.Add(titleText);
-
-        var loadingText = new System.Windows.Controls.TextBlock
-        {
-            Text = "Planning your day...",
-            Foreground = subtext,
-            FontSize = 13,
-            Margin = new Thickness(0, 0, 0, 14),
-            HorizontalAlignment = System.Windows.HorizontalAlignment.Center
-        };
-
-        var cancelBtn = new Wpf.Ui.Controls.Button
-        {
-            Content = "Cancel",
-            Appearance = Wpf.Ui.Controls.ControlAppearance.Secondary,
-            MinWidth = 100,
-            Height = 32,
-            HorizontalAlignment = System.Windows.HorizontalAlignment.Center
-        };
-
-        var content = new StackPanel
-        {
-            Margin = new Thickness(24, 18, 24, 18),
-            Children = { loadingText, cancelBtn }
-        };
-
-        var root = new Grid { Background = surface };
-        root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        Grid.SetRow(titleBar, 0);
-        Grid.SetRow(content, 1);
-        root.Children.Add(titleBar);
-        root.Children.Add(content);
-
-        var owner = Window.GetWindow(this);
-        var win = new Window
-        {
-            Title = "",
-            Owner = owner,
-            ShowInTaskbar = false,
-            WindowStartupLocation = WindowStartupLocation.CenterOwner,
-            ResizeMode = ResizeMode.NoResize,
-            SizeToContent = SizeToContent.Height,
-            WindowStyle = WindowStyle.None,
-            Width = 340,
-            Background = surface,
-            Foreground = text,
-            BorderBrush = surface2,
-            BorderThickness = new Thickness(1),
-            Content = root
-        };
-
-        cancelBtn.Click += (_, _) => { cts.Cancel(); win.Close(); };
-        titleBar.MouseLeftButtonDown += (_, ev) =>
-        {
-            if (ev.LeftButton == MouseButtonState.Pressed) win.DragMove();
-        };
-
-        return win;
-    }
-
     private void ShowPlanMyDayResultDialog(DailyPlan plan, string userPrompt, string rawResponse)
     {
-        var appResources = Application.Current.Resources;
-        var surface  = (System.Windows.Media.Brush)appResources["AppSurface0"];
-        var surface1 = (System.Windows.Media.Brush)appResources["AppSurface1"];
-        var surface2 = (System.Windows.Media.Brush)appResources["AppSurface2"];
-        var (text, subtext) = ResolveDashboardMarkdownTextBrushes(surface, appResources);
-        var accent   = appResources.Contains("AppPeach")
-            ? (System.Windows.Media.Brush)appResources["AppPeach"]
-            : text;
-
         var mw = Window.GetWindow(this) as MainWindow;
+        var appResources = Application.Current.Resources;
+        var (text, subtext) = ResolveDashboardMarkdownTextBrushes(
+            (System.Windows.Media.Brush)appResources["color.float"], appResources);
 
-        // Title bar
-        var titleBar = new Grid { Background = surface1, Height = 38 };
-        titleBar.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        titleBar.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        titleBar.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-
-        var titleIcon = new System.Windows.Controls.TextBlock
+        var dialog = new AppDialog("Today’s plan", Window.GetWindow(this), AppDialog.ReadWidth)
         {
-            Text = "☀",
-            FontSize = 13,
-            Margin = new Thickness(12, 0, 8, 0),
-            VerticalAlignment = VerticalAlignment.Center
+            Subtitle = DateTime.Today.ToString("dddd, MMM d, yyyy", CultureInfo.InvariantCulture),
         };
-        Grid.SetColumn(titleIcon, 0);
-
-        var now = DateTime.Now;
-        var titleText = new System.Windows.Controls.TextBlock
-        {
-            Text = $"Today's Plan  —  {now:yyyy-MM-dd} ({now:dddd})",
-            Foreground = text,
-            FontSize = 13,
-            FontWeight = FontWeights.SemiBold,
-            VerticalAlignment = VerticalAlignment.Center
-        };
-        Grid.SetColumn(titleText, 1);
-
-        var closeBtnTitle = new System.Windows.Controls.Button
-        {
-            Content = "✕",
-            Width = 34,
-            Height = 26,
-            Margin = new Thickness(0, 0, 10, 0),
-            VerticalAlignment = VerticalAlignment.Center,
-            Background = System.Windows.Media.Brushes.Transparent,
-            BorderThickness = new Thickness(0),
-            Foreground = subtext,
-            FontSize = 13
-        };
-        Grid.SetColumn(closeBtnTitle, 2);
-
-        titleBar.Children.Add(titleIcon);
-        titleBar.Children.Add(titleText);
-        titleBar.Children.Add(closeBtnTitle);
-
-        // Content panel
-        var contentPanel = new StackPanel { Margin = new Thickness(0, 4, 0, 4) };
+        dialog.MaxHeight = Math.Min(dialog.MaxHeight, 640);
+        dialog.AllowResize(480, 200);
+        dialog.Add(DialogParts.AiLabel());
 
         var periodOrder = new[] { "morning", "afternoon", "late_afternoon" };
         static string PeriodLabel(string period) => period switch
@@ -5550,303 +3235,66 @@ public partial class DashboardPage : WpfUserControl, INavigableView<DashboardVie
         };
 
         var allBlocks = plan.Blocks.OrderBy(b => Array.IndexOf(periodOrder, b.Period)).ToList();
-
-        if (allBlocks.Count == 0 || allBlocks.All(b => b.Items.Count == 0))
+        if (allBlocks.All(b => b.Items.Count == 0))
         {
-            var fallback = new System.Windows.Controls.TextBox
-            {
-                Text = string.IsNullOrWhiteSpace(rawResponse) ? "(No plan generated)" : rawResponse,
-                IsReadOnly = true,
-                TextWrapping = TextWrapping.Wrap,
-                Background = surface1,
-                Foreground = text,
-                BorderBrush = surface2,
-                BorderThickness = new Thickness(1),
-                Padding = new Thickness(8),
-                FontSize = 12,
-                Margin = new Thickness(14, 10, 14, 8),
-                MaxHeight = 380
-            };
-            contentPanel.Children.Add(fallback);
+            dialog.Add(DialogParts.ReadOnlyText(
+                string.IsNullOrWhiteSpace(rawResponse) ? "(No plan generated)" : rawResponse, wrap: true)).MaxHeight = 400;
         }
         else
         {
             foreach (var block in allBlocks)
             {
-                var sectionBg = surface;
-
-                var sectionHeader = new Border
+                dialog.Add(DialogParts.Caption(PeriodLabel(block.Period))).FontWeight = FontWeights.SemiBold;
+                var isFirst = true;
+                foreach (var item in block.Items)
                 {
-                    Background = surface2,
-                    Padding = new Thickness(14, 5, 14, 5),
-                    Margin = new Thickness(0, 6, 0, 0),
-                    Child = new System.Windows.Controls.TextBlock
-                    {
-                        Text = PeriodLabel(block.Period),
-                        Foreground = text,
-                        FontSize = 12,
-                        FontWeight = FontWeights.SemiBold
-                    }
-                };
-                contentPanel.Children.Add(sectionHeader);
-
-                var itemsPanel = new StackPanel { Background = sectionBg };
-
-                for (int i = 0; i < block.Items.Count; i++)
-                {
-                    var item = block.Items[i];
-
-                    var itemGrid = new Grid { Margin = new Thickness(14, 9, 14, 9) };
-                    itemGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-                    itemGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-                    itemGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-
-                    var categoryIcon = new Wpf.Ui.Controls.SymbolIcon
-                    {
-                        Symbol = GetCategorySymbol(item.Category),
-                        FontSize = 16,
-                        Foreground = accent,
-                        Margin = new Thickness(0, 2, 10, 0),
-                        VerticalAlignment = VerticalAlignment.Top
-                    };
-                    Grid.SetColumn(categoryIcon, 0);
-
-                    var bodyPanel = new StackPanel();
-
-                    var projectLabel = new System.Windows.Controls.TextBlock
-                    {
-                        Text = $"[{item.Project}]",
-                        Foreground = subtext,
-                        FontSize = 11,
-                        FontWeight = FontWeights.SemiBold
-                    };
-
-                    var actionBlock = new System.Windows.Controls.TextBlock
-                    {
-                        Text = item.Action,
-                        Foreground = text,
-                        FontSize = 13,
-                        FontWeight = FontWeights.SemiBold,
-                        TextWrapping = TextWrapping.Wrap,
-                        Margin = new Thickness(0, 1, 0, 0)
-                    };
-
-                    bodyPanel.Children.Add(projectLabel);
-                    bodyPanel.Children.Add(actionBlock);
-
-                    if (!string.IsNullOrWhiteSpace(item.Reason))
-                        bodyPanel.Children.Add(new System.Windows.Controls.TextBlock
+                    if (!isFirst) dialog.Add(DialogParts.Divider(), gap: 0);
+                    isFirst = false;
+                    var row = DialogParts.ResultRow(DialogParts.Icon(GetCategorySymbol(item.Category)),
+                        item.Action, item.Project, item.Reason, text, subtext, () =>
                         {
-                            Text = item.Reason,
-                            Foreground = subtext,
-                            FontSize = 12,
-                            TextWrapping = TextWrapping.Wrap,
-                            Margin = new Thickness(0, 3, 0, 0)
+                            NavigateToPlanItem(mw, item);
+                            mw?.Activate();
                         });
-
-                    Grid.SetColumn(bodyPanel, 1);
-
-                    var openBtn = new Wpf.Ui.Controls.Button
-                    {
-                        Content = "Open ▶",
-                        Appearance = Wpf.Ui.Controls.ControlAppearance.Secondary,
-                        FontSize = 11,
-                        Height = 28,
-                        Padding = new Thickness(10, 0, 10, 0),
-                        VerticalAlignment = VerticalAlignment.Top,
-                        Margin = new Thickness(10, 0, 0, 0)
-                    };
-                    Grid.SetColumn(openBtn, 2);
-
-                    var capturedItem = item;
-                    openBtn.Click += (_, _) =>
-                    {
-                        NavigateToPlanItem(mw, capturedItem);
-                        mw?.Activate();
-                    };
-
-                    itemGrid.Children.Add(categoryIcon);
-                    itemGrid.Children.Add(bodyPanel);
-                    itemGrid.Children.Add(openBtn);
-                    itemsPanel.Children.Add(itemGrid);
-
-                    if (i < block.Items.Count - 1)
-                        itemsPanel.Children.Add(new Border
-                        {
-                            Height = 1,
-                            Background = surface2,
-                            Margin = new Thickness(40, 0, 14, 0)
-                        });
+                    dialog.Add(new Decorator { Child = row }, gap: 0);
                 }
-
-                contentPanel.Children.Add(itemsPanel);
             }
 
             if (!string.IsNullOrWhiteSpace(plan.OverallAdvice))
             {
-                contentPanel.Children.Add(new Border
-                {
-                    Margin = new Thickness(14, 10, 14, 4),
-                    Padding = new Thickness(12, 8, 12, 8),
-                    Background = surface1,
-                    BorderBrush = surface2,
-                    BorderThickness = new Thickness(1),
-                    Child = new System.Windows.Controls.TextBlock
-                    {
-                        Text = plan.OverallAdvice,
-                        Foreground = subtext,
-                        FontSize = 12,
-                        FontStyle = FontStyles.Italic,
-                        TextWrapping = TextWrapping.Wrap
-                    }
-                });
+                var advice = DialogParts.Text(plan.OverallAdvice);
+                advice.Foreground = text;
+                dialog.Add(DialogParts.Panel(advice));
             }
         }
 
-        var scrollViewer = new ScrollViewer
+        dialog.AddHelper("View debug").Click += (_, _) => ShowWhatsNextLogDialog("Plan my day debug log",
+            DialogParts.JoinDebugLog(("USER PROMPT", userPrompt), ("RESPONSE", _llmClientService.LastResponse)));
+        DialogParts.CopyOnClick(dialog.AddAction("Copy", DialogAction.Secondary), () => BuildPlanMyDayClipboardText(plan));
+
+        var obsidianRoot = _configService.LoadSettings().ObsidianVaultRoot;
+        if (!string.IsNullOrWhiteSpace(obsidianRoot))
         {
-            Content = contentPanel,
-            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
-            HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
-            MaxHeight = 440
-        };
-
-        // Footer
-        var debugBtn = new Wpf.Ui.Controls.Button
-        {
-            Content = "View Debug",
-            Appearance = Wpf.Ui.Controls.ControlAppearance.Secondary,
-            Height = 32,
-            Padding = new Thickness(10, 0, 10, 0),
-            ToolTip = "Show LLM prompt/response"
-        };
-
-        var copyBtn = new Wpf.Ui.Controls.Button
-        {
-            Content = "Copy",
-            Appearance = Wpf.Ui.Controls.ControlAppearance.Secondary,
-            MinWidth = 80,
-            Height = 32,
-            Margin = new Thickness(0, 0, 8, 0)
-        };
-
-        var settings = _configService.LoadSettings();
-        var obsidianRoot = settings.ObsidianVaultRoot;
-        var saveBtn = new Wpf.Ui.Controls.Button
-        {
-            Content = "Save",
-            Appearance = Wpf.Ui.Controls.ControlAppearance.Secondary,
-            MinWidth = 80,
-            Height = 32,
-            Margin = new Thickness(0, 0, 8, 0),
-            Visibility = string.IsNullOrWhiteSpace(obsidianRoot) ? Visibility.Collapsed : Visibility.Visible,
-            ToolTip = "Save plan as Markdown to standup folder"
-        };
-
-        var closeBtn = new Wpf.Ui.Controls.Button
-        {
-            Content = "Close",
-            Appearance = Wpf.Ui.Controls.ControlAppearance.Secondary,
-            MinWidth = 80,
-            Height = 32
-        };
-
-        var rightButtons = new StackPanel
-        {
-            Orientation = Orientation.Horizontal,
-            Children = { copyBtn, saveBtn, closeBtn }
-        };
-
-        var footer = new Grid { Margin = new Thickness(16, 10, 16, 14) };
-        footer.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        footer.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        footer.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        Grid.SetColumn(debugBtn, 0);
-        Grid.SetColumn(rightButtons, 2);
-        footer.Children.Add(debugBtn);
-        footer.Children.Add(rightButtons);
-
-        var root = new Grid { Background = surface };
-        root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        Grid.SetRow(titleBar, 0);
-        Grid.SetRow(scrollViewer, 1);
-        Grid.SetRow(footer, 2);
-        root.Children.Add(titleBar);
-        root.Children.Add(scrollViewer);
-        root.Children.Add(footer);
-
-        var win = new Window
-        {
-            Title = "",
-            Owner = Window.GetWindow(this),
-            ShowInTaskbar = false,
-            WindowStartupLocation = WindowStartupLocation.CenterOwner,
-            ResizeMode = ResizeMode.CanResize,
-            WindowStyle = WindowStyle.None,
-            SizeToContent = SizeToContent.Height,
-            Width = 680,
-            MaxHeight = 600,
-            MinWidth = 460,
-            MinHeight = 200,
-            Background = surface,
-            Foreground = text,
-            BorderBrush = surface2,
-            BorderThickness = new Thickness(1),
-            Content = root
-        };
-
-        System.Windows.Shell.WindowChrome.SetWindowChrome(win,
-            new System.Windows.Shell.WindowChrome
+            var saveBtn = dialog.AddAction("Save", DialogAction.Secondary);
+            saveBtn.ToolTip = "Save plan as Markdown to standup folder";
+            saveBtn.Click += (_, _) =>
             {
-                CaptionHeight = 0,
-                ResizeBorderThickness = new Thickness(4),
-                GlassFrameThickness = new Thickness(0),
-                UseAeroCaptionButtons = false
-            });
-
-        closeBtnTitle.Click += (_, _) => win.Close();
-        closeBtn.Click += (_, _) => win.Close();
-        titleBar.MouseLeftButtonDown += (_, ev) =>
-        {
-            if (ev.LeftButton == MouseButtonState.Pressed) win.DragMove();
-        };
-
-        copyBtn.Click += (_, _) =>
-            System.Windows.Clipboard.SetText(BuildPlanMyDayClipboardText(plan));
-
-        debugBtn.Click += (_, _) =>
-        {
-            var sb = new StringBuilder();
-            sb.AppendLine("=== USER PROMPT ===");
-            sb.AppendLine(userPrompt);
-            sb.AppendLine();
-            sb.AppendLine("=== RESPONSE ===");
-            sb.AppendLine(_llmClientService.LastResponse);
-            ShowWhatsNextLogDialog("Plan My Day Debug Log", sb.ToString());
-        };
-
-        saveBtn.Click += (_, _) =>
-        {
-            try
-            {
-                var planPath = Path.Combine(obsidianRoot, "standup", $"{DateTime.Today:yyyy-MM-dd}_plan.md");
-                _fileEncodingService.WriteFile(planPath, BuildPlanMyDayClipboardText(plan), "UTF-8BOM");
-                saveBtn.Content = "Saved!";
-                saveBtn.IsEnabled = false;
-            }
-            catch (Exception ex)
-            {
-                System.Windows.MessageBox.Show(
-                    $"Failed to save: {ex.Message}",
-                    "Plan My Day",
-                    System.Windows.MessageBoxButton.OK,
-                    System.Windows.MessageBoxImage.Error);
-            }
-        };
-
-        win.ShowDialog();
+                try
+                {
+                    var planPath = Path.Combine(obsidianRoot, "standup", $"{DateTime.Today:yyyy-MM-dd}_plan.md");
+                    _fileEncodingService.WriteFile(planPath, BuildPlanMyDayClipboardText(plan), "UTF-8BOM");
+                    saveBtn.Content = "Saved";
+                    saveBtn.IsEnabled = false;
+                    dialog.ShowError("");
+                }
+                catch (Exception ex)
+                {
+                    dialog.ShowError($"The plan wasn’t saved. {ex.Message}");
+                }
+            };
+        }
+        dialog.AddCancel("Close");
+        dialog.ShowDialog();
     }
 
     private static Wpf.Ui.Controls.SymbolRegular GetCategorySymbol(string category) => category switch
@@ -6055,283 +3503,29 @@ public partial class DashboardPage : WpfUserControl, INavigableView<DashboardVie
 
     private Task<string?> ShowScheduleHintDialogAsync()
     {
-        var tcs = new TaskCompletionSource<string?>();
-        var appResources = Application.Current.Resources;
-        var surface  = (System.Windows.Media.Brush)appResources["AppSurface0"];
-        var surface1 = (System.Windows.Media.Brush)appResources["AppSurface1"];
-        var surface2 = (System.Windows.Media.Brush)appResources["AppSurface2"];
-        var text     = (System.Windows.Media.Brush)appResources["AppText"];
-        var subtext  = (System.Windows.Media.Brush)appResources["AppSubtext0"];
+        var input = DialogParts.TextArea(80, BuildTodayScheduleHint());
+        input.CaretIndex = input.Text.Length;
 
-        var titleBar = new Grid { Background = surface1, Height = 38 };
-        titleBar.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        titleBar.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        titleBar.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        var dialog = new AppDialog("Plan my day", Window.GetWindow(this));
+        dialog.Add(new DialogField("Meetings or time limits today (optional)", input));
 
-        var titleIcon = new System.Windows.Controls.TextBlock
+        string? result = null;
+        // 欄が複数行なので、Enter は改行のまま
+        dialog.AddAction("Plan my day", DialogAction.Primary).Click += (_, _) =>
         {
-            Text = "☀",
-            FontSize = 13,
-            Margin = new Thickness(12, 0, 8, 0),
-            VerticalAlignment = VerticalAlignment.Center
+            result = input.Text;
+            dialog.Accept();
         };
-        Grid.SetColumn(titleIcon, 0);
-
-        var titleText = new System.Windows.Controls.TextBlock
-        {
-            Text = "Plan My Day",
-            Foreground = text,
-            FontSize = 14,
-            FontWeight = FontWeights.SemiBold,
-            VerticalAlignment = VerticalAlignment.Center
-        };
-        Grid.SetColumn(titleText, 1);
-
-        var closeBtnTitle = new System.Windows.Controls.Button
-        {
-            Content = "✕",
-            Width = 34,
-            Height = 26,
-            Margin = new Thickness(0, 0, 10, 0),
-            VerticalAlignment = VerticalAlignment.Center,
-            Background = System.Windows.Media.Brushes.Transparent,
-            BorderThickness = new Thickness(0),
-            Foreground = subtext,
-            FontSize = 13
-        };
-        Grid.SetColumn(closeBtnTitle, 2);
-
-        titleBar.Children.Add(titleIcon);
-        titleBar.Children.Add(titleText);
-        titleBar.Children.Add(closeBtnTitle);
-
-        var promptLabel = new System.Windows.Controls.TextBlock
-        {
-            Text = "Any meetings or time constraints today?",
-            Foreground = text,
-            FontSize = 13,
-            Margin = new Thickness(0, 0, 0, 4)
-        };
-
-        var promptSub = new System.Windows.Controls.TextBlock
-        {
-            Text = "(optional — press Plan to skip)",
-            Foreground = subtext,
-            FontSize = 12,
-            Margin = new Thickness(0, 0, 0, 10)
-        };
-
-        var inputBox = new System.Windows.Controls.TextBox
-        {
-            AcceptsReturn = true,
-            TextWrapping = TextWrapping.Wrap,
-            Height = 80,
-            FontSize = 12,
-            Padding = new Thickness(6),
-            Background = surface1,
-            Foreground = text,
-            BorderBrush = surface2,
-            BorderThickness = new Thickness(1),
-            VerticalScrollBarVisibility = ScrollBarVisibility.Auto
-        };
-
-        var prefill = BuildTodayScheduleHint();
-        if (!string.IsNullOrEmpty(prefill))
-        {
-            inputBox.Text = prefill;
-            inputBox.CaretIndex = inputBox.Text.Length;
-        }
-
-        var cancelBtn = new Wpf.Ui.Controls.Button
-        {
-            Content = "Cancel",
-            Appearance = Wpf.Ui.Controls.ControlAppearance.Secondary,
-            MinWidth = 80,
-            Height = 32,
-            Margin = new Thickness(0, 0, 8, 0)
-        };
-
-        var planBtn = new Wpf.Ui.Controls.Button
-        {
-            Content = "Plan My Day ▶",
-            Appearance = Wpf.Ui.Controls.ControlAppearance.Primary,
-            MinWidth = 120,
-            Height = 32
-        };
-
-        var btnRow = new StackPanel
-        {
-            Orientation = Orientation.Horizontal,
-            HorizontalAlignment = System.Windows.HorizontalAlignment.Right,
-            Margin = new Thickness(0, 12, 0, 0),
-            Children = { cancelBtn, planBtn }
-        };
-
-        var body = new StackPanel
-        {
-            Margin = new Thickness(16, 14, 16, 16),
-            Children = { promptLabel, promptSub, inputBox, btnRow }
-        };
-
-        var root = new Grid { Background = surface };
-        root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        Grid.SetRow(titleBar, 0);
-        Grid.SetRow(body, 1);
-        root.Children.Add(titleBar);
-        root.Children.Add(body);
-
-        var win = new Window
-        {
-            Title = "",
-            Owner = Window.GetWindow(this),
-            ShowInTaskbar = false,
-            WindowStartupLocation = WindowStartupLocation.CenterOwner,
-            ResizeMode = ResizeMode.NoResize,
-            WindowStyle = WindowStyle.None,
-            Width = 500,
-            Height = 265,
-            Background = surface,
-            Foreground = text,
-            BorderBrush = surface2,
-            BorderThickness = new Thickness(1),
-            Content = root
-        };
-
-        closeBtnTitle.Click += (_, _) => { tcs.TrySetResult(null); win.Close(); };
-        cancelBtn.Click += (_, _) => { tcs.TrySetResult(null); win.Close(); };
-        planBtn.Click += (_, _) => { tcs.TrySetResult(inputBox.Text); win.Close(); };
-        titleBar.MouseLeftButtonDown += (_, ev) =>
-        {
-            if (ev.LeftButton == MouseButtonState.Pressed) win.DragMove();
-        };
-        win.KeyDown += (_, ev) =>
-        {
-            if (ev.Key == System.Windows.Input.Key.Escape) { tcs.TrySetResult(null); win.Close(); }
-        };
-
-        win.ShowDialog();
-        return tcs.Task;
+        dialog.AddCancel();
+        dialog.Loaded += (_, _) => input.Focus();
+        dialog.ShowDialog();
+        return Task.FromResult(result);
     }
 
     private Task<bool> ShowMorningConfirmDialogAsync()
-    {
-        var tcs = new TaskCompletionSource<bool>();
-        var appResources = Application.Current.Resources;
-        var surface  = (System.Windows.Media.Brush)appResources["AppSurface0"];
-        var surface1 = (System.Windows.Media.Brush)appResources["AppSurface1"];
-        var surface2 = (System.Windows.Media.Brush)appResources["AppSurface2"];
-        var text     = (System.Windows.Media.Brush)appResources["AppText"];
-        var subtext  = (System.Windows.Media.Brush)appResources["AppSubtext0"];
-
-        var titleBar = new Grid { Background = surface1, Height = 38 };
-        titleBar.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        titleBar.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-
-        var titleIcon = new System.Windows.Controls.TextBlock
-        {
-            Text = "☀",
-            FontSize = 13,
-            Margin = new Thickness(12, 0, 8, 0),
-            VerticalAlignment = VerticalAlignment.Center
-        };
-        Grid.SetColumn(titleIcon, 0);
-
-        var titleText = new System.Windows.Controls.TextBlock
-        {
-            Text = "Plan My Day",
-            Foreground = text,
-            FontSize = 14,
-            FontWeight = FontWeights.SemiBold,
-            VerticalAlignment = VerticalAlignment.Center
-        };
-        Grid.SetColumn(titleText, 1);
-
-        titleBar.Children.Add(titleIcon);
-        titleBar.Children.Add(titleText);
-
-        var greetingLabel = new System.Windows.Controls.TextBlock
-        {
-            Text = "Good morning!",
-            Foreground = text,
-            FontSize = 14,
-            FontWeight = FontWeights.SemiBold,
-            Margin = new Thickness(0, 0, 0, 6)
-        };
-
-        var promptLabel = new System.Windows.Controls.TextBlock
-        {
-            Text = "Generate today's plan?",
-            Foreground = subtext,
-            FontSize = 13
-        };
-
-        var notTodayBtn = new Wpf.Ui.Controls.Button
-        {
-            Content = "Not today",
-            Appearance = Wpf.Ui.Controls.ControlAppearance.Secondary,
-            MinWidth = 90,
-            Height = 32,
-            Margin = new Thickness(0, 0, 8, 0)
-        };
-
-        var letsGoBtn = new Wpf.Ui.Controls.Button
-        {
-            Content = "Let's go ▶",
-            Appearance = Wpf.Ui.Controls.ControlAppearance.Primary,
-            MinWidth = 100,
-            Height = 32
-        };
-
-        var btnRow = new StackPanel
-        {
-            Orientation = Orientation.Horizontal,
-            HorizontalAlignment = System.Windows.HorizontalAlignment.Right,
-            Margin = new Thickness(0, 16, 0, 0),
-            Children = { notTodayBtn, letsGoBtn }
-        };
-
-        var body = new StackPanel
-        {
-            Margin = new Thickness(20, 16, 20, 18),
-            Children = { greetingLabel, promptLabel, btnRow }
-        };
-
-        var root = new Grid { Background = surface };
-        root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        Grid.SetRow(titleBar, 0);
-        Grid.SetRow(body, 1);
-        root.Children.Add(titleBar);
-        root.Children.Add(body);
-
-        var win = new Window
-        {
-            Title = "",
-            Owner = Window.GetWindow(this),
-            ShowInTaskbar = false,
-            WindowStartupLocation = WindowStartupLocation.CenterOwner,
-            ResizeMode = ResizeMode.NoResize,
-            WindowStyle = WindowStyle.None,
-            Width = 360,
-            Height = 175,
-            Background = surface,
-            Foreground = text,
-            BorderBrush = surface2,
-            BorderThickness = new Thickness(1),
-            Content = root
-        };
-
-        notTodayBtn.Click += (_, _) => { tcs.TrySetResult(false); win.Close(); };
-        letsGoBtn.Click += (_, _) => { tcs.TrySetResult(true); win.Close(); };
-        titleBar.MouseLeftButtonDown += (_, ev) =>
-        {
-            if (ev.LeftButton == MouseButtonState.Pressed) win.DragMove();
-        };
-
-        win.ShowDialog();
-        return tcs.Task;
-    }
+        => Task.FromResult(AppDialog.Confirm(Window.GetWindow(this), "Plan your day?",
+            "AI reads your tasks and focus files, then suggests a plan for today.",
+            "Plan my day", isDelete: false, cancelLabel: "Not today"));
 
     private static bool ShouldShowMorningAutopilot()
     {

@@ -1,25 +1,20 @@
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Input;
+using Wpf.Ui.Controls;
 using Curia.Services;
+using Curia.Views.Controls;
 
 namespace Curia.Views;
 
 /// <summary>ポモドーロ実行中に画面右下へ常時表示するミニフロートウィンドウ。</summary>
 public class PomodoroFloatWindow : Window
 {
-    private System.Windows.Media.Brush Surface1 => (System.Windows.Media.Brush)FindResource("AppSurface1");
-    private System.Windows.Media.Brush Surface2 => (System.Windows.Media.Brush)FindResource("AppSurface2");
-    private System.Windows.Media.Brush AppText  => (System.Windows.Media.Brush)FindResource("AppText");
-    private System.Windows.Media.Brush Subtext  => (System.Windows.Media.Brush)FindResource("AppSubtext0");
-
-    private readonly System.Windows.Controls.TextBlock _iconText;
-    private readonly System.Windows.Controls.TextBlock _timerText;
-    private readonly System.Windows.Controls.TextBlock _pauseBtn;
-    private readonly System.Windows.Controls.TextBlock _stopBtn;
-    private readonly System.Windows.Controls.TextBlock _hideBtn;
-    private readonly System.Windows.Controls.Border    _border;
-
     private readonly PomodoroService _service;
+    private readonly System.Windows.Controls.TextBlock _timerText = DialogParts.Text("25:00");
+    private readonly System.Windows.Controls.TextBlock _nameText = DialogParts.Text("", "AppSubtext0");
+    private readonly SymbolIcon _pauseIcon;
+    private readonly Wpf.Ui.Controls.Button _pauseButton;
 
     /// <summary>中止ボタン押下時に呼ばれるコールバック (DashboardPage が処理)。</summary>
     public Action? OnStopRequested { get; set; }
@@ -28,92 +23,64 @@ public class PomodoroFloatWindow : Window
     {
         _service = service;
 
-        WindowStyle   = WindowStyle.None;
-        ResizeMode    = ResizeMode.NoResize;
-        Topmost       = true;
-        ShowInTaskbar = false;
-        Width         = 140;
-        Height        = 34;
-        Opacity       = 0.92;
+        Title              = "Focus session";
+        WindowStyle        = WindowStyle.None;
+        ResizeMode         = ResizeMode.NoResize;
+        SizeToContent      = SizeToContent.WidthAndHeight;
+        MinHeight          = 0;
+        MinWidth           = 0;
+        AllowsTransparency = true;
+        Background         = System.Windows.Media.Brushes.Transparent;
+        Topmost            = true;
+        ShowInTaskbar      = false;
+        UseLayoutRounding  = true;
+        if (Application.Current.MainWindow is { } main) FontFamily = main.FontFamily;
 
-        System.Windows.Shell.WindowChrome.SetWindowChrome(this,
-            new System.Windows.Shell.WindowChrome
-            {
-                CaptionHeight         = 0,
-                ResizeBorderThickness = new Thickness(0),
-                GlassFrameThickness   = new Thickness(0),
-                UseAeroCaptionButtons = false
-            });
+        _timerText.FontSize = 17;
+        _timerText.LineHeight = 24;
+        _timerText.FontWeight = FontWeights.SemiBold;
+        System.Windows.Documents.Typography.SetNumeralAlignment(_timerText, FontNumeralAlignment.Tabular);
+        _nameText.MaxWidth = 160;
+        _nameText.TextWrapping = TextWrapping.NoWrap;
+        _nameText.TextTrimming = TextTrimming.CharacterEllipsis;
+        ShowName();
 
-        _iconText = new System.Windows.Controls.TextBlock
+        _pauseButton = DialogParts.IconButton(SymbolRegular.Pause20, "Pause");
+        _pauseIcon = (SymbolIcon)_pauseButton.Content;
+        _pauseButton.Click += (_, _) => OnPauseClick();
+        var stopButton = DialogParts.IconButton(SymbolRegular.Stop20, "Stop session");
+        stopButton.Click += (_, _) => OnStopRequested?.Invoke();
+        var hideButton = DialogParts.IconButton(SymbolRegular.Subtract20, "Hide. Select the timer in the toolbar to show it again");
+        hideButton.Click += (_, _) => Hide();
+
+        foreach (var text in new[] { _timerText, _nameText })
         {
-            Text              = "🍅",
-            FontSize          = 12,
-            VerticalAlignment = VerticalAlignment.Center,
-            Margin            = new Thickness(10, 7, 5, 7)
-        };
-
-        _timerText = new System.Windows.Controls.TextBlock
+            text.VerticalAlignment = VerticalAlignment.Center;
+            text.Margin = new Thickness(0, 0, 12, 0);
+        }
+        var row = new StackPanel
         {
-            Text              = "25:00",
-            FontSize          = 13,
-            FontFamily        = new System.Windows.Media.FontFamily("Consolas"),
-            VerticalAlignment = VerticalAlignment.Center,
-            Margin            = new Thickness(0, 7, 8, 7)
+            Orientation = Orientation.Horizontal,
+            Children = { _timerText, _nameText, _pauseButton, stopButton, hideButton },
         };
-
-        // 一時停止 / 再開ボタン
-        _pauseBtn = MakeIconBtn("⏸", "Pause");
-        _pauseBtn.MouseLeftButtonUp += (_, e) => { OnPauseClick(); e.Handled = true; };
-
-        // 中止ボタン
-        _stopBtn = MakeIconBtn("■", "Stop session");
-        _stopBtn.MouseLeftButtonUp += (_, e) => { OnStopRequested?.Invoke(); e.Handled = true; };
-
-        // 非表示ボタン
-        _hideBtn = MakeIconBtn("−", "Hide — click toolbar timer to restore");
-        _hideBtn.MouseLeftButtonUp += (_, e) => { Hide(); e.Handled = true; };
-
-        var row = new System.Windows.Controls.StackPanel
-        {
-            Orientation = System.Windows.Controls.Orientation.Horizontal
-        };
-        row.Children.Add(_iconText);
-        row.Children.Add(_timerText);
-        row.Children.Add(_pauseBtn);
-        row.Children.Add(_stopBtn);
-        row.Children.Add(_hideBtn);
-
-        row.MouseLeftButtonDown += (_, e) =>
-        {
-            if (e.ButtonState == MouseButtonState.Pressed && !e.Handled
-                && e.OriginalSource is System.Windows.Controls.TextBlock tb
-                && (tb == _iconText || tb == _timerText))
-                DragMove();
-        };
-
-        _border = new System.Windows.Controls.Border
+        var card = new Border
         {
             Child           = row,
+            CornerRadius    = new CornerRadius(12),
             BorderThickness = new Thickness(1),
-            CornerRadius    = new CornerRadius(4),
+            Padding         = new Thickness(16, 8, 8, 8),
         };
-        Content = _border;
+        card.SetResourceReference(Border.BackgroundProperty, "color.float");
+        card.SetResourceReference(Border.BorderBrushProperty, "AppBorderSubtle");
+        // ボタンは押下を自分で処理するので、ここに来るのは時間や名前をつかんだときだけ
+        card.MouseLeftButtonDown += (_, e) =>
+        {
+            if (e.ButtonState == MouseButtonState.Pressed) DragMove();
+        };
 
-        Loaded  += OnLoaded;
+        Content = card;
+        Loaded  += (_, _) => PositionBottomRight();
         KeyDown += (_, e) => { if (e.Key == Key.Escape) Hide(); };
-    }
-
-    private void OnLoaded(object sender, RoutedEventArgs e)
-    {
-        _border.Background    = Surface1;
-        _border.BorderBrush   = Surface2;
-        _iconText.Foreground  = AppText;
-        _timerText.Foreground = AppText;
-        _pauseBtn.Foreground  = Subtext;
-        _stopBtn.Foreground   = Subtext;
-        _hideBtn.Foreground   = Subtext;
-        PositionBottomRight();
     }
 
     private void OnPauseClick()
@@ -121,28 +88,40 @@ public class PomodoroFloatWindow : Window
         if (_service.State == PomodoroState.Running)
         {
             _service.Pause();
-            _pauseBtn.Text   = "▶";
-            _pauseBtn.ToolTip = "Resume";
-            _iconText.Text   = "⏸";
+            SetPauseButton(isPaused: true);
         }
         else if (_service.State == PomodoroState.Paused)
         {
             _service.Resume();
-            _pauseBtn.Text   = "⏸";
-            _pauseBtn.ToolTip = "Pause";
-            _iconText.Text   = "🍅";
+            SetPauseButton(isPaused: false);
         }
     }
 
     public void UpdateDisplay(TimeSpan remaining, PomodoroState state)
     {
         _timerText.Text = $"{(int)remaining.TotalMinutes:D2}:{remaining.Seconds:D2}";
-        if (state != PomodoroState.Paused)
-        {
-            _iconText.Text  = state == PomodoroState.Break ? "☕" : "🍅";
-            _pauseBtn.Text  = state == PomodoroState.Break ? "" : "⏸";
-            _pauseBtn.ToolTip = "Pause";
-        }
+        if (state == PomodoroState.Paused) return;
+
+        ShowName();
+        SetPauseButton(isPaused: false);
+        // 休憩は止められない
+        _pauseButton.Visibility = state == PomodoroState.Break ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    private void ShowName()
+    {
+        _nameText.Text = _service.State == PomodoroState.Break
+            ? "Break"
+            : _service.CurrentSession?.TaskTitle ?? _service.CurrentSession?.ProjectName ?? "";
+        _nameText.ToolTip = _nameText.Text;
+    }
+
+    private void SetPauseButton(bool isPaused)
+    {
+        var name = isPaused ? "Resume" : "Pause";
+        _pauseIcon.Symbol = isPaused ? SymbolRegular.Play20 : SymbolRegular.Pause20;
+        _pauseButton.ToolTip = name;
+        DialogParts.Named(_pauseButton, name);
     }
 
     private void PositionBottomRight()
@@ -154,15 +133,4 @@ public class PomodoroFloatWindow : Window
         Left = workArea.Right  / dpi.DpiScaleX - ActualWidth  - 16;
         Top  = workArea.Bottom / dpi.DpiScaleY - ActualHeight - 16;
     }
-
-    private System.Windows.Controls.TextBlock MakeIconBtn(string text, string tooltip) =>
-        new()
-        {
-            Text              = text,
-            FontSize          = 12,
-            VerticalAlignment = VerticalAlignment.Center,
-            Margin            = new Thickness(0, 7, 6, 7),
-            Cursor            = System.Windows.Input.Cursors.Hand,
-            ToolTip           = tooltip,
-        };
 }

@@ -59,7 +59,7 @@
             </Setter>
         </Style>
     </UserControl.Resources>
-    <Grid Margin="18,12,18,42">
+    <Grid Margin="18,12,18,12">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>

@@ -11,628 +11,442 @@
         Loaded="OnLoaded">
 
     <UserControl.Resources>
-        <helpers:HeatmapIntensityToBrushConverter x:Key="HeatmapIntensityToBrushConverter" />
-        <helpers:HeatmapTypedCellConverter x:Key="HeatmapTypedCellConverter" />
+        <ContextMenu x:Key="PageMenu" DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}">
+            <MenuItem Header="{Binding HiddenCount}" HeaderStringFormat="Show hidden projects ({0})"
+                      IsCheckable="True" IsChecked="{Binding ShowHidden}"/>
+        </ContextMenu>
 
-        <DataTemplate x:Key="TimelineEntryTemplate" DataType="{x:Type vm:TimelineEntryItem}">
-            <Grid>
-                <Border x:Name="EntryBorder"
-                        BorderThickness="1"
-                        CornerRadius="8"
-                        Padding="12,8"
-                        Margin="0,0,0,5"
-                        Cursor="Hand">
-                    <Border.Style>
-                        <Style TargetType="Border">
-                            <Setter Property="Background" Value="{DynamicResource AppSurface0}"/>
-                            <Setter Property="BorderBrush" Value="{DynamicResource AppBorderSubtle}"/>
-                            <Style.Triggers>
-                                <Trigger Property="IsMouseOver" Value="True">
-                                    <Setter Property="Background" Value="{DynamicResource AppSurface0Hover}"/>
-                                    <Setter Property="BorderBrush" Value="{DynamicResource AppBorderHover}"/>
-                                </Trigger>
-                                <DataTrigger Binding="{Binding IsGap}" Value="True">
-                                    <Setter Property="Visibility" Value="Collapsed"/>
-                                </DataTrigger>
-                            </Style.Triggers>
-                        </Style>
-                    </Border.Style>
-                    <StackPanel>
-                        <!-- ヘッダー行 -->
+        <!-- 種類のアイコン -->
+        <Style x:Key="TypeIcon" TargetType="ui:SymbolIcon">
+            <Setter Property="Symbol" Value="Target20"/>
+            <Setter Property="FontSize" Value="20"/>
+            <Setter Property="Foreground" Value="{DynamicResource AppSubtext0}"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding EntryType}" Value="Decision"><Setter Property="Symbol" Value="Gavel20"/></DataTrigger>
+                <DataTrigger Binding="{Binding EntryType}" Value="Work"><Setter Property="Symbol" Value="Folder20"/></DataTrigger>
+                <DataTrigger Binding="{Binding EntryType}" Value="Pomodoro"><Setter Property="Symbol" Value="Timer20"/></DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <!-- 記録の行。押すと下に中身が開く -->
+        <DataTemplate x:Key="EntryRow" DataType="{x:Type vm:TimelineEntryItem}">
+            <Border BorderThickness="0,1,0,0" BorderBrush="{DynamicResource AppBorderSubtle}">
+                <StackPanel>
+                    <Border x:Name="Row" Height="40" Background="Transparent" Cursor="Hand" Padding="16,0">
                         <Grid>
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="120"/>
                                 <ColumnDefinition Width="Auto"/>
                                 <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
                             </Grid.ColumnDefinitions>
-                            <TextBlock Grid.Column="0"
-                                       Text="{Binding DateText}"
-                                       FontSize="12"
-                                       FontWeight="SemiBold"
-                                       Foreground="{DynamicResource AppBlue}"
-                                       VerticalAlignment="Center"/>
-                            <TextBlock Grid.Column="1"
-                                       Text="{Binding ProjectName}"
-                                       FontSize="11"
-                                       Foreground="{DynamicResource AppSubtext1}"
-                                       VerticalAlignment="Center"
-                                       Width="110"
+                            <StackPanel Orientation="Horizontal">
+                                <ui:SymbolIcon Style="{StaticResource TypeIcon}"/>
+                                <TextBlock Text="{Binding EntryType}" FontSize="14" Margin="8,0,0,0"
+                                           Foreground="{DynamicResource AppText}" VerticalAlignment="Center"/>
+                            </StackPanel>
+                            <TextBlock Grid.Column="1" Text="{Binding ProjectName}" ToolTip="{Binding ProjectName}"
+                                       Width="120" FontSize="14" Margin="0,0,16,0"
                                        TextTrimming="CharacterEllipsis"
-                                       Margin="0,0,8,0"
+                                       Foreground="{DynamicResource AppText}" VerticalAlignment="Center"
                                        Visibility="{Binding DataContext.IsCrossProjectMode,
                                            RelativeSource={RelativeSource AncestorType=ListBox},
                                            Converter={StaticResource BooleanToVisibilityConverter}}"/>
-                            <TextBlock Grid.Column="2"
-                                       Text="{Binding Preview}"
-                                       FontSize="12"
-                                       Foreground="{DynamicResource AppText}"
-                                       TextTrimming="CharacterEllipsis"
-                                       VerticalAlignment="Center"/>
+                            <TextBlock Grid.Column="2" Text="{Binding Preview}" ToolTip="{Binding Preview}"
+                                       FontSize="14" TextTrimming="CharacterEllipsis"
+                                       Foreground="{DynamicResource AppText}" VerticalAlignment="Center"/>
+                            <ui:SymbolIcon x:Name="Chevron" Grid.Column="3" Symbol="ChevronRight20" FontSize="20" Margin="8,0,0,0"
+                                           Foreground="{DynamicResource AppSubtext0}" VerticalAlignment="Center"/>
                         </Grid>
-
-                        <!-- 展開パネル -->
-                        <Border Margin="0,6,0,0"
-                                CornerRadius="3"
-                                Background="{DynamicResource AppSurface0}"
-                                Padding="10,8">
-                            <Border.Style>
-                                <Style TargetType="Border">
-                                    <Setter Property="Visibility" Value="Collapsed"/>
-                                    <Style.Triggers>
-                                        <DataTrigger Binding="{Binding IsExpanded}" Value="True">
-                                            <Setter Property="Visibility" Value="Visible"/>
-                                        </DataTrigger>
-                                    </Style.Triggers>
-                                </Style>
-                            </Border.Style>
-                            <StackPanel>
-                                <ScrollViewer MaxHeight="160"
-                                              VerticalScrollBarVisibility="Auto"
-                                              HorizontalScrollBarVisibility="Disabled">
-                                    <TextBlock Text="{Binding ExpandedContent}"
-                                               FontFamily="Cascadia Mono, Consolas, monospace"
-                                               FontSize="11"
-                                               Foreground="{DynamicResource AppSubtext1}"
-                                               TextWrapping="Wrap"/>
-                                </ScrollViewer>
-                                <ui:Button Content="{Binding OpenButtonLabel}"
-                                           Height="26" Padding="10,0" Margin="0,6,0,0"
-                                           HorizontalAlignment="Right"
-                                           Appearance="Secondary"
-                                           FontSize="11"
-                                           Tag="{Binding}"
-                                           Click="OnOpenEntryInEditor"/>
-                            </StackPanel>
-                        </Border>
-                    </StackPanel>
-                </Border>
-
-                <TextBlock x:Name="GapText"
-                           Text="{Binding GapText}"
-                           FontSize="11"
-                           Foreground="{DynamicResource AppSurface2}"
-                           HorizontalAlignment="Center"
-                           Margin="0,2,0,2"
-                           Visibility="Collapsed">
-                    <TextBlock.Style>
-                        <Style TargetType="TextBlock">
-                            <Style.Triggers>
-                                <DataTrigger Binding="{Binding IsGap}" Value="True">
-                                    <Setter Property="Visibility" Value="Visible"/>
-                                </DataTrigger>
-                            </Style.Triggers>
-                        </Style>
-                    </TextBlock.Style>
-                </TextBlock>
-            </Grid>
+                    </Border>
+                    <Border x:Name="Detail" Visibility="Collapsed" Margin="16,0,16,12" Padding="12"
+                            CornerRadius="8" Background="{DynamicResource AppBase}">
+                        <StackPanel>
+                            <ScrollViewer MaxHeight="160"
+                                          VerticalScrollBarVisibility="Auto"
+                                          HorizontalScrollBarVisibility="Disabled">
+                                <TextBlock Text="{Binding ExpandedContent}"
+                                           FontFamily="JetBrains Mono, Cascadia Mono, Consolas"
+                                           FontSize="12" LineHeight="16"
+                                           Foreground="{DynamicResource AppText}"
+                                           TextWrapping="Wrap" Margin="0,0,16,0"/>
+                            </ScrollViewer>
+                            <ui:Button Style="{StaticResource SecondaryButton}"
+                                       Content="{Binding OpenButtonLabel}"
+                                       Margin="0,12,0,0" HorizontalAlignment="Right"
+                                       Tag="{Binding}" Click="OnOpenEntryInEditor"/>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </Border>
+            <DataTemplate.Triggers>
+                <Trigger SourceName="Row" Property="IsMouseOver" Value="True">
+                    <Setter TargetName="Row" Property="Background" Value="{DynamicResource AppRowHover}"/>
+                </Trigger>
+                <DataTrigger Binding="{Binding IsExpanded}" Value="True">
+                    <Setter TargetName="Detail" Property="Visibility" Value="Visible"/>
+                    <Setter TargetName="Chevron" Property="Symbol" Value="ChevronDown20"/>
+                </DataTrigger>
+            </DataTemplate.Triggers>
         </DataTemplate>
+
+        <!-- 日付の見出し。一覧の1行にして仮想化を保つ -->
+        <DataTemplate x:Key="DateHeaderRow" DataType="{x:Type vm:TimelineEntryItem}">
+            <DockPanel Height="32" Margin="16,4,16,0">
+                <TextBlock DockPanel.Dock="Right" Text="{Binding GapText}" FontSize="12"
+                           Foreground="{DynamicResource AppSubtext0}" VerticalAlignment="Center"/>
+                <TextBlock Text="{Binding DateText}" FontSize="12" FontWeight="SemiBold"
+                           Typography.NumeralAlignment="Tabular"
+                           Foreground="{DynamicResource AppSubtext0}" VerticalAlignment="Center"/>
+            </DockPanel>
+        </DataTemplate>
+
+        <!-- グラフのマス。記録のない日は文字を持たせず軽くする -->
+        <DataTemplate x:Key="IdleCell" DataType="{x:Type vm:TimelineHeatmapCellItem}">
+            <Border Width="20" Height="16" Margin="0,0,4,0" CornerRadius="4"
+                    Background="{DynamicResource AppSurface1}" ToolTip="{Binding ToolTipText}"/>
+        </DataTemplate>
+        <DataTemplate x:Key="ActiveCell" DataType="{x:Type vm:TimelineHeatmapCellItem}">
+            <Border x:Name="Face" Width="20" Height="16" Margin="0,0,4,0" CornerRadius="4"
+                    Background="{DynamicResource AppSurface2}" Cursor="Hand"
+                    MouseLeftButtonUp="OnHeatmapCellClicked"
+                    ToolTip="{Binding ToolTipText}">
+                <TextBlock x:Name="Letter" Text="{Binding TypeInitial}"
+                           FontSize="11" FontWeight="SemiBold" LineHeight="16" LineStackingStrategy="BlockLineHeight"
+                           Foreground="{DynamicResource AppText}"
+                           HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            </Border>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding DominantType}" Value="Focus">
+                    <Setter TargetName="Face" Property="Background" Value="{DynamicResource SoftBlueBg}"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding DominantType}" Value="Decision">
+                    <Setter TargetName="Face" Property="Background" Value="{DynamicResource color.accentFill}"/>
+                    <Setter TargetName="Letter" Property="Foreground" Value="{DynamicResource color.onFill}"/>
+                </DataTrigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
+
+        <Style x:Key="LegendCell" TargetType="Border">
+            <Setter Property="Width" Value="16"/>
+            <Setter Property="Height" Value="16"/>
+            <Setter Property="CornerRadius" Value="4"/>
+            <Setter Property="Background" Value="{DynamicResource AppSurface2}"/>
+        </Style>
+        <Style x:Key="LegendLetter" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="LineHeight" Value="16"/>
+            <Setter Property="Foreground" Value="{DynamicResource AppText}"/>
+            <Setter Property="HorizontalAlignment" Value="Center"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+        <Style x:Key="LegendText" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="Foreground" Value="{DynamicResource AppText}"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="Margin" Value="4,0,16,0"/>
+        </Style>
     </UserControl.Resources>
 
     <Grid>
         <Grid.RowDefinitions>
+            <RowDefinition Height="56"/>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
             <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
 
-        <Border Grid.Row="0" Background="Transparent"
-                BorderBrush="{DynamicResource AppBorderSubtle}"
-                BorderThickness="0,0,0,1"
-                Padding="16,11">
-            <Grid>
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto"/>
-                    <ColumnDefinition Width="Auto"/>
-                    <ColumnDefinition Width="Auto"/>
-                    <ColumnDefinition Width="Auto"/>
-                    <ColumnDefinition Width="Auto"/>
-                    <ColumnDefinition Width="*"/>
-                    <ColumnDefinition Width="Auto"/>
-                    <ColumnDefinition Width="Auto"/>
-                    <ColumnDefinition Width="Auto"/>
-                </Grid.ColumnDefinitions>
-
-                <TextBlock Grid.Column="0"
-                           Text="Timeline"
-                           FontSize="17"
-                           FontWeight="SemiBold"
-                           Foreground="{DynamicResource AppText}"
-                           VerticalAlignment="Center"
-                           Margin="0,0,16,0"/>
-
-                <TextBlock Grid.Column="1"
-                           Text="Project"
-                           VerticalAlignment="Center"
-                           Foreground="{DynamicResource AppSubtext0}"
-                           FontSize="11.5"
-                           Margin="0,0,6,0"/>
-
-                <ComboBox Grid.Column="2"
-                          ItemsSource="{Binding Projects}"
-                          SelectedItem="{Binding SelectedProject}"
-                          DisplayMemberPath="DisplayName"
-                          Padding="8,5,6,5"
-                          MinWidth="190" MaxWidth="300"
-                          Background="{DynamicResource AppPillSurface}"
-                          BorderBrush="{DynamicResource AppBorderSubtle}"
-                          Foreground="{DynamicResource AppText}"
-                          VerticalAlignment="Center"/>
-
-                <ui:Button Grid.Column="3"
-                           Style="{StaticResource LinearGhostUiButton}"
-                           Margin="4,0,8,0" Height="32" Padding="8,0"
-                           ToolTip="Clear project filter (show all)"
-                           Click="OnClearProjectFilter"
-                           Visibility="{Binding IsCrossProjectMode,
-                               Converter={StaticResource InverseBoolToVisConverter}}">
-                    <ui:SymbolIcon Symbol="Dismiss24" FontSize="14"/>
+        <!-- ===== 上の帯 ===== -->
+        <Grid Margin="24,0">
+            <TextBlock Text="Timeline" FontSize="22" FontWeight="Bold" LineHeight="28"
+                       Foreground="{DynamicResource AppText}" VerticalAlignment="Center"/>
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                <ComboBox Style="{StaticResource InputComboBox}" Width="200"
+                          AutomationProperties.Name="Project" ToolTip="Project"
+                          ItemsSource="{Binding ProjectChoices}"
+                          SelectedItem="{Binding SelectedProjectChoice}"
+                          DisplayMemberPath="Label"/>
+                <Border Style="{StaticResource SegmentTrack}" Margin="8,0,0,0" AutomationProperties.Name="Period">
+                    <StackPanel Orientation="Horizontal">
+                        <RadioButton Style="{StaticResource SegmentItem}" Content="30 days" Tag="30"
+                                     IsChecked="{Binding IsPeriod30, Mode=OneWay}" Click="OnPeriodClick"/>
+                        <RadioButton Style="{StaticResource SegmentItem}" Content="90 days" Tag="90"
+                                     IsChecked="{Binding IsPeriod90, Mode=OneWay}" Click="OnPeriodClick"/>
+                        <RadioButton Style="{StaticResource SegmentItem}" Content="All" Tag="0"
+                                     IsChecked="{Binding IsPeriodAll, Mode=OneWay}" Click="OnPeriodClick"/>
+                    </StackPanel>
+                </Border>
+                <ui:Button Style="{StaticResource IconButton}" Margin="8,0,0,0"
+                           ContextMenu="{StaticResource PageMenu}" Click="OnMoreClick"
+                           ToolTip="More actions" AutomationProperties.Name="More actions">
+                    <ui:SymbolIcon Symbol="MoreHorizontal20"/>
                 </ui:Button>
+            </StackPanel>
+        </Grid>
 
-                <TextBlock Grid.Column="4"
-                           Text="Period"
-                           VerticalAlignment="Center"
-                           Foreground="{DynamicResource AppSubtext0}"
-                           FontSize="11.5"
-                           Margin="12,0,6,0"/>
+        <!-- ===== 表示の切り替えと絞り込み ===== -->
+        <DockPanel Grid.Row="1" Margin="24,0,24,12" LastChildFill="True">
+            <Border Style="{StaticResource SegmentTrack}" VerticalAlignment="Top">
+                <StackPanel Orientation="Horizontal">
+                    <RadioButton Style="{StaticResource SegmentItem}" Content="Entries"
+                                 IsChecked="{Binding IsGraphView, Mode=OneWay, Converter={StaticResource InverseBoolConverter}}"
+                                 Click="OnShowEntriesClick"/>
+                    <RadioButton Style="{StaticResource SegmentItem}" Content="Graph"
+                                 IsChecked="{Binding IsGraphView, Mode=OneWay}"
+                                 Click="OnShowGraphClick"/>
+                </StackPanel>
+            </Border>
 
-                <ComboBox x:Name="PeriodComboBox"
-                          Grid.Column="5"
-                          Width="108"
-                          FontSize="11.5"
-                          Padding="8,5,6,5"
-                          HorizontalAlignment="Left"
-                          VerticalAlignment="Center"
-                          SelectionChanged="OnPeriodChanged"
-                          Background="{DynamicResource AppPillSurface}"
-                          BorderBrush="{DynamicResource AppBorderSubtle}"
-                          Foreground="{DynamicResource AppText}">
-                    <ComboBoxItem Tag="30" Content="30 days"/>
-                    <ComboBoxItem Tag="90" Content="90 days"/>
-                    <ComboBoxItem Tag="0" Content="All"/>
-                </ComboBox>
-
-                <TextBlock Grid.Column="6"
-                           Text="Scope"
-                           VerticalAlignment="Center"
-                           Foreground="{DynamicResource AppSubtext0}"
-                           FontSize="11.5"
-                           Margin="12,0,6,0"/>
-
-                <ComboBox Grid.Column="7"
-                          Width="145"
-                          FontSize="11.5"
-                          Padding="8,5,6,5"
-                          VerticalAlignment="Center"
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal"
+                        Visibility="{Binding IsGraphView, Converter={StaticResource BooleanToVisibilityConverter}}">
+                <TextBlock Text="Scope" FontSize="14" Foreground="{DynamicResource AppSubtext0}"
+                           VerticalAlignment="Center" Margin="0,0,8,0"/>
+                <ComboBox Style="{StaticResource InputComboBox}" Width="160"
+                          AutomationProperties.Name="Scope"
                           ItemsSource="{Binding GraphScopes}"
-                          SelectedItem="{Binding SelectedGraphScope}"
-                          Background="{DynamicResource AppPillSurface}"
-                          BorderBrush="{DynamicResource AppBorderSubtle}"
-                          Foreground="{DynamicResource AppText}"/>
+                          SelectedItem="{Binding SelectedGraphScope}"/>
+            </StackPanel>
 
-                <ui:Button Grid.Column="8"
-                           Margin="8,0,0,0" Height="32" Padding="10,0"
-                           ToolTip="Toggle hidden projects"
-                           Click="OnToggleShowHidden">
-                    <ui:Button.Style>
-                        <Style TargetType="ui:Button" BasedOn="{StaticResource LinearPillUiButton}">
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal"
+                        Visibility="{Binding IsGraphView, Converter={StaticResource InverseBoolToVisConverter}}">
+                <ToggleButton Style="{StaticResource FilterChip}" Content="Focus" IsChecked="{Binding ShowFocus}"/>
+                <ToggleButton Style="{StaticResource FilterChip}" Content="Decision" IsChecked="{Binding ShowDecision}" Margin="8,0,0,0"/>
+                <ToggleButton Style="{StaticResource FilterChip}" Content="Work" IsChecked="{Binding ShowWork}" Margin="8,0,0,0"/>
+                <ToggleButton Style="{StaticResource FilterChip}" Content="Pomodoro" IsChecked="{Binding ShowPomodoro}" Margin="8,0,0,0"/>
+            </StackPanel>
+
+            <Grid Margin="8,0,16,0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" MaxWidth="240"/>
+                <ColumnDefinition Width="0"/>
+            </Grid.ColumnDefinitions>
+            <ui:TextBox Style="{StaticResource InputUiTextBox}"
+                        Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}"
+                        PlaceholderText="Search entries" AutomationProperties.Name="Search entries"
+                        Visibility="{Binding IsGraphView, Converter={StaticResource InverseBoolToVisConverter}}">
+                <ui:TextBox.Icon>
+                    <ui:SymbolIcon Symbol="Search16" Foreground="{DynamicResource AppSubtext0}"/>
+                </ui:TextBox.Icon>
+            </ui:TextBox>
+            </Grid>
+        </DockPanel>
+
+        <!-- ===== Entries ===== -->
+        <Grid Grid.Row="2" Margin="24,0"
+              Visibility="{Binding IsGraphView, Converter={StaticResource InverseBoolToVisConverter}}">
+            <Border Style="{StaticResource Card}" Padding="0,4,0,12" VerticalAlignment="Top">
+                <Border.Visibility>
+                    <Binding Path="Entries.Count" Converter="{StaticResource IntToVisibilityConverter}"/>
+                </Border.Visibility>
+                <ListBox x:Name="TimelineListBox"
+                         ItemsSource="{Binding Entries}"
+                         Background="Transparent" BorderThickness="0" Padding="0"
+                         ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                         ScrollViewer.CanContentScroll="True"
+                         VirtualizingPanel.ScrollUnit="Pixel"
+                         VirtualizingStackPanel.IsVirtualizing="True"
+                         VirtualizingStackPanel.VirtualizationMode="Recycling"
+                         SelectionMode="Single"
+                         SelectionChanged="OnEntrySelected"
+                         PreviewMouseWheel="OnTimelineListPreviewMouseWheel">
+                    <ListBox.ItemContainerStyle>
+                        <Style TargetType="ListBoxItem">
+                            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                            <Setter Property="Padding" Value="0"/>
+                            <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRingInside}"/>
+                            <Setter Property="ContentTemplate" Value="{StaticResource EntryRow}"/>
+                            <Setter Property="Template">
+                                <Setter.Value>
+                                    <ControlTemplate TargetType="ListBoxItem">
+                                        <ContentPresenter/>
+                                    </ControlTemplate>
+                                </Setter.Value>
+                            </Setter>
                             <Style.Triggers>
-                                <DataTrigger Binding="{Binding ShowHidden}" Value="True">
-                                    <Setter Property="Background" Value="{DynamicResource SoftBlueBg}"/>
-                                    <Setter Property="BorderBrush" Value="{DynamicResource SoftBlueBorder}"/>
-                                    <Setter Property="Foreground" Value="{DynamicResource SoftBlueText}"/>
+                                <DataTrigger Binding="{Binding IsHeader}" Value="True">
+                                    <Setter Property="ContentTemplate" Value="{StaticResource DateHeaderRow}"/>
+                                    <Setter Property="Focusable" Value="False"/>
                                 </DataTrigger>
                             </Style.Triggers>
                         </Style>
-                    </ui:Button.Style>
-                    <StackPanel Orientation="Horizontal">
-                        <ui:SymbolIcon Width="14" Height="14" VerticalAlignment="Center">
-                            <ui:SymbolIcon.Style>
-                                <Style TargetType="ui:SymbolIcon">
-                                    <Setter Property="Symbol" Value="EyeOff24"/>
-                                    <Style.Triggers>
-                                        <DataTrigger Binding="{Binding ShowHidden}" Value="True">
-                                            <Setter Property="Symbol" Value="Eye24"/>
-                                        </DataTrigger>
-                                    </Style.Triggers>
-                                </Style>
-                            </ui:SymbolIcon.Style>
-                        </ui:SymbolIcon>
-                        <TextBlock Text="{Binding HiddenCount}"
-                                   Margin="4,0,0,0" VerticalAlignment="Center" FontSize="12"/>
-                    </StackPanel>
-                </ui:Button>
-            </Grid>
-        </Border>
+                    </ListBox.ItemContainerStyle>
+                </ListBox>
+            </Border>
 
-        <TabControl Grid.Row="1"
-                    Margin="8,8,8,0"
-                    Background="Transparent"
-                    BorderThickness="0">
-            <TabControl.Resources>
-                <Style TargetType="TabItem">
-                    <Setter Property="Foreground" Value="{DynamicResource AppSubtext0}"/>
-                    <Setter Property="Template">
-                        <Setter.Value>
-                            <ControlTemplate TargetType="TabItem">
-                                <Border x:Name="Bd"
-                                        Background="Transparent"
-                                        Padding="14,7"
-                                        CornerRadius="7"
-                                        Margin="0,0,4,6">
-                                    <ContentPresenter x:Name="ContentSite"
-                                                      VerticalAlignment="Center"
-                                                      HorizontalAlignment="Center"
-                                                      ContentSource="Header"
-                                                      RecognizesAccessKey="True"/>
-                                </Border>
-                                <ControlTemplate.Triggers>
-                                    <Trigger Property="IsSelected" Value="True">
-                                        <Setter TargetName="Bd" Property="Background" Value="{DynamicResource AppGhostHover}"/>
-                                        <Setter Property="Foreground" Value="{DynamicResource AppText}"/>
-                                    </Trigger>
-                                    <MultiTrigger>
-                                        <MultiTrigger.Conditions>
-                                            <Condition Property="IsMouseOver" Value="True"/>
-                                            <Condition Property="IsSelected" Value="False"/>
-                                        </MultiTrigger.Conditions>
-                                        <Setter TargetName="Bd" Property="Background" Value="{DynamicResource AppRowHover}"/>
-                                    </MultiTrigger>
-                                </ControlTemplate.Triggers>
-                            </ControlTemplate>
-                        </Setter.Value>
-                    </Setter>
-                </Style>
-            </TabControl.Resources>
+            <TextBlock Text="No entries here. Try a longer period, more types, or a different search."
+                       FontSize="14" LineHeight="20" TextWrapping="Wrap"
+                       Foreground="{DynamicResource AppSubtext0}"
+                       HorizontalAlignment="Center" VerticalAlignment="Center">
+                <TextBlock.Style>
+                    <Style TargetType="TextBlock">
+                        <Setter Property="Visibility" Value="Collapsed"/>
+                        <Style.Triggers>
+                            <MultiDataTrigger>
+                                <MultiDataTrigger.Conditions>
+                                    <Condition Binding="{Binding Entries.Count}" Value="0"/>
+                                    <Condition Binding="{Binding IsLoading}" Value="False"/>
+                                </MultiDataTrigger.Conditions>
+                                <Setter Property="Visibility" Value="Visible"/>
+                            </MultiDataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </TextBlock.Style>
+            </TextBlock>
 
-            <TabItem Header="Entries">
+            <ui:ProgressRing IsIndeterminate="True" Width="40" Height="40"
+                             HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False"
+                             Visibility="{Binding IsLoading, Converter={StaticResource BooleanToVisibilityConverter}}"/>
+        </Grid>
+
+        <!-- ===== Graph ===== -->
+        <Grid Grid.Row="2" Margin="24,0"
+              Visibility="{Binding IsGraphView, Converter={StaticResource BooleanToVisibilityConverter}}">
+            <Border Style="{StaticResource Card}" VerticalAlignment="Top"
+                    Visibility="{Binding HeatmapRows.Count, Converter={StaticResource IntToVisibilityConverter}}">
                 <Grid>
                     <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto"/>
-                        <RowDefinition Height="*"/>
-                    </Grid.RowDefinitions>
-
-                    <!-- 検索 + タイプフィルタ -->
-                    <Border Grid.Row="0"
-                            Background="Transparent"
-                            BorderBrush="{DynamicResource AppBorderSubtle}"
-                            BorderThickness="0,0,0,1"
-                            Padding="4,6"
-                            Margin="0,0,0,6">
-                        <Grid>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="Auto"/>
-                            </Grid.ColumnDefinitions>
-
-                            <ui:TextBox Grid.Column="0"
-                                        Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}"
-                                        PlaceholderText="Search entries..."
-                                        FontSize="12"/>
-
-                            <StackPanel Grid.Column="1" Orientation="Horizontal" Margin="8,0,0,0">
-                                <ui:Button Content="Focus" Height="28" Padding="8,0" Margin="0,0,4,0"
-                                           Click="OnToggleFocus">
-                                    <ui:Button.Style>
-                                        <Style TargetType="ui:Button" BasedOn="{StaticResource {x:Type ui:Button}}">
-                                            <Setter Property="Appearance" Value="Secondary"/>
-                                            <Style.Triggers>
-                                                <DataTrigger Binding="{Binding ShowFocus}" Value="True">
-                                                    <Setter Property="Appearance" Value="Primary"/>
-                                                </DataTrigger>
-                                            </Style.Triggers>
-                                        </Style>
-                                    </ui:Button.Style>
-                                </ui:Button>
-                                <ui:Button Content="Decision" Height="28" Padding="8,0" Margin="0,0,4,0"
-                                           Click="OnToggleDecision">
-                                    <ui:Button.Style>
-                                        <Style TargetType="ui:Button" BasedOn="{StaticResource {x:Type ui:Button}}">
-                                            <Setter Property="Appearance" Value="Secondary"/>
-                                            <Style.Triggers>
-                                                <DataTrigger Binding="{Binding ShowDecision}" Value="True">
-                                                    <Setter Property="Appearance" Value="Primary"/>
-                                                </DataTrigger>
-                                            </Style.Triggers>
-                                        </Style>
-                                    </ui:Button.Style>
-                                </ui:Button>
-                                <ui:Button Content="Work" Height="28" Padding="8,0" Margin="0,0,4,0"
-                                           Click="OnToggleWork">
-                                    <ui:Button.Style>
-                                        <Style TargetType="ui:Button" BasedOn="{StaticResource {x:Type ui:Button}}">
-                                            <Setter Property="Appearance" Value="Secondary"/>
-                                            <Style.Triggers>
-                                                <DataTrigger Binding="{Binding ShowWork}" Value="True">
-                                                    <Setter Property="Appearance" Value="Primary"/>
-                                                </DataTrigger>
-                                            </Style.Triggers>
-                                        </Style>
-                                    </ui:Button.Style>
-                                </ui:Button>
-                                <ui:Button Content="Pomodoro" Height="28" Padding="8,0"
-                                           Click="OnTogglePomodoro">
-                                    <ui:Button.Style>
-                                        <Style TargetType="ui:Button" BasedOn="{StaticResource {x:Type ui:Button}}">
-                                            <Setter Property="Appearance" Value="Secondary"/>
-                                            <Style.Triggers>
-                                                <DataTrigger Binding="{Binding ShowPomodoro}" Value="True">
-                                                    <Setter Property="Appearance" Value="Primary"/>
-                                                </DataTrigger>
-                                            </Style.Triggers>
-                                        </Style>
-                                    </ui:Button.Style>
-                                </ui:Button>
-                            </StackPanel>
-                        </Grid>
-                    </Border>
-
-                    <!-- エントリリスト -->
-                    <Grid Grid.Row="1">
-                        <ListBox x:Name="TimelineListBox"
-                                 ItemsSource="{Binding Entries}"
-                                 ItemTemplate="{StaticResource TimelineEntryTemplate}"
-                                 Background="Transparent"
-                                 BorderThickness="0"
-                                 ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-                                 VirtualizingStackPanel.IsVirtualizing="True"
-                                 VirtualizingStackPanel.VirtualizationMode="Recycling"
-                                 SelectionMode="Single"
-                                 SelectionChanged="OnEntrySelected"
-                                 PreviewMouseWheel="OnTimelineListPreviewMouseWheel"
-                                 Padding="0,4">
-                            <ListBox.ItemContainerStyle>
-                                <Style TargetType="ListBoxItem">
-                                    <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
-                                    <Setter Property="Padding" Value="0"/>
-                                    <Setter Property="Background" Value="Transparent"/>
-                                    <Setter Property="Template">
-                                        <Setter.Value>
-                                            <ControlTemplate TargetType="ListBoxItem">
-                                                <ContentPresenter/>
-                                            </ControlTemplate>
-                                        </Setter.Value>
-                                    </Setter>
-                                </Style>
-                            </ListBox.ItemContainerStyle>
-                        </ListBox>
-
-                        <Grid Visibility="{Binding IsLoading, Converter={StaticResource BooleanToVisibilityConverter}}"
-                              Background="#40000000"
-                              IsHitTestVisible="False">
-                            <ui:ProgressRing IsIndeterminate="True"
-                                             Width="40"
-                                             Height="40"
-                                             HorizontalAlignment="Center"
-                                             VerticalAlignment="Center"/>
-                        </Grid>
-                    </Grid>
-                </Grid>
-            </TabItem>
-
-            <TabItem Header="Graph">
-                <Grid>
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="24"/>
                         <RowDefinition Height="*"/>
                         <RowDefinition Height="Auto"/>
                     </Grid.RowDefinitions>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="128"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
 
-                    <Border Grid.Row="0"
-                            Background="{DynamicResource AppSurface0}"
-                            BorderBrush="{DynamicResource AppSurface1}"
-                            BorderThickness="1"
-                            CornerRadius="4"
-                            Padding="6"
-                            Margin="0,0,0,6">
-                        <Grid>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="220"/>
-                                <ColumnDefinition Width="*"/>
-                            </Grid.ColumnDefinitions>
+                    <TextBlock Text="Project" FontSize="12" Foreground="{DynamicResource AppSubtext0}"/>
 
-                            <TextBlock Grid.Column="0"
-                                       Text="Projects"
-                                       Foreground="{DynamicResource AppSubtext0}"
-                                       FontSize="11"
-                                       VerticalAlignment="Center"
-                                       FontWeight="SemiBold"/>
+                    <ScrollViewer x:Name="HeatmapHeaderScrollViewer" Grid.Column="1"
+                                  HorizontalScrollBarVisibility="Hidden"
+                                  VerticalScrollBarVisibility="Disabled"
+                                  IsHitTestVisible="False" Focusable="False">
+                        <ItemsControl ItemsSource="{Binding HeatmapBuckets}" VerticalAlignment="Top">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <StackPanel Orientation="Horizontal"/>
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <!-- 日付はマスより広いので、隣にはみ出して描く -->
+                                    <Canvas Width="20" Height="16" Margin="0,0,4,0">
+                                        <TextBlock Text="{Binding ShortLabel}" FontSize="12"
+                                                   Typography.NumeralAlignment="Tabular"
+                                                   Foreground="{DynamicResource AppSubtext0}"/>
+                                    </Canvas>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
 
-                            <ScrollViewer x:Name="HeatmapHeaderScrollViewer"
-                                          Grid.Column="1"
-                                          HorizontalScrollBarVisibility="Hidden"
-                                          VerticalScrollBarVisibility="Disabled"
-                                          IsHitTestVisible="False"
-                                          Focusable="False">
-                                <ItemsControl ItemsSource="{Binding HeatmapBuckets}">
-                                    <ItemsControl.ItemsPanel>
-                                        <ItemsPanelTemplate>
-                                            <StackPanel Orientation="Horizontal"/>
-                                        </ItemsPanelTemplate>
-                                    </ItemsControl.ItemsPanel>
-                                    <ItemsControl.ItemTemplate>
-                                        <DataTemplate>
-                                            <Border Width="18" Margin="1,0" Background="Transparent">
-                                                <TextBlock Text="{Binding ShortLabel}"
-                                                           FontSize="8"
-                                                           Foreground="{DynamicResource AppSubtext1}"
-                                                           HorizontalAlignment="Center"
-                                                           ToolTip="{Binding Label}"/>
-                                            </Border>
-                                        </DataTemplate>
-                                    </ItemsControl.ItemTemplate>
-                                </ItemsControl>
-                            </ScrollViewer>
-                        </Grid>
-                    </Border>
+                    <ScrollViewer x:Name="HeatmapProjectScrollViewer" Grid.Row="1"
+                                  HorizontalScrollBarVisibility="Disabled"
+                                  VerticalScrollBarVisibility="Hidden"
+                                  ScrollChanged="OnHeatmapProjectScrollChanged">
+                        <ItemsControl ItemsSource="{Binding HeatmapRows}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <TextBlock Text="{Binding ProjectName}" ToolTip="{Binding ProjectName}"
+                                               Height="24" Margin="0,0,8,0"
+                                               FontSize="14" LineHeight="20"
+                                               Foreground="{DynamicResource AppText}"
+                                               TextTrimming="CharacterEllipsis"/>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
 
-                    <Border Grid.Row="1"
-                            Background="{DynamicResource AppSurface0}"
-                            BorderBrush="{DynamicResource AppSurface1}"
-                            BorderThickness="1"
-                            CornerRadius="4"
-                            Padding="6">
-                        <Grid>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="220"/>
-                                <ColumnDefinition Width="*"/>
-                            </Grid.ColumnDefinitions>
+                    <ScrollViewer x:Name="HeatmapBodyScrollViewer" Grid.Row="1" Grid.Column="1"
+                                  HorizontalScrollBarVisibility="Auto"
+                                  VerticalScrollBarVisibility="Auto"
+                                  ScrollChanged="OnHeatmapBodyScrollChanged"
+                                  PreviewMouseWheel="OnHeatmapBodyPreviewMouseWheel">
+                        <ItemsControl ItemsSource="{Binding HeatmapRows}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <ItemsControl ItemsSource="{Binding Cells}" Height="24">
+                                        <ItemsControl.ItemsPanel>
+                                            <ItemsPanelTemplate>
+                                                <StackPanel Orientation="Horizontal" Margin="0,2,0,6"/>
+                                            </ItemsPanelTemplate>
+                                        </ItemsControl.ItemsPanel>
+                                        <ItemsControl.ItemContainerStyle>
+                                            <Style TargetType="ContentPresenter">
+                                                <Setter Property="ContentTemplate" Value="{StaticResource ActiveCell}"/>
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding Count}" Value="0">
+                                                        <Setter Property="ContentTemplate" Value="{StaticResource IdleCell}"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </ItemsControl.ItemContainerStyle>
+                                    </ItemsControl>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
 
-                            <ScrollViewer x:Name="HeatmapProjectScrollViewer"
-                                          Grid.Column="0"
-                                          HorizontalScrollBarVisibility="Disabled"
-                                          VerticalScrollBarVisibility="Hidden"
-                                          ScrollChanged="OnHeatmapProjectScrollChanged">
-                                <ItemsControl ItemsSource="{Binding HeatmapRows}">
-                                    <ItemsControl.ItemTemplate>
-                                        <DataTemplate>
-                                            <Border Height="18" Margin="0,0,8,4" Background="Transparent">
-                                                <TextBlock Text="{Binding ProjectName}"
-                                                           Foreground="{DynamicResource AppText}"
-                                                           FontSize="12"
-                                                           VerticalAlignment="Center"
-                                                           TextTrimming="CharacterEllipsis"/>
-                                            </Border>
-                                        </DataTemplate>
-                                    </ItemsControl.ItemTemplate>
-                                </ItemsControl>
-                            </ScrollViewer>
-
-                            <ScrollViewer x:Name="HeatmapBodyScrollViewer"
-                                          Grid.Column="1"
-                                          HorizontalScrollBarVisibility="Auto"
-                                          VerticalScrollBarVisibility="Auto"
-                                          ScrollChanged="OnHeatmapBodyScrollChanged"
-                                          PreviewMouseWheel="OnHeatmapBodyPreviewMouseWheel">
-                                <ItemsControl ItemsSource="{Binding HeatmapRows}">
-                                    <ItemsControl.ItemTemplate>
-                                        <DataTemplate>
-                                            <Border Height="18" Margin="0,0,0,4" Background="Transparent">
-                                                <ItemsControl ItemsSource="{Binding Cells}">
-                                                    <ItemsControl.ItemsPanel>
-                                                        <ItemsPanelTemplate>
-                                                            <StackPanel Orientation="Horizontal"/>
-                                                        </ItemsPanelTemplate>
-                                                    </ItemsControl.ItemsPanel>
-                                                    <ItemsControl.ItemTemplate>
-                                                        <DataTemplate>
-                                                            <Border Width="18"
-                                                                    Height="14"
-                                                                    Margin="1"
-                                                                    CornerRadius="2"
-                                                                    Cursor="Hand"
-                                                                    MouseLeftButtonUp="OnHeatmapCellClicked"
-                                                                    ToolTip="{Binding ToolTipText}">
-                                                                    <Border.Background>
-                                                                        <MultiBinding Converter="{StaticResource HeatmapTypedCellConverter}">
-                                                                            <Binding Path="Intensity"/>
-                                                                            <Binding Path="DominantType"/>
-                                                                        </MultiBinding>
-                                                                    </Border.Background>
-                                                                </Border>
-                                                        </DataTemplate>
-                                                    </ItemsControl.ItemTemplate>
-                                                </ItemsControl>
-                                            </Border>
-                                        </DataTemplate>
-                                    </ItemsControl.ItemTemplate>
-                                </ItemsControl>
-                            </ScrollViewer>
-                        </Grid>
-                    </Border>
-
-                    <Border Grid.Row="2"
-                            Background="{DynamicResource AppSurface0}"
-                            BorderBrush="{DynamicResource AppSurface1}"
-                            BorderThickness="1"
-                            CornerRadius="4"
-                            Padding="8,6"
-                            Margin="0,6,0,0">
-                        <Grid>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="Auto"/>
-                            </Grid.ColumnDefinitions>
-
-                            <TextBlock Grid.Column="0"
-                                       Text="{Binding GraphStatsText}"
-                                       FontSize="11"
-                                       Foreground="{DynamicResource AppSubtext0}"
-                                       VerticalAlignment="Center"/>
-
-                            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                                <Border Width="12" Height="12" Margin="0,0,3,0" CornerRadius="2" Background="{DynamicResource AppSurface1}"/>
-                                <TextBlock Text="None" Foreground="{DynamicResource AppSubtext1}" FontSize="10" VerticalAlignment="Center" Margin="0,0,10,0"/>
-                                <Border Width="12" Height="12" Margin="0,0,3,0" CornerRadius="2" Background="{DynamicResource AppBlue}" Opacity="0.8"/>
-                                <TextBlock Text="Focus" Foreground="{DynamicResource AppSubtext1}" FontSize="10" VerticalAlignment="Center" Margin="0,0,10,0"/>
-                                <Border Width="12" Height="12" Margin="0,0,3,0" CornerRadius="2" Background="{DynamicResource AppGreen}" Opacity="0.8"/>
-                                <TextBlock Text="Decision" Foreground="{DynamicResource AppSubtext1}" FontSize="10" VerticalAlignment="Center" Margin="0,0,10,0"/>
-                                <Border Width="12" Height="12" Margin="0,0,3,0" CornerRadius="2" Background="{DynamicResource AppPeach}" Opacity="0.8"/>
-                                <TextBlock Text="Work" Foreground="{DynamicResource AppSubtext1}" FontSize="10" VerticalAlignment="Center"/>
-                            </StackPanel>
-                        </Grid>
-                    </Border>
-
-                    <Grid Grid.RowSpan="3"
-                          Background="#40000000"
-                          Visibility="{Binding IsGraphLoading, Converter={StaticResource BooleanToVisibilityConverter}}"
-                          IsHitTestVisible="False">
-                        <ui:ProgressRing IsIndeterminate="True"
-                                         Width="40"
-                                         Height="40"
-                                         HorizontalAlignment="Center"
-                                         VerticalAlignment="Center"/>
-                    </Grid>
-
-                    <TextBlock Grid.Row="1"
-                               Text="{Binding GraphEmptyText}"
-                               FontSize="14"
-                               Foreground="{DynamicResource AppSubtext0}"
-                               HorizontalAlignment="Center"
-                               VerticalAlignment="Center"
-                               IsHitTestVisible="False">
-                        <TextBlock.Style>
-                            <Style TargetType="TextBlock">
-                                <Setter Property="Visibility" Value="Collapsed"/>
-                                <Style.Triggers>
-                                    <DataTrigger Binding="{Binding HeatmapRows.Count}" Value="0">
-                                        <Setter Property="Visibility" Value="Visible"/>
-                                    </DataTrigger>
-                                </Style.Triggers>
-                            </Style>
-                        </TextBlock.Style>
-                    </TextBlock>
+                    <!-- 凡例 -->
+                    <WrapPanel Grid.Row="2" Grid.ColumnSpan="2" Margin="0,16,0,0">
+                        <Border Style="{StaticResource LegendCell}" Background="{DynamicResource SoftBlueBg}">
+                            <TextBlock Style="{StaticResource LegendLetter}" Text="F"/>
+                        </Border>
+                        <TextBlock Style="{StaticResource LegendText}" Text="Focus"/>
+                        <Border Style="{StaticResource LegendCell}" Background="{DynamicResource color.accentFill}">
+                            <TextBlock Style="{StaticResource LegendLetter}" Text="D" Foreground="{DynamicResource color.onFill}"/>
+                        </Border>
+                        <TextBlock Style="{StaticResource LegendText}" Text="Decision"/>
+                        <Border Style="{StaticResource LegendCell}">
+                            <TextBlock Style="{StaticResource LegendLetter}" Text="W"/>
+                        </Border>
+                        <TextBlock Style="{StaticResource LegendText}" Text="Work"/>
+                        <Border Style="{StaticResource LegendCell}">
+                            <TextBlock Style="{StaticResource LegendLetter}" Text="P"/>
+                        </Border>
+                        <TextBlock Style="{StaticResource LegendText}" Text="Pomodoro only"/>
+                        <TextBlock Style="{StaticResource LegendText}" Text="Select a cell to open that day"
+                                   Foreground="{DynamicResource AppSubtext0}"/>
+                    </WrapPanel>
                 </Grid>
-            </TabItem>
-        </TabControl>
+            </Border>
 
-        <Border Grid.Row="2"
-                Background="{DynamicResource AppSurface1}"
-                BorderBrush="{DynamicResource AppSurface2}"
-                BorderThickness="0,1,0,0"
-                Padding="8,6,8,9">
-            <TextBlock Text="{Binding StatsText}"
-                       FontSize="11"
-                       Foreground="{DynamicResource AppText}"/>
-        </Border>
+            <TextBlock Text="{Binding GraphEmptyText}"
+                       FontSize="14" LineHeight="20" TextWrapping="Wrap"
+                       Foreground="{DynamicResource AppSubtext0}"
+                       HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False">
+                <TextBlock.Style>
+                    <Style TargetType="TextBlock">
+                        <Setter Property="Visibility" Value="Collapsed"/>
+                        <Style.Triggers>
+                            <MultiDataTrigger>
+                                <MultiDataTrigger.Conditions>
+                                    <Condition Binding="{Binding HeatmapRows.Count}" Value="0"/>
+                                    <Condition Binding="{Binding IsGraphLoading}" Value="False"/>
+                                </MultiDataTrigger.Conditions>
+                                <Setter Property="Visibility" Value="Visible"/>
+                            </MultiDataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </TextBlock.Style>
+            </TextBlock>
+
+            <ui:ProgressRing IsIndeterminate="True" Width="40" Height="40"
+                             HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False"
+                             Visibility="{Binding IsGraphLoading, Converter={StaticResource BooleanToVisibilityConverter}}"/>
+        </Grid>
+
+        <!-- ===== 件数 ===== -->
+        <Grid Grid.Row="3" Margin="24,8,24,16">
+            <TextBlock Text="{Binding StatsText}" ToolTip="{Binding StatsText}"
+                       FontSize="12" LineHeight="16" TextTrimming="CharacterEllipsis"
+                       Foreground="{DynamicResource AppSubtext0}"
+                       Visibility="{Binding IsGraphView, Converter={StaticResource InverseBoolToVisConverter}}"/>
+            <TextBlock Text="{Binding GraphStatsText}" ToolTip="{Binding GraphStatsText}"
+                       FontSize="12" LineHeight="16" TextTrimming="CharacterEllipsis"
+                       Foreground="{DynamicResource AppSubtext0}"
+                       Visibility="{Binding IsGraphView, Converter={StaticResource BooleanToVisibilityConverter}}"/>
+        </Grid>
     </Grid>
 </UserControl>

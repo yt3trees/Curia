@@ -54,7 +54,8 @@ public partial class MainWindow : FluentWindow
         IContentDialogService contentDialogService,
         ConfigService configService,
         CaptureService captureService,
-        StartupPreloadService startupPreloadService)
+        StartupPreloadService startupPreloadService,
+        ToastService toastService)
     {
         _serviceProvider = serviceProvider;
         _hotkeyService = hotkeyService;
@@ -68,6 +69,12 @@ public partial class MainWindow : FluentWindow
 
         DataContext = _viewModel;
         InitializeComponent();
+        Toasts.Attach(toastService);
+        toastService.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(ToastService.RightInset))
+                Toasts.Margin = new Thickness(0, 56, 24 + toastService.RightInset, 0);
+        };
 
         Loaded += OnLoaded;
         Closing += OnClosing;
@@ -114,7 +121,9 @@ public partial class MainWindow : FluentWindow
         _hwnd = new WindowInteropHelper(this).Handle;
         var source = HwndSource.FromHwnd(_hwnd);
         if (source?.CompositionTarget != null)
-            source.CompositionTarget.BackgroundColor = System.Windows.Media.Color.FromRgb(0x0d, 0x11, 0x17);
+            source.CompositionTarget.BackgroundColor =
+                (TryFindResource("AppBackground") as System.Windows.Media.SolidColorBrush)?.Color
+                ?? System.Windows.Media.Color.FromRgb(0x00, 0x00, 0x00);
         source?.AddHook(WndProc);
         if (IntPtr.Size == 8)
             SetClassLongPtr64(_hwnd, GCLP_HBRBACKGROUND, IntPtr.Zero);

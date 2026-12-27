@@ -145,15 +145,15 @@ public partial class CommandPaletteViewModel : ObservableObject
     private List<CommandItem> BuildStaticCommands()
     {
         var commands = new List<CommandItem>();
-        AddTabCommand(commands, "Dashboard", typeof(DashboardPage));
-        AddTabCommand(commands, "Editor", typeof(EditorPage));
-        AddTabCommand(commands, "Timeline", typeof(TimelinePage));
-        AddTabCommand(commands, "Wiki", typeof(WikiPage));
-        AddTabCommand(commands, "Git Repos", typeof(GitReposPage));
-        AddTabCommand(commands, "Asana Sync", typeof(AsanaSyncPage));
-        AddTabCommand(commands, "Agent Hub", typeof(AgentHubPage));
+        AddTabCommand(commands, "Dashboard", typeof(DashboardPage), "Ctrl+1");
+        AddTabCommand(commands, "Editor", typeof(EditorPage), "Ctrl+2");
+        AddTabCommand(commands, "Timeline", typeof(TimelinePage), "Ctrl+4");
+        AddTabCommand(commands, "Wiki", typeof(WikiPage), "Ctrl+5");
+        AddTabCommand(commands, "Git Repos", typeof(GitReposPage), "Ctrl+6");
+        AddTabCommand(commands, "Asana Sync", typeof(AsanaSyncPage), "Ctrl+7");
+        AddTabCommand(commands, "Agent Hub", typeof(AgentHubPage), "Ctrl+8");
         AddTabCommand(commands, "Setup", typeof(SetupPage));
-        AddTabCommand(commands, "Settings", typeof(SettingsPage));
+        AddTabCommand(commands, "Settings", typeof(SettingsPage), "Ctrl+9");
 
         commands.Add(new CommandItem
         {
@@ -302,13 +302,14 @@ public partial class CommandPaletteViewModel : ObservableObject
         await System.Windows.Application.Current.Dispatcher.InvokeAsync(UpdateFilter);
     }
 
-    private void AddTabCommand(List<CommandItem> commands, string label, Type pageType)
+    private void AddTabCommand(List<CommandItem> commands, string label, Type pageType, string shortcut = "")
     {
         commands.Add(new CommandItem
         {
             Label = label,
             Category = "tab",
             Display = $"[Tab]  {label}",
+            Shortcut = shortcut,
             Action = (w) =>
             {
                 w.RootNavigation.Navigate(pageType);

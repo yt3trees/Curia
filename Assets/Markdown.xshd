@@ -9,8 +9,8 @@
     <Color name="Link"           foreground="#818CF8" />
     <Color name="LinkLabel"      foreground="#C084FC" />
     <Color name="List"           foreground="#94A3B8" />
-    <Color name="HRule"          foreground="#2A2F3A" />
-    <Color name="Comment"        foreground="#5C6475" fontStyle="italic" />
+    <Color name="HRule"          foreground="#9A9AA0" />
+    <Color name="Comment"        foreground="#9A9AA0" fontStyle="italic" />
 
     <RuleSet>
         <!-- Headings: # ## ### etc -->

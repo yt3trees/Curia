@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using Wpf.Ui.Controls;
+using Curia.Helpers;
 using Curia.ViewModels;
 using WpfUserControl = System.Windows.Controls.UserControl;
 
@@ -38,7 +39,7 @@ public partial class TimelinePage : WpfUserControl, INavigableView<TimelineViewM
         {
             System.Diagnostics.Debug.WriteLine($"[TimelinePage] Initialization failed: {ex}");
         }
-        PeriodComboBox.SelectedIndex = 0; // 30 days
+        ViewModel.DaysBack = 30;
 
         // Dashboard からのジャンプ要求があれば対応するプロジェクトを選択
         if (ViewModel.NavigateToProjectKey is { } key)
@@ -50,14 +51,17 @@ public partial class TimelinePage : WpfUserControl, INavigableView<TimelineViewM
         }
     }
 
-    private void OnPeriodChanged(object sender, SelectionChangedEventArgs e)
+    private void OnPeriodClick(object sender, RoutedEventArgs e)
     {
-        if (PeriodComboBox.SelectedItem is ComboBoxItem item &&
-            item.Tag is string s && int.TryParse(s, out int val))
-        {
+        if (sender is FrameworkElement { Tag: string s } && int.TryParse(s, out int val))
             ViewModel.DaysBack = val;
-        }
     }
+
+    private void OnShowEntriesClick(object sender, RoutedEventArgs e) => ViewModel.IsGraphView = false;
+
+    private void OnShowGraphClick(object sender, RoutedEventArgs e) => ViewModel.IsGraphView = true;
+
+    private void OnMoreClick(object sender, RoutedEventArgs e) => MoreMenu.Open(sender);
 
     private void OnEntrySelected(object sender, SelectionChangedEventArgs e)
     {
@@ -126,24 +130,6 @@ public partial class TimelinePage : WpfUserControl, INavigableView<TimelineViewM
         if (sender is Border { DataContext: TimelineHeatmapCellItem cell })
             ViewModel.OpenHeatmapCell(cell);
     }
-
-    private void OnClearProjectFilter(object sender, RoutedEventArgs e)
-        => ViewModel.SelectedProject = null;
-
-    private void OnToggleShowHidden(object sender, RoutedEventArgs e)
-        => ViewModel.ShowHidden = !ViewModel.ShowHidden;
-
-    private void OnToggleFocus(object sender, RoutedEventArgs e)
-        => ViewModel.ShowFocus = !ViewModel.ShowFocus;
-
-    private void OnToggleDecision(object sender, RoutedEventArgs e)
-        => ViewModel.ShowDecision = !ViewModel.ShowDecision;
-
-    private void OnToggleWork(object sender, RoutedEventArgs e)
-        => ViewModel.ShowWork = !ViewModel.ShowWork;
-
-    private void OnTogglePomodoro(object sender, RoutedEventArgs e)
-        => ViewModel.ShowPomodoro = !ViewModel.ShowPomodoro;
 
     private void OnHeatmapBodyPreviewMouseWheel(object sender, MouseWheelEventArgs e)
     {

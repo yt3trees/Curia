@@ -5,1432 +5,950 @@
         xmlns:vm="clr-namespace:Curia.ViewModels"
         xmlns:models="clr-namespace:Curia.Models"
         xmlns:svc="clr-namespace:Curia.Services"
+        xmlns:helpers="clr-namespace:Curia.Helpers"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         mc:Ignorable="d"
-        d:DesignHeight="600" d:DesignWidth="900"
+        d:DesignHeight="800" d:DesignWidth="942"
         Background="{DynamicResource AppBackground}"
-        Loaded="OnLoaded">
+        Loaded="OnLoaded" Unloaded="OnUnloaded">
 
-    <Grid x:Name="RootGrid">
-        <Grid.RowDefinitions>
-            <RowDefinition Height="Auto"/>
-            <RowDefinition Height="*"/>
-            <RowDefinition Height="Auto"/>
-            <RowDefinition Height="Auto"/>
-            <RowDefinition Height="Auto"/>
-        </Grid.RowDefinitions>
+    <UserControl.Resources>
+        <!-- Menus live outside the visual tree. They reach the page ViewModel through this. -->
+        <helpers:BindingProxy x:Key="PageProxy" Data="{Binding}" />
 
-        <!-- ===== ツールバー + Proposal Inbox ===== -->
-        <StackPanel Grid.Row="0">
-            <Border Background="Transparent"
-                    BorderBrush="{DynamicResource AppBorderSubtle}"
-                    BorderThickness="0,0,0,1"
-                    Padding="16,11">
+        <!-- ===== Menus. One instance each, shared by every row ===== -->
+
+        <ContextMenu x:Key="PageMenu" DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}">
+            <MenuItem Header="Refresh" Click="OnRefreshClick" />
+            <MenuItem Header="{Binding AutoRefreshLabel}" SubmenuOpened="OnAutoRefreshMenuOpened">
+                <MenuItem Header="Off" Tag="0" Click="OnAutoRefreshMenuClick" />
+                <MenuItem Header="10 min" Tag="10" Click="OnAutoRefreshMenuClick" />
+                <MenuItem Header="15 min" Tag="15" Click="OnAutoRefreshMenuClick" />
+                <MenuItem Header="30 min" Tag="30" Click="OnAutoRefreshMenuClick" />
+                <MenuItem Header="60 min" Tag="60" Click="OnAutoRefreshMenuClick" />
+            </MenuItem>
+            <MenuItem Header="{Binding HiddenMenuLabel}" IsChecked="{Binding ShowHidden, Mode=OneWay}"
+                      Click="OnToggleShowHidden" />
+            <Separator />
+            <MenuItem Header="Capture log" Click="OnShowCaptureLogClick" />
+            <MenuItem Header="Proposal scan log" Click="OnOpenProposalScanLogClick" />
+            <MenuItem Header="Scan proposals now" Click="OnProposalScanForceClick" Visibility="{Binding Data.IsAiEnabled, Source={StaticResource PageProxy}, Converter={StaticResource BooleanToVisibilityConverter}}" />
+        </ContextMenu>
+
+        <ContextMenu x:Key="PinsMenu" DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}">
+            <MenuItem Header="Clear pinned folders" Click="OnClearPinnedFolders" />
+        </ContextMenu>
+
+        <ContextMenu x:Key="PinMenu" DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}">
+            <MenuItem Header="Open folder" Click="OnOpenPinnedFolderClick" />
+            <Separator />
+            <MenuItem Header="Share to remote" Click="OnSharePinClick"
+                      ToolTip="Register this pin in the project's shared folder so other PCs can import it"
+                      Visibility="{Binding IsShared, Converter={StaticResource InverseBoolToVisConverter}}" />
+            <MenuItem Header="Remove from remote" Click="OnUnsharePinClick"
+                      ToolTip="Remove this pin from the project's shared folder (local pin is kept)"
+                      Visibility="{Binding IsShared, Converter={StaticResource BooleanToVisibilityConverter}}" />
+            <Separator />
+            <MenuItem Header="Unpin" Click="OnUnpinFromMenuClick" />
+        </ContextMenu>
+
+        <ContextMenu x:Key="FolderMenu" DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}">
+            <MenuItem Header="Open in VS Code" Click="OnDirMenuVSCode" />
+            <MenuItem Header="Open __work root" Click="OnDirMenuWorkRoot" />
+            <MenuItem Header="Create today's work folder..." Click="OnDirMenuCreateTodayGeneralWork" />
+            <Separator />
+            <MenuItem Header="Pin a work folder..." Click="OnDirMenuPinGeneralWorkFolder" />
+        </ContextMenu>
+
+        <ContextMenu x:Key="TerminalMenu" DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}">
+            <MenuItem Header="Claude"  Tag="claude"  Click="OnTermMenuAgent" />
+            <MenuItem Header="Gemini"  Tag="gemini"  Click="OnTermMenuAgent" />
+            <MenuItem Header="Codex"   Tag="codex"   Click="OnTermMenuAgent" />
+            <MenuItem Header="Copilot" Tag="copilot" Click="OnTermMenuAgent" />
+        </ContextMenu>
+
+        <ContextMenu x:Key="ProjectMenu" DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}">
+            <MenuItem Header="Context briefing (AI)" Click="OnBriefingClickAsync" Visibility="{Binding Data.IsAiEnabled, Source={StaticResource PageProxy}, Converter={StaticResource BooleanToVisibilityConverter}}" />
+            <MenuItem Header="Update focus (AI)" Click="OnAutoUpdateFocusClickAsync"
+                      ToolTip="Update focus from recent activity and Asana"
+                      IsEnabled="{Binding IsAutoUpdatingFocus, Converter={StaticResource InverseBoolConverter}}">
+                <MenuItem.Style>
+                    <Style TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}">
+                        <Setter Property="Visibility" Value="Collapsed" />
+                        <Style.Triggers>
+                            <MultiDataTrigger>
+                                <MultiDataTrigger.Conditions>
+                                    <Condition Binding="{Binding IsFocusStale}" Value="True" />
+                                    <Condition Binding="{Binding Data.IsAiEnabled, Source={StaticResource PageProxy}}" Value="True" />
+                                    <Condition Binding="{Binding Data.FocusAutoUpdateBadgeEnabled, Source={StaticResource PageProxy}}" Value="True" />
+                                </MultiDataTrigger.Conditions>
+                                <Setter Property="Visibility" Value="Visible" />
+                            </MultiDataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </MenuItem.Style>
+            </MenuItem>
+            <Separator Visibility="{Binding Data.IsAiEnabled, Source={StaticResource PageProxy}, Converter={StaticResource BooleanToVisibilityConverter}}" />
+            <MenuItem Header="Decisions" Click="OnProjectDecisionLogClick" />
+            <MenuItem Header="Uncommitted changes" Click="OnUncommittedBadgeClick"
+                      Visibility="{Binding HasUncommittedChanges, Converter={StaticResource BooleanToVisibilityConverter}}" />
+            <MenuItem Header="Team View" Click="OnTeamViewClick"
+                      Visibility="{Binding HasTeamView, Converter={StaticResource BooleanToVisibilityConverter}}" />
+            <Separator />
+            <MenuItem Header="Open in VS Code" Click="OnDirMenuVSCode" />
+            <MenuItem Header="Open __work root" Click="OnDirMenuWorkRoot" />
+            <MenuItem Header="Create today's work folder..." Click="OnDirMenuCreateTodayGeneralWork" />
+            <MenuItem Header="Open terminal with">
+                <MenuItem Header="Claude"  Tag="claude"  Click="OnTermMenuAgent" />
+                <MenuItem Header="Gemini"  Tag="gemini"  Click="OnTermMenuAgent" />
+                <MenuItem Header="Codex"   Tag="codex"   Click="OnTermMenuAgent" />
+                <MenuItem Header="Copilot" Tag="copilot" Click="OnTermMenuAgent" />
+            </MenuItem>
+            <Separator />
+            <MenuItem Header="Pin a work folder..." Click="OnDirMenuPinGeneralWorkFolder" />
+            <MenuItem Header="Pin a folder by path..." Click="OnPinGeneralWorkFolderByPathClick" />
+            <Separator />
+            <MenuItem Header="Hide project" Click="OnHideProject"
+                      Visibility="{Binding IsHidden, Converter={StaticResource InverseBoolToVisConverter}}" />
+            <MenuItem Header="Show project" Click="OnUnhideProject"
+                      Visibility="{Binding IsHidden, Converter={StaticResource BooleanToVisibilityConverter}}" />
+        </ContextMenu>
+
+        <ContextMenu x:Key="WorkstreamFolderMenu">
+            <MenuItem Header="Create today's work folder..." Click="OnCreateWorkstreamTodayFolderClick" />
+        </ContextMenu>
+
+        <ContextMenu x:Key="WorkstreamPinMenu">
+            <MenuItem Header="Pin a folder by path..." Click="OnPinWorkstreamFolderByPathClick" />
+        </ContextMenu>
+
+        <ContextMenu x:Key="TodayMenu" DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}">
+            <!-- Choices are filled in when it opens -->
+            <MenuItem Header="Workstream" SubmenuOpened="OnWorkstreamMenuOpened">
+                <MenuItem Header="All Workstreams" />
+            </MenuItem>
+            <MenuItem Header="{Binding ShowAllButtonLabel}" Command="{Binding ToggleShowAllCommand}" />
+            <MenuItem Header="Unsnooze all" Click="OnUnsnoozeAllClick" IsEnabled="{Binding HasSnoozed}" />
+            <Separator />
+            <MenuItem Header="Refresh" Click="OnTodayQueueRefreshClick" />
+            <MenuItem Header="Check for quiet projects now" Click="OnSilenceAlertForceRefreshClick" Visibility="{Binding Data.IsAiEnabled, Source={StaticResource PageProxy}, Converter={StaticResource BooleanToVisibilityConverter}}" />
+        </ContextMenu>
+
+        <ContextMenu x:Key="TaskMenu" DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}">
+            <MenuItem Header="Mark as done" Click="OnTodayQueueDoneClick"
+                      Visibility="{Binding CanComplete, Converter={StaticResource BooleanToVisibilityConverter}}" />
+            <MenuItem Header="Snooze until tomorrow" Click="OnTodayQueueSnoozeClick" />
+            <MenuItem Header="Open in Asana" Click="OnTodayQueueOpenAsana"
+                      Visibility="{Binding HasAsanaUrl, Converter={StaticResource BooleanToVisibilityConverter}}" />
+            <Separator />
+            <MenuItem Header="Change due date..." Click="OnTodayQueueChangeDueDateClick" />
+        </ContextMenu>
+
+        <!-- ===== A cell or a line of text that can be pressed. Looks like plain text until hover ===== -->
+        <Style x:Key="CellButton" TargetType="Button">
+            <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}" />
+            <Setter Property="Foreground" Value="{DynamicResource AppText}" />
+            <Setter Property="FontSize" Value="14" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="HorizontalContentAlignment" Value="Right" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Grid Background="Transparent">
+                            <Border x:Name="State" CornerRadius="4" Margin="-4,0" />
+                            <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                              VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
+                                              TextElement.Foreground="{TemplateBinding Foreground}" />
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="State" Property="Background" Value="{DynamicResource AppGhostHover}" />
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="State" Property="Background" Value="{DynamicResource AppGhostPressed}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- ===== One line that sums up proposals or alerts. Press to open the list under it ===== -->
+        <Style x:Key="NoteToggle" TargetType="ToggleButton">
+            <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}" />
+            <Setter Property="Height" Value="32" />
+            <Setter Property="Margin" Value="12,0,12,8" />
+            <Setter Property="FontSize" Value="14" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Foreground" Value="{DynamicResource AppText}" />
+            <Setter Property="Background" Value="{DynamicResource SoftBlueBg}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ToggleButton">
+                        <Grid>
+                            <Border CornerRadius="8" Background="{TemplateBinding Background}" />
+                            <Border x:Name="State" CornerRadius="8" />
+                            <DockPanel Margin="8,0" LastChildFill="True">
+                                <ui:SymbolIcon x:Name="Chevron" DockPanel.Dock="Right" Symbol="ChevronDown16" FontSize="16"
+                                               VerticalAlignment="Center" Margin="4,0,0,0"
+                                               Foreground="{DynamicResource AppText}" />
+                                <TextBlock x:Name="Action" DockPanel.Dock="Right" Text="Review" VerticalAlignment="Center"
+                                           Margin="8,0,0,0" Foreground="{DynamicResource AppBlue}" />
+                                <ContentPresenter VerticalAlignment="Center"
+                                                  TextElement.Foreground="{TemplateBinding Foreground}" />
+                            </DockPanel>
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Chevron" Property="Symbol" Value="ChevronUp16" />
+                                <Setter TargetName="Action" Property="Text" Value="Close" />
+                            </Trigger>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="State" Property="Background" Value="{DynamicResource AppGhostHover}" />
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="State" Property="Background" Value="{DynamicResource AppGhostPressed}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- ===== Today row: 48 high, radius 12 ===== -->
+        <Style x:Key="TodayRow" TargetType="ListBoxItem">
+            <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRingInside}" />
+            <Setter Property="KeyboardNavigation.IsTabStop" Value="False" />
+            <Setter Property="IsEnabled" Value="{Binding IsIdle}" />
+            <Setter Property="ContextMenu" Value="{StaticResource TaskMenu}" />
+            <Setter Property="ToolTip" Value="{Binding RowToolTip}" />
+            <Setter Property="AutomationProperties.Name" Value="{Binding DisplayMainTitle}" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="Height" Value="48" />
+            <Setter Property="Margin" Value="4,0" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ListBoxItem">
+                        <Grid Background="Transparent">
+                            <Border x:Name="Bd" CornerRadius="12" />
+                            <Border x:Name="State" CornerRadius="12" />
+                            <ContentPresenter Margin="12,0,4,0" VerticalAlignment="Center" />
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource AppSurface1}" />
+                            </Trigger>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="State" Property="Background" Value="{DynamicResource AppRowHover}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <CollectionViewSource x:Key="TodayTasks" Source="{Binding TodayQueueTasks}">
+            <CollectionViewSource.GroupDescriptions>
+                <PropertyGroupDescription PropertyName="DueGroup" />
+            </CollectionViewSource.GroupDescriptions>
+        </CollectionViewSource>
+
+        <!-- ===== Workstream row: 40 high, same columns as the project row ===== -->
+        <DataTemplate x:Key="WorkstreamRow" DataType="{x:Type vm:WorkstreamCardItem}">
+            <Border Height="40" Padding="44,0,8,0"
+                    BorderBrush="{DynamicResource AppBorderSubtle}" BorderThickness="0,1,0,0">
+                <Border.Style>
+                    <Style TargetType="Border">
+                        <Setter Property="Background" Value="Transparent" />
+                        <Style.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter Property="Background" Value="{DynamicResource AppRowHover}" />
+                            </Trigger>
+                        </Style.Triggers>
+                    </Style>
+                </Border.Style>
                 <Grid>
                     <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*"/>
-                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="56" />
+                        <ColumnDefinition Width="166" />
+                        <ColumnDefinition Width="104" />
                     </Grid.ColumnDefinitions>
-                    <TextBlock Grid.Column="0" Text="Dashboard" FontSize="17" FontWeight="SemiBold"
-                               Foreground="{DynamicResource AppText}" VerticalAlignment="Center"/>
-                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                        <!-- Grouped quick action icons (AI + Logs) -->
-                        <Border Background="{DynamicResource AppPillSurface}"
-                                BorderBrush="{DynamicResource AppBorderSubtle}"
-                                BorderThickness="1"
-                                CornerRadius="8"
-                                Padding="2"
-                                Margin="0,0,8,0"
-                                VerticalAlignment="Center">
-                            <StackPanel Orientation="Horizontal">
-                                <ui:Button Style="{StaticResource LinearGhostUiButton}"
-                                           Height="28" Padding="8,0" FontSize="13"
-                                           ToolTip="What should I do next? — AI analyzes all projects and suggests top priority actions"
-                                           Click="OnWhatsNextClickAsync"
-                                           Visibility="{Binding IsAiEnabled, Converter={StaticResource BooleanToVisibilityConverter}}">
-                                    <ui:SymbolIcon Symbol="Lightbulb24" FontSize="15"/>
-                                </ui:Button>
-                                <ui:Button Style="{StaticResource LinearGhostUiButton}"
-                                           Height="28" Padding="8,0" FontSize="13"
-                                           ToolTip="Plan my day — AI generates a time-blocked plan with project signals and task priorities"
-                                           Click="OnTimeBlockClickAsync"
-                                           Visibility="{Binding IsAiEnabled, Converter={StaticResource BooleanToVisibilityConverter}}">
-                                    <ui:SymbolIcon Symbol="WeatherSunny24" FontSize="15"/>
-                                </ui:Button>
-                                <ui:Button Style="{StaticResource LinearGhostUiButton}"
-                                           Height="28" Padding="8,0" FontSize="13"
-                                           ToolTip="View capture log (right-click for other logs)"
-                                           Click="OnShowCaptureLogClick">
-                                    <ui:Button.ContextMenu>
-                                        <ContextMenu>
-                                            <MenuItem Header="View capture log"
-                                                      Click="OnShowCaptureLogClick"/>
-                                            <MenuItem Header="View proposal scan log"
-                                                      Click="OnOpenProposalScanLogClick"/>
-                                        </ContextMenu>
-                                    </ui:Button.ContextMenu>
-                                    <ui:SymbolIcon Symbol="Note24" FontSize="15"/>
-                                </ui:Button>
-                            </StackPanel>
-                        </Border>
-
-                        <!-- ポモドーロタイマーボタン -->
-                        <ui:Button x:Name="PomodoroBtn"
-                                   Style="{StaticResource LinearPillUiButton}"
-                                   Margin="0,0,6,0" Height="32" Padding="10,0" FontSize="12"
-                                   ToolTip="Pomodoro timer — click to start, pause, or stop"
-                                   Click="OnPomodoroClick">
-                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                <TextBlock x:Name="PomodoroIcon" Text="🍅" FontSize="11.5" VerticalAlignment="Center" Margin="0,-1,5,0"/>
-                                <TextBlock x:Name="PomodoroTimerText" Text="25:00" FontSize="12" VerticalAlignment="Center"
-                                           Typography.NumeralAlignment="Tabular" FontWeight="Medium"
-                                           Foreground="{DynamicResource AppText}"/>
-                            </StackPanel>
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <TextBlock Text="{Binding Label}" FontSize="14" ToolTip="{Binding Label}"
+                                   TextTrimming="CharacterEllipsis" Foreground="{DynamicResource AppText}" />
+                        <TextBlock Text=" · Closed" FontSize="12" VerticalAlignment="Center"
+                                   Foreground="{DynamicResource AppSubtext0}"
+                                   Visibility="{Binding IsClosed, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                    </StackPanel>
+                    <Button Grid.Column="1" Style="{StaticResource CellButton}" Height="32" Margin="8,0,0,0"
+                            Click="OnOpenWorkstreamFocusClick"
+                            ToolTip="Open current_focus.md in Editor"
+                            AutomationProperties.Name="Open current_focus.md of this workstream">
+                        <StackPanel Orientation="Horizontal">
+                            <ui:SymbolIcon Symbol="Warning16" FontSize="16" Margin="-16,0,4,0" VerticalAlignment="Center"
+                                           Foreground="{DynamicResource AppYellow}"
+                                           Visibility="{Binding IsFocusOld, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                            <TextBlock Text="{Binding FocusAgeText}" Typography.NumeralAlignment="Tabular" />
+                        </StackPanel>
+                    </Button>
+                    <Button Grid.Column="2" Style="{StaticResource CellButton}" Height="32"
+                            HorizontalAlignment="Left" Margin="32,0,0,0"
+                            HorizontalContentAlignment="Left" FontSize="12"
+                            Foreground="{DynamicResource AppSubtext0}"
+                            Tag="{Binding}" Click="OnWorkstreamDecisionLogClick"
+                            ToolTip="View decisions" Content="{Binding DecisionText}" />
+                    <StackPanel Grid.Column="3" Orientation="Horizontal" Margin="8,0,0,0">
+                        <ui:Button Style="{StaticResource IconButton}" Click="OnOpenWorkstreamWorkRootClick"
+                                   ContextMenu="{StaticResource WorkstreamFolderMenu}"
+                                   ToolTip="Open work folder. Right-click for more"
+                                   AutomationProperties.Name="Open work folder">
+                            <ui:SymbolIcon Symbol="FolderOpen20" FontSize="20" />
                         </ui:Button>
-                        <ui:Button x:Name="PomodoroInterruptBtn"
-                                   Style="{StaticResource LinearPillUiButton}"
-                                   Margin="0,0,6,0" Height="32" Padding="8,0" FontSize="12"
-                                   ToolTip="Stop current pomodoro session"
-                                   Click="OnPomodoroInterruptClick"
-                                   Visibility="Collapsed">
-                            <ui:SymbolIcon Symbol="Stop16" FontSize="13"/>
+                        <ui:Button Style="{StaticResource IconButton}" Click="OnPinWorkstreamFolderClick"
+                                   ContextMenu="{StaticResource WorkstreamPinMenu}"
+                                   ToolTip="Pin a work folder. Right-click to pin by path"
+                                   AutomationProperties.Name="Pin a work folder">
+                            <ui:SymbolIcon Symbol="Pin20" FontSize="20" />
                         </ui:Button>
-
-                        <TextBlock Text="Auto" VerticalAlignment="Center" Margin="2,0,6,0"
-                                   Foreground="{DynamicResource AppSubtext0}" FontSize="11.5"/>
-                        <ComboBox x:Name="AutoRefreshComboBox"
-                                  Width="98" FontSize="11.5"
-                                  Padding="8,5,6,5"
-                                  VerticalAlignment="Center"
-                                  SelectionChanged="OnAutoRefreshChanged"
-                                  Background="{DynamicResource AppPillSurface}"
-                                  BorderBrush="{DynamicResource AppBorderSubtle}"
-                                  Foreground="{DynamicResource AppText}">
-                            <ComboBoxItem Tag="0" Content="Off"/>
-                            <ComboBoxItem Tag="10" Content="10 min"/>
-                            <ComboBoxItem Tag="15" Content="15 min"/>
-                            <ComboBoxItem Tag="30" Content="30 min"/>
-                            <ComboBoxItem Tag="60" Content="60 min"/>
-                        </ComboBox>
-
-                        <ui:Button Style="{StaticResource LinearPillUiButton}"
-                                   Content="↻" Margin="6,0,0,0" Height="32" Padding="10,0" FontSize="13"
-                                   ToolTip="Force Refresh" Click="OnRefreshClick">
-                            <ui:Button.ContextMenu>
-                                <ContextMenu>
-                                    <MenuItem Header="Scan proposals now (Force)"
-                                              Click="OnProposalScanForceClick"/>
-                                </ContextMenu>
-                            </ui:Button.ContextMenu>
-                        </ui:Button>
-
-                        <ui:Button Margin="6,0,0,0" Height="32" Padding="10,0"
-                                   ToolTip="Toggle hidden projects"
-                                   Click="OnToggleShowHidden">
-                            <ui:Button.Style>
-                                <Style TargetType="ui:Button" BasedOn="{StaticResource LinearPillUiButton}">
-                                    <Style.Triggers>
-                                        <DataTrigger Binding="{Binding ShowHidden}" Value="True">
-                                            <Setter Property="Background" Value="{DynamicResource SoftBlueBg}"/>
-                                            <Setter Property="BorderBrush" Value="{DynamicResource SoftBlueBorder}"/>
-                                            <Setter Property="Foreground" Value="{DynamicResource SoftBlueText}"/>
-                                        </DataTrigger>
-                                    </Style.Triggers>
-                                </Style>
-                            </ui:Button.Style>
-                            <StackPanel Orientation="Horizontal">
-                                <ui:SymbolIcon Width="14" Height="14" VerticalAlignment="Center">
-                                    <ui:SymbolIcon.Style>
-                                        <Style TargetType="ui:SymbolIcon">
-                                            <Setter Property="Symbol" Value="EyeOff24"/>
-                                            <Style.Triggers>
-                                                <DataTrigger Binding="{Binding ShowHidden}" Value="True">
-                                                    <Setter Property="Symbol" Value="Eye24"/>
-                                                </DataTrigger>
-                                            </Style.Triggers>
-                                        </Style>
-                                    </ui:SymbolIcon.Style>
-                                </ui:SymbolIcon>
-                                <TextBlock Text="{Binding HiddenCount}"
-                                           Typography.NumeralAlignment="Tabular"
-                                           Margin="5,0,0,0" VerticalAlignment="Center" FontSize="11.5"/>
-                            </StackPanel>
+                        <ui:Button Style="{StaticResource IconButton}" Tag="{Binding}" Click="OnWorkstreamTeamViewClick"
+                                   ToolTip="Team View" AutomationProperties.Name="Team View"
+                                   Visibility="{Binding HasTeamView, Converter={StaticResource BooleanToVisibilityConverter}}">
+                            <ui:SymbolIcon Symbol="People20" FontSize="20" />
                         </ui:Button>
                     </StackPanel>
                 </Grid>
             </Border>
+        </DataTemplate>
 
-            <!-- ===== Proposal Inbox バナー (Pending 提案) ===== -->
-            <ItemsControl ItemsSource="{Binding PendingProposals}"
-                          Margin="16,8,16,0"
-                          Visibility="{Binding HasPendingProposals, Converter={StaticResource BooleanToVisibilityConverter}}">
-                <ItemsControl.ItemTemplate>
-                    <DataTemplate DataType="{x:Type models:ProposalItem}">
-                        <Border BorderThickness="1"
-                                BorderBrush="{DynamicResource SoftPeachBorder}"
-                                CornerRadius="8"
-                                Padding="10,6"
-                                Margin="0,0,0,4"
-                                Background="{DynamicResource SoftPeachBg}"
-                                Cursor="Hand"
-                                Tag="{Binding}"
-                                MouseLeftButtonUp="OnProposalRowClickAsync">
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="Auto"/>
-                                    <ColumnDefinition Width="Auto"/>
-                                    <ColumnDefinition Width="*"/>
-                                    <ColumnDefinition Width="Auto"/>
-                                    <ColumnDefinition Width="Auto"/>
-                                    <ColumnDefinition Width="Auto"/>
-                                </Grid.ColumnDefinitions>
-                                <TextBlock Grid.Column="0"
-                                           Text="✦"
-                                           FontSize="11"
-                                           VerticalAlignment="Center"
-                                           Foreground="{DynamicResource SoftPeachText}"
-                                           Margin="0,0,6,0"/>
-                                <TextBlock Grid.Column="1"
-                                           Text="{Binding Title}"
-                                           FontWeight="SemiBold"
-                                           FontSize="12"
-                                           VerticalAlignment="Center"
-                                           Foreground="{DynamicResource AppText}"
-                                           Margin="0,0,8,0"/>
-                                <TextBlock Grid.Column="2"
-                                           Text="{Binding SummaryFirstLine}"
-                                           FontSize="11.5"
-                                           VerticalAlignment="Center"
-                                           Foreground="{DynamicResource AppSubtext1}"
-                                           TextTrimming="CharacterEllipsis"/>
-                                <TextBlock Grid.Column="3"
-                                           Text="{Binding CreatedAgoText}"
-                                           FontSize="11"
-                                           VerticalAlignment="Center"
-                                           Foreground="{DynamicResource AppSubtext0}"
-                                           Margin="8,0,0,0"/>
-                                <ui:Button Grid.Column="4"
-                                           Style="{StaticResource LinearPillUiButton}"
-                                           Content="Review"
-                                           Height="24" Padding="8,0" FontSize="11"
-                                           Margin="8,0,0,0"
-                                           Tag="{Binding}"
-                                           Click="OnProposalReviewClickAsync"/>
-                                <ui:Button Grid.Column="5"
-                                           Style="{StaticResource LinearGhostUiButton}"
-                                           Content="×"
-                                           Height="24" Padding="7,0" FontSize="11"
-                                           Margin="4,0,0,0"
-                                           ToolTip="Reject this proposal"
-                                           Tag="{Binding}"
-                                           Click="OnProposalRejectClickAsync"/>
-                            </Grid>
-                        </Border>
-                    </DataTemplate>
-                </ItemsControl.ItemTemplate>
-            </ItemsControl>
-        </StackPanel>
-
-        <!-- ===== カードエリア ===== -->
-        <Grid Grid.Row="1">
-            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                <ItemsControl ItemsSource="{Binding Projects}" Margin="12,10">
-                    <ItemsControl.ItemsPanel>
-                        <ItemsPanelTemplate>
-                            <!-- 横に3つ並べて、全体を中央寄せにする -->
-                            <WrapPanel Orientation="Horizontal" HorizontalAlignment="Center"/>
-                        </ItemsPanelTemplate>
-                    </ItemsControl.ItemsPanel>
-                    <ItemsControl.ItemTemplate>
-                        <DataTemplate DataType="{x:Type vm:ProjectCardViewModel}">
-                            <Border x:Name="ProjectCardRoot"
-                                    BorderThickness="1"
-                                    CornerRadius="10"
-                                    Margin="6"
-                                    Width="282"
-                                    Padding="14,12">
-                                <Border.Style>
-                                    <Style TargetType="Border">
-                                        <Setter Property="Background" Value="{DynamicResource AppSurface0}"/>
-                                        <Setter Property="BorderBrush" Value="{DynamicResource AppBorderSubtle}"/>
-                                        <Style.Triggers>
-                                            <Trigger Property="IsMouseOver" Value="True">
-                                                <Setter Property="Background" Value="{DynamicResource AppSurface0Hover}"/>
-                                                <Setter Property="BorderBrush" Value="{DynamicResource AppBorderHover}"/>
-                                            </Trigger>
-                                            <DataTrigger Binding="{Binding IsHidden}" Value="True">
-                                                <Setter Property="Opacity" Value="0.45"/>
-                                            </DataTrigger>
-                                        </Style.Triggers>
-                                    </Style>
-                                </Border.Style>
-                                <StackPanel>
-                                    <!-- ヘッダー: プロジェクト名 + ソフトバッジ + 非表示ボタン -->
-                                    <Grid>
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="*"/>
-                                            <ColumnDefinition Width="Auto"/>
-                                            <ColumnDefinition Width="Auto"/>
-                                            <ColumnDefinition Width="Auto"/>
-                                        </Grid.ColumnDefinitions>
-                                        <TextBlock Grid.Column="0"
-                                                   Text="{Binding Info.Name}"
-                                                   FontSize="13.5" FontWeight="SemiBold"
-                                                   Foreground="{DynamicResource AppText}"
-                                                   TextTrimming="CharacterEllipsis"
-                                                   ToolTip="{Binding DisplayName}"
-                                                   VerticalAlignment="Center"/>
-                                        <!-- Tier ソフトバッジ (FULL / MINI) -->
-                                        <Border Grid.Column="1" Margin="6,0,0,0" Padding="6,1.5"
-                                                CornerRadius="5" BorderThickness="1" VerticalAlignment="Center">
-                                            <Border.Style>
-                                                <Style TargetType="Border">
-                                                    <Setter Property="Background" Value="{DynamicResource SoftBlueBg}"/>
-                                                    <Setter Property="BorderBrush" Value="{DynamicResource SoftBlueBorder}"/>
-                                                    <Style.Triggers>
-                                                        <DataTrigger Binding="{Binding Tier}" Value="mini">
-                                                            <Setter Property="Background" Value="{DynamicResource SoftMauveBg}"/>
-                                                            <Setter Property="BorderBrush" Value="{DynamicResource SoftMauveBorder}"/>
-                                                        </DataTrigger>
-                                                    </Style.Triggers>
-                                                </Style>
-                                            </Border.Style>
-                                            <TextBlock FontSize="9.5" FontWeight="SemiBold">
-                                                <TextBlock.Style>
-                                                    <Style TargetType="TextBlock">
-                                                        <Setter Property="Text" Value="FULL"/>
-                                                        <Setter Property="Foreground" Value="{DynamicResource SoftBlueText}"/>
-                                                        <Style.Triggers>
-                                                            <DataTrigger Binding="{Binding Tier}" Value="mini">
-                                                                <Setter Property="Text" Value="MINI"/>
-                                                                <Setter Property="Foreground" Value="{DynamicResource SoftMauveText}"/>
-                                                            </DataTrigger>
-                                                        </Style.Triggers>
-                                                    </Style>
-                                                </TextBlock.Style>
-                                            </TextBlock>
-                                        </Border>
-                                        <!-- Domain ソフトバッジ (domain カテゴリのみ表示) -->
-                                        <Border Grid.Column="2" Margin="4,0,0,0" Padding="6,1.5"
-                                                CornerRadius="5" BorderThickness="1" VerticalAlignment="Center"
-                                                Background="{DynamicResource SoftGreenBg}"
-                                                BorderBrush="{DynamicResource SoftGreenBorder}">
-                                            <Border.Style>
-                                                <Style TargetType="Border">
-                                                    <Setter Property="Visibility" Value="Collapsed"/>
-                                                    <Style.Triggers>
-                                                        <DataTrigger Binding="{Binding Category}" Value="domain">
-                                                            <Setter Property="Visibility" Value="Visible"/>
-                                                        </DataTrigger>
-                                                    </Style.Triggers>
-                                                </Style>
-                                            </Border.Style>
-                                            <TextBlock Text="DOMAIN" FontSize="9.5" FontWeight="SemiBold"
-                                                       Foreground="{DynamicResource SoftGreenText}"/>
-                                        </Border>
-                                        <!-- 非表示 / 復元ボタン (ホバーでくっきり表示) -->
-                                        <Grid Grid.Column="3" Margin="4,0,0,0">
-                                            <Button Content="×"
-                                                    FontSize="11" Width="20" Height="20"
-                                                    Padding="0"
-                                                    ToolTip="このプロジェクトを非表示にする"
-                                                    Tag="{Binding}"
-                                                    Click="OnHideProject">
-                                                <Button.Style>
-                                                    <Style TargetType="Button" BasedOn="{StaticResource LinearGhostIconButton}">
-                                                        <Setter Property="Visibility" Value="Visible"/>
-                                                        <Setter Property="Opacity" Value="0.35"/>
-                                                        <Style.Triggers>
-                                                            <DataTrigger Binding="{Binding IsMouseOver, ElementName=ProjectCardRoot}" Value="True">
-                                                                <Setter Property="Opacity" Value="0.9"/>
-                                                            </DataTrigger>
-                                                            <DataTrigger Binding="{Binding IsHidden}" Value="True">
-                                                                <Setter Property="Visibility" Value="Collapsed"/>
-                                                            </DataTrigger>
-                                                        </Style.Triggers>
-                                                    </Style>
-                                                </Button.Style>
-                                            </Button>
-                                            <Button Content="↩"
-                                                    FontSize="11" Width="20" Height="20"
-                                                    Padding="0"
-                                                    Foreground="{DynamicResource AppGreen}"
-                                                    ToolTip="非表示を解除して再表示する"
-                                                    Tag="{Binding}"
-                                                    Click="OnUnhideProject">
-                                                <Button.Style>
-                                                    <Style TargetType="Button" BasedOn="{StaticResource LinearGhostIconButton}">
-                                                        <Setter Property="Visibility" Value="Collapsed"/>
-                                                        <Style.Triggers>
-                                                            <DataTrigger Binding="{Binding IsHidden}" Value="True">
-                                                                <Setter Property="Visibility" Value="Visible"/>
-                                                            </DataTrigger>
-                                                        </Style.Triggers>
-                                                    </Style>
-                                                </Button.Style>
-                                            </Button>
-                                        </Grid>
-                                    </Grid>
-
-                                    <!-- ジャンクションステータス + DecisionLog数 + Uncommitted -->
-                                    <StackPanel Orientation="Horizontal" Margin="0,7,0,0">
-                                        <Ellipse Width="6" Height="6" Margin="0,0,3,0"
-                                                 VerticalAlignment="Center"
-                                                 ToolTip="Shared folder junction&#x0A;Symlink to the shared folder&#x0A;Green=OK  Red=Broken  Gray=Unknown">
-                                            <Ellipse.Style>
-                                                <Style TargetType="Ellipse">
-                                                    <Setter Property="Fill" Value="{DynamicResource AppOverlay0}"/>
-                                                    <Style.Triggers>
-                                                        <DataTrigger Binding="{Binding JunctionShared}" Value="OK">
-                                                            <Setter Property="Fill" Value="{DynamicResource AppGreen}"/>
-                                                        </DataTrigger>
-                                                        <DataTrigger Binding="{Binding JunctionShared}" Value="Broken">
-                                                            <Setter Property="Fill" Value="{DynamicResource AppRed}"/>
-                                                        </DataTrigger>
-                                                    </Style.Triggers>
-                                                </Style>
-                                            </Ellipse.Style>
-                                        </Ellipse>
-                                        <Ellipse Width="6" Height="6" Margin="0,0,3,0"
-                                                 VerticalAlignment="Center"
-                                                 ToolTip="Obsidian vault junction&#x0A;Symlink to the Obsidian vault folder&#x0A;Green=OK  Red=Broken  Gray=Unknown">
-                                            <Ellipse.Style>
-                                                <Style TargetType="Ellipse">
-                                                    <Setter Property="Fill" Value="{DynamicResource AppOverlay0}"/>
-                                                    <Style.Triggers>
-                                                        <DataTrigger Binding="{Binding JunctionObsidian}" Value="OK">
-                                                            <Setter Property="Fill" Value="{DynamicResource AppGreen}"/>
-                                                        </DataTrigger>
-                                                        <DataTrigger Binding="{Binding JunctionObsidian}" Value="Broken">
-                                                            <Setter Property="Fill" Value="{DynamicResource AppRed}"/>
-                                                        </DataTrigger>
-                                                    </Style.Triggers>
-                                                </Style>
-                                            </Ellipse.Style>
-                                        </Ellipse>
-                                        <Ellipse Width="6" Height="6" Margin="0,0,10,0"
-                                                 VerticalAlignment="Center"
-                                                 ToolTip="Context folder junction&#x0A;Symlink to the AI context folder&#x0A;Green=OK  Red=Broken  Gray=Unknown">
-                                            <Ellipse.Style>
-                                                <Style TargetType="Ellipse">
-                                                    <Setter Property="Fill" Value="{DynamicResource AppOverlay0}"/>
-                                                    <Style.Triggers>
-                                                        <DataTrigger Binding="{Binding JunctionContext}" Value="OK">
-                                                            <Setter Property="Fill" Value="{DynamicResource AppGreen}"/>
-                                                        </DataTrigger>
-                                                        <DataTrigger Binding="{Binding JunctionContext}" Value="Broken">
-                                                            <Setter Property="Fill" Value="{DynamicResource AppRed}"/>
-                                                        </DataTrigger>
-                                                    </Style.Triggers>
-                                                </Style>
-                                            </Ellipse.Style>
-                                        </Ellipse>
-                                        <Button Style="{StaticResource LinearGhostIconButton}"
-                                                Padding="4,1" Margin="0,0,6,0"
-                                                ToolTip="Decision log count&#x0A;Click to view decisions"
-                                                Tag="{Binding}" Click="OnProjectDecisionLogClick"
-                                                VerticalAlignment="Center">
-                                            <TextBlock FontSize="11" Foreground="{DynamicResource AppSubtext0}"
-                                                       Typography.NumeralAlignment="Tabular"
-                                                       VerticalAlignment="Center"
-                                                       Text="{Binding DecisionLogCount, StringFormat=📝 {0}}"/>
-                                        </Button>
-                                        <StackPanel Margin="4,0,0,0"
-                                                    Orientation="Horizontal"
-                                                    VerticalAlignment="Center"
-                                                    Cursor="Hand"
-                                                    MouseLeftButtonUp="OnUncommittedBadgeClick"
-                                                    ToolTip="{Binding UncommittedChangesTooltip}">
-                                            <StackPanel.Style>
-                                                <Style TargetType="StackPanel">
-                                                    <Setter Property="Visibility" Value="Collapsed"/>
-                                                    <Setter Property="Opacity" Value="0.92"/>
-                                                    <Style.Triggers>
-                                                        <DataTrigger Binding="{Binding HasUncommittedChanges}" Value="True">
-                                                            <Setter Property="Visibility" Value="Visible"/>
-                                                        </DataTrigger>
-                                                        <Trigger Property="IsMouseOver" Value="True">
-                                                            <Setter Property="Opacity" Value="1.0"/>
-                                                        </Trigger>
-                                                    </Style.Triggers>
-                                                </Style>
-                                            </StackPanel.Style>
-                                            <ui:SymbolIcon Margin="0,1,2,0"
-                                                           VerticalAlignment="Center"
-                                                           Foreground="{DynamicResource AppPeach}"
-                                                           Symbol="Branch16"
-                                                           RenderTransformOrigin="0.5,0.5">
-                                                <ui:SymbolIcon.RenderTransform>
-                                                    <ScaleTransform ScaleX="0.79" ScaleY="0.79"/>
-                                                </ui:SymbolIcon.RenderTransform>
-                                            </ui:SymbolIcon>
-                                            <TextBlock FontSize="11"
-                                                       FontWeight="Medium"
-                                                       Typography.NumeralAlignment="Tabular"
-                                                       Foreground="{DynamicResource AppPeach}"
-                                                       VerticalAlignment="Center"
-                                                       Text="{Binding UncommittedBadgeText}">
-                                                <TextBlock.Style>
-                                                    <Style TargetType="TextBlock">
-                                                        <Style.Triggers>
-                                                            <DataTrigger Binding="{Binding IsMouseOver, RelativeSource={RelativeSource AncestorType=StackPanel}}" Value="True">
-                                                                <Setter Property="TextDecorations" Value="Underline"/>
-                                                            </DataTrigger>
-                                                        </Style.Triggers>
-                                                    </Style>
-                                                </TextBlock.Style>
-                                            </TextBlock>
-                                        </StackPanel>
-                                    </StackPanel>
-
-                                    <!-- Focus / Summary 鮮度インジケータ (ドット + クリーン数値) -->
-                                    <Grid Margin="0,8,0,0">
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="*"/>
-                                            <ColumnDefinition Width="*"/>
-                                        </Grid.ColumnDefinitions>
-                                        <!-- Focus -->
-                                        <Button Grid.Column="0" Padding="0" Margin="0,0,5,0"
-                                                BorderThickness="0" Background="Transparent"
-                                                HorizontalAlignment="Stretch"
-                                                HorizontalContentAlignment="Stretch"
-                                                Cursor="Hand"
-                                                Tag="{Binding}"
-                                                Click="OnOpenFocusClick"
-                                                ToolTip="Open current_focus.md in Editor">
-                                            <Border Padding="7,4" CornerRadius="6"
-                                                    Background="{DynamicResource AppPillSurface}"
-                                                    BorderBrush="{DynamicResource AppBorderSubtle}"
-                                                    BorderThickness="1">
-                                                <StackPanel Orientation="Horizontal">
-                                                    <Ellipse Width="6" Height="6" Margin="0,0,6,0" VerticalAlignment="Center">
-                                                        <Ellipse.Style>
-                                                            <Style TargetType="Ellipse">
-                                                                <Setter Property="Fill" Value="{DynamicResource AppPink}"/>
-                                                                <Style.Triggers>
-                                                                    <DataTrigger Binding="{Binding FocusFreshness}" Value="fresh">
-                                                                        <Setter Property="Fill" Value="{DynamicResource AppGreen}"/>
-                                                                    </DataTrigger>
-                                                                    <DataTrigger Binding="{Binding FocusFreshness}" Value="ok">
-                                                                        <Setter Property="Fill" Value="{DynamicResource AppTeal}"/>
-                                                                    </DataTrigger>
-                                                                    <DataTrigger Binding="{Binding FocusFreshness}" Value="aging">
-                                                                        <Setter Property="Fill" Value="{DynamicResource AppYellow}"/>
-                                                                    </DataTrigger>
-                                                                    <DataTrigger Binding="{Binding FocusFreshness}" Value="stale">
-                                                                        <Setter Property="Fill" Value="{DynamicResource AppPeach}"/>
-                                                                    </DataTrigger>
-                                                                </Style.Triggers>
-                                                            </Style>
-                                                        </Ellipse.Style>
-                                                    </Ellipse>
-                                                    <TextBlock Text="Focus" FontSize="10" Margin="0,0,5,0"
-                                                               Foreground="{DynamicResource AppSubtext0}"
-                                                               VerticalAlignment="Center"/>
-                                                    <TextBlock Text="{Binding FocusAgeText}" FontSize="11.5" FontWeight="Medium"
-                                                               Typography.NumeralAlignment="Tabular"
-                                                               Foreground="{DynamicResource AppText}"
-                                                               VerticalAlignment="Center"/>
-                                                </StackPanel>
-                                            </Border>
-                                        </Button>
-                                        <!-- Auto-update focus -->
-                                        <Button Grid.Column="0" Padding="2" Width="18" Height="18"
-                                                Margin="0,0,10,0" HorizontalAlignment="Right"
-                                                BorderThickness="0" Background="Transparent"
-                                                Cursor="Hand"
-                                                Tag="{Binding}"
-                                                Click="OnAutoUpdateFocusClickAsync"
-                                                ToolTip="Auto-update focus from recent activity + Asana">
-                                            <Button.Template>
-                                                <ControlTemplate TargetType="Button">
-                                                    <Border x:Name="Bg" Background="Transparent" CornerRadius="9">
-                                                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                                                    </Border>
-                                                    <ControlTemplate.Triggers>
-                                                        <Trigger Property="IsMouseOver" Value="True">
-                                                            <Setter TargetName="Bg" Property="Background" Value="{DynamicResource AppGhostHover}"/>
-                                                        </Trigger>
-                                                        <Trigger Property="IsPressed" Value="True">
-                                                            <Setter TargetName="Bg" Property="Background" Value="{DynamicResource AppGhostPressed}"/>
-                                                        </Trigger>
-                                                    </ControlTemplate.Triggers>
-                                                </ControlTemplate>
-                                            </Button.Template>
-                                            <Button.Style>
-                                                <Style TargetType="Button">
-                                                    <Setter Property="Visibility" Value="Collapsed"/>
-                                                    <Style.Triggers>
-                                                        <MultiDataTrigger>
-                                                            <MultiDataTrigger.Conditions>
-                                                                <Condition Binding="{Binding IsFocusStale}" Value="True"/>
-                                                                <Condition Binding="{Binding DataContext.IsAiEnabled, RelativeSource={RelativeSource AncestorType=UserControl}}" Value="True"/>
-                                                                <Condition Binding="{Binding DataContext.FocusAutoUpdateBadgeEnabled, RelativeSource={RelativeSource AncestorType=UserControl}}" Value="True"/>
-                                                            </MultiDataTrigger.Conditions>
-                                                            <Setter Property="Visibility" Value="Visible"/>
-                                                        </MultiDataTrigger>
-                                                    </Style.Triggers>
-                                                </Style>
-                                            </Button.Style>
-                                            <Grid>
-                                                <ui:SymbolIcon Symbol="ArrowSync24" FontSize="11"
-                                                               Foreground="{DynamicResource AppBlue}"
-                                                               Visibility="{Binding IsAutoUpdatingFocus, Converter={StaticResource InverseBoolToVisConverter}}"/>
-                                                <ui:ProgressRing IsIndeterminate="True" Width="12" Height="12"
-                                                                 Visibility="{Binding IsAutoUpdatingFocus, Converter={StaticResource BooleanToVisibilityConverter}}"/>
-                                            </Grid>
-                                        </Button>
-                                        <!-- Summary -->
-                                        <Button Grid.Column="1" Padding="0" Margin="0"
-                                                BorderThickness="0" Background="Transparent"
-                                                HorizontalAlignment="Stretch"
-                                                HorizontalContentAlignment="Stretch"
-                                                Cursor="Hand"
-                                                Tag="{Binding}"
-                                                Click="OnOpenSummaryClick"
-                                                ToolTip="Open project_summary.md in Editor">
-                                            <Border Padding="7,4" CornerRadius="6"
-                                                    Background="{DynamicResource AppPillSurface}"
-                                                    BorderBrush="{DynamicResource AppBorderSubtle}"
-                                                    BorderThickness="1">
-                                                <StackPanel Orientation="Horizontal">
-                                                    <Ellipse Width="6" Height="6" Margin="0,0,6,0" VerticalAlignment="Center">
-                                                        <Ellipse.Style>
-                                                            <Style TargetType="Ellipse">
-                                                                <Setter Property="Fill" Value="{DynamicResource AppPink}"/>
-                                                                <Style.Triggers>
-                                                                    <DataTrigger Binding="{Binding SummaryFreshness}" Value="fresh">
-                                                                        <Setter Property="Fill" Value="{DynamicResource AppGreen}"/>
-                                                                    </DataTrigger>
-                                                                    <DataTrigger Binding="{Binding SummaryFreshness}" Value="ok">
-                                                                        <Setter Property="Fill" Value="{DynamicResource AppTeal}"/>
-                                                                    </DataTrigger>
-                                                                    <DataTrigger Binding="{Binding SummaryFreshness}" Value="aging">
-                                                                        <Setter Property="Fill" Value="{DynamicResource AppYellow}"/>
-                                                                    </DataTrigger>
-                                                                    <DataTrigger Binding="{Binding SummaryFreshness}" Value="stale">
-                                                                        <Setter Property="Fill" Value="{DynamicResource AppPeach}"/>
-                                                                    </DataTrigger>
-                                                                </Style.Triggers>
-                                                            </Style>
-                                                        </Ellipse.Style>
-                                                    </Ellipse>
-                                                    <TextBlock Text="Summary" FontSize="10" Margin="0,0,5,0"
-                                                               Foreground="{DynamicResource AppSubtext0}"
-                                                               VerticalAlignment="Center"/>
-                                                    <TextBlock Text="{Binding SummaryAgeText}" FontSize="11.5" FontWeight="Medium"
-                                                               Typography.NumeralAlignment="Tabular"
-                                                               Foreground="{DynamicResource AppText}"
-                                                               VerticalAlignment="Center"/>
-                                                </StackPanel>
-                                            </Border>
-                                        </Button>
-                                    </Grid>
-
-                                    <!-- アクティビティバー (過去30日) / クリックでTimelineへ -->
-                                    <Border Cursor="Hand"
-                                            ToolTip="Click to open Timeline"
-                                            Tag="{Binding}"
-                                            MouseLeftButtonUp="OnActivityBarClick"
-                                            Margin="0,8,0,0">
-                                        <ItemsControl ItemsSource="{Binding ActivityDays}">
-                                            <ItemsControl.ItemsPanel>
-                                                <ItemsPanelTemplate>
-                                                    <StackPanel Orientation="Horizontal"/>
-                                                </ItemsPanelTemplate>
-                                            </ItemsControl.ItemsPanel>
-                                            <ItemsControl.ItemTemplate>
-                                                <DataTemplate DataType="{x:Type vm:ActivityDay}">
-                                                    <Rectangle Width="6.5" Height="5" Margin="0.9,0"
-                                                               RadiusX="2" RadiusY="2">
-                                                        <Rectangle.Style>
-                                                            <Style TargetType="Rectangle">
-                                                                <Setter Property="Fill" Value="{DynamicResource AppHeatmapIdle}"/>
-                                                                <Style.Triggers>
-                                                                    <DataTrigger Binding="{Binding IsActive}" Value="True">
-                                                                        <Setter Property="Fill" Value="{DynamicResource AppGreen}"/>
-                                                                    </DataTrigger>
-                                                                </Style.Triggers>
-                                                            </Style>
-                                                        </Rectangle.Style>
-                                                    </Rectangle>
-                                                </DataTemplate>
-                                            </ItemsControl.ItemTemplate>
-                                        </ItemsControl>
-                                    </Border>
-
-                                    <!-- Workstream セクション -->
-                                    <Border Margin="0,7,0,0"
-                                            Visibility="{Binding HasWorkstreams, Converter={StaticResource BooleanToVisibilityConverter}}">
-                                        <StackPanel>
-                                            <!-- ヘッダー (クリックで展開/折りたたみ) -->
-                                            <Button Background="Transparent" BorderThickness="0"
-                                                    Padding="0,2" HorizontalContentAlignment="Left"
-                                                    Cursor="Hand"
-                                                    Tag="{Binding}" Click="OnToggleWorkstream">
-                                                <StackPanel Orientation="Horizontal">
-                                                    <TextBlock FontSize="10.5" Foreground="{DynamicResource AppSubtext0}" VerticalAlignment="Center">
-                                                        <TextBlock.Style>
-                                                            <Style TargetType="TextBlock">
-                                                                <Setter Property="Text" Value="▸ Workstreams "/>
-                                                                <Style.Triggers>
-                                                                    <DataTrigger Binding="{Binding IsWorkstreamExpanded}" Value="True">
-                                                                        <Setter Property="Text" Value="▾ Workstreams "/>
-                                                                    </DataTrigger>
-                                                                </Style.Triggers>
-                                                            </Style>
-                                                        </TextBlock.Style>
-                                                    </TextBlock>
-                                                    <TextBlock Text="{Binding ActiveWorkstreamCount, StringFormat='({0})'}"
-                                                               FontSize="10.5" Foreground="{DynamicResource AppSubtext0}"
-                                                               Typography.NumeralAlignment="Tabular" VerticalAlignment="Center"/>
-                                                </StackPanel>
-                                            </Button>
-
-                                            <!-- 展開リスト -->
-                                            <ItemsControl ItemsSource="{Binding Workstreams}" Margin="4,3,0,0">
-                                                <ItemsControl.Style>
-                                                    <Style TargetType="ItemsControl">
-                                                        <Style.Triggers>
-                                                            <DataTrigger Binding="{Binding IsWorkstreamExpanded}" Value="False">
-                                                                <Setter Property="Visibility" Value="Collapsed"/>
-                                                            </DataTrigger>
-                                                        </Style.Triggers>
-                                                    </Style>
-                                                </ItemsControl.Style>
-                                                <ItemsControl.ItemTemplate>
-                                                    <DataTemplate DataType="{x:Type vm:WorkstreamCardItem}">
-                                                        <Grid Margin="0,1.5">
-                                                            <Grid.ColumnDefinitions>
-                                                                <ColumnDefinition Width="*"/>
-                                                                <ColumnDefinition Width="Auto"/>
-                                                                <ColumnDefinition Width="Auto"/>
-                                                                <ColumnDefinition Width="Auto"/>
-                                                            </Grid.ColumnDefinitions>
-
-                                                            <Button Grid.Column="0"
-                                                                    Background="Transparent"
-                                                                    BorderThickness="0"
-                                                                    Padding="0"
-                                                                    HorizontalContentAlignment="Left"
-                                                                    Cursor="Hand"
-                                                                    Click="OnOpenWorkstreamFocusClick"
-                                                                    ToolTip="Open current_focus.md in Editor">
-                                                                <StackPanel Orientation="Horizontal">
-                                                                    <StackPanel.Style>
-                                                                        <Style TargetType="StackPanel">
-                                                                            <Style.Triggers>
-                                                                                <DataTrigger Binding="{Binding IsClosed}" Value="True">
-                                                                                    <Setter Property="Opacity" Value="0.4"/>
-                                                                                </DataTrigger>
-                                                                            </Style.Triggers>
-                                                                        </Style>
-                                                                    </StackPanel.Style>
-                                                                    <Ellipse Width="5" Height="5" Margin="0,0,6,0" VerticalAlignment="Center">
-                                                                        <Ellipse.Style>
-                                                                            <Style TargetType="Ellipse">
-                                                                                <Setter Property="Fill" Value="{DynamicResource AppPink}"/>
-                                                                                <Style.Triggers>
-                                                                                    <DataTrigger Binding="{Binding FocusFreshness}" Value="fresh">
-                                                                                        <Setter Property="Fill" Value="{DynamicResource AppGreen}"/>
-                                                                                    </DataTrigger>
-                                                                                    <DataTrigger Binding="{Binding FocusFreshness}" Value="ok">
-                                                                                        <Setter Property="Fill" Value="{DynamicResource AppTeal}"/>
-                                                                                    </DataTrigger>
-                                                                                    <DataTrigger Binding="{Binding FocusFreshness}" Value="aging">
-                                                                                        <Setter Property="Fill" Value="{DynamicResource AppYellow}"/>
-                                                                                    </DataTrigger>
-                                                                                    <DataTrigger Binding="{Binding FocusFreshness}" Value="stale">
-                                                                                        <Setter Property="Fill" Value="{DynamicResource AppPeach}"/>
-                                                                                    </DataTrigger>
-                                                                                </Style.Triggers>
-                                                                            </Style>
-                                                                        </Ellipse.Style>
-                                                                    </Ellipse>
-                                                                    <TextBlock Text="{Binding Label}" FontSize="11" VerticalAlignment="Center"
-                                                                               Foreground="{DynamicResource AppText}"
-                                                                               MaxWidth="105" TextTrimming="CharacterEllipsis"/>
-                                                                    <TextBlock Text="{Binding FocusAgeText}" FontSize="10"
-                                                                               Margin="5,0,0,0" VerticalAlignment="Center"
-                                                                               Typography.NumeralAlignment="Tabular"
-                                                                               Foreground="{DynamicResource AppSubtext0}"/>
-                                                                    <Button Background="Transparent" BorderThickness="0" Padding="5,0,0,0"
-                                                                            Cursor="Hand" ToolTip="Decision log count&#x0A;Click to view decisions"
-                                                                            Tag="{Binding}" Click="OnWorkstreamDecisionLogClick">
-                                                                        <TextBlock Text="{Binding DecisionLogCount, StringFormat='📝{0}'}"
-                                                                                   FontSize="10" VerticalAlignment="Center"
-                                                                                   Foreground="{DynamicResource AppSubtext0}"/>
-                                                                    </Button>
-                                                                </StackPanel>
-                                                            </Button>
-
-                                                            <ui:Button Grid.Column="1"
-                                                                       Style="{StaticResource LinearGhostUiButton}"
-                                                                       Padding="6,3"
-                                                                       Margin="0,0,2,0"
-                                                                       Click="OnOpenWorkstreamWorkRootClick"
-                                                                       ToolTip="Open workstream _work root / Right-click: more options">
-                                                                <ui:SymbolIcon Symbol="FolderOpen20" FontSize="14"/>
-                                                                <ui:Button.ContextMenu>
-                                                                    <ContextMenu>
-                                                                        <MenuItem Header="Create Today Work Folder" Click="OnCreateWorkstreamTodayFolderClick"/>
-                                                                    </ContextMenu>
-                                                                </ui:Button.ContextMenu>
-                                                            </ui:Button>
-
-                                                            <ui:Button Grid.Column="2"
-                                                                       Style="{StaticResource LinearGhostUiButton}"
-                                                                       Padding="6,3"
-                                                                       Click="OnPinWorkstreamFolderClick"
-                                                                       ToolTip="Pin a recent work folder / Right-click: specify full path">
-                                                                <ui:SymbolIcon Symbol="Pin24" FontSize="14"/>
-                                                                <ui:Button.ContextMenu>
-                                                                    <ContextMenu>
-                                                                        <MenuItem Header="Specify Full Path..." Click="OnPinWorkstreamFolderByPathClick"/>
-                                                                    </ContextMenu>
-                                                                </ui:Button.ContextMenu>
-                                                            </ui:Button>
-
-                                                            <ui:Button Grid.Column="3"
-                                                                       Style="{StaticResource LinearGhostUiButton}"
-                                                                       Padding="6,3"
-                                                                       Margin="2,0,0,0"
-                                                                       Tag="{Binding}"
-                                                                       Click="OnWorkstreamTeamViewClick"
-                                                                       ToolTip="Team View"
-                                                                       Visibility="{Binding HasTeamView, Converter={StaticResource BooleanToVisibilityConverter}}">
-                                                                <ui:SymbolIcon Symbol="People24" FontSize="14"/>
-                                                            </ui:Button>
-                                                        </Grid>
-                                                    </DataTemplate>
-                                                </ItemsControl.ItemTemplate>
-                                            </ItemsControl>
-
-                                            <!-- Closed Workstream の表示トグル -->
-                                            <Button Background="Transparent" BorderThickness="0" Padding="0,3,0,0"
-                                                    HorizontalContentAlignment="Left" Cursor="Hand"
-                                                    Tag="{Binding}" Click="OnToggleShowClosedWorkstreams">
-                                                <Button.Style>
-                                                    <Style TargetType="Button">
-                                                        <Style.Triggers>
-                                                            <DataTrigger Binding="{Binding HasClosedWorkstreams}" Value="False">
-                                                                <Setter Property="Visibility" Value="Collapsed"/>
-                                                            </DataTrigger>
-                                                            <DataTrigger Binding="{Binding IsWorkstreamExpanded}" Value="False">
-                                                                <Setter Property="Visibility" Value="Collapsed"/>
-                                                            </DataTrigger>
-                                                        </Style.Triggers>
-                                                    </Style>
-                                                </Button.Style>
-                                                <TextBlock FontSize="9.5" Foreground="{DynamicResource AppOverlay1}">
-                                                    <TextBlock.Style>
-                                                        <Style TargetType="TextBlock">
-                                                            <Setter Property="Text" Value="Show closed..."/>
-                                                            <Style.Triggers>
-                                                                <DataTrigger Binding="{Binding ShowClosedWorkstreams}" Value="True">
-                                                                    <Setter Property="Text" Value="Hide closed"/>
-                                                                </DataTrigger>
-                                                            </Style.Triggers>
-                                                        </Style>
-                                                    </TextBlock.Style>
-                                                </TextBlock>
-                                            </Button>
-                                        </StackPanel>
-                                    </Border>
-
-                                    <!-- ゴーストボタン行 (カードホバーで鮮明化) -->
-                                    <Border BorderBrush="{DynamicResource AppBorderSubtle}"
-                                            BorderThickness="0,1,0,0"
-                                            Margin="0,10,0,0"
-                                            Padding="0,6,0,0">
-                                        <StackPanel Orientation="Horizontal">
-                                            <StackPanel.Style>
-                                                <Style TargetType="StackPanel">
-                                                    <Setter Property="Opacity" Value="0.62"/>
-                                                    <Style.Triggers>
-                                                        <DataTrigger Binding="{Binding IsMouseOver, ElementName=ProjectCardRoot}" Value="True">
-                                                            <Setter Property="Opacity" Value="1.0"/>
-                                                        </DataTrigger>
-                                                    </Style.Triggers>
-                                                </Style>
-                                            </StackPanel.Style>
-                                            <ui:Button Style="{StaticResource LinearGhostUiButton}"
-                                                       Padding="7,4" Margin="0,0,2,0"
-                                                       Tag="{Binding}" Click="OnOpenDirClick"
-                                                       ToolTip="Open folder (Explorer) / Right-click: more options">
-                                                <ui:SymbolIcon Symbol="FolderOpen24" FontSize="15"/>
-                                                <ui:Button.ContextMenu>
-                                                    <ContextMenu>
-                                                        <MenuItem Header="Open in VS Code" Click="OnDirMenuVSCode"/>
-                                                        <MenuItem Header="Open _work Root" Click="OnDirMenuWorkRoot"/>
-                                                        <MenuItem Header="Create Today Work Folder (General)" Click="OnDirMenuCreateTodayGeneralWork"/>
-                                                        <Separator/>
-                                                        <MenuItem Header="Pin Work Folder..." Click="OnDirMenuPinGeneralWorkFolder"/>
-                                                    </ContextMenu>
-                                                </ui:Button.ContextMenu>
-                                            </ui:Button>
-                                            <ui:Button Style="{StaticResource LinearGhostUiButton}"
-                                                       Padding="7,4" Margin="0,0,2,0"
-                                                       Tag="{Binding}" Click="OnTermClick"
-                                                       ToolTip="Open terminal / Right-click: launch AI agent">
-                                                <ui:SymbolIcon Symbol="WindowConsole20" FontSize="15"/>
-                                                <ui:Button.ContextMenu>
-                                                    <ContextMenu>
-                                                        <MenuItem Header="Claude"  Tag="claude"  Click="OnTermMenuAgent"/>
-                                                        <MenuItem Header="Gemini"  Tag="gemini"  Click="OnTermMenuAgent"/>
-                                                        <MenuItem Header="Codex"   Tag="codex"   Click="OnTermMenuAgent"/>
-                                                        <MenuItem Header="Copilot" Tag="copilot" Click="OnTermMenuAgent"/>
-                                                    </ContextMenu>
-                                                </ui:Button.ContextMenu>
-                                            </ui:Button>
-                                            <ui:Button Style="{StaticResource LinearGhostUiButton}"
-                                                       Padding="7,4" Margin="0,0,2,0"
-                                                       Tag="{Binding}"
-                                                       Click="OnPinGeneralWorkFolderClick"
-                                                       ToolTip="Pin a general work folder / Right-click: specify full path">
-                                                <ui:SymbolIcon Symbol="Pin24" FontSize="15"/>
-                                                <ui:Button.ContextMenu>
-                                                    <ContextMenu>
-                                                        <MenuItem Header="Specify Full Path..." Click="OnPinGeneralWorkFolderByPathClick"/>
-                                                    </ContextMenu>
-                                                </ui:Button.ContextMenu>
-                                            </ui:Button>
-                                            <ui:Button Style="{StaticResource LinearGhostUiButton}"
-                                                       Padding="7,4" Margin="0,0,2,0"
-                                                       Tag="{Binding}"
-                                                       Click="OnBriefingClickAsync"
-                                                       ToolTip="Context briefing (AI)"
-                                                       Visibility="{Binding DataContext.IsAiEnabled, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource BooleanToVisibilityConverter}}">
-                                                <ui:SymbolIcon Symbol="Lightbulb24" FontSize="15"/>
-                                            </ui:Button>
-                                            <ui:Button Style="{StaticResource LinearGhostUiButton}"
-                                                       Padding="7,4"
-                                                       Tag="{Binding}"
-                                                       Click="OnTeamViewClick"
-                                                       ToolTip="Team View"
-                                                       Visibility="{Binding HasTeamView, Converter={StaticResource BooleanToVisibilityConverter}}">
-                                                <ui:SymbolIcon Symbol="People24" FontSize="15"/>
-                                            </ui:Button>
-                                        </StackPanel>
-                                    </Border>
-                                </StackPanel>
-                            </Border>
-                        </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                </ItemsControl>
-            </ScrollViewer>
-
-            <!-- ローディングオーバーレイ -->
-            <Grid Visibility="{Binding IsLoading, Converter={StaticResource BooleanToVisibilityConverter}}"
-                  Background="#880B0C0E">
-                <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
-                    <ui:ProgressRing IsIndeterminate="True" Width="44" Height="44"/>
-                    <TextBlock Text="Loading projects..."
-                               Margin="0,12,0,0"
-                               Foreground="{DynamicResource AppSubtext1}"
-                               FontSize="12.5"
-                               HorizontalAlignment="Center"/>
-                </StackPanel>
-            </Grid>
-        </Grid>
-
-        <!-- ===== Pinned Folders セクション (コンパクト1行ピル) ===== -->
-        <Border Grid.Row="2"
-                Background="Transparent"
-                BorderBrush="{DynamicResource AppBorderSubtle}"
-                BorderThickness="0,1,0,0"
-                Padding="16,8">
-            <Border.Style>
-                <Style TargetType="Border">
-                    <Setter Property="Visibility" Value="Collapsed"/>
-                    <Style.Triggers>
-                        <DataTrigger Binding="{Binding HasPinnedFolders}" Value="True">
-                            <Setter Property="Visibility" Value="Visible"/>
-                        </DataTrigger>
-                        <DataTrigger Binding="{Binding HasRemotePinCandidates}" Value="True">
-                            <Setter Property="Visibility" Value="Visible"/>
-                        </DataTrigger>
-                    </Style.Triggers>
-                </Style>
-            </Border.Style>
+        <!-- ===== Project row: 56 high ===== -->
+        <DataTemplate x:Key="ProjectRow" DataType="{x:Type vm:ProjectCardViewModel}">
             <StackPanel>
-                <!-- ヘッダー -->
-                <Grid Margin="0,0,0,6">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*"/>
-                        <ColumnDefinition Width="Auto"/>
-                        <ColumnDefinition Width="Auto"/>
-                    </Grid.ColumnDefinitions>
-                    <TextBlock Grid.Column="0"
-                               Text="PINNED FOLDERS"
-                               FontSize="10.5" FontWeight="SemiBold"
-                               Foreground="{DynamicResource AppSubtext0}"
-                               VerticalAlignment="Center"/>
-                    <Button Grid.Column="1"
-                            Content="{Binding RemotePinImportLabel}"
-                            FontSize="10.5"
-                            Padding="8,2"
-                            Margin="0,0,6,0"
-                            Click="OnImportRemotePinsClick"
-                            ToolTip="Pin folders shared from another PC">
-                        <Button.Style>
-                            <Style TargetType="Button" BasedOn="{StaticResource LinearGhostIconButton}">
-                                <Setter Property="Visibility" Value="Collapsed"/>
-                                <Style.Triggers>
-                                    <DataTrigger Binding="{Binding HasRemotePinCandidates}" Value="True">
-                                        <Setter Property="Visibility" Value="Visible"/>
-                                    </DataTrigger>
-                                </Style.Triggers>
-                            </Style>
-                        </Button.Style>
-                    </Button>
-                    <Button Grid.Column="2"
-                            Style="{StaticResource LinearGhostIconButton}"
-                            Content="Clear"
-                            FontSize="10.5"
-                            Padding="8,2"
-                            Click="OnClearPinnedFolders"
-                            ToolTip="Remove all pinned folders"/>
-                </Grid>
-                <!-- 1行ピル一覧 -->
-                <ItemsControl ItemsSource="{Binding PinnedFolders}">
-                    <ItemsControl.ItemsPanel>
-                        <ItemsPanelTemplate>
-                            <WrapPanel Orientation="Horizontal"/>
-                        </ItemsPanelTemplate>
-                    </ItemsControl.ItemsPanel>
-                    <ItemsControl.ItemTemplate>
-                        <DataTemplate DataType="{x:Type models:PinnedFolder}">
-                            <Border Margin="0,0,6,4"
-                                    Padding="9,4,5,4"
-                                    CornerRadius="14"
-                                    BorderThickness="1"
-                                    AllowDrop="True"
-                                    Cursor="SizeAll"
-                                    PreviewMouseLeftButtonDown="OnPinnedChipMouseDown"
-                                    PreviewMouseMove="OnPinnedChipMouseMove"
-                                    Drop="OnPinnedChipDrop"
-                                    DragEnter="OnPinnedChipDragEnter"
-                                    DragLeave="OnPinnedChipDragLeave"
-                                    ContextMenuOpening="OnPinnedChipContextMenuOpening">
-                                <Border.ContextMenu>
-                                    <ContextMenu>
-                                        <MenuItem Header="Share to Remote"
-                                                  Click="OnSharePinClick"
-                                                  ToolTip="Register this pin in the project's shared folder so other PCs can import it"/>
-                                        <MenuItem Header="Remove from Remote"
-                                                  Click="OnUnsharePinClick"
-                                                  ToolTip="Remove this pin from the project's shared folder (local pin is kept)"/>
-                                        <Separator/>
-                                        <MenuItem Header="Unpin"
-                                                  Click="OnUnpinFromMenuClick"/>
-                                    </ContextMenu>
-                                </Border.ContextMenu>
-                                <Border.Style>
-                                    <Style TargetType="Border">
-                                        <Setter Property="Background" Value="{DynamicResource AppPillSurface}"/>
-                                        <Setter Property="BorderBrush" Value="{DynamicResource AppBorderSubtle}"/>
-                                        <Style.Triggers>
-                                            <Trigger Property="IsMouseOver" Value="True">
-                                                <Setter Property="Background" Value="{DynamicResource AppGhostHover}"/>
-                                                <Setter Property="BorderBrush" Value="{DynamicResource AppBorderHover}"/>
-                                            </Trigger>
-                                            <DataTrigger Binding="{Binding FolderExists}" Value="False">
-                                                <Setter Property="Opacity" Value="0.4"/>
-                                            </DataTrigger>
-                                        </Style.Triggers>
-                                    </Style>
-                                </Border.Style>
-                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                    <Ellipse Width="5" Height="5" Margin="0,0,6,0"
-                                             VerticalAlignment="Center"
-                                             Fill="{DynamicResource AppBlue}"/>
-                                    <ui:SymbolIcon Symbol="Cloud24"
-                                                   FontSize="11"
-                                                   Margin="0,0,4,0"
-                                                   VerticalAlignment="Center"
-                                                   Foreground="{DynamicResource AppSubtext0}"
-                                                   ToolTip="Shared to remote (available on other PCs)">
-                                        <ui:SymbolIcon.Style>
-                                            <Style TargetType="{x:Type ui:SymbolIcon}">
-                                                <Setter Property="Visibility" Value="Collapsed"/>
-                                                <Style.Triggers>
-                                                    <DataTrigger Binding="{Binding IsShared}" Value="True">
-                                                        <Setter Property="Visibility" Value="Visible"/>
-                                                    </DataTrigger>
-                                                </Style.Triggers>
-                                            </Style>
-                                        </ui:SymbolIcon.Style>
-                                    </ui:SymbolIcon>
-                                    <TextBlock Text="{Binding ProjectLabel}"
-                                               FontSize="10.5"
-                                               VerticalAlignment="Center"
-                                               Foreground="{DynamicResource AppSubtext0}"
-                                               MaxWidth="90" TextTrimming="CharacterEllipsis"/>
-                                    <TextBlock Text=" / "
-                                               FontSize="10.5"
-                                               VerticalAlignment="Center"
-                                               Foreground="{DynamicResource AppOverlay0}"/>
-                                    <TextBlock Text="{Binding Folder}"
-                                               FontSize="11" FontWeight="Medium"
-                                               VerticalAlignment="Center"
-                                               Margin="0,0,6,0"
-                                               Foreground="{DynamicResource AppText}"
-                                               MaxWidth="140" TextTrimming="CharacterEllipsis"/>
-                                    <ui:Button Style="{StaticResource LinearGhostUiButton}"
-                                               Padding="4,2"
-                                               Margin="0,0,1,0"
-                                               Cursor="Hand"
-                                               Tag="{Binding}"
-                                               Click="OnOpenPinnedFolderClick"
-                                               ToolTip="Open folder in Explorer">
-                                        <ui:SymbolIcon Symbol="FolderOpen20" FontSize="12"/>
-                                    </ui:Button>
-                                    <Button Style="{StaticResource LinearGhostIconButton}"
-                                            Content="×"
-                                            FontSize="10"
-                                            Width="18" Height="18"
-                                            Padding="0"
-                                            Tag="{Binding}"
-                                            Click="OnUnpinFolderClick"
-                                            ToolTip="Unpin this folder"/>
-                                </StackPanel>
-                            </Border>
-                        </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                </ItemsControl>
-            </StackPanel>
-        </Border>
-
-        <!-- ===== Splitter (リサイズモード時のみ表示) ===== -->
-        <Border x:Name="QueueSplitter"
-                Grid.Row="3"
-                Height="5"
-                HorizontalAlignment="Stretch"
-                Background="{DynamicResource AppBorderSubtle}"
-                Visibility="Collapsed"
-                Cursor="SizeNS"
-                PreviewMouseLeftButtonDown="OnQueueSplitterMouseDown"
-                PreviewMouseMove="OnQueueSplitterMouseMove"
-                PreviewMouseLeftButtonUp="OnQueueSplitterMouseUp"/>
-
-        <!-- ===== Today Queue パネル (Linear エレベートカード) ===== -->
-        <Border x:Name="TodayQueueBorder"
-                Grid.Row="4"
-                Margin="14,6,14,12"
-                Background="{DynamicResource AppSurface0}"
-                BorderBrush="{DynamicResource AppBorderSubtle}"
-                BorderThickness="1"
-                CornerRadius="10"
-                MinHeight="220"
-                MaxHeight="220">
-            <Grid>
-                <Grid.RowDefinitions>
-                    <RowDefinition Height="Auto"/>
-                    <RowDefinition Height="Auto"/>
-                    <RowDefinition Height="*"/>
-                </Grid.RowDefinitions>
-
-                <!-- ===== Silence Alert バナー ===== -->
-                <ItemsControl Grid.Row="0"
-                              ItemsSource="{Binding SilenceAlerts}"
-                              Visibility="{Binding HasSilenceAlerts, Converter={StaticResource BooleanToVisibilityConverter}}">
-                    <ItemsControl.ItemTemplate>
-                        <DataTemplate DataType="{x:Type models:SilenceAlert}">
-                            <Border BorderThickness="3,0,0,1"
-                                    BorderBrush="{Binding Severity, Converter={StaticResource SilenceSeverityToBrushConverter}}"
-                                    Padding="10,5"
-                                    Background="{DynamicResource AppSurface1}">
-                                <Grid>
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="Auto"/>
-                                        <ColumnDefinition Width="Auto"/>
-                                        <ColumnDefinition Width="*"/>
-                                        <ColumnDefinition Width="Auto"/>
-                                        <ColumnDefinition Width="Auto"/>
-                                        <ColumnDefinition Width="Auto"/>
-                                    </Grid.ColumnDefinitions>
-                                    <TextBlock Grid.Column="0"
-                                               Text="⚠"
-                                               FontSize="11"
-                                               VerticalAlignment="Center"
-                                               Foreground="{Binding Severity, Converter={StaticResource SilenceSeverityToBrushConverter}}"
-                                               Margin="0,0,6,0"/>
-                                    <TextBlock Grid.Column="1"
-                                               Text="{Binding ProjectDisplayName}"
-                                               FontWeight="SemiBold"
-                                               FontSize="11.5"
-                                               VerticalAlignment="Center"
-                                               Foreground="{DynamicResource AppText}"
-                                               Margin="0,0,8,0"/>
-                                    <TextBlock Grid.Column="2"
-                                               Text="{Binding Reason}"
-                                               FontSize="11"
-                                               VerticalAlignment="Center"
-                                               Foreground="{DynamicResource AppSubtext0}"
-                                               TextTrimming="CharacterEllipsis"/>
-                                    <ui:Button Grid.Column="3"
-                                               Style="{StaticResource LinearPillUiButton}"
-                                               Content="Open"
-                                               Height="22" Padding="8,0" FontSize="11"
-                                               Margin="6,0,0,0"
-                                               Tag="{Binding}"
-                                               Click="OnSilenceAlertOpenClick"/>
-                                    <ui:Button Grid.Column="4"
-                                               Style="{StaticResource LinearPillUiButton}"
-                                               Content="Snooze"
-                                               Height="22" Padding="8,0" FontSize="11"
-                                               Margin="4,0,0,0"
-                                               Tag="{Binding}"
-                                               Click="OnSilenceAlertSnoozeClick"/>
-                                    <ui:Button Grid.Column="5"
-                                               Style="{StaticResource LinearGhostUiButton}"
-                                               Content="×"
-                                               Height="22" Padding="6,0" FontSize="11"
-                                               Margin="4,0,0,0"
-                                               Tag="{Binding}"
-                                               Click="OnSilenceAlertDismissClick"/>
-                                </Grid>
-                            </Border>
-                        </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                </ItemsControl>
-
-                <!-- ヘッダー -->
-                <Border Grid.Row="1"
-                        Background="Transparent"
-                        BorderBrush="{DynamicResource AppBorderSubtle}"
-                        BorderThickness="0,0,0,1"
-                        Padding="12,7">
+                <Border Height="56" Padding="8,0"
+                        BorderBrush="{DynamicResource AppBorderSubtle}" BorderThickness="0,1,0,0">
+                    <Border.Style>
+                        <Style TargetType="Border">
+                            <Setter Property="Background" Value="Transparent" />
+                            <Style.Triggers>
+                                <Trigger Property="IsMouseOver" Value="True">
+                                    <Setter Property="Background" Value="{DynamicResource AppRowHover}" />
+                                </Trigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Border.Style>
                     <Grid>
                         <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*"/>
-                            <ColumnDefinition Width="Auto"/>
-                            <ColumnDefinition Width="Auto"/>
-                            <ColumnDefinition Width="Auto"/>
-                            <ColumnDefinition Width="Auto"/>
-                            <ColumnDefinition Width="Auto"/>
-                            <ColumnDefinition Width="Auto"/>
-                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="20" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="56" />
+                            <ColumnDefinition Width="68" />
+                            <ColumnDefinition Width="98" />
+                            <ColumnDefinition Width="104" />
                         </Grid.ColumnDefinitions>
-                        <TextBlock Grid.Column="0"
-                                   Text="{Binding TodayQueueStatus}"
-                                   FontSize="12" FontWeight="SemiBold"
-                                   Foreground="{DynamicResource AppText}"
-                                   VerticalAlignment="Center"/>
 
-                        <ComboBox Grid.Column="1"
-                                  ItemsSource="{Binding ProjectFilterItems}"
-                                  SelectedItem="{Binding SelectedProjectFilter}"
-                                  FontSize="11"
-                                  Padding="8,4,6,4"
-                                  MinWidth="116"
-                                  MaxWidth="190"
-                                  Margin="8,0,6,0"
-                                  Background="{DynamicResource AppPillSurface}"
-                                  BorderBrush="{DynamicResource AppBorderSubtle}"
-                                  Foreground="{DynamicResource AppText}"
-                                  VerticalAlignment="Center"/>
-
-                        <ComboBox Grid.Column="2"
-                                  ItemsSource="{Binding WorkstreamFilterItems}"
-                                  SelectedItem="{Binding SelectedWorkstreamFilter}"
-                                  FontSize="11"
-                                  Padding="8,4,6,4"
-                                  MinWidth="126"
-                                  MaxWidth="210"
-                                  Margin="0,0,6,0"
-                                  Background="{DynamicResource AppPillSurface}"
-                                  BorderBrush="{DynamicResource AppBorderSubtle}"
-                                  Foreground="{DynamicResource AppText}"
-                                  VerticalAlignment="Center"/>
-
-                        <ui:Button Grid.Column="3"
-                                   Style="{StaticResource LinearPillUiButton}"
-                                   Content="{Binding ShowAllButtonLabel}"
-                                   Command="{Binding ToggleShowAllCommand}"
-                                   Height="28" Padding="10,0" FontSize="11" Margin="0,0,6,0"/>
-
-                        <!-- スヌーズ解除ボタン -->
-                        <ui:Button Grid.Column="4"
-                                   Style="{StaticResource LinearPillUiButton}"
-                                   Content="{Binding SnoozeCount, StringFormat='↩ {0} snoozed'}"
-                                   Height="28" Padding="10,0" FontSize="11" Margin="0,0,6,0"
-                                   ToolTip="Unsnooze all tasks"
-                                   Click="OnUnsnoozeAllClick"
-                                   Visibility="{Binding HasSnoozed, Converter={StaticResource BooleanToVisibilityConverter}}"/>
-
-                        <!-- Add Task ボタン -->
-                        <ui:Button Grid.Column="5"
-                                   Style="{StaticResource LinearPillUiButton}"
-                                   Content="+"
-                                   Click="OnAddTaskClick"
-                                   Height="28" Padding="10,0" FontSize="14"
-                                   Margin="0,0,6,0"
-                                   ToolTip="Add a new task"/>
-
-                        <!-- 高さモード切り替えボタン -->
-                        <ui:Button x:Name="QueueResizeToggleBtn"
-                                   Grid.Column="6"
-                                   Style="{StaticResource LinearGhostUiButton}"
-                                   Content="↕"
-                                   Click="OnToggleQueueResize"
-                                   Height="28" Padding="8,0" FontSize="11" Margin="0,0,2,0"
-                                   ToolTip="Switch to resizable mode"/>
-
-                        <ui:Button Grid.Column="7"
-                                   Style="{StaticResource LinearGhostUiButton}"
-                                   Content="↻"
-                                   Height="28" Padding="8,0" FontSize="12"
-                                   ToolTip="Refresh Today Queue"
-                                   Click="OnTodayQueueRefreshClick">
-                            <ui:Button.ContextMenu>
-                                <ContextMenu>
-                                    <MenuItem Header="Refresh silence alerts (Force)"
-                                              Click="OnSilenceAlertForceRefreshClick"/>
-                                </ContextMenu>
-                            </ui:Button.ContextMenu>
+                        <!-- 32 to press, 16 in the layout -->
+                        <ui:Button Style="{StaticResource IconButton}" Margin="-8,0,-4,0" HorizontalAlignment="Left"
+                                   Click="OnToggleWorkstream"
+                                   Visibility="{Binding HasWorkstreams, Converter={StaticResource BooleanToVisibilityConverter}}"
+                                   ToolTip="Workstreams" AutomationProperties.Name="Workstreams">
+                            <ui:SymbolIcon FontSize="16">
+                                <ui:SymbolIcon.Style>
+                                    <Style TargetType="ui:SymbolIcon">
+                                        <Setter Property="Symbol" Value="ChevronRight16" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsWorkstreamExpanded}" Value="True">
+                                                <Setter Property="Symbol" Value="ChevronDown16" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </ui:SymbolIcon.Style>
+                            </ui:SymbolIcon>
                         </ui:Button>
+
+                        <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                            <TextBlock Text="{Binding Info.Name}" ToolTip="{Binding DisplayName}"
+                                       FontSize="14" FontWeight="SemiBold" LineHeight="20"
+                                       TextTrimming="CharacterEllipsis" Foreground="{DynamicResource AppText}" />
+                            <Button x:Name="SubLine" Style="{StaticResource CellButton}"
+                                    HorizontalAlignment="Left" HorizontalContentAlignment="Left"
+                                    Click="OnProjectSubLineClick"
+                                    ToolTip="{Binding SubToolTip}">
+                                <DockPanel>
+                                    <ui:SymbolIcon x:Name="HiddenIcon" Symbol="EyeOff16" FontSize="16" Margin="0,0,4,0"
+                                                   Foreground="{DynamicResource AppSubtext0}" ToolTip="Hidden"
+                                                   Visibility="{Binding IsHidden, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                                    <ui:SymbolIcon x:Name="SubIcon" FontSize="16" Margin="0,0,4,0" Visibility="Collapsed" />
+                                    <TextBlock x:Name="SubText" Text="{Binding SubText}" FontSize="12" LineHeight="16"
+                                               VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                                               Foreground="{DynamicResource AppSubtext0}" />
+                                </DockPanel>
+                            </Button>
+                        </StackPanel>
+
+                        <Button x:Name="FocusCell" Grid.Column="2" Style="{StaticResource CellButton}" Height="32" Margin="8,0,0,0"
+                                Tag="{Binding}" Click="OnOpenFocusClick"
+                                ToolTip="Open current_focus.md in Editor"
+                                AutomationProperties.Name="{Binding FocusName}">
+                            <StackPanel Orientation="Horizontal">
+                                <ui:SymbolIcon Symbol="Warning16" FontSize="16" Margin="-16,0,4,0" VerticalAlignment="Center"
+                                               Foreground="{DynamicResource AppYellow}"
+                                               Visibility="{Binding IsFocusOld, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                                <TextBlock Text="{Binding FocusAgeText}" Typography.NumeralAlignment="Tabular" />
+                            </StackPanel>
+                        </Button>
+                        <ui:ProgressRing x:Name="FocusRingBusy" Grid.Column="2" IsIndeterminate="True" Width="16" Height="16"
+                                         HorizontalAlignment="Right" ToolTip="Updating focus"
+                                         Visibility="{Binding IsAutoUpdatingFocus, Converter={StaticResource BooleanToVisibilityConverter}}" />
+
+                        <Button Grid.Column="3" Style="{StaticResource CellButton}" Height="32" Margin="8,0,0,0"
+                                Tag="{Binding}" Click="OnOpenSummaryClick"
+                                ToolTip="Open project_summary.md in Editor"
+                                AutomationProperties.Name="{Binding SummaryName}">
+                            <TextBlock Text="{Binding SummaryAgeText}" Typography.NumeralAlignment="Tabular" />
+                        </Button>
+
+                        <Button Grid.Column="4" Style="{StaticResource CellButton}" Height="32" Margin="8,0,0,0"
+                                HorizontalContentAlignment="Stretch"
+                                Tag="{Binding}" Click="OnActivityBarClick"
+                                ToolTip="Open Timeline" AutomationProperties.Name="{Binding ActivityName}">
+                            <ItemsControl ItemsSource="{Binding ActivityDays}" Focusable="False">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <StackPanel Orientation="Horizontal" />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate DataType="{x:Type vm:ActivityDay}">
+                                        <Border x:Name="Bar" Width="2" Height="12" Margin="0,0,1,0"
+                                                Background="{DynamicResource AppSurface2}" />
+                                        <DataTemplate.Triggers>
+                                            <DataTrigger Binding="{Binding IsActive}" Value="True">
+                                                <Setter TargetName="Bar" Property="Background" Value="{DynamicResource color.accent}" />
+                                            </DataTrigger>
+                                        </DataTemplate.Triggers>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </Button>
+
+                        <StackPanel Grid.Column="5" Orientation="Horizontal" Margin="8,0,0,0">
+                            <ui:Button Style="{StaticResource IconButton}" Tag="{Binding}" Click="OnOpenDirClick"
+                                       ContextMenu="{StaticResource FolderMenu}"
+                                       ToolTip="Open folder. Right-click for more"
+                                       AutomationProperties.Name="Open folder">
+                                <ui:SymbolIcon Symbol="FolderOpen20" FontSize="20" />
+                            </ui:Button>
+                            <ui:Button Style="{StaticResource IconButton}" Tag="{Binding}" Click="OnTermClick"
+                                       ContextMenu="{StaticResource TerminalMenu}"
+                                       ToolTip="Open terminal. Right-click to start an AI agent"
+                                       AutomationProperties.Name="Open terminal">
+                                <ui:SymbolIcon Symbol="WindowConsole20" FontSize="20" />
+                            </ui:Button>
+                            <ui:Button Style="{StaticResource IconButton}" Click="OnMoreClick"
+                                       ContextMenu="{StaticResource ProjectMenu}"
+                                       ToolTip="More" AutomationProperties.Name="More actions">
+                                <ui:SymbolIcon Symbol="MoreHorizontal20" FontSize="20" />
+                            </ui:Button>
+                        </StackPanel>
                     </Grid>
                 </Border>
 
-                <!-- タスクリスト -->
-                <!-- Padding右=20: オーバーレイスクロールバーがDoneボタンに被らないようにする -->
-                <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto">
-                    <ItemsControl ItemsSource="{Binding TodayQueueTasks}" Padding="6,4,20,6">
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate DataType="{x:Type svc:TodayQueueTask}">
-                                <Border CornerRadius="6" Padding="8,3" Margin="0,1">
-                                    <Border.Style>
-                                        <Style TargetType="Border">
-                                            <Setter Property="Background" Value="Transparent"/>
-                                            <Style.Triggers>
-                                                <Trigger Property="IsMouseOver" Value="True">
-                                                    <Setter Property="Background" Value="{DynamicResource AppRowHover}"/>
-                                                </Trigger>
-                                            </Style.Triggers>
-                                        </Style>
-                                    </Border.Style>
-                                    <Grid Tag="{Binding}">
-                                        <Grid.ContextMenu>
-                                            <ContextMenu Tag="{Binding PlacementTarget.Tag, RelativeSource={RelativeSource Self}}">
-                                                <MenuItem Header="Change Due Date"
-                                                          Tag="{Binding Path=Tag, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
-                                                          Click="OnTodayQueueChangeDueDateClick"/>
-                                            </ContextMenu>
-                                        </Grid.ContextMenu>
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="96"/>
-                                            <ColumnDefinition Width="*"/>
-                                            <ColumnDefinition Width="Auto"/>
-                                            <ColumnDefinition Width="Auto"/>
-                                            <ColumnDefinition Width="Auto"/>
-                                        </Grid.ColumnDefinitions>
+                <StackPanel Visibility="{Binding IsWorkstreamExpanded, Converter={StaticResource BooleanToVisibilityConverter}}">
+                    <ItemsControl ItemsSource="{Binding Workstreams}" ItemTemplate="{StaticResource WorkstreamRow}" Focusable="False" />
+                    <Border Height="40" Padding="32,0,8,0"
+                            BorderBrush="{DynamicResource AppBorderSubtle}" BorderThickness="0,1,0,0"
+                            Visibility="{Binding HasClosedWorkstreams, Converter={StaticResource BooleanToVisibilityConverter}}">
+                        <ui:Button Style="{StaticResource TextButton}" HorizontalAlignment="Left"
+                                   Click="OnToggleShowClosedWorkstreams"
+                                   Tag="{Binding}" Content="{Binding ClosedWorkstreamsLabel}" />
+                    </Border>
+                </StackPanel>
+            </StackPanel>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding IssueKind}" Value="link">
+                    <Setter TargetName="SubIcon" Property="Symbol" Value="LinkDismiss16" />
+                    <Setter TargetName="SubIcon" Property="Foreground" Value="{DynamicResource AppRed}" />
+                    <Setter TargetName="SubIcon" Property="Visibility" Value="Visible" />
+                    <Setter TargetName="SubText" Property="Foreground" Value="{DynamicResource AppText}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding IssueKind}" Value="uncommitted">
+                    <Setter TargetName="SubIcon" Property="Symbol" Value="Branch16" />
+                    <Setter TargetName="SubIcon" Property="Foreground" Value="{DynamicResource AppYellow}" />
+                    <Setter TargetName="SubIcon" Property="Visibility" Value="Visible" />
+                    <Setter TargetName="SubText" Property="Foreground" Value="{DynamicResource AppText}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding IsAutoUpdatingFocus}" Value="True">
+                    <Setter TargetName="FocusCell" Property="Visibility" Value="Hidden" />
+                </DataTrigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
 
-                                        <!-- 優先度ソフトピル -->
-                                        <Border Grid.Column="0"
-                                                Margin="0,0,10,0"
-                                                Padding="7,2"
-                                                CornerRadius="5"
-                                                VerticalAlignment="Center"
-                                                HorizontalAlignment="Left">
-                                            <Border.Style>
-                                                <Style TargetType="Border">
-                                                    <Setter Property="Background" Value="{DynamicResource SoftNeutralBg}"/>
-                                                    <Style.Triggers>
-                                                        <DataTrigger Binding="{Binding DueBucket}" Value="overdue">
-                                                            <Setter Property="Background" Value="{DynamicResource SoftRedBg}"/>
-                                                        </DataTrigger>
-                                                        <DataTrigger Binding="{Binding DueBucket}" Value="today">
-                                                            <Setter Property="Background" Value="{DynamicResource SoftYellowBg}"/>
-                                                        </DataTrigger>
-                                                        <DataTrigger Binding="{Binding DueBucket}" Value="soon">
-                                                            <Setter Property="Background" Value="{DynamicResource SoftPeachBg}"/>
-                                                        </DataTrigger>
-                                                    </Style.Triggers>
-                                                </Style>
-                                            </Border.Style>
-                                            <TextBlock Text="{Binding DueLabel}"
-                                                       FontSize="10.5"
-                                                       FontWeight="Medium"
-                                                       Typography.NumeralAlignment="Tabular"
-                                                       VerticalAlignment="Center">
-                                                <TextBlock.Style>
-                                                    <Style TargetType="TextBlock">
-                                                        <Setter Property="Foreground" Value="{DynamicResource AppSubtext0}"/>
-                                                        <Style.Triggers>
-                                                            <DataTrigger Binding="{Binding DueBucket}" Value="overdue">
-                                                                <Setter Property="Foreground" Value="{DynamicResource SoftRedText}"/>
-                                                            </DataTrigger>
-                                                            <DataTrigger Binding="{Binding DueBucket}" Value="today">
-                                                                <Setter Property="Foreground" Value="{DynamicResource SoftYellowText}"/>
-                                                            </DataTrigger>
-                                                            <DataTrigger Binding="{Binding DueBucket}" Value="soon">
-                                                                <Setter Property="Foreground" Value="{DynamicResource SoftPeachText}"/>
-                                                            </DataTrigger>
-                                                        </Style.Triggers>
-                                                    </Style>
-                                                </TextBlock.Style>
-                                            </TextBlock>
-                                        </Border>
+        <!-- ===== Pinned folder chip: 32 high. Press to open, drag to reorder ===== -->
+        <DataTemplate x:Key="PinChip" DataType="{x:Type models:PinnedFolder}">
+            <Border Margin="0,0,8,8" CornerRadius="8" BorderThickness="1" BorderBrush="Transparent"
+                    AllowDrop="True"
+                    PreviewMouseLeftButtonDown="OnPinnedChipMouseDown"
+                    PreviewMouseMove="OnPinnedChipMouseMove"
+                    Drop="OnPinnedChipDrop"
+                    DragEnter="OnPinnedChipDragEnter"
+                    DragLeave="OnPinnedChipDragLeave">
+                <ui:Button Style="{StaticResource LinearPillUiButton}" Height="30" Padding="8,0"
+                           Foreground="{DynamicResource AppText}"
+                           ContextMenu="{StaticResource PinMenu}"
+                           Tag="{Binding}" Click="OnOpenPinnedFolderClick">
+                    <ui:Button.ToolTip>
+                        <TextBlock>
+                            <Run Text="{Binding ProjectLabel, Mode=OneWay}" /><LineBreak /><Run Text="{Binding FullPath, Mode=OneWay}" />
+                        </TextBlock>
+                    </ui:Button.ToolTip>
+                    <StackPanel Orientation="Horizontal">
+                        <ui:SymbolIcon x:Name="PinIcon" Symbol="Pin20" FontSize="20" Margin="0,0,4,0"
+                                       Foreground="{DynamicResource AppSubtext0}" />
+                        <TextBlock x:Name="PinText" Text="{Binding Folder}" MaxWidth="200" VerticalAlignment="Center"
+                                   TextTrimming="CharacterEllipsis" Foreground="{DynamicResource AppText}" />
+                        <ui:SymbolIcon Symbol="Cloud16" FontSize="16" Margin="4,0,0,0"
+                                       Foreground="{DynamicResource AppSubtext0}"
+                                       ToolTip="Shared to remote (available on other PCs)"
+                                       Visibility="{Binding IsShared, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                    </StackPanel>
+                </ui:Button>
+            </Border>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding FolderExists}" Value="False">
+                    <Setter TargetName="PinIcon" Property="Symbol" Value="Warning20" />
+                    <Setter TargetName="PinIcon" Property="Foreground" Value="{DynamicResource AppYellow}" />
+                    <Setter TargetName="PinIcon" Property="ToolTip" Value="This folder no longer exists" />
+                    <Setter TargetName="PinText" Property="Foreground" Value="{DynamicResource AppSubtext0}" />
+                </DataTrigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
 
-                                        <!-- タスクタイトル -->
-                                        <TextBlock Grid.Column="1"
-                                                   TextTrimming="CharacterEllipsis"
-                                                   VerticalAlignment="Center"
-                                                   FontSize="12"
-                                                   Foreground="{DynamicResource AppText}"
-                                                   ToolTip="{Binding DisplayTitle}">
-                                            <Run Text="{Binding DisplayMainTitle, Mode=OneWay}"/>
-                                            <Run Text="{Binding DisplayParentLabel, Mode=OneWay}"
-                                                 Foreground="{DynamicResource AppSubtext0}"/>
-                                        </TextBlock>
-
-                                        <!-- Asana で開く -->
-                                        <Button Grid.Column="2"
-                                                Style="{StaticResource LinearGhostIconButton}"
-                                                Content="↗"
-                                                FontSize="11"
-                                                Width="26" Height="26"
-                                                Padding="0" Margin="4,0,0,0"
-                                                Foreground="{DynamicResource AppBlue}"
-                                                Tag="{Binding}"
-                                                Click="OnTodayQueueOpenAsana"
-                                                Visibility="{Binding HasAsanaUrl, Converter={StaticResource BooleanToVisibilityConverter}}"
-                                                ToolTip="Open in Asana"/>
-
-                                        <!-- Snooze (明日まで非表示) -->
-                                        <Button Grid.Column="3"
-                                                Style="{StaticResource LinearGhostIconButton}"
-                                                Content="z"
-                                                FontSize="11"
-                                                Width="26" Height="26"
-                                                Padding="0,0,0,1" Margin="2,0,0,0"
-                                                Tag="{Binding}"
-                                                Click="OnTodayQueueSnoozeClick"
-                                                ToolTip="Snooze until tomorrow"/>
-
-                                        <!-- Done -->
-                                        <Button Grid.Column="4"
-                                                Style="{StaticResource LinearGhostIconButton}"
-                                                Content="✓"
-                                                FontSize="11.5"
-                                                Width="26" Height="26"
-                                                Padding="0" Margin="2,0,0,0"
-                                                Foreground="{DynamicResource AppGreen}"
-                                                FontWeight="SemiBold"
-                                                Tag="{Binding}"
-                                                Click="OnTodayQueueDoneClick"
-                                                Visibility="{Binding CanComplete, Converter={StaticResource BooleanToVisibilityConverter}}"
-                                                ToolTip="Mark as done in Asana"/>
-                                    </Grid>
-                                </Border>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                </ScrollViewer>
+        <!-- ===== Today: one task ===== -->
+        <DataTemplate x:Key="TaskRow" DataType="{x:Type svc:TodayQueueTask}">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="32" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <ui:Button x:Name="DoneButton" Style="{StaticResource IconButton}"
+                           Tag="{Binding}" Click="OnTodayQueueDoneClick"
+                           Visibility="{Binding CanComplete, Converter={StaticResource BooleanToVisibilityConverter}}"
+                           ToolTip="Mark as done" AutomationProperties.Name="Mark as done">
+                    <ui:SymbolIcon x:Name="DoneIcon" Symbol="Circle20" FontSize="20" />
+                </ui:Button>
+                <ui:ProgressRing x:Name="BusyRing" IsIndeterminate="True" Width="16" Height="16" Visibility="Collapsed" />
+                <StackPanel Grid.Column="1" Margin="4,0" VerticalAlignment="Center">
+                    <TextBlock x:Name="TitleText" Text="{Binding DisplayMainTitle}" FontSize="14" LineHeight="20"
+                               TextTrimming="CharacterEllipsis" Foreground="{DynamicResource AppText}" />
+                    <TextBlock x:Name="SubText" Text="{Binding DisplaySubText}" FontSize="12" LineHeight="16"
+                               TextTrimming="CharacterEllipsis" Foreground="{DynamicResource AppSubtext0}" />
+                </StackPanel>
+                <TextBlock x:Name="DueText" Grid.Column="2" Text="{Binding DueShortLabel}" FontSize="12"
+                           Typography.NumeralAlignment="Tabular" VerticalAlignment="Center" Margin="0,0,8,0"
+                           Foreground="{DynamicResource AppSubtext0}" />
+                <StackPanel x:Name="RowButtons" Grid.Column="2" Orientation="Horizontal" Visibility="Collapsed">
+                    <ui:Button Style="{StaticResource IconButton}" Tag="{Binding}" Click="OnTodayQueueSnoozeClick"
+                               ToolTip="Snooze until tomorrow" AutomationProperties.Name="Snooze until tomorrow">
+                        <ui:SymbolIcon Symbol="AlertSnooze20" FontSize="20" />
+                    </ui:Button>
+                    <ui:Button Style="{StaticResource IconButton}" Tag="{Binding}" Click="OnTodayQueueOpenAsana"
+                               Visibility="{Binding HasAsanaUrl, Converter={StaticResource BooleanToVisibilityConverter}}"
+                               ToolTip="Open in Asana" AutomationProperties.Name="Open in Asana">
+                        <ui:SymbolIcon Symbol="Open20" FontSize="20" />
+                    </ui:Button>
+                </StackPanel>
             </Grid>
-        </Border>
+            <DataTemplate.Triggers>
+                <Trigger SourceName="DoneButton" Property="IsMouseOver" Value="True">
+                    <Setter TargetName="DoneIcon" Property="Symbol" Value="CheckmarkCircle20" />
+                </Trigger>
+                <DataTrigger Binding="{Binding IsMouseOver, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Value="True">
+                    <Setter TargetName="RowButtons" Property="Visibility" Value="Visible" />
+                    <Setter TargetName="DueText" Property="Visibility" Value="Collapsed" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding IsSelected, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Value="True">
+                    <Setter TargetName="RowButtons" Property="Visibility" Value="Visible" />
+                    <Setter TargetName="DueText" Property="Visibility" Value="Collapsed" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding IsKeyboardFocusWithin, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Value="True">
+                    <Setter TargetName="RowButtons" Property="Visibility" Value="Visible" />
+                    <Setter TargetName="DueText" Property="Visibility" Value="Collapsed" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding IsBusy}" Value="True">
+                    <Setter TargetName="DoneButton" Property="Visibility" Value="Hidden" />
+                    <Setter TargetName="BusyRing" Property="Visibility" Value="Visible" />
+                    <Setter TargetName="RowButtons" Property="Visibility" Value="Collapsed" />
+                    <Setter TargetName="TitleText" Property="Foreground" Value="{DynamicResource state.disabledText}" />
+                    <Setter TargetName="SubText" Property="Foreground" Value="{DynamicResource state.disabledText}" />
+                </DataTrigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
+    </UserControl.Resources>
+
+    <Grid x:Name="RootGrid" SizeChanged="OnRootSizeChanged">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="56" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <!-- ===== Top bar ===== -->
+        <Grid Margin="24,0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <TextBlock Text="Dashboard" FontSize="22" FontWeight="Bold" LineHeight="28"
+                       VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                       Foreground="{DynamicResource AppText}" />
+            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                <ui:Button x:Name="PomodoroInterruptBtn" Style="{StaticResource IconButton}"
+                           ToolTip="Stop current pomodoro session" AutomationProperties.Name="Stop current pomodoro session"
+                           Click="OnPomodoroInterruptClick" Visibility="Collapsed">
+                    <ui:SymbolIcon Symbol="Stop20" FontSize="20" />
+                </ui:Button>
+                <ui:Button x:Name="PomodoroBtn" Style="{StaticResource SecondaryButton}" Margin="8,0,0,0"
+                           ToolTip="Pomodoro timer. Click to start, pause, or stop"
+                           AutomationProperties.Name="Pomodoro timer"
+                           Click="OnPomodoroClick">
+                    <StackPanel Orientation="Horizontal">
+                        <ui:SymbolIcon x:Name="PomodoroIcon" Symbol="Timer20" FontSize="20" Margin="0,0,8,0" />
+                        <TextBlock x:Name="PomodoroTimerText" Text="25:00" VerticalAlignment="Center"
+                                   Typography.NumeralAlignment="Tabular" />
+                    </StackPanel>
+                </ui:Button>
+                <ui:Button Style="{StaticResource SecondaryButton}" Margin="8,0,0,0" Content="Plan my day"
+                           ToolTip="AI makes a time-blocked plan from project signals and task priorities"
+                           Click="OnTimeBlockClickAsync"
+                           Visibility="{Binding IsAiEnabled, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                <ui:Button Style="{StaticResource PrimaryButton}" Margin="8,0,0,0" Content="What’s next"
+                           ToolTip="AI looks at all projects and suggests what to do first"
+                           Click="OnWhatsNextClickAsync"
+                           Visibility="{Binding IsAiEnabled, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                <ui:Button x:Name="PageMoreBtn" Style="{StaticResource IconButton}" Margin="8,0,0,0"
+                           ContextMenu="{StaticResource PageMenu}" Click="OnMoreClick"
+                           ToolTip="More" AutomationProperties.Name="More actions">
+                    <ui:SymbolIcon Symbol="MoreHorizontal20" FontSize="20" />
+                </ui:Button>
+            </StackPanel>
+        </Grid>
+
+        <!-- ===== Body. Columns when wide, rows when narrow (see UpdateLayoutMode) ===== -->
+        <Grid x:Name="BodyGrid" Grid.Row="1" Margin="24,0,24,24">
+            <Grid.RowDefinitions>
+                <RowDefinition x:Name="TopRow" Height="*" />
+                <RowDefinition x:Name="GapRow" Height="0" />
+                <RowDefinition x:Name="BottomRow" Height="0" />
+            </Grid.RowDefinitions>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition x:Name="GapColumn" Width="24" />
+                <ColumnDefinition x:Name="TodayColumn" Width="360" />
+            </Grid.ColumnDefinitions>
+
+            <!-- ===== Projects ===== -->
+            <Grid x:Name="ProjectsPane">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+
+                <Grid Height="32" Margin="0,0,0,12">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Text="Projects" FontSize="17" FontWeight="SemiBold" LineHeight="24"
+                               VerticalAlignment="Center" Foreground="{DynamicResource AppText}" />
+                    <Border Grid.Column="1" Style="{StaticResource SegmentTrack}">
+                        <StackPanel Orientation="Horizontal">
+                            <RadioButton GroupName="ProjectView" Style="{StaticResource SegmentItem}"
+                                         Content="{Binding AllProjectsLabel}"
+                                         IsChecked="{Binding ShowNeedsAttentionOnly, Mode=TwoWay, Converter={StaticResource InverseBoolConverter}}" />
+                            <RadioButton GroupName="ProjectView" Style="{StaticResource SegmentItem}"
+                                         Content="{Binding NeedsAttentionLabel}"
+                                         ToolTip="A broken link, uncommitted changes, or focus not updated for 15 days or more"
+                                         IsChecked="{Binding ShowNeedsAttentionOnly, Mode=TwoWay}" />
+                        </StackPanel>
+                    </Border>
+                    <ui:Button Grid.Column="2" Style="{StaticResource IconButton}" Margin="8,0,0,0"
+                               ContextMenu="{StaticResource PinsMenu}" Click="OnMoreClick"
+                               ToolTip="Pinned folders" AutomationProperties.Name="Pinned folder actions"
+                               Visibility="{Binding HasPinnedFolders, Converter={StaticResource BooleanToVisibilityConverter}}">
+                        <ui:SymbolIcon Symbol="MoreHorizontal20" FontSize="20" />
+                    </ui:Button>
+                </Grid>
+
+                <!-- The scroll bar sits in the gap to the right of the card -->
+                <ScrollViewer x:Name="ProjectsScroll" Grid.Row="1" Margin="0,0,-16,0" Padding="0,0,16,0"
+                              VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+                    <StackPanel>
+                        <StackPanel x:Name="PinsArea" Margin="0,0,0,8">
+                            <ItemsControl ItemsSource="{Binding PinnedFolders}" ItemTemplate="{StaticResource PinChip}" Focusable="False">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <WrapPanel />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                            </ItemsControl>
+                            <ui:Button Style="{StaticResource TextButton}" HorizontalAlignment="Left" Margin="0,0,0,8"
+                                       Content="{Binding RemotePinImportLabel}"
+                                       Click="OnImportRemotePinsClick"
+                                       ToolTip="Pin folders shared from another PC"
+                                       Visibility="{Binding HasRemotePinCandidates, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                <ui:Button.Icon>
+                                    <ui:SymbolIcon Symbol="CloudArrowDown20" FontSize="20" />
+                                </ui:Button.Icon>
+                            </ui:Button>
+                        </StackPanel>
+
+                        <Border Style="{StaticResource Card}" Padding="0,8">
+                            <StackPanel>
+                                <Grid Height="32" Margin="8,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="20" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="56" />
+                                        <ColumnDefinition Width="68" />
+                                        <ColumnDefinition Width="98" />
+                                        <ColumnDefinition Width="104" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Grid.Column="1" Style="{StaticResource ColumnHeaderText}" Text="Project" />
+                                    <TextBlock Grid.Column="2" Style="{StaticResource ColumnHeaderText}" Text="Focus" TextAlignment="Right"
+                                               ToolTip="Days since current_focus.md was updated" />
+                                    <TextBlock Grid.Column="3" Style="{StaticResource ColumnHeaderText}" Text="Summary" TextAlignment="Right"
+                                               ToolTip="Days since project_summary.md was updated" />
+                                    <TextBlock Grid.Column="4" Style="{StaticResource ColumnHeaderText}" Text="30 days" Margin="8,0,0,0"
+                                               ToolTip="Days with a focus update or a decision" />
+                                </Grid>
+                                <ItemsControl ItemsSource="{Binding Projects}" ItemTemplate="{StaticResource ProjectRow}" Focusable="False" />
+                                <TextBlock Text="{Binding ProjectsMessage}" Margin="28,16" FontSize="14" LineHeight="20"
+                                           TextWrapping="Wrap" Foreground="{DynamicResource AppSubtext0}"
+                                           Visibility="{Binding HasProjectsMessage, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </ScrollViewer>
+
+                <!-- Loading -->
+                <Border Grid.Row="1" Background="#66000000" CornerRadius="20"
+                        Visibility="{Binding IsLoading, Converter={StaticResource BooleanToVisibilityConverter}}">
+                    <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+                        <ui:ProgressRing IsIndeterminate="True" Width="32" Height="32" />
+                        <TextBlock Text="Loading projects..." Margin="0,12,0,0" FontSize="14"
+                                   Foreground="{DynamicResource AppText}" HorizontalAlignment="Center" />
+                    </StackPanel>
+                </Border>
+            </Grid>
+
+            <!-- ===== Today ===== -->
+            <Border x:Name="TodayPane" Grid.Column="2" Style="{StaticResource Card}" Padding="0,0,0,8">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+
+                    <Grid Margin="20,12,12,8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="Today" FontSize="17" FontWeight="SemiBold" LineHeight="24"
+                                   VerticalAlignment="Center" Foreground="{DynamicResource AppText}"
+                                   ToolTip="{Binding TodayQueueStatus}" />
+                        <ComboBox Grid.Column="1" Style="{StaticResource InputComboBox}" Width="152"
+                                  VerticalAlignment="Center"
+                                  ItemsSource="{Binding ProjectFilterItems}"
+                                  SelectedItem="{Binding SelectedProjectFilter, Mode=TwoWay}"
+                                  ToolTip="{Binding SelectedProjectFilter}"
+                                  AutomationProperties.Name="Filter by project" />
+                        <ui:Button Grid.Column="2" Style="{StaticResource IconButton}" Margin="8,0,0,0"
+                                   Background="{DynamicResource AppPillSurface}" Foreground="{DynamicResource AppText}"
+                                   Click="OnAddTaskClick"
+                                   ToolTip="Add a new task" AutomationProperties.Name="Add a new task">
+                            <ui:SymbolIcon Symbol="Add20" FontSize="20" />
+                        </ui:Button>
+                        <ui:Button x:Name="TodayMoreBtn" Grid.Column="3" Style="{StaticResource IconButton}" Margin="8,0,0,0"
+                                   ContextMenu="{StaticResource TodayMenu}" Click="OnMoreClick"
+                                   ToolTip="More" AutomationProperties.Name="More Today actions">
+                            <ui:SymbolIcon Symbol="MoreHorizontal20" FontSize="20" />
+                        </ui:Button>
+                    </Grid>
+
+                    <ScrollViewer x:Name="TodayScroll" Grid.Row="1"
+                                  VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+                        <StackPanel>
+                            <!-- Filter that would otherwise be hidden in the menu -->
+                            <Grid Height="32" Margin="20,0,12,8"
+                                  Visibility="{Binding HasWorkstreamFilter, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <ui:SymbolIcon Symbol="Filter20" FontSize="20" Foreground="{DynamicResource AppSubtext0}" />
+                                <TextBlock Grid.Column="1" Text="{Binding SelectedWorkstreamFilter}" Margin="8,0"
+                                           VerticalAlignment="Center" TextTrimming="CharacterEllipsis" FontSize="14"
+                                           Foreground="{DynamicResource AppText}" />
+                                <ui:Button Grid.Column="2" Style="{StaticResource TextButton}" Padding="8,0" Content="Clear"
+                                           ToolTip="Show all workstreams" Click="OnClearWorkstreamFilterClick" />
+                            </Grid>
+
+                            <!-- Focus update proposals -->
+                            <StackPanel Visibility="{Binding HasPendingProposals, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                <ToggleButton Style="{StaticResource NoteToggle}" IsChecked="{Binding IsProposalsOpen, Mode=TwoWay}"
+                                              AutomationProperties.Name="{Binding ProposalSummary}">
+                                    <DockPanel>
+                                        <ui:SymbolIcon Symbol="Sparkle20" FontSize="20" Margin="0,0,8,0" Foreground="{DynamicResource AppBlue}" />
+                                        <TextBlock Text="{Binding ProposalSummary}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                    </DockPanel>
+                                </ToggleButton>
+                                <ItemsControl ItemsSource="{Binding PendingProposals}" Focusable="False"
+                                              Visibility="{Binding IsProposalsOpen, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate DataType="{x:Type models:ProposalItem}">
+                                            <Border Style="{StaticResource CardInner}" Margin="12,0,12,8" Cursor="Hand"
+                                                    Tag="{Binding}" MouseLeftButtonUp="OnProposalRowClickAsync">
+                                                <StackPanel>
+                                                    <DockPanel>
+                                                        <TextBlock DockPanel.Dock="Right" Text="{Binding CreatedAgoText, Mode=OneWay}"
+                                                                   FontSize="12" Margin="8,0,0,0" VerticalAlignment="Center"
+                                                                   Foreground="{DynamicResource AppSubtext0}" />
+                                                        <TextBlock Text="{Binding Title}" ToolTip="{Binding Title}" FontSize="14" FontWeight="SemiBold" LineHeight="20"
+                                                                   TextTrimming="CharacterEllipsis" Foreground="{DynamicResource AppText}" />
+                                                    </DockPanel>
+                                                    <TextBlock Text="{Binding SummaryFirstLine, Mode=OneWay}" FontSize="12" LineHeight="16"
+                                                               TextWrapping="Wrap" MaxHeight="32" TextTrimming="CharacterEllipsis"
+                                                               ToolTip="{Binding Summary}" Margin="0,4,0,0"
+                                                               Foreground="{DynamicResource AppSubtext0}" />
+                                                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,8,0,0">
+                                                        <ui:Button Style="{StaticResource SecondaryButton}" Background="{DynamicResource AppSurface2}"
+                                                                   Content="Reject" Tag="{Binding}" Click="OnProposalRejectClickAsync" />
+                                                        <ui:Button Style="{StaticResource SecondaryButton}" Background="{DynamicResource AppSurface2}"
+                                                                   Margin="8,0,0,0" Content="Review" Tag="{Binding}" Click="OnProposalReviewClickAsync" />
+                                                    </StackPanel>
+                                                </StackPanel>
+                                            </Border>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+
+                            <!-- Quiet project alerts -->
+                            <StackPanel Visibility="{Binding HasSilenceAlerts, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                <ToggleButton Style="{StaticResource NoteToggle}" Background="{DynamicResource SoftYellowBg}"
+                                              IsChecked="{Binding IsSilenceAlertsOpen, Mode=TwoWay}"
+                                              AutomationProperties.Name="{Binding SilenceAlertSummary}">
+                                    <DockPanel>
+                                        <ui:SymbolIcon Symbol="Warning20" FontSize="20" Margin="0,0,8,0" Foreground="{DynamicResource AppYellow}" />
+                                        <TextBlock Text="{Binding SilenceAlertSummary}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                    </DockPanel>
+                                </ToggleButton>
+                                <ItemsControl ItemsSource="{Binding SilenceAlerts}" Focusable="False"
+                                              Visibility="{Binding IsSilenceAlertsOpen, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate DataType="{x:Type models:SilenceAlert}">
+                                            <Border Style="{StaticResource CardInner}" Margin="12,0,12,8">
+                                                <StackPanel>
+                                                    <DockPanel>
+                                                        <ui:SymbolIcon Symbol="Warning20" FontSize="20" Margin="0,0,4,0"
+                                                                       ToolTip="{Binding Severity}"
+                                                                       Foreground="{Binding Severity, Converter={StaticResource SilenceSeverityToBrushConverter}}" />
+                                                        <TextBlock Text="{Binding ProjectDisplayName}" ToolTip="{Binding ProjectDisplayName}" FontSize="14" FontWeight="SemiBold" LineHeight="20"
+                                                                   VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource AppText}" />
+                                                    </DockPanel>
+                                                    <TextBlock Text="{Binding Reason}" FontSize="12" LineHeight="16" TextWrapping="Wrap"
+                                                               Margin="0,4,0,0" Foreground="{DynamicResource AppSubtext0}" />
+                                                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,8,0,0">
+                                                        <ui:Button Style="{StaticResource TextButton}" Content="Dismiss"
+                                                                   Tag="{Binding}" Click="OnSilenceAlertDismissClick" />
+                                                        <ui:Button Style="{StaticResource TextButton}" Content="Snooze"
+                                                                   Tag="{Binding}" Click="OnSilenceAlertSnoozeClick" />
+                                                        <ui:Button Style="{StaticResource SecondaryButton}" Background="{DynamicResource AppSurface2}"
+                                                                   Margin="8,0,0,0" Content="Open" Tag="{Binding}" Click="OnSilenceAlertOpenClick" />
+                                                    </StackPanel>
+                                                </StackPanel>
+                                            </Border>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+
+                            <!-- Tasks. Scrolls together with the notes above, so it has no scroll viewer of its own -->
+                            <ListBox x:Name="TodayList" ItemsSource="{Binding Source={StaticResource TodayTasks}}"
+                                     ItemContainerStyle="{StaticResource TodayRow}" ItemTemplate="{StaticResource TaskRow}"
+                                     IsSynchronizedWithCurrentItem="False"
+                                     KeyboardNavigation.TabNavigation="Continue"
+                                     AutomationProperties.Name="Today tasks">
+                                <ListBox.Template>
+                                    <ControlTemplate TargetType="ListBox">
+                                        <ItemsPresenter />
+                                    </ControlTemplate>
+                                </ListBox.Template>
+                                <ListBox.GroupStyle>
+                                    <GroupStyle>
+                                        <GroupStyle.ContainerStyle>
+                                            <Style TargetType="GroupItem">
+                                                <Setter Property="IsTabStop" Value="False" />
+                                                <Setter Property="Template">
+                                                    <Setter.Value>
+                                                        <ControlTemplate TargetType="GroupItem">
+                                                            <StackPanel>
+                                                                <StackPanel Orientation="Horizontal" Margin="20,8,20,4">
+                                                                    <ui:SymbolIcon x:Name="LateIcon" Symbol="Warning16" FontSize="16" Margin="0,0,4,0"
+                                                                                   Foreground="{DynamicResource AppRed}" Visibility="Collapsed" />
+                                                                    <TextBlock x:Name="GroupName" Text="{Binding Name}" FontSize="12" LineHeight="16"
+                                                                               FontWeight="SemiBold" VerticalAlignment="Center"
+                                                                               Foreground="{DynamicResource AppSubtext0}" />
+                                                                </StackPanel>
+                                                                <ItemsPresenter />
+                                                            </StackPanel>
+                                                            <ControlTemplate.Triggers>
+                                                                <DataTrigger Binding="{Binding Name}" Value="Overdue">
+                                                                    <Setter TargetName="LateIcon" Property="Visibility" Value="Visible" />
+                                                                    <Setter TargetName="GroupName" Property="Foreground" Value="{DynamicResource AppText}" />
+                                                                </DataTrigger>
+                                                            </ControlTemplate.Triggers>
+                                                        </ControlTemplate>
+                                                    </Setter.Value>
+                                                </Setter>
+                                            </Style>
+                                        </GroupStyle.ContainerStyle>
+                                    </GroupStyle>
+                                </ListBox.GroupStyle>
+                            </ListBox>
+
+                            <TextBlock Text="{Binding TodayMessage}" Margin="20,8" FontSize="14" LineHeight="20" TextWrapping="Wrap"
+                                       Foreground="{DynamicResource AppSubtext0}"
+                                       Visibility="{Binding HasTodayMessage, Converter={StaticResource BooleanToVisibilityConverter}}" />
+
+                            <ui:Button Style="{StaticResource TextButton}" HorizontalAlignment="Left" Margin="8,8,8,0"
+                                       Content="{Binding ShowAllButtonLabel}" Command="{Binding ToggleShowAllCommand}"
+                                       Visibility="{Binding CanToggleShowAll, Converter={StaticResource BooleanToVisibilityConverter}}" />
+
+                            <Grid Height="32" Margin="20,8,8,0"
+                                  Visibility="{Binding HasSnoozed, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <ui:SymbolIcon Symbol="AlertSnooze20" FontSize="20" Foreground="{DynamicResource AppSubtext0}" />
+                                <TextBlock Grid.Column="1" Text="{Binding SnoozeSummary}" Margin="8,0" FontSize="14"
+                                           VerticalAlignment="Center" Foreground="{DynamicResource AppSubtext0}" />
+                                <ui:Button Grid.Column="2" Style="{StaticResource TextButton}" Content="Unsnooze all"
+                                           ToolTip="Unsnooze all tasks" Click="OnUnsnoozeAllClick" />
+                            </Grid>
+                        </StackPanel>
+                    </ScrollViewer>
+                </Grid>
+            </Border>
+        </Grid>
     </Grid>
 </UserControl>

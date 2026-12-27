@@ -25,9 +25,9 @@ public partial class App : WpfApplication
     {
         base.OnStartup(e);
 
-        // アクセントカラーを Linear インディゴ (#818CF8) に統一し、PC ごとのシステム設定に左右されないようにする
+        // アクセントカラーを color.accentFill (#2F6BD8) に統一し、PC ごとのシステム設定に左右されないようにする
         ApplicationAccentColorManager.Apply(
-            System.Windows.Media.Color.FromRgb(0x81, 0x8C, 0xF8),
+            System.Windows.Media.Color.FromRgb(0x2F, 0x6B, 0xD8),
             ApplicationTheme.Dark,
             false);
 
@@ -148,6 +148,7 @@ public partial class App : WpfApplication
         services.AddSingleton<AgentUiActions>();
         services.AddSingleton<AgentToolUsageLogService>();
         services.AddSingleton<TaskCompletionUndoStore>();
+        services.AddSingleton<ToastService>();
         services.AddSingleton<ICuriaAgentTool, ListProjectsTool>();
         services.AddSingleton<ICuriaAgentTool, GetTodayTasksTool>();
         services.AddSingleton<ICuriaAgentTool, GetProjectTasksTool>();

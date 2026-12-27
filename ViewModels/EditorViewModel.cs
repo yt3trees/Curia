@@ -17,6 +17,7 @@ using System.Threading;
 using Curia.Models;
 using Curia.Helpers;
 using Curia.Services;
+using Curia.Views.Controls;
 using Curia.Views.Pages;
 using TextBlock = System.Windows.Controls.TextBlock;
 
@@ -48,6 +49,7 @@ public partial class EditorViewModel : ObservableObject
     private readonly ConfigService _configService;
     private readonly DecisionLogGeneratorService _decisionLogService;
     private readonly MeetingNotesService _meetingNotesService;
+    private readonly ToastService _toastService;
     private readonly TrayService _trayService;
     private string? _pendingFileToOpen;
     // NavigateToProjectAndOpenFile で指定されたファイル。LoadProjectsAsync が消費するまで保持する。
@@ -77,7 +79,11 @@ public partial class EditorViewModel : ObservableObject
 
     // ---- エディタ状態 ----
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CurrentFileName))]
     private string currentFile = "";
+
+    /// <summary>上の帯に出すファイル名。フルパスは ToolTip で見せる。</summary>
+    public string CurrentFileName => Path.GetFileName(CurrentFile);
 
     [ObservableProperty]
     private string editorText = "";
@@ -155,7 +161,8 @@ public partial class EditorViewModel : ObservableObject
         ConfigService configService,
         DecisionLogGeneratorService decisionLogService,
         MeetingNotesService meetingNotesService,
-        TrayService trayService)
+        TrayService trayService,
+        ToastService toastService)
     {
         _encodingService = encodingService;
         _discoveryService = discoveryService;
@@ -165,6 +172,7 @@ public partial class EditorViewModel : ObservableObject
         _configService = configService;
         _decisionLogService = decisionLogService;
         _meetingNotesService = meetingNotesService;
+        _toastService = toastService;
         _trayService = trayService;
 
         var settings = _configService.LoadSettings();
@@ -590,12 +598,11 @@ public partial class EditorViewModel : ObservableObject
 
         if (IsDirty)
         {
-            var result = MessageBox.Show(
-                $"'{Path.GetFileName(CurrentFile)}' has unsaved changes.\nDiscard and continue?",
-                "Unsaved Changes",
-                MessageBoxButton.YesNo,
-                MessageBoxImage.Warning);
-            if (result != MessageBoxResult.Yes) return;
+            var discard = AppDialog.Confirm(AppDialog.FindOwner(),
+                $"Discard changes to “{Path.GetFileName(CurrentFile)}”?",
+                "It has changes that aren’t saved. Opening another file loses them.",
+                "Discard changes", isDelete: true, cancelLabel: "Keep editing");
+            if (!discard) return;
         }
 
         IsLoading = true;
@@ -615,7 +622,7 @@ public partial class EditorViewModel : ObservableObject
         }
         catch (Exception ex)
         {
-            MessageBox.Show($"Failed to open file:\n{ex.Message}", "Error", MessageBoxButton.OK, MessageBoxImage.Error);
+            _toastService.ShowError($"“{Path.GetFileName(path)}” couldn’t be opened. {ex.Message}");
         }
         finally
         {
@@ -656,7 +663,7 @@ public partial class EditorViewModel : ObservableObject
         }
         catch (Exception ex)
         {
-            MessageBox.Show($"Failed to save:\n{ex.Message}", "Error", MessageBoxButton.OK, MessageBoxImage.Error);
+            _toastService.ShowError($"“{Path.GetFileName(CurrentFile)}” wasn’t saved. {ex.Message}");
         }
     }
 
@@ -687,11 +694,7 @@ public partial class EditorViewModel : ObservableObject
         var settings = _configService.LoadSettings();
         if (!LlmClientService.IsCliProvider(settings.LlmProvider) && string.IsNullOrWhiteSpace(settings.LlmApiKey))
         {
-            MessageBox.Show(
-                "LLM API key is not configured.\nPlease open Settings and set the API key under \"LLM API\".",
-                "Import Meeting Notes",
-                MessageBoxButton.OK,
-                MessageBoxImage.Information);
+            _toastService.ShowError("The AI has no API key yet. Set it in Settings > LLM API.");
             return;
         }
 
@@ -714,8 +717,7 @@ public partial class EditorViewModel : ObservableObject
             if (ShowScrollableError != null)
                 ShowScrollableError("Meeting Notes analysis failed", ex.Message);
             else
-                MessageBox.Show($"Analysis failed:\n{ex.Message}", "Import Meeting Notes",
-                    MessageBoxButton.OK, MessageBoxImage.Error);
+                _toastService.ShowError($"The meeting notes couldn’t be analyzed. {ex.Message}");
             return;
         }
         finally
@@ -751,8 +753,7 @@ public partial class EditorViewModel : ObservableObject
         catch (Exception ex)
         {
             IsLoading = false;
-            MessageBox.Show($"Apply failed:\n{ex.Message}", "Import Meeting Notes",
-                MessageBoxButton.OK, MessageBoxImage.Error);
+            _toastService.ShowError($"The meeting notes weren’t fully applied. {ex.Message}");
             return;
         }
         finally
@@ -769,26 +770,16 @@ public partial class EditorViewModel : ObservableObject
         if (firstFile != null)
             await OpenFileAndSelectNodeAsync(firstFile);
 
-        var msgParts = new System.Text.StringBuilder();
-        msgParts.AppendLine($"{createdFiles.Count} file(s) created/updated.");
+        var summary = $"Meeting notes applied: {createdFiles.Count} {(createdFiles.Count == 1 ? "file" : "files")} updated";
         if (asanaApply.HasApiResult)
         {
-            msgParts.Append($"{asanaApply.ApiSuccessCount} task(s) created in Asana");
-            if (asanaApply.ApiFailCount > 0)
-                msgParts.Append($", {asanaApply.ApiFailCount} failed");
-            msgParts.AppendLine(".");
+            summary += $", {asanaApply.ApiSuccessCount} {(asanaApply.ApiSuccessCount == 1 ? "task" : "tasks")} created in Asana";
+            if (asanaApply.ApiFailCount > 0) summary += $", {asanaApply.ApiFailCount} failed";
         }
-        if (asanaApply.Errors.Count > 0)
-        {
-            msgParts.AppendLine("Errors:");
-            foreach (var err in asanaApply.Errors)
-                msgParts.AppendLine($"  - {err}");
-        }
-        MessageBox.Show(
-            msgParts.ToString().TrimEnd(),
-            "Import Meeting Notes",
-            MessageBoxButton.OK,
-            asanaApply.ApiFailCount > 0 ? MessageBoxImage.Warning : MessageBoxImage.Information);
+        if (asanaApply.Errors.Count > 0) summary += $". {string.Join(" ", asanaApply.Errors)}";
+
+        if (asanaApply.ApiFailCount > 0 || asanaApply.Errors.Count > 0) _toastService.ShowError(summary);
+        else _toastService.ShowSuccess(summary);
     }
 
     private bool CanImportMeetingNotes() => SelectedProject != null && IsAiEnabled;
@@ -873,11 +864,7 @@ Option :
         var settings = _configService.LoadSettings();
         if (string.IsNullOrWhiteSpace(settings.LlmApiKey))
         {
-            MessageBox.Show(
-                "LLM API key is not configured.\nPlease open Settings and set the API key under \"LLM API\".",
-                "AI Decision Log",
-                MessageBoxButton.OK,
-                MessageBoxImage.Information);
+            _toastService.ShowError("The AI has no API key yet. Set it in Settings > LLM API.");
             return;
         }
 
@@ -980,8 +967,7 @@ Option :
             if (ShowScrollableError != null)
                 ShowScrollableError("AI Decision Log failed", ex.Message);
             else
-                MessageBox.Show($"AI Decision Log failed:\n{ex.Message}", "AI Decision Log",
-                    MessageBoxButton.OK, MessageBoxImage.Error);
+                _toastService.ShowError($"The decision log couldn’t be drafted. {ex.Message}");
         }
         finally
         {
@@ -1070,12 +1056,9 @@ Option :
         if (node == null || node.IsDirectory) return;
         if (!node.FullPath.Contains("decision_log")) return;
 
-        var result = MessageBox.Show(
-            $"Delete '{node.Name}'?",
-            "Delete decision_log",
-            MessageBoxButton.YesNo,
-            MessageBoxImage.Warning);
-        if (result != MessageBoxResult.Yes) return;
+        if (!AppDialog.Confirm(AppDialog.FindOwner(), $"Delete “{node.Name}”?",
+                "The decision log file is removed from the project. This can’t be undone.",
+                "Delete log", isDelete: true)) return;
 
         try
         {
@@ -1093,7 +1076,7 @@ Option :
         }
         catch (Exception ex)
         {
-            MessageBox.Show($"Failed to delete:\n{ex.Message}", "Error", MessageBoxButton.OK, MessageBoxImage.Error);
+            _toastService.ShowError($"“{node.Name}” wasn’t deleted. {ex.Message}");
         }
     }
 
@@ -1284,11 +1267,7 @@ Option :
         var settings = _configService.LoadSettings();
         if (string.IsNullOrWhiteSpace(settings.LlmApiKey))
         {
-            MessageBox.Show(
-                "LLM API key is not configured.\nPlease open Settings and set the API key under \"LLM API\".",
-                "Update Focus",
-                MessageBoxButton.OK,
-                MessageBoxImage.Information);
+            _toastService.ShowError("The AI has no API key yet. Set it in Settings > LLM API.");
             return;
         }
 
@@ -1370,8 +1349,7 @@ Option :
             if (ShowScrollableError != null)
                 ShowScrollableError("Update Focus failed", ex.Message);
             else
-                MessageBox.Show($"Update Focus failed:\n{ex.Message}", "Update Focus",
-                    MessageBoxButton.OK, MessageBoxImage.Error);
+                _toastService.ShowError($"The focus update couldn’t be made. {ex.Message}");
         }
         finally
         {

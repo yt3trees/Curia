@@ -4,9 +4,10 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
     xmlns:pages="clr-namespace:Curia.Views.Pages"
+    xmlns:controls="clr-namespace:Curia.Views.Controls"
 
     Title="Curia"
-    Width="1150" Height="850"
+    Width="1360" Height="900"
     MinWidth="800" MinHeight="500"
     WindowStartupLocation="CenterScreen"
     ShowInTaskbar="False"
@@ -49,12 +50,12 @@
                 OpenPaneLength="208"
                 Background="{DynamicResource AppBackground}">
                 <ui:NavigationView.Resources>
-                    <!-- Linear-style calm charcoal sidebar & soft pill selection -->
+                    <!-- Colors come from the palette (Resources/Themes/Unified.Dark.xaml) -->
                     <SolidColorBrush x:Key="NavigationViewDefaultPaneBackground" Color="{DynamicResource LinearMantleColor}" />
                     <SolidColorBrush x:Key="NavigationViewExpandedPaneBackground" Color="{DynamicResource LinearMantleColor}" />
-                    <SolidColorBrush x:Key="NavigationViewItemBackgroundSelected" Color="#14FFFFFF" />
-                    <SolidColorBrush x:Key="NavigationViewItemBackgroundSelectedPointerOver" Color="#1CFFFFFF" />
-                    <SolidColorBrush x:Key="NavigationViewItemBackgroundPointerOver" Color="#0DFFFFFF" />
+                    <SolidColorBrush x:Key="NavigationViewItemBackgroundSelected" Color="{DynamicResource LinearNavSelectedColor}" />
+                    <SolidColorBrush x:Key="NavigationViewItemBackgroundSelectedPointerOver" Color="{DynamicResource LinearNavSelectedHoverColor}" />
+                    <SolidColorBrush x:Key="NavigationViewItemBackgroundPointerOver" Color="{DynamicResource LinearNavHoverColor}" />
                     <SolidColorBrush x:Key="NavigationViewSelectionIndicatorForeground" Color="{DynamicResource LinearBlueColor}" />
                 </ui:NavigationView.Resources>
 
@@ -100,35 +101,38 @@
                         TargetPageType="{x:Type pages:SettingsPage}" />
                 </ui:NavigationView.FooterMenuItems>
 
-                <!-- ステータスバー -->
+                <!-- ステータスバー (Editor のときだけ表示) -->
                 <ui:NavigationView.ContentOverlay>
-                    <Border Height="30" VerticalAlignment="Bottom"
+                    <Border Height="32" VerticalAlignment="Bottom"
                             Background="{DynamicResource AppMantle}"
                             BorderBrush="{DynamicResource AppBorderSubtle}"
-                            BorderThickness="0,1,0,0">
-                        <StackPanel Orientation="Horizontal" Margin="12,0"
-                                    Visibility="{Binding IsEditorActive, Converter={StaticResource BooleanToVisibilityConverter}}">
+                            BorderThickness="0,1,0,0"
+                            Visibility="{Binding IsEditorActive, Converter={StaticResource BooleanToVisibilityConverter}}">
+                        <StackPanel Orientation="Horizontal" Margin="24,0">
                             <TextBlock x:Name="StatusProjectText"
                                        Text="{Binding StatusProject}"
                                        Foreground="{DynamicResource AppSubtext0}"
-                                       VerticalAlignment="Center" FontSize="11.5" Margin="0,0,12,0"/>
+                                       VerticalAlignment="Center" FontSize="12" Margin="0,0,16,0"/>
                             <TextBlock x:Name="StatusFileText"
                                        Text="{Binding StatusFile}"
-                                       Foreground="{DynamicResource AppSubtext1}"
-                                       VerticalAlignment="Center" FontSize="11.5" Margin="0,0,12,0"/>
+                                       Foreground="{DynamicResource AppSubtext0}"
+                                       VerticalAlignment="Center" FontSize="12" Margin="0,0,16,0"/>
                             <TextBlock x:Name="StatusEncodingText"
                                        Text="{Binding StatusEncoding}"
-                                       Foreground="{DynamicResource AppOverlay1}"
-                                       VerticalAlignment="Center" FontSize="11.5" Margin="0,0,8,0"/>
+                                       Foreground="{DynamicResource AppSubtext0}"
+                                       VerticalAlignment="Center" FontSize="12" Margin="0,0,16,0"/>
                             <TextBlock x:Name="StatusDirtyText"
                                        Text="{Binding StatusDirty, Converter={StaticResource DirtyConverter}}"
-                                       Foreground="{DynamicResource AppYellow}"
-                                       VerticalAlignment="Center" FontSize="11.5"/>
+                                       Foreground="{DynamicResource AppSubtext0}"
+                                       VerticalAlignment="Center" FontSize="12"/>
                         </StackPanel>
                     </Border>
                 </ui:NavigationView.ContentOverlay>
 
             </ui:NavigationView>
+
+            <!-- 知らせ (右上)。各画面の上の帯 (高さ 56) の下から出す -->
+            <controls:ToastHost x:Name="Toasts" Grid.Row="1" Panel.ZIndex="800" Margin="0,56,24,0" />
 
             <!-- ContentDialog Host (overlay over entire window) -->
             <ContentPresenter x:Name="RootContentDialogPresenter"

@@ -41,18 +41,18 @@ public class AsanaSyncService
         if (string.IsNullOrWhiteSpace(token))
             token = asanaGlobal.AsanaToken;
         if (string.IsNullOrWhiteSpace(token))
-            throw new InvalidOperationException("ASANA_TOKEN または _config/asana_global.json の asana_token が必要です。");
+            throw new InvalidOperationException("The Asana token is missing. Set it in Settings > Asana, or in ASANA_TOKEN.");
 
         var userGid = Environment.GetEnvironmentVariable("ASANA_USER_GID");
         if (string.IsNullOrWhiteSpace(userGid))
             userGid = asanaGlobal.UserGid;
         if (string.IsNullOrWhiteSpace(userGid))
-            throw new InvalidOperationException("_config/asana_global.json の user_gid (または ASANA_USER_GID) が必要です。");
+            throw new InvalidOperationException("The Asana user GID is missing. Set it in Settings > Asana, or in ASANA_USER_GID.");
 
         var syncRoot = paths.CloudSyncRoot.Trim();
         var obsidianRoot = paths.ObsidianVaultRoot.Trim();
         if (string.IsNullOrWhiteSpace(syncRoot) || string.IsNullOrWhiteSpace(obsidianRoot))
-            throw new InvalidOperationException("paths 設定 (cloudSyncRoot / obsidianVaultRoot) が不足しています。");
+            throw new InvalidOperationException("The Cloud Sync Root or the Obsidian Vault Root is missing. Set both in Settings.");
 
         var personalProjectGids = asanaGlobal.PersonalProjectGids ?? [];
 

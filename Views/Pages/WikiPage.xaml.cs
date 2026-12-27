@@ -12,7 +12,9 @@ using ICSharpCode.AvalonEdit.Highlighting;
 using ICSharpCode.AvalonEdit.Highlighting.Xshd;
 using System.Text.RegularExpressions;
 using Wpf.Ui.Controls;
+using Curia.Helpers;
 using Curia.Services;
+using Curia.Views.Controls;
 using Curia.ViewModels;
 using WpfUserControl = System.Windows.Controls.UserControl;
 using WpfKeyEventArgs = System.Windows.Input.KeyEventArgs;
@@ -32,8 +34,7 @@ public partial class WikiPage : WpfUserControl, INavigableView<WikiViewModel>
     public WikiViewModel ViewModel { get; }
 
     private bool _isInitialized;
-    private System.Windows.Media.Brush? _tabActiveBrush;
-    private System.Windows.Media.Brush? _tabInactiveBrush;
+    private static readonly System.Windows.Media.FontFamily CodeFont = new("JetBrains Mono, Cascadia Mono, Consolas");
     private readonly TextEditor _wikiEditor;
     private readonly FlowDocumentScrollViewer _wikiRenderViewer;
     private bool _syncingEditor;
@@ -54,7 +55,7 @@ public partial class WikiPage : WpfUserControl, INavigableView<WikiViewModel>
 
         _wikiEditor = new TextEditor
         {
-            FontFamily = new System.Windows.Media.FontFamily("Consolas, 'Courier New', monospace"),
+            FontFamily = CodeFont,
             FontSize = 13,
             WordWrap = true,
             ShowLineNumbers = true,
@@ -120,21 +121,13 @@ public partial class WikiPage : WpfUserControl, INavigableView<WikiViewModel>
         {
             _isInitialized = true;
 
-            var appRes = Application.Current.Resources;
-            _tabActiveBrush   = appRes.Contains("AppSurface2")
-                ? (System.Windows.Media.Brush)appRes["AppSurface2"]
-                : System.Windows.Media.Brushes.Gray;
-            _tabInactiveBrush = System.Windows.Media.Brushes.Transparent;
-            UpdateTabStyles();
             ApplyEditorTheme();
             RegisterMarkdownHighlighting();
             _wikiEditor.SyntaxHighlighting = _markdownHighlighting;
 
             ViewModel.PropertyChanged += (_, args) =>
             {
-                if (args.PropertyName == nameof(WikiViewModel.ActiveTab))
-                    UpdateTabStyles();
-                else if (args.PropertyName == nameof(WikiViewModel.PreviewContent))
+                if (args.PropertyName == nameof(WikiViewModel.PreviewContent))
                 {
                     SyncEditorFromViewModel();
                     SyncRenderFromViewModel();
@@ -200,65 +193,58 @@ public partial class WikiPage : WpfUserControl, INavigableView<WikiViewModel>
 
     private void UpdateQueryAnswerView()
     {
-        if (ViewModel.SessionPreviewRecords.Count > 0)
-        {
-            // 過去セッションの全会話を表示
-            _wikiQueryAnswerViewer.Document = BuildConversationDocument(ViewModel.SessionPreviewRecords, ViewModel.MarkdownRenderFontSize, ViewModel.MarkdownRenderTextColor);
-        }
-        else
-        {
-            // 現セッションの会話ログを表示
-            _wikiQueryAnswerViewer.Document = BuildConversationDocument(ViewModel.ConversationLog, ViewModel.MarkdownRenderFontSize, ViewModel.MarkdownRenderTextColor);
-            var sv = FindVisualChild<ScrollViewer>(_wikiQueryAnswerViewer);
-            sv?.ScrollToEnd();
-        }
+        // 過去の会話を選んでいればその全体、そうでなければ今の会話
+        var preview = ViewModel.SessionPreviewRecords.Count > 0;
+        var records = preview ? ViewModel.SessionPreviewRecords : ViewModel.ConversationLog;
+        QueryTitleText.Text = records.FirstOrDefault()?.Question ?? "";
+        _wikiQueryAnswerViewer.Document = BuildConversationDocument(records, ViewModel.MarkdownRenderFontSize, ViewModel.MarkdownRenderTextColor);
+        if (!preview)
+            FindVisualChild<ScrollViewer>(_wikiQueryAnswerViewer)?.ScrollToEnd();
     }
 
-    private static FlowDocument BuildConversationDocument(IEnumerable<Curia.Models.WikiQueryRecord> records, double fontSize = 13, string? textColor = null)
+    private FlowDocument BuildConversationDocument(IReadOnlyCollection<Curia.Models.WikiQueryRecord> records, double fontSize, string? textColor)
     {
-        var doc = new FlowDocument
-        {
-            PagePadding = new Thickness(14, 10, 14, SystemParameters.HorizontalScrollBarHeight + 6),
-            FontFamily = new System.Windows.Media.FontFamily("Segoe UI, Lucida Sans Unicode, Arial"),
-            FontSize = fontSize,
-            LineHeight = Math.Max(fontSize + 6, 20)
-        };
-
-        doc.Foreground = ParseHexColor(textColor)
-            ?? Application.Current?.Resources["AppText"] as System.Windows.Media.Brush
-            ?? System.Windows.Media.Brushes.White;
-
-        var subtext = Application.Current?.Resources["AppSubtext0"] as System.Windows.Media.Brush
-                      ?? System.Windows.Media.Brushes.Gray;
-        var blue    = Application.Current?.Resources["AppBlue"] as System.Windows.Media.Brush
-                      ?? System.Windows.Media.Brushes.SteelBlue;
-        var surface = Application.Current?.Resources["AppSurface1"] as System.Windows.Media.Brush
-                      ?? System.Windows.Media.Brushes.Transparent;
-        var divider = Application.Current?.Resources["AppSurface2"] as System.Windows.Media.Brush
-                      ?? System.Windows.Media.Brushes.DimGray;
+        var doc = NewDocument(fontSize, textColor);
+        var subtext = ResourceBrush("AppSubtext0");
 
         bool first = true;
         foreach (var record in records)
         {
+            // 最初の質問は、答えの上の題名として出している
             if (!first)
             {
-                doc.Blocks.Add(new Paragraph(new Run("─────────────────────────────────────"))
+                doc.Blocks.Add(new Paragraph(new Run(record.Question))
                 {
-                    Foreground = divider,
-                    Margin = new Thickness(0, 6, 0, 6),
-                    FontSize = 10
+                    FontWeight = FontWeights.SemiBold,
+                    FontSize = Math.Round(fontSize * 17 / 15),
+                    BorderBrush = ResourceBrush("AppBorderSubtle"),
+                    BorderThickness = new Thickness(0, 1, 0, 0),
+                    Padding = new Thickness(0, 16, 0, 0),
+                    Margin = new Thickness(0, 16, 0, 4)
                 });
             }
             first = false;
 
-            // 質問ヘッダー
-            doc.Blocks.Add(new Paragraph(new Run(record.Question))
+            if (record.Answer?.StartsWith(WikiViewModel.QueryErrorPrefix, StringComparison.Ordinal) != true)
             {
-                FontWeight = FontWeights.SemiBold,
-                FontSize = fontSize,
-                Foreground = blue,
-                Margin = new Thickness(0, 0, 0, 4)
-            });
+                var count = record.ReferencedPages.Count;
+                var label = new DockPanel { Margin = new Thickness(0, 0, 0, 12) };
+                label.Children.Add(new SymbolIcon
+                {
+                    Symbol = SymbolRegular.Sparkle16,
+                    FontSize = 16,
+                    Foreground = subtext,
+                    Margin = new Thickness(0, 0, 4, 0)
+                });
+                label.Children.Add(new System.Windows.Controls.TextBlock
+                {
+                    Text = count == 0 ? "AI-generated" : $"AI-generated from {count} {(count == 1 ? "page" : "pages")}",
+                    FontSize = 12,
+                    Foreground = subtext,
+                    VerticalAlignment = VerticalAlignment.Center
+                });
+                doc.Blocks.Add(new BlockUIContainer(label));
+            }
 
             // 回答 (Markdown パース)
             var answerDoc = BuildMarkdownDocument(record.Answer ?? "", fontSize, textColor);
@@ -268,13 +254,13 @@ public partial class WikiPage : WpfUserControl, INavigableView<WikiViewModel>
                 doc.Blocks.Add(block);
             }
 
-            // 参照ページ (あれば)
-            if (record.ReferencedPages.Count > 0)
+            // 参照ページ。1問だけなら下のボタンと同じなので出さない
+            if (records.Count > 1 && record.ReferencedPages.Count > 0)
             {
-                doc.Blocks.Add(new Paragraph(
-                    new Run("Refs: " + string.Join(", ", record.ReferencedPages)))
+                doc.Blocks.Add(new Paragraph(new Run("References: " + string.Join(", ", record.ReferencedPages)))
                 {
-                    FontSize = 10,
+                    FontSize = 12,
+                    LineHeight = 16,
                     Foreground = subtext,
                     Margin = new Thickness(0, 4, 0, 0)
                 });
@@ -283,6 +269,21 @@ public partial class WikiPage : WpfUserControl, INavigableView<WikiViewModel>
 
         return doc;
     }
+
+    private static System.Windows.Media.Brush ResourceBrush(string key)
+        => Application.Current?.Resources[key] as System.Windows.Media.Brush ?? System.Windows.Media.Brushes.Gray;
+
+    /// <summary>読む面の紙。書体は画面と同じ、行の高さは文字の1.6倍、幅は最大672。</summary>
+    private FlowDocument NewDocument(double fontSize, string? textColor) => new()
+    {
+        PagePadding = new Thickness(0, 0, 8, 16),
+        MaxPageWidth = 680,
+        TextAlignment = TextAlignment.Left,
+        FontFamily = FontFamily,
+        FontSize = fontSize,
+        LineHeight = Math.Round(fontSize * 1.6),
+        Foreground = ParseHexColor(textColor) ?? ResourceBrush("AppText")
+    };
 
     private void SyncRenderFromViewModel()
     {
@@ -306,8 +307,8 @@ public partial class WikiPage : WpfUserControl, INavigableView<WikiViewModel>
             ?? resources["EditorForeground"] as System.Windows.Media.Brush
             ?? resources["AppText"] as System.Windows.Media.Brush
             ?? System.Windows.Media.Brushes.White;
-        _wikiEditor.Padding = new Thickness(8, 8, 8, 8);
-        _wikiEditor.LineNumbersForeground = resources["AppOverlay0"] as System.Windows.Media.Brush
+        _wikiEditor.Padding = new Thickness(0, 4, 0, 4);
+        _wikiEditor.LineNumbersForeground = resources["AppSubtext0"] as System.Windows.Media.Brush
             ?? System.Windows.Media.Brushes.Gray;
     }
 
@@ -329,22 +330,13 @@ public partial class WikiPage : WpfUserControl, INavigableView<WikiViewModel>
             SystemParameters.HorizontalScrollBarHeight + 2);
     }
 
-    private static FlowDocument BuildMarkdownDocument(string markdown, double fontSize = 13, string? textColor = null)
+    private FlowDocument BuildMarkdownDocument(string markdown, double fontSize, string? textColor)
     {
-        var doc = new FlowDocument
-        {
-            PagePadding = new Thickness(14, 10, 14, SystemParameters.HorizontalScrollBarHeight + 6),
-            FontFamily = new System.Windows.Media.FontFamily("Segoe UI, Lucida Sans Unicode, Arial"),
-            FontSize = fontSize,
-            LineHeight = Math.Max(fontSize + 6, 20)
-        };
-
-        doc.Foreground = ParseHexColor(textColor)
-            ?? Application.Current?.Resources["AppText"] as System.Windows.Media.Brush
-            ?? System.Windows.Media.Brushes.White;
+        var doc = NewDocument(fontSize, textColor);
 
         var lines = markdown.Replace("\r\n", "\n").Split('\n');
         var inCode = false;
+        var codeTop = 0d; // コードの1行目だけ上を空ける
         var startIdx = 0;
 
         // --- Front Matter Parsing ---
@@ -360,9 +352,9 @@ public partial class WikiPage : WpfUserControl, INavigableView<WikiViewModel>
             {
                 var frontMatterLines = lines.Skip(1).Take(endIdx - 1).ToList();
                 var metadata = ParseFrontMatter(frontMatterLines);
-                if (metadata.Count > 0)
+                if (metadata.Keys.Any(key => key.ToLowerInvariant() is "created" or "updated" or "sources" or "tags"))
                 {
-                    doc.Blocks.Add(BuildFrontMatterCard(metadata, fontSize));
+                    doc.Blocks.Add(BuildFrontMatterCard(metadata));
                 }
                 startIdx = endIdx + 1;
             }
@@ -376,6 +368,8 @@ public partial class WikiPage : WpfUserControl, INavigableView<WikiViewModel>
             if (trimmed.StartsWith("```", StringComparison.Ordinal))
             {
                 inCode = !inCode;
+                if (inCode) codeTop = 8;
+                else if (codeTop == 0) doc.Blocks.LastBlock.Margin = new Thickness(0, 0, 0, 12);
                 continue;
             }
 
@@ -383,13 +377,13 @@ public partial class WikiPage : WpfUserControl, INavigableView<WikiViewModel>
             {
                 var p = new Paragraph(new Run(line))
                 {
-                    FontFamily = new System.Windows.Media.FontFamily("Consolas, 'Courier New', monospace"),
-                    FontSize = 12, // コードブロックは少し小さめが綺麗
-                    Background = new SolidColorBrush(MediaColor.FromRgb(0x1f, 0x24, 0x2d)),
-                    Foreground = System.Windows.Media.Brushes.Gainsboro,
-                    Margin = new Thickness(0, 0, 0, 2),
-                    Padding = new Thickness(6, 2, 6, 2)
+                    FontFamily = CodeFont,
+                    FontSize = fontSize,
+                    Background = ResourceBrush("AppSurface1"),
+                    Margin = new Thickness(0, codeTop, 0, 0),
+                    Padding = new Thickness(12, 0, 12, 0)
                 };
+                codeTop = 0;
                 doc.Blocks.Add(p);
                 continue;
             }
@@ -420,15 +414,13 @@ public partial class WikiPage : WpfUserControl, INavigableView<WikiViewModel>
                 var level = Math.Min(6, trimmed.TakeWhile(c => c == '#').Count());
                 var text = trimmed[level..].Trim();
                 // 見出しサイズはベースフォントサイズに対して相対的に決定
-                var scale = level switch { 1 => 1.54d, 2 => 1.38d, 3 => 1.23d, 4 => 1.08d, _ => 1d };
-                var size = Math.Round(fontSize * scale);
-                var headingTopMargin = level <= 2 ? 14d : 10d;
+                var size = Math.Round(fontSize * (level switch { 1 => 22d / 15, 2 => 17d / 15, _ => 1d }));
                 doc.Blocks.Add(new Paragraph(new Run(text))
                 {
-                    FontWeight = FontWeights.SemiBold,
+                    FontWeight = level == 1 ? FontWeights.Bold : FontWeights.SemiBold,
                     FontSize = size,
-                    Foreground = new SolidColorBrush(MediaColor.FromRgb(0x79, 0xc0, 0xff)),
-                    Margin = new Thickness(0, headingTopMargin, 0, 4)
+                    LineHeight = Math.Round(size * 1.3),
+                    Margin = new Thickness(0, doc.Blocks.LastBlock is null or BlockUIContainer ? 0 : level == 1 ? 24 : 16, 0, 8)
                 });
                 continue;
             }
@@ -438,10 +430,10 @@ public partial class WikiPage : WpfUserControl, INavigableView<WikiViewModel>
                 var indentLen = line.Length - line.TrimStart().Length;
                 var depth = indentLen / 2;
                 var bullet = depth == 0 ? "•" : depth == 1 ? "◦" : "▪";
-                var leftMargin = 10 + depth * 16;
+                var leftMargin = 8 + depth * 16;
                 doc.Blocks.Add(new Paragraph(new Run(bullet + " " + trimmed[2..].Trim()))
                 {
-                    Margin = new Thickness(leftMargin, 0, 0, 3)
+                    Margin = new Thickness(leftMargin, 0, 0, 4)
                 });
                 continue;
             }
@@ -451,10 +443,10 @@ public partial class WikiPage : WpfUserControl, INavigableView<WikiViewModel>
             {
                 var indentLen = line.Length - line.TrimStart().Length;
                 var depth = indentLen / 2;
-                var leftMargin = 10 + depth * 16;
+                var leftMargin = 8 + depth * 16;
                 doc.Blocks.Add(new Paragraph(new Run(ordered))
                 {
-                    Margin = new Thickness(leftMargin, 0, 0, 3)
+                    Margin = new Thickness(leftMargin, 0, 0, 4)
                 });
                 continue;
             }
@@ -463,15 +455,18 @@ public partial class WikiPage : WpfUserControl, INavigableView<WikiViewModel>
             {
                 doc.Blocks.Add(new Paragraph(new Run(trimmed[2..]))
                 {
-                    Margin = new Thickness(12, 0, 0, 5),
-                    Foreground = new SolidColorBrush(MediaColor.FromRgb(0x9b, 0xd0, 0x9b))
+                    Margin = new Thickness(0, 8, 0, 12),
+                    Padding = new Thickness(12, 0, 0, 0),
+                    BorderBrush = ResourceBrush("AppOverlay0"),
+                    BorderThickness = new Thickness(4, 0, 0, 0),
+                    Foreground = ResourceBrush("AppSubtext0")
                 });
                 continue;
             }
 
             doc.Blocks.Add(new Paragraph(new Run(line))
             {
-                Margin = new Thickness(0, 0, 0, 6)
+                Margin = new Thickness(0, 0, 0, 12)
             });
         }
 
@@ -487,9 +482,9 @@ public partial class WikiPage : WpfUserControl, INavigableView<WikiViewModel>
         var table = new Table
         {
             CellSpacing = 0,
-            BorderBrush = Application.Current?.Resources["AppSurface2"] as System.Windows.Media.Brush ?? System.Windows.Media.Brushes.Gray,
+            BorderBrush = ResourceBrush("AppBorderSubtle"),
             BorderThickness = new Thickness(0, 1, 0, 1),
-            Margin = new Thickness(0, 8, 0, 12)
+            Margin = new Thickness(0, 8, 0, 16)
         };
 
         for (int c = 0; c < headerCells.Length; c++)
@@ -504,13 +499,12 @@ public partial class WikiPage : WpfUserControl, INavigableView<WikiViewModel>
             var p = new Paragraph(new Run(cell))
             {
                 FontWeight = FontWeights.SemiBold,
-                Padding = new Thickness(8, 6, 8, 6),
+                Padding = new Thickness(8, 4, 8, 4),
                 Margin = new Thickness(0)
             };
             var tableCell = new TableCell(p)
             {
-                Background = new SolidColorBrush(MediaColor.FromRgb(0x1f, 0x24, 0x2d)),
-                Foreground = System.Windows.Media.Brushes.Gainsboro,
+                Background = ResourceBrush("AppSurface1"),
                 BorderBrush = table.BorderBrush,
                 BorderThickness = new Thickness(0, 0, 0, 1)
             };
@@ -614,14 +608,14 @@ public partial class WikiPage : WpfUserControl, INavigableView<WikiViewModel>
         var blockquote = Clr(0x6E, 0xE7, 0xB7);     // Soft emerald
         var link       = Clr(0x81, 0x8C, 0xF8);     // Linear indigo
         var list       = Clr(0x94, 0xA3, 0xB8);     // Muted slate
-        var comment    = ClrItalic(0x5C, 0x64, 0x75); // Subtle muted slate italic
+        var comment    = ClrItalic(0x9A, 0x9A, 0xA0); // Muted gray italic (4.5:1 on the editor)
 
         var rs = new HighlightingRuleSet();
         rs.Rules.Add(new HighlightingRule { Color = heading, Regex = new Regex(@"^\#{1,6}[^\n]*", RegexOptions.Multiline) });
         rs.Rules.Add(new HighlightingRule { Color = blockquote, Regex = new Regex(@"^\s*>.*", RegexOptions.Multiline) });
         rs.Rules.Add(new HighlightingRule
         {
-            Color = new HighlightingColor { Foreground = new SimpleHighlightingBrush(MediaColor.FromRgb(0x2A, 0x2F, 0x3A)) },
+            Color = new HighlightingColor { Foreground = new SimpleHighlightingBrush(MediaColor.FromRgb(0x9A, 0x9A, 0xA0)) },
             Regex = new Regex(@"^(\-{3,}|\*{3,}|_{3,})\s*$", RegexOptions.Multiline)
         });
         rs.Rules.Add(new HighlightingRule { Color = link, Regex = new Regex(@"!\[.*?\]\([^\)]*\)") });
@@ -649,18 +643,6 @@ public partial class WikiPage : WpfUserControl, INavigableView<WikiViewModel>
         public IDictionary<string, string> Properties { get; } = new Dictionary<string, string>();
         public HighlightingColor GetNamedColor(string name) => null!;
         public HighlightingRuleSet GetNamedRuleSet(string name) => null!;
-    }
-
-    private void UpdateTabStyles()
-    {
-        var active   = _tabActiveBrush   ?? System.Windows.Media.Brushes.Gray;
-        var inactive = _tabInactiveBrush ?? System.Windows.Media.Brushes.Transparent;
-        var tab      = ViewModel.ActiveTab;
-
-        PagesTabBtn.Background   = tab == WikiTab.Pages   ? active : inactive;
-        QueryTabBtn.Background   = tab == WikiTab.Query   ? active : inactive;
-        LintTabBtn.Background    = tab == WikiTab.Lint    ? active : inactive;
-        PromptsTabBtn.Background = tab == WikiTab.Prompts ? active : inactive;
     }
 
     // ── Page tree selection ───────────────────────────────────────────────────
@@ -694,6 +676,27 @@ public partial class WikiPage : WpfUserControl, INavigableView<WikiViewModel>
     {
         if (sender is System.Windows.Controls.MenuItem mi)
             ViewModel.OpenAgentTerminal(mi.Tag as string ?? "");
+    }
+
+    private void OnMoreClick(object sender, RoutedEventArgs e) => MoreMenu.Open(sender);
+
+    // ── Prompts: 確認してから実行 ─────────────────────────────────────────────
+
+    private void OnResetPromptsClick(object sender, RoutedEventArgs e)
+    {
+        if (AppDialog.Confirm(Window.GetWindow(this), "Reset prompts to the defaults?",
+                "This clears the prefix and suffix of the Import, Query and Lint prompts. Nothing is saved until you choose Save prompts.",
+                "Reset", isDelete: false))
+            ViewModel.ResetPromptSettingsCommand.Execute(null);
+    }
+
+    private void OnDeleteCategoryClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is not FrameworkElement { Tag: string name }) return;
+        if (AppDialog.Confirm(Window.GetWindow(this), $"Delete the category \"{name}\"?",
+                "This removes the category from the wiki config and AGENTS.md. Pages in it stay on disk and become read-only.",
+                "Delete", isDelete: true))
+            ViewModel.DeleteCategoryCommand.Execute(name);
     }
 
     // ── Query Enter key ──────────────────────────────────────────────────────
@@ -795,93 +798,58 @@ public partial class WikiPage : WpfUserControl, INavigableView<WikiViewModel>
         return result;
     }
 
-    private static BlockUIContainer BuildFrontMatterCard(Dictionary<string, string> metadata, double fontSize)
+    private static BlockUIContainer BuildFrontMatterCard(Dictionary<string, string> metadata)
     {
-        var border = new Border
-        {
-            Background = Application.Current?.Resources["AppSurface1"] as System.Windows.Media.Brush ?? System.Windows.Media.Brushes.Transparent,
-            BorderBrush = Application.Current?.Resources["AppSurface2"] as System.Windows.Media.Brush ?? System.Windows.Media.Brushes.Gray,
-            BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(6),
-            Padding = new Thickness(14, 10, 14, 10),
-            Margin = new Thickness(0, 4, 0, 12)
-        };
+        var rows = new StackPanel();
 
-        var grid = new Grid();
-        // 1列目はAutoに、2列目との間に固定のスペース(40px)を設ける
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(40) }); 
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-
-        var leftStack = new StackPanel { Orientation = Orientation.Vertical };
-        var rightStack = new StackPanel { Orientation = Orientation.Vertical };
-        Grid.SetColumn(leftStack, 0);
-        Grid.SetColumn(rightStack, 2);
-        grid.Children.Add(leftStack);
-        grid.Children.Add(rightStack);
-
-        var subtextBrush = Application.Current?.Resources["AppSubtext0"] as System.Windows.Media.Brush ?? System.Windows.Media.Brushes.Gray;
-        var textBrush = Application.Current?.Resources["AppText"] as System.Windows.Media.Brush ?? System.Windows.Media.Brushes.White;
-
-        void AddInfo(StackPanel panel, string icon, string label, string key)
+        void AddInfo(SymbolRegular icon, string label, string key)
         {
             if (!metadata.TryGetValue(key, out var val)) return;
 
-            var sp = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 2, 0, 2) };
-            
-            // アイコン
-            sp.Children.Add(new System.Windows.Controls.TextBlock { 
-                Text = icon, 
-                FontSize = fontSize, 
-                Width = 22, 
-                Foreground = subtextBrush,
-                VerticalAlignment = VerticalAlignment.Center,
-                TextAlignment = TextAlignment.Center
-            });
-
-            // ラベル (上部に少しマージンを入れて視覚的な高さを調整)
-            sp.Children.Add(new System.Windows.Controls.TextBlock { 
-                Text = label + ":  ", 
-                FontSize = fontSize - 2, 
-                Foreground = subtextBrush, 
-                VerticalAlignment = VerticalAlignment.Center,
-                Margin = new Thickness(0, 1.5, 0, 0) 
-            });
-            
             // 値の整形
-            var displayVal = val;
-            if (displayVal.StartsWith("[") && displayVal.EndsWith("]"))
-                displayVal = displayVal[1..^1].Replace("\"", "").Replace("'", "");
+            if (val.StartsWith("[") && val.EndsWith("]"))
+                val = val[1..^1].Replace("\"", "").Replace("'", "");
 
-            // 値 (ラベルと同様に高さを調整)
-            sp.Children.Add(new System.Windows.Controls.TextBlock { 
-                Text = displayVal, 
-                FontSize = fontSize - 1, 
-                Foreground = textBrush, 
-                FontWeight = FontWeights.Medium,
-                TextTrimming = TextTrimming.CharacterEllipsis,
-                MaxWidth = 400,
-                VerticalAlignment = VerticalAlignment.Center,
-                Margin = new Thickness(0, 1.5, 0, 0),
-                ToolTip = new System.Windows.Controls.ToolTip
-                {
-                    Content = new System.Windows.Controls.TextBlock
-                    {
-                        Text = displayVal,
-                        TextWrapping = TextWrapping.Wrap,
-                        MaxWidth = 600
-                    }
-                }
+            var row = new DockPanel { Margin = new Thickness(0, rows.Children.Count == 0 ? 0 : 4, 0, 0) };
+            row.Children.Add(new SymbolIcon
+            {
+                Symbol = icon,
+                FontSize = 16,
+                Foreground = ResourceBrush("AppSubtext0"),
+                Margin = new Thickness(0, 0, 4, 0)
             });
-            panel.Children.Add(sp);
+            row.Children.Add(new System.Windows.Controls.TextBlock
+            {
+                Text = label,
+                Width = 72,
+                FontSize = 12,
+                Foreground = ResourceBrush("AppSubtext0"),
+                VerticalAlignment = VerticalAlignment.Center
+            });
+            row.Children.Add(new System.Windows.Controls.TextBlock
+            {
+                Text = val == "" ? "-" : val,
+                FontSize = 12,
+                Foreground = ResourceBrush("AppText"),
+                TextTrimming = TextTrimming.CharacterEllipsis,
+                VerticalAlignment = VerticalAlignment.Center,
+                ToolTip = new System.Windows.Controls.TextBlock { Text = val, TextWrapping = TextWrapping.Wrap, MaxWidth = 600 }
+            });
+            rows.Children.Add(row);
         }
 
-        AddInfo(leftStack, "📅", "Created", "created");
-        AddInfo(leftStack, "📝", "Updated", "updated");
-        AddInfo(rightStack, "🔗", "Sources", "sources");
-        AddInfo(rightStack, "🏷️", "Tags", "tags");
+        AddInfo(SymbolRegular.CalendarLtr16, "Created", "created");
+        AddInfo(SymbolRegular.Edit16, "Updated", "updated");
+        AddInfo(SymbolRegular.Link16, "Sources", "sources");
+        AddInfo(SymbolRegular.Tag16, "Tags", "tags");
 
-        border.Child = grid;
-        return new BlockUIContainer(border);
+        return new BlockUIContainer(new Border
+        {
+            Background = ResourceBrush("AppSurface1"),
+            CornerRadius = new CornerRadius(8),
+            Padding = new Thickness(12),
+            Margin = new Thickness(0, 0, 0, 16),
+            Child = rows
+        });
     }
 }

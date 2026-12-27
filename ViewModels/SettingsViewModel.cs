@@ -246,6 +246,10 @@ public partial class SettingsViewModel : ObservableObject
         _agentCompatibilityService = agentCompatibilityService;
         _outlookCalendarService = outlookCalendarService;
         _icsCalendarService = icsCalendarService;
+
+        // Dashboard で間隔を変えたら、こちらの表示も合わせる (古い値で上書き保存しないため)
+        WeakReferenceMessenger.Default.Register<AutoRefreshChangedMessage>(this,
+            (_, msg) => AutoRefreshMinutes = msg.Minutes);
     }
 
     /// <summary>ディスクから設定を読み込む。ページ表示時に呼ぶ。</summary>
@@ -447,6 +451,7 @@ public partial class SettingsViewModel : ObservableObject
         settings.MarkdownRenderTextColor = MarkdownRenderTextColor.Trim();
         _configService.SaveSettings(settings);
         UpdateWorkspacePathsWarning();
+        WeakReferenceMessenger.Default.Send(new AutoRefreshChangedMessage(AutoRefreshMinutes));
         WeakReferenceMessenger.Default.Send(new FontSizeChangedMessage(EditorFontSize, MarkdownRenderFontSize));
         WeakReferenceMessenger.Default.Send(new TextColorChangedMessage(EditorTextColor.Trim(), MarkdownRenderTextColor.Trim()));
     }

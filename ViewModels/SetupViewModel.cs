@@ -11,6 +11,7 @@ using CommunityToolkit.Mvvm.Input;
 using Curia.Helpers;
 using Curia.Models;
 using Curia.Services;
+using Curia.Views.Controls;
 
 namespace Curia.ViewModels;
 
@@ -441,13 +442,12 @@ public partial class SetupViewModel : ObservableObject
     {
         if (item == null) return;
 
-        var action = item.IsClosed ? "reopen" : "close";
-        var result = MessageBox.Show(
-            $"Are you sure you want to {action} '{item.Id}'?",
-            "Confirm Workstream Status",
-            MessageBoxButton.YesNo,
-            MessageBoxImage.Question);
-        if (result != MessageBoxResult.Yes) return;
+        var confirmed = item.IsClosed
+            ? AppDialog.Confirm(AppDialog.FindOwner(), $"Reopen “{item.Id}”?",
+                "It appears on the Dashboard again.", "Reopen workstream", isDelete: false)
+            : AppDialog.Confirm(AppDialog.FindOwner(), $"Close “{item.Id}”?",
+                "Its files stay where they are. You can reopen it here.", "Close workstream", isDelete: false);
+        if (!confirmed) return;
 
         await RunScript(async () =>
         {

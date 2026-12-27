@@ -20,6 +20,7 @@ public partial class WeeklySchedulePage : WpfUserControl, INavigableView<WeeklyS
     private readonly CaptureService _captureService;
     private readonly ConfigService _configService;
     private readonly MeetingFollowupService _meetingFollowupService;
+    private readonly ToastService _toastService;
 
     private bool _followupConnected;
 
@@ -31,13 +32,15 @@ public partial class WeeklySchedulePage : WpfUserControl, INavigableView<WeeklyS
         MeetingNotesService meetingNotesService,
         CaptureService captureService,
         ConfigService configService,
-        MeetingFollowupService meetingFollowupService)
+        MeetingFollowupService meetingFollowupService,
+        ToastService toastService)
     {
         ViewModel = viewModel;
         _meetingNotesService = meetingNotesService;
         _captureService = captureService;
         _configService = configService;
         _meetingFollowupService = meetingFollowupService;
+        _toastService = toastService;
         DataContext = ViewModel;
         InitializeComponent();
     }
@@ -88,25 +91,21 @@ public partial class WeeklySchedulePage : WpfUserControl, INavigableView<WeeklyS
         var settings = _configService.LoadSettings();
         if (!settings.AiEnabled)
         {
-            MessageBox.Show(
-                "AI features are disabled. Enable them in Settings > LLM API first.",
-                "Curia", MessageBoxButton.OK, MessageBoxImage.Information);
+            _toastService.ShowError("AI features are off. Turn them on in Settings > LLM API first.");
             return;
         }
 
         if (ev.LinkedProject == null)
         {
-            MessageBox.Show(
-                "Could not find the linked project. Try refreshing the schedule.",
-                "Curia", MessageBoxButton.OK, MessageBoxImage.Warning);
+            _toastService.ShowError("The linked project wasn’t found. Refresh the schedule and try again.");
             return;
         }
 
         var dialog = new MeetingNotesFollowupDialog(
             ev,
             _meetingNotesService,
-            _captureService);
-        dialog.Owner = Window.GetWindow(this);
+            _captureService,
+            Window.GetWindow(this));
         dialog.ShowDialog();
     }
 

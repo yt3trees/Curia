@@ -11,13 +11,13 @@ using Curia.Services;
 
 namespace Curia.ViewModels;
 
-/// <summary>タイムラインの1エントリ (通常行 or ギャップ行)</summary>
+/// <summary>タイムラインの1行 (記録の行、または日付の見出し)</summary>
 public partial class TimelineEntryItem : ObservableObject
 {
-    public bool IsGap { get; init; }
-    public int GapDays { get; init; }           // IsGap == true のとき有効
-    public DateTime Date { get; init; }          // IsGap == false のとき有効
-    public string EntryType { get; init; } = ""; // "Focus" | "Decision" | "Work"
+    public bool IsHeader { get; init; }
+    public int GapDays { get; init; }            // 見出しの行で、1つ上の日との間に空いた日数
+    public DateTime Date { get; init; }
+    public string EntryType { get; init; } = ""; // "Focus" | "Decision" | "Work" | "Pomodoro"
     public string Preview { get; init; } = "";
     public string FilePath { get; init; } = "";
     public string ProjectName { get; init; } = "";
@@ -29,16 +29,15 @@ public partial class TimelineEntryItem : ObservableObject
     [ObservableProperty]
     private string expandedContent = "";
 
-    public string GapText => GapDays == 1 ? "-- 1 day gap --" : $"-- {GapDays} days gap --";
-    public string DateText => Date.ToString("yyyy-MM-dd (ddd)");
-    public string TypeBadge => EntryType switch
+    public string GapText => GapDays switch
     {
-        "Decision" => "[Decision]",
-        "Work" => "[Work]",
-        "Pomodoro" => "[Pomodoro]",
-        _ => "[Focus]",
+        <= 0 => "",
+        1    => "1 day without entries above",
+        _    => $"{GapDays} days without entries above",
     };
-    public string OpenButtonLabel => EntryType == "Work" ? "Open in Explorer" : "Open in Editor";
+    public string DateText => Date.ToString(
+        Date.Year == DateTime.Today.Year ? "MMM d, ddd" : "MMM d, yyyy, ddd", CultureInfo.InvariantCulture);
+    public string OpenButtonLabel => EntryType == "Work" ? "Open in Explorer" : "Open in editor";
 }
 
 public class TimelineHeatmapCellItem
@@ -47,9 +46,9 @@ public class TimelineHeatmapCellItem
     public string BucketLabel { get; init; } = "";
     public DateTime BucketDate { get; init; }
     public int Count { get; init; }
-    public double Intensity { get; init; }
     public string ToolTipText { get; init; } = "";
-    public string DominantType { get; init; } = "";  // "Focus" | "Decision" | "Work"
+    public string DominantType { get; init; } = "";  // "Focus" | "Decision" | "Work" | "Pomodoro"
+    public string TypeInitial => DominantType.Length > 0 ? DominantType[..1] : "";
     public int FocusCount { get; init; }
     public int DecisionCount { get; init; }
     public int WorkCount { get; init; }
@@ -68,6 +67,9 @@ public class TimelineHeatmapRowItem
     public string ProjectKey { get; init; } = "";
     public ObservableCollection<TimelineHeatmapCellItem> Cells { get; } = [];
 }
+
+/// <summary>プロジェクトの選択肢。Project が null なら全プロジェクト。</summary>
+public record TimelineProjectChoice(string Label, ProjectInfo? Project);
 
 public partial class TimelineViewModel : ObservableObject
 {
@@ -98,6 +100,13 @@ public partial class TimelineViewModel : ObservableObject
 
     [ObservableProperty]
     private int daysBack = 30;  // 0 = All
+
+    public bool IsPeriod30  => DaysBack == 30;
+    public bool IsPeriod90  => DaysBack == 90;
+    public bool IsPeriodAll => DaysBack == 0;
+
+    [ObservableProperty]
+    private bool isGraphView;
 
     [ObservableProperty]
     private bool isLoading;
@@ -134,6 +143,21 @@ public partial class TimelineViewModel : ObservableObject
 
     /// <summary>プロジェクト未選択時は全プロジェクト横断表示モード。</summary>
     public bool IsCrossProjectMode => SelectedProject == null;
+
+    /// <summary>上の帯の選択肢。先頭は「All projects」。</summary>
+    public ObservableCollection<TimelineProjectChoice> ProjectChoices { get; } = [];
+    private bool _isRebuildingChoices;
+
+    public TimelineProjectChoice? SelectedProjectChoice
+    {
+        get => ProjectChoices.FirstOrDefault(c => c.Project?.HiddenKey == SelectedProject?.HiddenKey);
+        set
+        {
+            // 選択肢の作り直し中に ComboBox が返す null は無視する
+            if (value == null || _isRebuildingChoices) return;
+            SelectedProject = value.Project;
+        }
+    }
 
     public ObservableCollection<TimelineEntryItem> Entries { get; } = [];
     public ObservableCollection<TimelineHeatmapBucketItem> HeatmapBuckets { get; } = [];
@@ -197,20 +221,32 @@ public partial class TimelineViewModel : ObservableObject
         var src = ShowHidden ? _allProjects : _allProjects.Where(p => !_hiddenKeys.Contains(p.HiddenKey));
         Projects.Clear();
         foreach (var p in src) Projects.Add(p);
+
+        _isRebuildingChoices = true;
+        ProjectChoices.Clear();
+        ProjectChoices.Add(new TimelineProjectChoice("All projects", null));
+        foreach (var p in Projects) ProjectChoices.Add(new TimelineProjectChoice(p.DisplayName, p));
+        _isRebuildingChoices = false;
+
         // 選択中プロジェクトがフィルタで消えた場合は選択解除
         if (current != null && !Projects.Any(p => p.HiddenKey == current))
             SelectedProject = null;
+        OnPropertyChanged(nameof(SelectedProjectChoice));
     }
 
     partial void OnSelectedProjectChanged(ProjectInfo? value)
     {
         OnPropertyChanged(nameof(IsCrossProjectMode));
+        OnPropertyChanged(nameof(SelectedProjectChoice));
         _ = LoadEntriesAsync();
         _ = LoadHeatmapAsync();
     }
 
     partial void OnDaysBackChanged(int value)
     {
+        OnPropertyChanged(nameof(IsPeriod30));
+        OnPropertyChanged(nameof(IsPeriod90));
+        OnPropertyChanged(nameof(IsPeriodAll));
         _ = LoadEntriesAsync();
         _ = LoadHeatmapAsync();
     }
@@ -259,7 +295,7 @@ public partial class TimelineViewModel : ObservableObject
         catch (Exception ex)
         {
             Debug.WriteLine($"[Timeline] LoadEntriesAsync failed: {ex}");
-            StatsText = $"[ERROR] {ex.Message}";
+            StatsText = $"Couldn’t load the entries: {ex.Message}";
         }
         finally
         {
@@ -295,21 +331,13 @@ public partial class TimelineViewModel : ObservableObject
 
         foreach (var raw in rawList)
         {
-            if (prevDate.HasValue && prevDate.Value.Date != raw.Date.Date)
+            if (prevDate?.Date != raw.Date.Date)
             {
-                int gap = (int)(prevDate.Value.Date - raw.Date.Date).TotalDays - 1;
-                if (gap > 0)
-                    result.Add(new TimelineEntryItem { IsGap = true, GapDays = gap });
+                int gap = prevDate.HasValue ? (int)(prevDate.Value.Date - raw.Date.Date).TotalDays - 1 : 0;
+                result.Add(new TimelineEntryItem { IsHeader = true, Date = raw.Date.Date, GapDays = gap });
             }
 
-            string preview = raw.Type switch
-            {
-                "Focus"    => "[Focus] " + raw.PreviewText,
-                "Decision" => "[Decision] " + raw.Topic,
-                "Work"     => "[Work] " + raw.Topic,
-                "Pomodoro" => "[Pomodoro] " + raw.PreviewText,
-                _          => raw.Topic,
-            };
+            string preview = raw.Type is "Focus" or "Pomodoro" ? raw.PreviewText : raw.Topic;
 
             result.Add(new TimelineEntryItem
             {
@@ -329,7 +357,7 @@ public partial class TimelineViewModel : ObservableObject
 
         if (rawList.Count == 0)
         {
-            StatsText = "Total: 0 entries";
+            StatsText = "0 entries";
             return;
         }
 
@@ -338,20 +366,17 @@ public partial class TimelineViewModel : ObservableObject
         int pomodoroCount = rawList.Count(e => e.Type == "Pomodoro");
         int workCount     = rawList.Count(e => e.Type == "Work");
         var uniqueDays    = rawList.Select(e => e.Date.Date).Distinct().Count();
-        var newest = rawList.First().Date.ToString("yyyy-MM-dd");
-        var oldest = rawList.Last().Date.ToString("yyyy-MM-dd");
-        string typeSummary = $"Focus: {focusCount}  Decision: {decisionCount}  Work: {workCount}  Pomodoro: {pomodoroCount}";
+        var en = CultureInfo.InvariantCulture;
+        var newest = rawList.First().Date.ToString("MMM d, yyyy", en);
+        var oldest = rawList.Last().Date.ToString("MMM d, yyyy", en);
 
-        if (DaysBack > 0)
-        {
-            double activeRate = uniqueDays * 100.0 / DaysBack;
-            StatsText = $"Total: {rawList.Count} entries  ({typeSummary}) | Active: {uniqueDays} days | Period: {oldest} ~ {newest} | Rate: {activeRate:F1}%";
-        }
-        else
-        {
-            StatsText = $"Total: {rawList.Count} entries  ({typeSummary}) | Active: {uniqueDays} days | Period: {oldest} ~ {newest}";
-        }
+        StatsText = $"{Plural(rawList.Count, "entry", "entries")} in {Plural(uniqueDays, "day", "days")}" +
+                    $" · Focus {focusCount}, Decision {decisionCount}, Work {workCount}, Pomodoro {pomodoroCount}" +
+                    $" · {oldest} – {newest}" +
+                    (DaysBack > 0 ? $" · Active on {(uniqueDays * 100.0 / DaysBack).ToString("F1", en)}% of days" : "");
     }
+
+    private static string Plural(int count, string one, string many) => $"{count} {(count == 1 ? one : many)}";
 
     public async Task LoadHeatmapAsync()
     {
@@ -400,7 +425,7 @@ public partial class TimelineViewModel : ObservableObject
         catch (Exception ex)
         {
             Debug.WriteLine($"[Timeline] LoadHeatmapAsync failed: {ex}");
-            GraphEmptyText = $"Failed to load graph: {ex.Message}";
+            GraphEmptyText = $"Couldn’t load the graph: {ex.Message}";
         }
         finally
         {
@@ -412,7 +437,7 @@ public partial class TimelineViewModel : ObservableObject
     /// <summary>エントリクリック時に呼ぶ。展開/折りたたみをトグルし、展開時はファイル内容を読み込む。</summary>
     public async Task ToggleEntryAsync(TimelineEntryItem entry)
     {
-        if (entry.IsGap || string.IsNullOrEmpty(entry.FilePath))
+        if (entry.IsHeader || string.IsNullOrEmpty(entry.FilePath))
             return;
 
         if (entry.IsExpanded)
@@ -440,7 +465,7 @@ public partial class TimelineViewModel : ObservableObject
         }
         catch (Exception ex)
         {
-            entry.ExpandedContent = $"(Failed to load: {ex.Message})";
+            entry.ExpandedContent = $"Couldn’t load the file: {ex.Message}";
         }
         entry.IsExpanded = true;
     }
@@ -448,7 +473,7 @@ public partial class TimelineViewModel : ObservableObject
     /// <summary>エディタ/エクスプローラーで開くボタン押下時に呼ぶ。</summary>
     public void OpenEntryInEditor(TimelineEntryItem entry)
     {
-        if (entry.IsGap || string.IsNullOrEmpty(entry.FilePath))
+        if (entry.IsHeader || string.IsNullOrEmpty(entry.FilePath))
             return;
 
         if (entry.EntryType == "Work")
@@ -556,7 +581,7 @@ public partial class TimelineViewModel : ObservableObject
             {
                 Date = date,
                 Label = date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
-                ShortLabel = BuildShortBucketLabel(date, index, bucketDates.Count),
+                ShortLabel = BuildShortBucketLabel(date, index),
             })
             .ToList();
 
@@ -569,6 +594,7 @@ public partial class TimelineViewModel : ObservableObject
                 Focus    = g.Count(e => e.Type == "Focus"),
                 Decision = g.Count(e => e.Type == "Decision"),
                 Work     = g.Count(e => e.Type == "Work"),
+                Pomodoro = g.Count(e => e.Type == "Pomodoro"),
             });
 
         int maxCount = grouped.Count > 0 ? grouped.Values.Max(v => v.Total) : 0;
@@ -589,30 +615,32 @@ public partial class TimelineViewModel : ObservableObject
                     int focus    = counts?.Focus    ?? 0;
                     int decision = counts?.Decision ?? 0;
                     int work     = counts?.Work     ?? 0;
+                    int pomodoro = counts?.Pomodoro ?? 0;
 
                     string dominantType = "";
                     if (count > 0)
                     {
-                        if (focus >= decision && focus >= work)  dominantType = "Focus";
+                        if (focus + decision + work == 0)        dominantType = "Pomodoro";
+                        else if (focus >= decision && focus >= work)  dominantType = "Focus";
                         else if (decision >= work)               dominantType = "Decision";
                         else                                     dominantType = "Work";
                     }
 
-                    var intensity = maxCount > 0 ? (double)count / maxCount : 0d;
+                    var day = bucket.Date.ToString("MMM d, yyyy", CultureInfo.InvariantCulture);
                     row.Cells.Add(new TimelineHeatmapCellItem
                     {
                         ProjectHiddenKey = project.HiddenKey,
                         BucketLabel      = bucket.Label,
                         BucketDate       = bucket.Date,
                         Count            = count,
-                        Intensity        = intensity,
                         DominantType     = dominantType,
                         FocusCount       = focus,
                         DecisionCount    = decision,
                         WorkCount        = work,
                         ToolTipText      = count > 0
-                            ? $"{project.DisplayName}\n{bucket.Label}\nFocus: {focus}  Decision: {decision}  Work: {work}\nClick to open file"
-                            : $"{project.DisplayName}\n{bucket.Label}\nEvents: 0",
+                            ? $"{project.DisplayName}\n{day}: {Plural(count, "entry", "entries")}\nFocus {focus}, Decision {decision}, Work {work}, Pomodoro {pomodoro}" +
+                              (focus + decision > 0 ? "\nSelect to open the file" : "")
+                            : $"{project.DisplayName}\n{day}: no entries",
                     });
                 }
 
@@ -620,7 +648,8 @@ public partial class TimelineViewModel : ObservableObject
             })
             .ToList();
 
-        var stats = $"Projects: {rows.Count} | Buckets: {buckets.Count} days | Events: {rawEntries.Count} | Peak/day: {maxCount}";
+        var stats = $"{Plural(rawEntries.Count, "entry", "entries")} in {Plural(rows.Count, "project", "projects")}" +
+                    $" · {Plural(buckets.Count, "day", "days")} · Up to {maxCount} a day in one project";
 
         return new TimelineHeatmapBuildResult
         {
@@ -631,15 +660,9 @@ public partial class TimelineViewModel : ObservableObject
         };
     }
 
-    private static string BuildShortBucketLabel(DateTime date, int index, int totalCount)
-    {
-        if (index is 0 || index == totalCount - 1)
-            return date.ToString("M/d", CultureInfo.InvariantCulture);
-
-        return date.Day == 1
-            ? date.ToString("M/d", CultureInfo.InvariantCulture)
-            : "";
-    }
+    /// <summary>日付は5日おきに出す。</summary>
+    private static string BuildShortBucketLabel(DateTime date, int index)
+        => index % 5 == 0 ? date.ToString("M/d", CultureInfo.InvariantCulture) : "";
 
     private static List<TimelineRawEntry> BuildRawEntries(ProjectInfo project, DateTime cutoff)
     {

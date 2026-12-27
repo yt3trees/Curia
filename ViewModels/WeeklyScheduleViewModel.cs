@@ -224,8 +224,8 @@ public partial class WeeklyScheduleViewModel : ObservableObject
                 OutlookEvents.Clear();
                 foreach (var ev in outlookEvents) OutlookEvents.Add(ev);
 
-                StatusText = $"{blocksInWeek.Count} block(s)" +
-                             (outlookEvents.Count > 0 ? $" + {outlookEvents.Count} Outlook" : "");
+                StatusText = $"{blocksInWeek.Count} scheduled" +
+                             (outlookEvents.Count > 0 ? $", {outlookEvents.Count} from calendar" : "");
             });
         }
         catch (Exception ex)
@@ -233,7 +233,7 @@ public partial class WeeklyScheduleViewModel : ObservableObject
             if (loadVersion == _loadVersion)
             {
                 _initializationError = ex;
-                StatusText = $"Error: {ex.Message}";
+                StatusText = $"Couldn’t load the week: {ex.Message}";
             }
         }
         finally
@@ -356,7 +356,10 @@ public partial class WeeklyScheduleViewModel : ObservableObject
     private void UpdateWeekRangeText()
     {
         var weekEnd = WeekStart.AddDays(6);
-        WeekRangeText = $"{WeekStart:yyyy-MM-dd} - {weekEnd:MM/dd}";
+        var en = System.Globalization.CultureInfo.InvariantCulture;
+        var from = WeekStart.ToString(WeekStart.Year == weekEnd.Year ? "MMM d" : "MMM d, yyyy", en);
+        var to = weekEnd.ToString(WeekStart.Month == weekEnd.Month ? "d, yyyy" : "MMM d, yyyy", en);
+        WeekRangeText = $"{from} – {to}";
     }
 
     private static readonly string[] ColorKeys =

@@ -51,7 +51,7 @@ public partial class AgentChatPage : WpfUserControl, INavigableView<AgentChatVie
             return await ProposalReviewDialog.ShowAsync(
                 owner,
                 result,
-                "Review Focus Update",
+                "Review focus update",
                 extraInfo: result.Summary,
                 refineFunc: refine);
         }).Task.Unwrap();
@@ -62,8 +62,7 @@ public partial class AgentChatPage : WpfUserControl, INavigableView<AgentChatVie
             return await ProposalReviewDialog.ShowAsync(
                 owner,
                 proposal,
-                "Review Decision Log",
-                titleIcon: "D",
+                "Review decision log",
                 extraInfo: proposal.Summary,
                 refineFunc: refine);
         }).Task.Unwrap();

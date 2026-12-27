@@ -68,12 +68,14 @@ public class AsanaProjectMeta
 {
     public string Gid { get; set; } = "";
     public string Name { get; set; } = "";
-    public string DisplayLabel => string.IsNullOrWhiteSpace(Name) ? Gid : $"{Name} ({Gid})";
+    public string DisplayLabel => string.IsNullOrWhiteSpace(Name) ? Gid
+        : string.IsNullOrWhiteSpace(Gid) ? Name : $"{Name} ({Gid})";
 }
 
 public class AsanaSectionMeta
 {
     public string Gid { get; set; } = "";
     public string Name { get; set; } = "";
-    public string DisplayLabel => string.IsNullOrWhiteSpace(Name) ? Gid : $"{Name} ({Gid})";
+    public string DisplayLabel => string.IsNullOrWhiteSpace(Name) ? Gid
+        : string.IsNullOrWhiteSpace(Gid) ? Name : $"{Name} ({Gid})";
 }

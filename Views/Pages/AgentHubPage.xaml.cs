@@ -6,13 +6,13 @@ using System.Windows.Input;
 using System.IO;
 using System.Text.RegularExpressions;
 using Wpf.Ui.Controls;
-using MediaBrush = System.Windows.Media.Brush;
 using MediaBrushes = System.Windows.Media.Brushes;
 using Win32OpenFileDialog = Microsoft.Win32.OpenFileDialog;
 using Win32SaveFileDialog = Microsoft.Win32.SaveFileDialog;
 using Curia.Models;
 using Curia.Services;
 using Curia.ViewModels;
+using Curia.Views.Controls;
 using WpfUserControl = System.Windows.Controls.UserControl;
 
 namespace Curia.Views.Pages;
@@ -184,7 +184,7 @@ public partial class AgentHubPage : WpfUserControl, INavigableView<AgentHubViewM
 
     private async void OnNewAgentClick(object sender, RoutedEventArgs e)
     {
-        var result = await ShowItemDialogAsync("New Agent", "", "", "", "", "", "", "", true);
+        var result = await ShowItemDialogAsync("New agent", "", "", "", "", "", "", "", true);
         if (result == null) return;
         ViewModel.SaveAgent(
             null,
@@ -204,7 +204,7 @@ public partial class AgentHubPage : WpfUserControl, INavigableView<AgentHubViewM
 
         var (body, fmExtra) = ViewModel.GetAgentContentForEdit(def);
         var result = await ShowItemDialogAsync(
-            "Edit Agent",
+            "Edit agent",
             def.Name,
             def.Description,
             body,
@@ -264,7 +264,7 @@ public partial class AgentHubPage : WpfUserControl, INavigableView<AgentHubViewM
         var def = ViewModel.SelectedAgentDefinition;
         if (def == null) return;
 
-        if (ShowConfirmDialog($"Delete agent '{def.Name}'?", "This cannot be undone."))
+        if (ConfirmDelete(def.Name, "Delete agent"))
             ViewModel.DeleteAgent(def.Id);
     }
 
@@ -272,7 +272,7 @@ public partial class AgentHubPage : WpfUserControl, INavigableView<AgentHubViewM
 
     private async void OnNewRuleClick(object sender, RoutedEventArgs e)
     {
-        var result = await ShowItemDialogAsync("New Context Rule", "", "", "", "", "", "", "", false);
+        var result = await ShowItemDialogAsync("New context rule", "", "", "", "", "", "", "", false);
         if (result == null) return;
         ViewModel.SaveRule(null, result.Name, result.Description, result.Content);
     }
@@ -303,7 +303,7 @@ public partial class AgentHubPage : WpfUserControl, INavigableView<AgentHubViewM
         if (def == null) return;
 
         var content = ViewModel.SelectedPreviewContent;
-        var result = await ShowItemDialogAsync("Edit Context Rule", def.Name, def.Description, content, "", "", "", "", false);
+        var result = await ShowItemDialogAsync("Edit context rule", def.Name, def.Description, content, "", "", "", "", false);
         if (result == null) return;
         ViewModel.SaveRule(def.Id, result.Name, result.Description, result.Content);
     }
@@ -313,7 +313,7 @@ public partial class AgentHubPage : WpfUserControl, INavigableView<AgentHubViewM
         var def = ViewModel.SelectedRuleDefinition;
         if (def == null) return;
 
-        if (ShowConfirmDialog($"Delete rule '{def.Name}'?", "This cannot be undone."))
+        if (ConfirmDelete(def.Name, "Delete rule"))
             ViewModel.DeleteRule(def.Id);
     }
 
@@ -321,7 +321,7 @@ public partial class AgentHubPage : WpfUserControl, INavigableView<AgentHubViewM
 
     private async void OnNewSkillClick(object sender, RoutedEventArgs e)
     {
-        var result = await ShowSkillDialogAsync("New Skill", "", "", "");
+        var result = await ShowSkillDialogAsync("New skill", "", "", "");
         if (result == null) return;
         ViewModel.SaveSkill(null, result.Value.Name, result.Value.Description, result.Value.Content);
     }
@@ -334,7 +334,7 @@ public partial class AgentHubPage : WpfUserControl, INavigableView<AgentHubViewM
         var isReadOnly = def.IsBuiltIn;
         var content = ViewModel.GetSkillContentForEdit(def);
         var result = await ShowSkillDialogAsync(
-            isReadOnly ? "View Built-in Skill" : "Edit Skill",
+            isReadOnly ? "View built-in skill" : "Edit skill",
             def.Name,
             def.Description,
             content,
@@ -350,7 +350,7 @@ public partial class AgentHubPage : WpfUserControl, INavigableView<AgentHubViewM
         var def = ViewModel.SelectedSkillDefinition;
         if (def == null || def.IsBuiltIn) return;
 
-        if (ShowConfirmDialog($"Delete skill '{def.Name}'?", "This cannot be undone."))
+        if (ConfirmDelete(def.Name, "Delete skill"))
             ViewModel.DeleteSkill(def.Id);
     }
 
@@ -372,216 +372,75 @@ public partial class AgentHubPage : WpfUserControl, INavigableView<AgentHubViewM
         string? skillFolderPath = null,
         bool isReadOnly = false)
     {
-        var tcs = new TaskCompletionSource<SkillDialogResult?>();
         var parsed = ParseSkillMarkdown(content);
-        var effectiveName = string.IsNullOrWhiteSpace(parsed.Name) ? name : parsed.Name;
-        var effectiveDescription = string.IsNullOrWhiteSpace(parsed.Description) ? description : parsed.Description;
-        var effectiveParameters = string.Join(Environment.NewLine, parsed.ParameterLines);
+        var nameBox = DialogParts.Input(string.IsNullOrWhiteSpace(parsed.Name) ? name : parsed.Name);
+        var descriptionBox = DialogParts.Input(string.IsNullOrWhiteSpace(parsed.Description) ? description : parsed.Description);
+        var parametersBox = DialogParts.TextArea(56, string.Join(Environment.NewLine, parsed.ParameterLines), mono: true);
+        parametersBox.TextWrapping = TextWrapping.NoWrap;
+        var contentBox = CreateContentBox(parsed.Body.TrimStart('\r', '\n'));
+        System.Windows.Controls.TextBox[] boxes = [nameBox, descriptionBox, parametersBox, contentBox];
+        foreach (var box in boxes) box.IsReadOnly = isReadOnly;
 
-        var appRes = Application.Current.Resources;
-        var surface = (MediaBrush)appRes["AppSurface0"];
-        var surface1 = (MediaBrush)appRes["AppSurface1"];
-        var surface2 = (MediaBrush)appRes["AppSurface2"];
-        var text = (MediaBrush)appRes["AppText"];
-        var subtext = (MediaBrush)appRes["AppSubtext0"];
-        var accent = appRes.Contains("AppBlue") ? (MediaBrush)appRes["AppBlue"] : text;
+        var dialog = new AppDialog(title, Window.GetWindow(this), AppDialog.ReadWidth);
+        var nameField = dialog.Add(new DialogField(isReadOnly ? "Name" : "Name (required)", nameBox));
+        dialog.Add(new DialogField("Description", descriptionBox));
+        dialog.Add(new DialogField("Other parameters", parametersBox));
+        FillContent(dialog, "SKILL.md content (body only)", contentBox);
 
-        var titleBar = BuildTitleBar(title, surface1, text, subtext, accent, out var closeBtn);
-
-        var nameLabel = new System.Windows.Controls.TextBlock { Text = "Name", Foreground = subtext, FontSize = 11, Margin = new Thickness(0, 0, 0, 3) };
-        var nameBox = new System.Windows.Controls.TextBox
-        {
-            Text = effectiveName,
-            Background = surface1,
-            Foreground = text,
-            BorderBrush = surface2,
-            BorderThickness = new Thickness(1),
-            FontSize = 12,
-            Padding = new Thickness(6, 4, 6, 4),
-            Margin = new Thickness(0, 0, 0, 10),
-            IsReadOnly = isReadOnly
-        };
-
-        var descLabel = new System.Windows.Controls.TextBlock { Text = "Description", Foreground = subtext, FontSize = 11, Margin = new Thickness(0, 0, 0, 3) };
-        var descBox = new System.Windows.Controls.TextBox
-        {
-            Text = effectiveDescription,
-            Background = surface1,
-            Foreground = text,
-            BorderBrush = surface2,
-            BorderThickness = new Thickness(1),
-            FontSize = 12,
-            Padding = new Thickness(6, 4, 6, 4),
-            Margin = new Thickness(0, 0, 0, 10),
-            IsReadOnly = isReadOnly
-        };
-
-        var parametersLabel = new System.Windows.Controls.TextBlock { Text = "Other Parameters", Foreground = subtext, FontSize = 11, Margin = new Thickness(0, 0, 0, 3) };
-        var parametersBox = new System.Windows.Controls.TextBox
-        {
-            Text = effectiveParameters,
-            Background = surface1,
-            Foreground = text,
-            BorderBrush = surface2,
-            BorderThickness = new Thickness(1),
-            FontSize = 12,
-            FontFamily = new System.Windows.Media.FontFamily("Consolas"),
-            Padding = new Thickness(6, 4, 6, 4),
-            Margin = new Thickness(0, 0, 0, 10),
-            TextWrapping = TextWrapping.NoWrap,
-            AcceptsReturn = true,
-            Height = 44,
-            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
-            IsReadOnly = isReadOnly
-        };
-
-        var contentLabel = new System.Windows.Controls.TextBlock { Text = "SKILL.md content (body only)", Foreground = subtext, FontSize = 11, Margin = new Thickness(0, 0, 0, 3) };
-        var contentBox = new System.Windows.Controls.TextBox
-        {
-            Text = parsed.Body.TrimStart('\r', '\n'),
-            Background = surface1,
-            Foreground = text,
-            BorderBrush = surface2,
-            BorderThickness = new Thickness(1),
-            FontSize = 12,
-            FontFamily = new System.Windows.Media.FontFamily("Consolas"),
-            Padding = new Thickness(6, 4, 6, 4),
-            MinHeight = 200,
-            MaxHeight = 320,
-            TextWrapping = TextWrapping.Wrap,
-            AcceptsReturn = true,
-            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
-            IsReadOnly = isReadOnly
-        };
-
-        var contentPanel = new StackPanel { Margin = new Thickness(16, 12, 16, 8) };
-        contentPanel.Children.Add(nameLabel);
-        contentPanel.Children.Add(nameBox);
-        contentPanel.Children.Add(descLabel);
-        contentPanel.Children.Add(descBox);
-        contentPanel.Children.Add(parametersLabel);
-        contentPanel.Children.Add(parametersBox);
-        contentPanel.Children.Add(contentLabel);
-        contentPanel.Children.Add(contentBox);
-
-        var openFolderBtn = new Wpf.Ui.Controls.Button
-        {
-            Content = "Open Folder",
-            Appearance = ControlAppearance.Secondary,
-            Height = 28,
-            Padding = new Thickness(10, 4, 10, 4),
-            FontSize = 11,
-            Margin = new Thickness(16, 0, 0, 10),
-            IsEnabled = !string.IsNullOrEmpty(skillFolderPath) && Directory.Exists(skillFolderPath),
-            HorizontalAlignment = System.Windows.HorizontalAlignment.Left
-        };
-        openFolderBtn.Click += (_, _) =>
+        var openFolder = dialog.AddHelper("Open folder");
+        openFolder.IsEnabled = !string.IsNullOrEmpty(skillFolderPath) && Directory.Exists(skillFolderPath);
+        openFolder.Click += (_, _) =>
         {
             if (!string.IsNullOrEmpty(skillFolderPath) && Directory.Exists(skillFolderPath))
                 Process.Start("explorer.exe", skillFolderPath);
         };
 
-        var saveBtn = new Wpf.Ui.Controls.Button
-        {
-            Content = "Save",
-            Appearance = ControlAppearance.Primary,
-            MinWidth = 90,
-            Height = 32,
-            Margin = new Thickness(0, 0, 8, 0),
-            Visibility = isReadOnly ? Visibility.Collapsed : Visibility.Visible
-        };
-        var cancelBtn = new Wpf.Ui.Controls.Button
-        {
-            Content = isReadOnly ? "Close" : "Cancel",
-            Appearance = ControlAppearance.Secondary,
-            MinWidth = 80,
-            Height = 32,
-            IsCancel = true
-        };
-        var footer = new StackPanel
-        {
-            Orientation = Orientation.Horizontal,
-            HorizontalAlignment = System.Windows.HorizontalAlignment.Right,
-            Margin = new Thickness(16, 0, 16, 12)
-        };
-        footer.Children.Add(saveBtn);
-        footer.Children.Add(cancelBtn);
-
-        var root = new Grid { Background = surface };
-        root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        Grid.SetRow(titleBar, 0);
-        Grid.SetRow(contentPanel, 1);
-        Grid.SetRow(openFolderBtn, 2);
-        Grid.SetRow(footer, 3);
-        root.Children.Add(titleBar);
-        root.Children.Add(contentPanel);
-        root.Children.Add(openFolderBtn);
-        root.Children.Add(footer);
-
-        var owner = Window.GetWindow(this);
-        var dialog = new Window
-        {
-            Title = "",
-            Owner = owner,
-            ShowInTaskbar = false,
-            WindowStartupLocation = WindowStartupLocation.CenterOwner,
-            ResizeMode = ResizeMode.CanResize,
-            WindowStyle = WindowStyle.None,
-            Width = 560,
-            MinHeight = 400,
-            Background = surface,
-            Foreground = text,
-            BorderBrush = surface2,
-            BorderThickness = new Thickness(1),
-            SizeToContent = SizeToContent.Height,
-            Content = root
-        };
-
-        System.Windows.Shell.WindowChrome.SetWindowChrome(dialog,
-            new System.Windows.Shell.WindowChrome
-            {
-                CaptionHeight = 0,
-                ResizeBorderThickness = new Thickness(4),
-                GlassFrameThickness = new Thickness(0),
-                UseAeroCaptionButtons = false
-            });
-
-        titleBar.MouseLeftButtonDown += (_, ev) =>
-        {
-            if (ev.LeftButton == MouseButtonState.Pressed) dialog.DragMove();
-        };
-
-        SkillDialogResult? dialogResult = null;
-
-        saveBtn.Click += (_, _) =>
-        {
-            if (string.IsNullOrWhiteSpace(nameBox.Text)) { nameBox.Focus(); return; }
-            var skillMarkdown = BuildSkillMarkdown(
-                nameBox.Text.Trim(),
-                descBox.Text.Trim(),
-                parametersBox.Text,
-                contentBox.Text,
-                parsed.ParameterLines);
-            dialogResult = new SkillDialogResult(nameBox.Text.Trim(), descBox.Text.Trim(), skillMarkdown);
-            dialog.Close();
-        };
+        SkillDialogResult? result = null;
         if (!isReadOnly)
         {
-            dialog.PreviewKeyDown += (_, ev) =>
+            var saveButton = dialog.AddAction("Save skill", DialogAction.Primary);
+            DialogParts.PressOnCtrlEnter(dialog, saveButton);
+            nameBox.TextChanged += (_, _) => nameField.ClearError();
+            saveButton.Click += (_, _) =>
             {
-                if (ev.Key == Key.Enter && (Keyboard.Modifiers & ModifierKeys.Control) == ModifierKeys.Control)
-                    saveBtn.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+                if (!RequireName(nameField, nameBox)) return;
+                var markdown = BuildSkillMarkdown(nameBox.Text.Trim(), descriptionBox.Text.Trim(),
+                    parametersBox.Text, contentBox.Text, parsed.ParameterLines);
+                result = new SkillDialogResult(nameBox.Text.Trim(), descriptionBox.Text.Trim(), markdown);
+                dialog.Accept();
             };
+            var before = boxes.Select(box => box.Text).ToList();
+            dialog.AskBeforeDiscard(() => !before.SequenceEqual(boxes.Select(box => box.Text)));
         }
-        closeBtn.Click += (_, _) => dialog.Close();
-        cancelBtn.Click += (_, _) => dialog.Close();
-        dialog.Closed += (_, _) => tcs.TrySetResult(dialogResult);
-
+        dialog.AddCancel(isReadOnly ? "Close" : "Cancel");
+        dialog.Loaded += (_, _) => nameBox.Focus();
         dialog.ShowDialog();
-        return tcs.Task;
+        return Task.FromResult(result);
+    }
+
+    private static System.Windows.Controls.TextBox CreateContentBox(string text)
+    {
+        var box = DialogParts.TextArea(double.NaN, text, mono: true);
+        box.MinHeight = 120;
+        return box;
+    }
+
+    /// <summary>本文の欄を、窓の残りの高さいっぱいに広げる。</summary>
+    private static void FillContent(AppDialog dialog, string label, System.Windows.Controls.TextBox contentBox)
+    {
+        var caption = DialogParts.Text(label);
+        caption.Margin = new Thickness(0, 4, 0, 4);
+        DockPanel.SetDock(caption, Dock.Top);
+        dialog.Fill(new DockPanel { Children = { caption, DialogParts.Named(contentBox, label) } }, 720);
+        dialog.AllowResize(480, 560);
+    }
+
+    private static bool RequireName(DialogField field, System.Windows.Controls.TextBox box)
+    {
+        if (!string.IsNullOrWhiteSpace(box.Text)) return true;
+        field.ShowError("Enter a name.");
+        field.FocusInput();
+        return false;
     }
 
     private static ParsedSkillMarkdown ParseSkillMarkdown(string rawContent)
@@ -755,8 +614,8 @@ public partial class AgentHubPage : WpfUserControl, INavigableView<AgentHubViewM
 
         try
         {
-            var dialogTitle = ai.Value.IsAgent ? "AI Builder - Review & Save (Agent)" : "AI Builder - Review & Save (Rule)";
-            var result = await ShowItemDialogAsync(dialogTitle, ai.Value.Name, ai.Value.Description, ai.Value.Content, "", "", "", "", ai.Value.IsAgent);
+            var dialogTitle = ai.Value.IsAgent ? "Review the new agent" : "Review the new rule";
+            var result = await ShowItemDialogAsync(dialogTitle, ai.Value.Name, ai.Value.Description, ai.Value.Content, "", "", "", "", ai.Value.IsAgent, isAiDraft: true);
             if (result == null) { ViewModel.StatusMessage = "AI Builder cancelled"; return; }
             if (ai.Value.IsAgent)
             {
@@ -795,620 +654,116 @@ public partial class AgentHubPage : WpfUserControl, INavigableView<AgentHubViewM
         string frontmatterCodex,
         string frontmatterCopilot,
         string frontmatterGemini,
-        bool isAgentDialog)
+        bool isAgentDialog,
+        bool isAiDraft = false)
     {
-        var tcs = new TaskCompletionSource<ItemDialogResult?>();
+        var nameBox = DialogParts.Input(name);
+        var descriptionBox = DialogParts.Input(description);
+        var contentBox = CreateContentBox(content);
 
-        var appRes = Application.Current.Resources;
-        var surface = (MediaBrush)appRes["AppSurface0"];
-        var surface1 = (MediaBrush)appRes["AppSurface1"];
-        var surface2 = (MediaBrush)appRes["AppSurface2"];
-        var text = (MediaBrush)appRes["AppText"];
-        var subtext = (MediaBrush)appRes["AppSubtext0"];
-        var accentBrush = appRes.Contains("AppBlue") ? (MediaBrush)appRes["AppBlue"] : text;
+        var dialog = new AppDialog(title, Window.GetWindow(this), AppDialog.ReadWidth);
+        if (isAiDraft) dialog.Add(DialogParts.AiLabel());
+        var nameField = dialog.Add(new DialogField("Name (required)", nameBox));
+        dialog.Add(new DialogField("Description", descriptionBox));
 
-        // Title bar
-        var titleBar = BuildTitleBar(title, surface1, text, subtext, accentBrush, out var closeBtn);
+        // ツールごとの設定。切り替えても、書いた内容は残す
+        string[] targets = ["Claude", "Codex", "Copilot", "Gemini"];
+        string[] examples =
+        [
+            "tools: Read, Glob, Grep\nmodel: sonnet\npermissionMode: default\nmaxTurns: 30",
+            "model = \"gpt-5.4-mini\"\nmodel_reasoning_effort = \"medium\"\nsandbox_mode = \"read-only\"\nnickname_candidates = [\"Mapper\", \"Scout\"]",
+            "tools:\n  - read_file\n  - find_text\nmodel: gpt-5.4-mini",
+            "tools:\n  - \"*\"\nmodel: gemini-3-preview\ntemperature: 0.2",
+        ];
+        string[] frontmatter =
+            [frontmatterClaude ?? "", frontmatterCodex ?? "", frontmatterCopilot ?? "", frontmatterGemini ?? ""];
+        if (isAgentDialog)
+        {
+            var target = 0;
+            var frontmatterBox = DialogParts.TextArea(96, frontmatter[0], mono: true);
+            var example = new System.Windows.Controls.TextBlock { Text = examples[0] };
+            frontmatterBox.TextChanged += (_, _) => frontmatter[target] = frontmatterBox.Text;
 
-        // Name field
-        var nameLabel = new System.Windows.Controls.TextBlock { Text = "Name", Foreground = subtext, FontSize = 11, Margin = new Thickness(0, 0, 0, 3) };
-        var nameBox = new System.Windows.Controls.TextBox
-        {
-            Text = name,
-            Background = surface1,
-            Foreground = text,
-            BorderBrush = surface2,
-            BorderThickness = new Thickness(1),
-            FontSize = 12,
-            Padding = new Thickness(6, 4, 6, 4),
-            Margin = new Thickness(0, 0, 0, 10)
-        };
-
-        // Description field
-        var descLabel = new System.Windows.Controls.TextBlock { Text = "Description", Foreground = subtext, FontSize = 11, Margin = new Thickness(0, 0, 0, 3) };
-        var descBox = new System.Windows.Controls.TextBox
-        {
-            Text = description,
-            Background = surface1,
-            Foreground = text,
-            BorderBrush = surface2,
-            BorderThickness = new Thickness(1),
-            FontSize = 12,
-            Padding = new Thickness(6, 4, 6, 4),
-            Margin = new Thickness(0, 0, 0, 10)
-        };
-
-        var frontmatterHeaderPanel = new StackPanel
-        {
-            Orientation = Orientation.Horizontal,
-            Margin = new Thickness(0, 0, 0, 3),
-            Visibility = isAgentDialog ? Visibility.Visible : Visibility.Collapsed
-        };
-        var frontmatterLabel = new System.Windows.Controls.TextBlock
-        {
-            Text = "Agent Config (Frontmatter/TOML, optional)",
-            Foreground = subtext,
-            FontSize = 11,
-            VerticalAlignment = VerticalAlignment.Center
-        };
-        var frontmatterHelpButton = new System.Windows.Controls.Button
-        {
-            Width = 20,
-            Height = 20,
-            Margin = new Thickness(6, 0, 0, 0),
-            Padding = new Thickness(0),
-            Background = surface1,
-            Foreground = text,
-            BorderBrush = surface2,
-            BorderThickness = new Thickness(1),
-            HorizontalContentAlignment = System.Windows.HorizontalAlignment.Center,
-            VerticalContentAlignment = VerticalAlignment.Center,
-            ToolTip = "Show frontmatter field reference"
-        };
-        frontmatterHelpButton.Content = new System.Windows.Controls.TextBlock
-        {
-            Text = "?",
-            FontSize = 12,
-            FontWeight = FontWeights.SemiBold,
-            LineHeight = 12,
-            TextAlignment = TextAlignment.Center,
-            HorizontalAlignment = System.Windows.HorizontalAlignment.Center,
-            VerticalAlignment = VerticalAlignment.Center
-        };
-        frontmatterHelpButton.Click += (_, _) => ShowFrontmatterHelpDialog();
-        frontmatterHeaderPanel.Children.Add(frontmatterLabel);
-        frontmatterHeaderPanel.Children.Add(frontmatterHelpButton);
-        var frontmatterBox = new System.Windows.Controls.TextBox
-        {
-            Text = frontmatterClaude,
-            Background = surface1,
-            Foreground = text,
-            BorderBrush = surface2,
-            BorderThickness = new Thickness(1),
-            FontSize = 12,
-            FontFamily = new System.Windows.Media.FontFamily("Consolas"),
-            Padding = new Thickness(6, 4, 6, 4),
-            Margin = new Thickness(0, 0, 0, 10),
-            Height = 96,
-            TextWrapping = TextWrapping.Wrap,
-            AcceptsReturn = true,
-            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
-            Visibility = isAgentDialog ? Visibility.Visible : Visibility.Collapsed
-        };
-        var frontmatterPlaceholderMap = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
-        {
-            ["Claude"] = "tools: Read, Glob, Grep\nmodel: sonnet\npermissionMode: default\nmaxTurns: 30",
-            ["Codex"] = "model = \"gpt-5.4-mini\"\nmodel_reasoning_effort = \"medium\"\nsandbox_mode = \"read-only\"\nnickname_candidates = [\"Mapper\", \"Scout\"]",
-            ["Copilot"] = "tools:\n  - read_file\n  - find_text\nmodel: gpt-5.4-mini",
-            ["Gemini"] = "tools:\n  - \"*\"\nmodel: gemini-3-preview\ntemperature: 0.2"
-        };
-        var frontmatterPlaceholder = new System.Windows.Controls.TextBlock
-        {
-            Text = frontmatterPlaceholderMap["Claude"],
-            Foreground = subtext,
-            Opacity = 0.8,
-            Margin = new Thickness(10, 8, 10, 8),
-            TextWrapping = TextWrapping.Wrap,
-            IsHitTestVisible = false,
-            Visibility = string.IsNullOrWhiteSpace(frontmatterBox.Text) ? Visibility.Visible : Visibility.Collapsed
-        };
-        var frontmatterBoxHost = new Grid
-        {
-            Margin = new Thickness(0, 0, 0, 10),
-            Height = 96,
-            Visibility = isAgentDialog ? Visibility.Visible : Visibility.Collapsed
-        };
-        frontmatterBox.Margin = new Thickness(0);
-        frontmatterBoxHost.Children.Add(frontmatterBox);
-        frontmatterBoxHost.Children.Add(frontmatterPlaceholder);
-
-        var frontmatterCliLabel = new System.Windows.Controls.TextBlock
-        {
-            Text = "Frontmatter target",
-            Foreground = subtext,
-            FontSize = 11,
-            Margin = new Thickness(0, 0, 0, 3),
-            Visibility = isAgentDialog ? Visibility.Visible : Visibility.Collapsed
-        };
-        var frontmatterCliCombo = new System.Windows.Controls.ComboBox
-        {
-            Background = surface1,
-            Foreground = text,
-            BorderBrush = surface2,
-            BorderThickness = new Thickness(1),
-            FontSize = 12,
-            Padding = new Thickness(6, 4, 6, 4),
-            Margin = new Thickness(0, 0, 0, 8),
-            Visibility = isAgentDialog ? Visibility.Visible : Visibility.Collapsed
-        };
-        frontmatterCliCombo.Items.Add("Claude");
-        frontmatterCliCombo.Items.Add("Codex");
-        frontmatterCliCombo.Items.Add("Copilot");
-        frontmatterCliCombo.Items.Add("Gemini");
-        frontmatterCliCombo.SelectedIndex = 0;
-
-        var frontmatterMap = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
-        {
-            ["Claude"] = frontmatterClaude ?? "",
-            ["Codex"] = frontmatterCodex ?? "",
-            ["Copilot"] = frontmatterCopilot ?? "",
-            ["Gemini"] = frontmatterGemini ?? ""
-        };
-        frontmatterBox.Text = frontmatterMap["Claude"];
-
-        void UpdateFrontmatterPlaceholder()
-        {
-            var key = (frontmatterCliCombo.SelectedItem as string) ?? "Claude";
-            if (!frontmatterPlaceholderMap.TryGetValue(key, out var placeholder))
-                placeholder = "";
-            frontmatterPlaceholder.Text = placeholder;
-            frontmatterPlaceholder.Visibility = string.IsNullOrWhiteSpace(frontmatterBox.Text)
-                ? Visibility.Visible
-                : Visibility.Collapsed;
+            var help = DialogParts.IconButton(SymbolRegular.QuestionCircle20, "Show frontmatter field reference");
+            help.Click += (_, _) => ShowFrontmatterHelpDialog(dialog);
+            var switcher = DialogParts.WithTrailing(DialogParts.Segments("Frontmatter target", targets, index =>
+            {
+                target = index;
+                example.Text = examples[index];
+                frontmatterBox.Text = frontmatter[index];
+            }), help);
+            switcher.Margin = new Thickness(0, 0, 0, 8);
+            dialog.Add(new DialogField("Agent config (frontmatter or TOML, optional)", frontmatterBox,
+                switcher, DialogParts.WithExample(frontmatterBox, example)));
         }
+        FillContent(dialog, "Content (Markdown)", contentBox);
 
-        frontmatterCliCombo.SelectionChanged += (_, _) =>
+        ItemDialogResult? result = null;
+        var saveButton = dialog.AddAction(isAgentDialog ? "Save agent" : "Save rule", DialogAction.Primary);
+        dialog.AddCancel();
+        DialogParts.PressOnCtrlEnter(dialog, saveButton);
+        nameBox.TextChanged += (_, _) => nameField.ClearError();
+        saveButton.Click += (_, _) =>
         {
-            var key = (frontmatterCliCombo.SelectedItem as string) ?? "Claude";
-            if (!frontmatterMap.TryGetValue(key, out var value))
-                value = "";
-            frontmatterBox.Text = value;
-            UpdateFrontmatterPlaceholder();
-        };
-        frontmatterBox.TextChanged += (_, _) =>
-        {
-            var key = (frontmatterCliCombo.SelectedItem as string) ?? "Claude";
-            frontmatterMap[key] = frontmatterBox.Text;
-            UpdateFrontmatterPlaceholder();
-        };
-        UpdateFrontmatterPlaceholder();
-
-        // Content area
-        var contentLabel = new System.Windows.Controls.TextBlock { Text = "Content (Markdown)", Foreground = subtext, FontSize = 11, Margin = new Thickness(0, 0, 0, 3) };
-        var contentBox = new System.Windows.Controls.TextBox
-        {
-            Text = content,
-            Background = surface1,
-            Foreground = text,
-            BorderBrush = surface2,
-            BorderThickness = new Thickness(1),
-            FontSize = 12,
-            FontFamily = new System.Windows.Media.FontFamily("Consolas"),
-            Padding = new Thickness(6, 4, 6, 4),
-            MinHeight = 200,
-            MaxHeight = 320,
-            TextWrapping = TextWrapping.Wrap,
-            AcceptsReturn = true,
-            VerticalScrollBarVisibility = ScrollBarVisibility.Auto
+            if (!RequireName(nameField, nameBox)) return;
+            result = new ItemDialogResult(nameBox.Text.Trim(), descriptionBox.Text.Trim(), contentBox.Text,
+                frontmatter[0], frontmatter[1], frontmatter[2], frontmatter[3]);
+            dialog.Accept();
         };
 
-        var contentPanel = new StackPanel
-        {
-            Margin = new Thickness(16, 12, 16, 8)
-        };
-        contentPanel.Children.Add(nameLabel);
-        contentPanel.Children.Add(nameBox);
-        contentPanel.Children.Add(descLabel);
-        contentPanel.Children.Add(descBox);
-        contentPanel.Children.Add(frontmatterHeaderPanel);
-        contentPanel.Children.Add(frontmatterCliLabel);
-        contentPanel.Children.Add(frontmatterCliCombo);
-        contentPanel.Children.Add(frontmatterBoxHost);
-        contentPanel.Children.Add(contentLabel);
-        contentPanel.Children.Add(contentBox);
-
-        // Footer
-        var saveBtn = new Wpf.Ui.Controls.Button
-        {
-            Content = "Save",
-            Appearance = ControlAppearance.Primary,
-            MinWidth = 90,
-            Height = 32,
-            Margin = new Thickness(0, 0, 8, 0)
-        };
-        var cancelBtn = new Wpf.Ui.Controls.Button
-        {
-            Content = "Cancel",
-            Appearance = ControlAppearance.Secondary,
-            MinWidth = 80,
-            Height = 32,
-            IsCancel = true
-        };
-        var footer = new StackPanel
-        {
-            Orientation = Orientation.Horizontal,
-            HorizontalAlignment = System.Windows.HorizontalAlignment.Right,
-            Margin = new Thickness(16, 0, 16, 12)
-        };
-        footer.Children.Add(saveBtn);
-        footer.Children.Add(cancelBtn);
-
-        var root = new Grid { Background = surface };
-        root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        Grid.SetRow(titleBar, 0);
-        Grid.SetRow(contentPanel, 1);
-        Grid.SetRow(footer, 2);
-        root.Children.Add(titleBar);
-        root.Children.Add(contentPanel);
-        root.Children.Add(footer);
-
-        var owner = Window.GetWindow(this);
-        var dialog = new Window
-        {
-            Title = "",
-            Owner = owner,
-            ShowInTaskbar = false,
-            WindowStartupLocation = WindowStartupLocation.CenterOwner,
-            ResizeMode = ResizeMode.CanResize,
-            WindowStyle = WindowStyle.None,
-            Width = 560,
-            MinHeight = 400,
-            Background = surface,
-            Foreground = text,
-            BorderBrush = surface2,
-            BorderThickness = new Thickness(1),
-            SizeToContent = SizeToContent.Height,
-            Content = root
-        };
-
-        System.Windows.Shell.WindowChrome.SetWindowChrome(dialog,
-            new System.Windows.Shell.WindowChrome
-            {
-                CaptionHeight = 0,
-                ResizeBorderThickness = new Thickness(4),
-                GlassFrameThickness = new Thickness(0),
-                UseAeroCaptionButtons = false
-            });
-
-        titleBar.MouseLeftButtonDown += (_, ev) =>
-        {
-            if (ev.LeftButton == MouseButtonState.Pressed)
-                dialog.DragMove();
-        };
-
-        ItemDialogResult? dialogResult = null;
-
-        saveBtn.Click += (_, _) =>
-        {
-            if (string.IsNullOrWhiteSpace(nameBox.Text)) { nameBox.Focus(); return; }
-            dialogResult = new ItemDialogResult(
-                nameBox.Text.Trim(),
-                descBox.Text.Trim(),
-                contentBox.Text,
-                frontmatterMap.GetValueOrDefault("Claude", ""),
-                frontmatterMap.GetValueOrDefault("Codex", ""),
-                frontmatterMap.GetValueOrDefault("Copilot", ""),
-                frontmatterMap.GetValueOrDefault("Gemini", ""));
-            dialog.Close();
-        };
-        dialog.PreviewKeyDown += (_, ev) =>
-        {
-            if (ev.Key == Key.Enter && (Keyboard.Modifiers & ModifierKeys.Control) == ModifierKeys.Control)
-                saveBtn.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
-        };
-        closeBtn.Click += (_, _) => dialog.Close();
-        cancelBtn.Click += (_, _) => dialog.Close();
-        dialog.Closed += (_, _) => tcs.TrySetResult(dialogResult);
-
+        string[] Entered() => [nameBox.Text, descriptionBox.Text, contentBox.Text, .. frontmatter];
+        var before = Entered();
+        dialog.AskBeforeDiscard(() => isAiDraft || !before.SequenceEqual(Entered()));
+        dialog.Loaded += (_, _) => nameBox.Focus();
         dialog.ShowDialog();
-        return tcs.Task;
+        return Task.FromResult(result);
     }
 
-    private bool ShowConfirmDialog(string message, string subMessage)
-    {
-        var appRes = Application.Current.Resources;
-        var surface = (MediaBrush)appRes["AppSurface0"];
-        var surface1 = (MediaBrush)appRes["AppSurface1"];
-        var surface2 = (MediaBrush)appRes["AppSurface2"];
-        var text = (MediaBrush)appRes["AppText"];
-        var subtext = (MediaBrush)appRes["AppSubtext0"];
-        var danger = appRes.Contains("AppRed") ? (MediaBrush)appRes["AppRed"] : MediaBrushes.IndianRed;
-        var accentBrush = danger;
-
-        var titleBar = BuildTitleBar("Confirm", surface1, text, subtext, accentBrush, out var closeBtn);
-
-        var msgText = new System.Windows.Controls.TextBlock
-        {
-            Text = message,
-            Foreground = text,
-            FontSize = 13,
-            Margin = new Thickness(16, 14, 16, 4),
-            TextWrapping = TextWrapping.Wrap
-        };
-        var subText = new System.Windows.Controls.TextBlock
-        {
-            Text = subMessage,
-            Foreground = subtext,
-            FontSize = 11,
-            Margin = new Thickness(16, 0, 16, 14),
-            TextWrapping = TextWrapping.Wrap
-        };
-
-        var deleteBtn = new Wpf.Ui.Controls.Button
-        {
-            Content = "Delete",
-            Appearance = ControlAppearance.Danger,
-            MinWidth = 80,
-            Height = 32,
-            Margin = new Thickness(0, 0, 8, 0)
-        };
-        var cancelBtn = new Wpf.Ui.Controls.Button
-        {
-            Content = "Cancel",
-            Appearance = ControlAppearance.Secondary,
-            MinWidth = 80,
-            Height = 32,
-            IsCancel = true
-        };
-        var footer = new StackPanel
-        {
-            Orientation = Orientation.Horizontal,
-            HorizontalAlignment = System.Windows.HorizontalAlignment.Right,
-            Margin = new Thickness(16, 0, 16, 14)
-        };
-        footer.Children.Add(deleteBtn);
-        footer.Children.Add(cancelBtn);
-
-        var root = new Grid { Background = surface };
-        root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        Grid.SetRow(titleBar, 0);
-        Grid.SetRow(msgText, 1);
-        Grid.SetRow(subText, 2);
-        Grid.SetRow(footer, 3);
-        root.Children.Add(titleBar);
-        root.Children.Add(msgText);
-        root.Children.Add(subText);
-        root.Children.Add(footer);
-
-        var owner = Window.GetWindow(this);
-        var dialog = new Window
-        {
-            Title = "",
-            Owner = owner,
-            ShowInTaskbar = false,
-            WindowStartupLocation = WindowStartupLocation.CenterOwner,
-            ResizeMode = ResizeMode.NoResize,
-            WindowStyle = WindowStyle.None,
-            Width = 360,
-            Background = surface,
-            Foreground = text,
-            BorderBrush = surface2,
-            BorderThickness = new Thickness(1),
-            SizeToContent = SizeToContent.Height,
-            Content = root
-        };
-
-        System.Windows.Shell.WindowChrome.SetWindowChrome(dialog,
-            new System.Windows.Shell.WindowChrome
-            {
-                CaptionHeight = 0,
-                ResizeBorderThickness = new Thickness(0),
-                GlassFrameThickness = new Thickness(0),
-                UseAeroCaptionButtons = false
-            });
-
-        bool confirmed = false;
-        titleBar.MouseLeftButtonDown += (_, ev) =>
-        {
-            if (ev.LeftButton == MouseButtonState.Pressed) dialog.DragMove();
-        };
-        deleteBtn.Click += (_, _) => { confirmed = true; dialog.Close(); };
-        closeBtn.Click += (_, _) => dialog.Close();
-        cancelBtn.Click += (_, _) => dialog.Close();
-
-        dialog.ShowDialog();
-        return confirmed;
-    }
+    private bool ConfirmDelete(string name, string actionLabel)
+        => AppDialog.Confirm(Window.GetWindow(this), $"Delete “{name}”?",
+            "It is removed from the library. This can’t be undone.", actionLabel, isDelete: true);
 
     private Task<(string Name, string Description, string Content, bool IsAgent)?> ShowAiBuilderInputDialogAsync()
     {
-        var tcs = new TaskCompletionSource<(string Name, string Description, string Content, bool IsAgent)?>();
-
-        var appRes = Application.Current.Resources;
-        var surface = (MediaBrush)appRes["AppSurface0"];
-        var surface1 = (MediaBrush)appRes["AppSurface1"];
-        var surface2 = (MediaBrush)appRes["AppSurface2"];
-        var text = (MediaBrush)appRes["AppText"];
-        var subtext = (MediaBrush)appRes["AppSubtext0"];
-        var accent = appRes.Contains("AppBlue") ? (MediaBrush)appRes["AppBlue"] : text;
-
-        var titleBar = BuildTitleBar("AI Builder", surface1, text, subtext, accent, out var closeBtn);
-
         var agentRadio = new System.Windows.Controls.RadioButton
         {
-            Content = "Agent",
-            IsChecked = true,
-            Foreground = text,
-            FontSize = 12,
-            Margin = new Thickness(0, 0, 20, 0)
+            Content = "Agent", IsChecked = true, FontSize = 14, Margin = new Thickness(0, 0, 16, 0)
         };
-        var ruleRadio = new System.Windows.Controls.RadioButton
-        {
-            Content = "Context Rule",
-            Foreground = text,
-            FontSize = 12
-        };
-        var typePanel = new StackPanel
-        {
-            Orientation = Orientation.Horizontal,
-            Margin = new Thickness(0, 0, 0, 10)
-        };
-        typePanel.Children.Add(agentRadio);
-        typePanel.Children.Add(ruleRadio);
+        var ruleRadio = new System.Windows.Controls.RadioButton { Content = "Context rule", FontSize = 14 };
+        var input = DialogParts.TextArea(96);
 
-        var label = new System.Windows.Controls.TextBlock
-        {
-            Text = "Describe the purpose (e.g. 'A strict C# code reviewer focused on SOLID principles')",
-            Foreground = subtext,
-            FontSize = 11,
-            TextWrapping = TextWrapping.Wrap,
-            Margin = new Thickness(0, 0, 0, 6)
-        };
-        var inputBox = new System.Windows.Controls.TextBox
-        {
-            Background = surface1,
-            Foreground = text,
-            BorderBrush = surface2,
-            BorderThickness = new Thickness(1),
-            FontSize = 12,
-            Padding = new Thickness(6, 4, 6, 4),
-            Height = 80,
-            TextWrapping = TextWrapping.Wrap,
-            AcceptsReturn = true,
-            VerticalScrollBarVisibility = ScrollBarVisibility.Auto
-        };
+        var dialog = new AppDialog("Create with AI", Window.GetWindow(this), AppDialog.ReadWidth);
+        dialog.Add(new DialogField("Type", agentRadio,
+            new StackPanel { Orientation = Orientation.Horizontal, Children = { agentRadio, ruleRadio } }));
+        var field = dialog.Add(new DialogField("What is it for?", input));
+        dialog.Add(DialogParts.Caption("For example, “A strict C# code reviewer focused on SOLID principles”"), gap: 4);
 
-        var contentPanel = new StackPanel { Margin = new Thickness(16, 12, 16, 8) };
-        contentPanel.Children.Add(typePanel);
-        contentPanel.Children.Add(label);
-        contentPanel.Children.Add(inputBox);
+        var generateButton = dialog.AddAction("Generate", DialogAction.Primary);
+        var cancelButton = dialog.AddCancel();
+        DialogParts.PressOnCtrlEnter(input, generateButton);
+        input.TextChanged += (_, _) => field.ClearError();
+        dialog.AskBeforeDiscard(() => !string.IsNullOrWhiteSpace(input.Text));
 
-        var loadingPanel = new StackPanel
+        void SetBusy(bool busy)
         {
-            Orientation = Orientation.Horizontal,
-            Margin = new Thickness(16, 0, 16, 8),
-            Visibility = Visibility.Collapsed
-        };
-        loadingPanel.Children.Add(new Wpf.Ui.Controls.ProgressRing
-        {
-            IsIndeterminate = true,
-            Width = 16,
-            Height = 16,
-            Margin = new Thickness(0, 0, 8, 0)
-        });
-        loadingPanel.Children.Add(new System.Windows.Controls.TextBlock
-        {
-            Text = "Generating...",
-            Foreground = subtext,
-            FontSize = 11,
-            VerticalAlignment = System.Windows.VerticalAlignment.Center
-        });
-
-        var errorText = new System.Windows.Controls.TextBlock
-        {
-            Foreground = MediaBrushes.IndianRed,
-            FontSize = 11,
-            TextWrapping = TextWrapping.Wrap,
-            Margin = new Thickness(16, 0, 16, 8),
-            Visibility = Visibility.Collapsed
-        };
-
-        var generateBtn = new Wpf.Ui.Controls.Button
-        {
-            Content = "Generate",
-            Appearance = ControlAppearance.Primary,
-            MinWidth = 100,
-            Height = 32,
-            Margin = new Thickness(0, 0, 8, 0)
-        };
-        var cancelBtn = new Wpf.Ui.Controls.Button
-        {
-            Content = "Cancel",
-            Appearance = ControlAppearance.Secondary,
-            MinWidth = 80,
-            Height = 32,
-            IsCancel = true
-        };
-        var footer = new StackPanel
-        {
-            Orientation = Orientation.Horizontal,
-            HorizontalAlignment = System.Windows.HorizontalAlignment.Right,
-            Margin = new Thickness(16, 0, 16, 12)
-        };
-        footer.Children.Add(generateBtn);
-        footer.Children.Add(cancelBtn);
-
-        var root = new Grid { Background = surface };
-        root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        Grid.SetRow(titleBar, 0);
-        Grid.SetRow(contentPanel, 1);
-        Grid.SetRow(loadingPanel, 2);
-        Grid.SetRow(errorText, 3);
-        Grid.SetRow(footer, 4);
-        root.Children.Add(titleBar);
-        root.Children.Add(contentPanel);
-        root.Children.Add(loadingPanel);
-        root.Children.Add(errorText);
-        root.Children.Add(footer);
-
-        var owner = Window.GetWindow(this);
-        var dialog = new Window
-        {
-            Title = "",
-            Owner = owner,
-            ShowInTaskbar = false,
-            WindowStartupLocation = WindowStartupLocation.CenterOwner,
-            ResizeMode = ResizeMode.NoResize,
-            WindowStyle = WindowStyle.None,
-            Width = 480,
-            Background = surface,
-            BorderBrush = surface2,
-            BorderThickness = new Thickness(1),
-            SizeToContent = SizeToContent.Height,
-            Content = root
-        };
-
-        System.Windows.Shell.WindowChrome.SetWindowChrome(dialog,
-            new System.Windows.Shell.WindowChrome
-            {
-                CaptionHeight = 0,
-                ResizeBorderThickness = new Thickness(0),
-                GlassFrameThickness = new Thickness(0),
-                UseAeroCaptionButtons = false
-            });
+            generateButton.Content = busy ? "Generating..." : "Generate";
+            generateButton.IsEnabled = cancelButton.IsEnabled = !busy;
+            input.IsEnabled = agentRadio.IsEnabled = ruleRadio.IsEnabled = !busy;
+        }
 
         (string Name, string Description, string Content, bool IsAgent)? result = null;
-        titleBar.MouseLeftButtonDown += (_, ev) =>
+        generateButton.Click += async (_, _) =>
         {
-            if (ev.LeftButton == MouseButtonState.Pressed) dialog.DragMove();
-        };
-        inputBox.KeyDown += (_, ev) =>
-        {
-            if (ev.Key == Key.Enter && (Keyboard.Modifiers & ModifierKeys.Control) == ModifierKeys.Control)
-                generateBtn.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
-        };
-        generateBtn.Click += async (_, _) =>
-        {
-            if (string.IsNullOrWhiteSpace(inputBox.Text)) return;
+            dialog.ShowError("");
+            if (string.IsNullOrWhiteSpace(input.Text))
+            {
+                field.ShowError("Describe what it is for.");
+                field.FocusInput();
+                return;
+            }
 
             var isAgent = agentRadio.IsChecked == true;
-            inputBox.IsEnabled = false;
-            agentRadio.IsEnabled = false;
-            ruleRadio.IsEnabled = false;
-            generateBtn.IsEnabled = false;
-            cancelBtn.IsEnabled = false;
-            errorText.Visibility = Visibility.Collapsed;
-            loadingPanel.Visibility = Visibility.Visible;
-
+            SetBusy(true);
             try
             {
                 var systemPrompt = isAgent
@@ -1425,7 +780,7 @@ public partial class AgentHubPage : WpfUserControl, INavigableView<AgentHubViewM
                       "- \"name\": concise slug in lowercase-with-hyphens (e.g. \"typescript-strict-conventions\")\n" +
                       "- \"description\": one sentence describing what this rule enforces\n" +
                       "- \"content\": the full Markdown rule content (conventions, rationale, examples)";
-                var raw = await _llmClientService.ChatCompletionAsync(systemPrompt, inputBox.Text.Trim(), CancellationToken.None);
+                var raw = await _llmClientService.ChatCompletionAsync(systemPrompt, input.Text.Trim(), CancellationToken.None);
 
                 var json = raw.Trim();
                 if (json.StartsWith("```"))
@@ -1443,38 +798,22 @@ public partial class AgentHubPage : WpfUserControl, INavigableView<AgentHubViewM
                     root.GetProperty("content").GetString() ?? "",
                     isAgent
                 );
-                dialog.Close();
+                dialog.Accept();
             }
             catch (Exception ex)
             {
-                errorText.Text = ex.Message;
-                errorText.Visibility = Visibility.Visible;
-                loadingPanel.Visibility = Visibility.Collapsed;
-                inputBox.IsEnabled = true;
-                agentRadio.IsEnabled = true;
-                ruleRadio.IsEnabled = true;
-                generateBtn.IsEnabled = true;
-                cancelBtn.IsEnabled = true;
+                SetBusy(false);
+                dialog.ShowError($"It couldn’t be generated. {ex.Message}");
             }
         };
-        closeBtn.Click += (_, _) => dialog.Close();
-        cancelBtn.Click += (_, _) => dialog.Close();
-        dialog.Closed += (_, _) => tcs.TrySetResult(result);
 
+        dialog.Loaded += (_, _) => input.Focus();
         dialog.ShowDialog();
-        return tcs.Task;
+        return Task.FromResult(result);
     }
 
-    private void ShowFrontmatterHelpDialog()
+    private static void ShowFrontmatterHelpDialog(Window owner)
     {
-        var appRes = Application.Current.Resources;
-        var surface = (MediaBrush)appRes["AppSurface0"];
-        var surface1 = (MediaBrush)appRes["AppSurface1"];
-        var surface2 = (MediaBrush)appRes["AppSurface2"];
-        var text = (MediaBrush)appRes["AppText"];
-        var subtext = (MediaBrush)appRes["AppSubtext0"];
-        var accent = appRes.Contains("AppBlue") ? (MediaBrush)appRes["AppBlue"] : text;
-
         var claudeDocs = new List<FrontmatterFieldDoc>
         {
             new("name", "string", "Yes", "Unique identifier using lowercase letters and hyphens."),
@@ -1528,213 +867,56 @@ public partial class AgentHubPage : WpfUserControl, INavigableView<AgentHubViewM
             new("metadata", "object", "No", "Arbitrary string key/value annotations.")
         };
 
-        var titleBar = BuildTitleBar("Frontmatter Field Reference", surface1, text, subtext, accent, out var closeBtn);
-
-        var dataGrid = new System.Windows.Controls.DataGrid
+        var table = new System.Windows.Controls.DataGrid
         {
             AutoGenerateColumns = false,
             CanUserAddRows = false,
             CanUserDeleteRows = false,
+            CanUserResizeRows = false,
             IsReadOnly = true,
             HeadersVisibility = System.Windows.Controls.DataGridHeadersVisibility.Column,
-            ItemsSource = claudeDocs,
-            Background = surface1,
-            Foreground = text,
-            BorderBrush = surface2,
-            BorderThickness = new Thickness(1),
-            GridLinesVisibility = System.Windows.Controls.DataGridGridLinesVisibility.Horizontal,
-            RowHeight = double.NaN,
+            GridLinesVisibility = System.Windows.Controls.DataGridGridLinesVisibility.None,
+            Background = MediaBrushes.Transparent,
+            BorderThickness = new Thickness(0),
             RowHeaderWidth = 0,
             HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
             VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
-            Margin = new Thickness(16, 12, 16, 8)
+            ColumnHeaderStyle = (Style)Application.Current.FindResource("TableColumnHeader"),
+            ItemsSource = claudeDocs,
         };
-        dataGrid.Columns.Add(new System.Windows.Controls.DataGridTextColumn
-        {
-            Header = "Field",
-            Binding = new System.Windows.Data.Binding(nameof(FrontmatterFieldDoc.Field)),
-            Width = new System.Windows.Controls.DataGridLength(140)
-        });
-        dataGrid.Columns.Add(new System.Windows.Controls.DataGridTextColumn
-        {
-            Header = "Type",
-            Binding = new System.Windows.Data.Binding(nameof(FrontmatterFieldDoc.Type)),
-            Width = new System.Windows.Controls.DataGridLength(130)
-        });
-        dataGrid.Columns.Add(new System.Windows.Controls.DataGridTextColumn
-        {
-            Header = "Required",
-            Binding = new System.Windows.Data.Binding(nameof(FrontmatterFieldDoc.Required)),
-            Width = new System.Windows.Controls.DataGridLength(80)
-        });
-        var descColumn = new System.Windows.Controls.DataGridTextColumn
-        {
-            Header = "Description",
-            Binding = new System.Windows.Data.Binding(nameof(FrontmatterFieldDoc.Description)),
-            Width = new System.Windows.Controls.DataGridLength(1, System.Windows.Controls.DataGridLengthUnitType.Star)
-        };
-        dataGrid.Columns.Add(descColumn);
-        var wrapStyle = new Style(typeof(System.Windows.Controls.TextBlock));
-        wrapStyle.Setters.Add(new Setter(System.Windows.Controls.TextBlock.TextWrappingProperty, TextWrapping.Wrap));
-        wrapStyle.Setters.Add(new Setter(System.Windows.Controls.TextBlock.VerticalAlignmentProperty, VerticalAlignment.Top));
-        descColumn.ElementStyle = wrapStyle;
+        // 説明が折り返すので、行の高さは中身に合わせる
+        var rowStyle = new Style(typeof(System.Windows.Controls.DataGridRow), (Style)Application.Current.FindResource("TableDataGridRow"));
+        rowStyle.Setters.Add(new Setter(HeightProperty, double.NaN));
+        rowStyle.Setters.Add(new Setter(MinHeightProperty, 40d));
+        table.RowStyle = rowStyle;
+        // 列見出しと左端をそろえるため、セル側の余白をなくす
+        var cellStyle = new Style(typeof(System.Windows.Controls.DataGridCell), (Style)Application.Current.FindResource(typeof(System.Windows.Controls.DataGridCell)));
+        cellStyle.Setters.Add(new Setter(PaddingProperty, new Thickness(0)));
+        cellStyle.Setters.Add(new Setter(BorderThicknessProperty, new Thickness(0)));
+        table.CellStyle = cellStyle;
 
-        var dialogTitle = new System.Windows.Controls.TextBlock
+        void AddColumn(string header, System.Windows.Controls.DataGridLength width)
         {
-            Text = "Frontmatter Field Reference (Claude)",
-            Foreground = text,
-            FontSize = 12,
-            Margin = new Thickness(16, 10, 16, 0)
-        };
-
-        void SetDocs(List<FrontmatterFieldDoc> docs, string titleSuffix)
-        {
-            dataGrid.ItemsSource = docs;
-            dialogTitle.Text = $"Frontmatter Field Reference ({titleSuffix})";
-        }
-
-        var tabButtons = new WrapPanel
-        {
-            Margin = new Thickness(16, 8, 16, 0)
-        };
-        var claudeBtn = new Wpf.Ui.Controls.Button { Content = "Claude", Appearance = ControlAppearance.Secondary, Padding = new Thickness(8, 4, 8, 4), Margin = new Thickness(0, 0, 6, 6) };
-        var codexBtn = new Wpf.Ui.Controls.Button { Content = "Codex", Appearance = ControlAppearance.Secondary, Padding = new Thickness(8, 4, 8, 4), Margin = new Thickness(0, 0, 6, 6) };
-        var copilotBtn = new Wpf.Ui.Controls.Button { Content = "Copilot", Appearance = ControlAppearance.Secondary, Padding = new Thickness(8, 4, 8, 4), Margin = new Thickness(0, 0, 6, 6) };
-        var geminiBtn = new Wpf.Ui.Controls.Button { Content = "Gemini", Appearance = ControlAppearance.Secondary, Padding = new Thickness(8, 4, 8, 4), Margin = new Thickness(0, 0, 6, 6) };
-        tabButtons.Children.Add(claudeBtn);
-        tabButtons.Children.Add(codexBtn);
-        tabButtons.Children.Add(copilotBtn);
-        tabButtons.Children.Add(geminiBtn);
-
-        claudeBtn.Click += (_, _) => SetDocs(claudeDocs, "Claude");
-        codexBtn.Click += (_, _) => SetDocs(codexDocs, "Codex");
-        copilotBtn.Click += (_, _) => SetDocs(copilotDocs, "Copilot");
-        geminiBtn.Click += (_, _) => SetDocs(geminiDocs, "Gemini");
-
-        var closeButton = new Wpf.Ui.Controls.Button
-        {
-            Content = "Close",
-            Appearance = ControlAppearance.Secondary,
-            MinWidth = 90,
-            Height = 32
-        };
-        var footer = new StackPanel
-        {
-            Orientation = Orientation.Horizontal,
-            HorizontalAlignment = System.Windows.HorizontalAlignment.Right,
-            Margin = new Thickness(16, 0, 16, 12)
-        };
-        footer.Children.Add(closeButton);
-
-        var root = new Grid { Background = surface };
-        root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
-        root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        Grid.SetRow(titleBar, 0);
-        Grid.SetRow(dialogTitle, 1);
-        Grid.SetRow(tabButtons, 2);
-        Grid.SetRow(dataGrid, 3);
-        Grid.SetRow(footer, 4);
-        root.Children.Add(titleBar);
-        root.Children.Add(dialogTitle);
-        root.Children.Add(tabButtons);
-        root.Children.Add(dataGrid);
-        root.Children.Add(footer);
-
-        var owner = Window.GetWindow(this);
-        var dialog = new Window
-        {
-            Title = "",
-            Owner = owner,
-            ShowInTaskbar = false,
-            WindowStartupLocation = WindowStartupLocation.CenterOwner,
-            ResizeMode = ResizeMode.CanResize,
-            WindowStyle = WindowStyle.None,
-            Width = 980,
-            Height = 620,
-            MinWidth = 760,
-            MinHeight = 420,
-            Background = surface,
-            BorderBrush = surface2,
-            BorderThickness = new Thickness(1),
-            Content = root
-        };
-
-        System.Windows.Shell.WindowChrome.SetWindowChrome(dialog,
-            new System.Windows.Shell.WindowChrome
+            var text = new Style(typeof(System.Windows.Controls.TextBlock));
+            text.Setters.Add(new Setter(System.Windows.Controls.TextBlock.TextWrappingProperty, TextWrapping.Wrap));
+            text.Setters.Add(new Setter(System.Windows.Controls.TextBlock.LineHeightProperty, 20d));
+            text.Setters.Add(new Setter(MarginProperty, new Thickness(8, 8, 8, 8)));
+            table.Columns.Add(new System.Windows.Controls.DataGridTextColumn
             {
-                CaptionHeight = 0,
-                ResizeBorderThickness = new Thickness(4),
-                GlassFrameThickness = new Thickness(0),
-                UseAeroCaptionButtons = false
+                Header = header, Binding = new System.Windows.Data.Binding(header), Width = width, ElementStyle = text,
             });
+        }
+        AddColumn(nameof(FrontmatterFieldDoc.Field), new(216));
+        AddColumn(nameof(FrontmatterFieldDoc.Type), new(112));
+        AddColumn(nameof(FrontmatterFieldDoc.Required), new(80));
+        AddColumn(nameof(FrontmatterFieldDoc.Description), new(1, System.Windows.Controls.DataGridLengthUnitType.Star));
 
-        titleBar.MouseLeftButtonDown += (_, ev) =>
-        {
-            if (ev.LeftButton == MouseButtonState.Pressed)
-                dialog.DragMove();
-        };
-        closeBtn.Click += (_, _) => dialog.Close();
-        closeButton.Click += (_, _) => dialog.Close();
-
-        SetDocs(claudeDocs, "Claude");
+        var dialog = new AppDialog("Frontmatter fields", owner, AppDialog.WideWidth);
+        List<FrontmatterFieldDoc>[] docs = [claudeDocs, codexDocs, copilotDocs, geminiDocs];
+        dialog.Add(DialogParts.Segments("Tool", ["Claude", "Codex", "Copilot", "Gemini"], index => table.ItemsSource = docs[index]));
+        dialog.Fill(table, 620);
+        dialog.AllowResize(640, 420);
+        dialog.AddCancel("Close");
         dialog.ShowDialog();
-    }
-
-    private static Grid BuildTitleBar(
-        string title,
-        MediaBrush background,
-        MediaBrush textBrush,
-        MediaBrush subtextBrush,
-        MediaBrush accentBrush,
-        out System.Windows.Controls.Button closeBtnOut)
-    {
-        var titleBar = new Grid { Background = background, Height = 38 };
-        titleBar.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        titleBar.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        titleBar.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-
-        var icon = new System.Windows.Controls.TextBlock
-        {
-            Text = "●",
-            Foreground = accentBrush,
-            FontSize = 11,
-            Margin = new Thickness(12, 0, 8, 0),
-            VerticalAlignment = VerticalAlignment.Center
-        };
-        Grid.SetColumn(icon, 0);
-
-        var titleText = new System.Windows.Controls.TextBlock
-        {
-            Text = title,
-            Foreground = textBrush,
-            FontSize = 14,
-            FontWeight = FontWeights.SemiBold,
-            VerticalAlignment = VerticalAlignment.Center
-        };
-        Grid.SetColumn(titleText, 1);
-
-        var closeBtn = new System.Windows.Controls.Button
-        {
-            Content = "✕",
-            Width = 34,
-            Height = 26,
-            Margin = new Thickness(0, 0, 10, 0),
-            VerticalAlignment = VerticalAlignment.Center,
-            Background = MediaBrushes.Transparent,
-            BorderThickness = new Thickness(0),
-            Foreground = subtextBrush,
-            FontSize = 13
-        };
-        Grid.SetColumn(closeBtn, 2);
-
-        titleBar.Children.Add(icon);
-        titleBar.Children.Add(titleText);
-        titleBar.Children.Add(closeBtn);
-
-        closeBtnOut = closeBtn;
-        return titleBar;
     }
 }

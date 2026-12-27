@@ -54,7 +54,7 @@
         </Style>
     </UserControl.Resources>
 
-    <Grid Margin="12,8,12,40">
+    <Grid Margin="12,8,12,12">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
@@ -235,7 +235,7 @@
                                     <StackPanel>
                                         <StackPanel Orientation="Horizontal">
                                             <ui:SymbolIcon Symbol="LockClosed16" FontSize="11"
-                                                           Foreground="{DynamicResource AppOverlay0}"
+                                                           Foreground="{DynamicResource AppSubtext0}"
                                                            VerticalAlignment="Center" Margin="0,0,4,0"
                                                            Visibility="{Binding IsBuiltIn, Converter={StaticResource BoolToVis}}"/>
                                             <TextBlock Text="{Binding Name}" FontSize="12">
@@ -244,7 +244,7 @@
                                                         <Setter Property="Foreground" Value="{DynamicResource AppText}"/>
                                                         <Style.Triggers>
                                                             <DataTrigger Binding="{Binding IsBuiltIn}" Value="True">
-                                                                <Setter Property="Foreground" Value="{DynamicResource AppOverlay0}"/>
+                                                                <Setter Property="Foreground" Value="{DynamicResource AppSubtext0}"/>
                                                             </DataTrigger>
                                                         </Style.Triggers>
                                                     </Style>

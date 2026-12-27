@@ -1,0 +1,73 @@
+<Window x:Class="Curia.Views.Controls.AppDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+        WindowStyle="None" AllowsTransparency="True" Background="Transparent"
+        ResizeMode="NoResize" SizeToContent="Height" MinHeight="0" MinWidth="0"
+        ShowInTaskbar="False" UseLayoutRounding="True"
+        Foreground="{DynamicResource AppText}" FontSize="14">
+
+    <!-- Shared frame of the dialogs: title, body, error line, buttons.
+         The window itself is transparent, so the card can have a 12 radius. -->
+    <Border CornerRadius="12" BorderThickness="1"
+            Background="{DynamicResource color.float}"
+            BorderBrush="{DynamicResource AppBorderSubtle}"
+            RenderOptions.ClearTypeHint="Enabled">
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition x:Name="BodyRow" Height="*" />
+                <RowDefinition x:Name="FillRow" Height="0" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+
+            <!-- Title. Drag to move -->
+            <Grid Background="Transparent" MouseLeftButtonDown="OnTitleMouseDown">
+                <Grid Margin="24,16,16,4">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Margin="0,4,8,4">
+                        <TextBlock x:Name="TitleText" FontSize="17" FontWeight="SemiBold" LineHeight="24"
+                                   TextWrapping="Wrap" Foreground="{DynamicResource AppText}" />
+                        <TextBlock x:Name="SubtitleText" FontSize="14" LineHeight="20" TextWrapping="Wrap"
+                                   Foreground="{DynamicResource AppSubtext0}" Visibility="Collapsed" />
+                    </StackPanel>
+                    <ui:Button x:Name="CloseButton" Grid.Column="1" Style="{StaticResource IconButton}"
+                               VerticalAlignment="Top" Click="OnCloseClick"
+                               ToolTip="Close (Esc)" AutomationProperties.Name="Close">
+                        <ui:SymbolIcon Symbol="Dismiss20" FontSize="20" />
+                    </ui:Button>
+                </Grid>
+            </Grid>
+
+            <!-- The 4 above and below keeps the focus ring from being clipped -->
+            <ScrollViewer x:Name="BodyScroll" Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                          Focusable="False">
+                <StackPanel x:Name="Body" Margin="24,4" />
+            </ScrollViewer>
+
+            <!-- The part that grows with the window (long text, diff, list) -->
+            <Decorator x:Name="FillHost" Grid.Row="2" Margin="24,8,24,0" Visibility="Collapsed" />
+            <StackPanel x:Name="Below" Grid.Row="3" Margin="24,0" />
+
+            <!-- A failure that does not belong to one field -->
+            <DockPanel x:Name="ErrorRow" Grid.Row="4" Margin="24,12,24,0" Visibility="Collapsed">
+                <ui:SymbolIcon Symbol="ErrorCircle20" FontSize="20" Margin="0,0,8,0" VerticalAlignment="Top"
+                               Foreground="{DynamicResource AppRed}" />
+                <TextBlock x:Name="ErrorText" FontSize="14" LineHeight="20" TextWrapping="Wrap"
+                           AutomationProperties.LiveSetting="Assertive"
+                           Foreground="{DynamicResource AppText}" />
+            </DockPanel>
+
+            <!-- Buttons: helpers on the left, action then Cancel on the right -->
+            <DockPanel x:Name="Footer" Grid.Row="5" Margin="24,12,24,24" LastChildFill="False">
+                <StackPanel x:Name="Helpers" DockPanel.Dock="Left" Orientation="Horizontal" Margin="-12,0,0,0" />
+                <StackPanel x:Name="Actions" DockPanel.Dock="Right" Orientation="Horizontal" />
+            </DockPanel>
+        </Grid>
+    </Border>
+</Window>

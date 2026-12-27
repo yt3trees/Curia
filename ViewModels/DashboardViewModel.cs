@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using System.Diagnostics;
 using System.IO;
 using System.Text.RegularExpressions;
+using System.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using CommunityToolkit.Mvvm.Messaging;
@@ -24,12 +25,33 @@ public class WorkstreamCardItem
     public string Label { get; set; } = "";
     public string? FocusFile { get; set; }
     public string FocusFreshness { get; set; } = "missing";
-    public string FocusAgeText { get; set; } = "–";
+    public string FocusAgeText { get; set; } = "-";
+    public bool IsFocusOld { get; set; }
     public int DecisionLogCount { get; set; }
+    public string DecisionText => DecisionLogCount switch
+    {
+        0 => "No decisions",
+        1 => "1 decision",
+        _ => $"{DecisionLogCount} decisions",
+    };
     public bool IsClosed { get; set; }
     public bool HasTeamView { get; set; }
     public Models.TeamViewConfig? WorkstreamTeamView { get; set; }
 }
+
+/// <summary>完了 1 回分の記録。Undo はこれだけを見て戻す。</summary>
+public sealed class TaskCompletion(TodayQueueTask task, TaskFileChange? change)
+{
+    public TodayQueueTask Task { get; } = task;
+    public TaskFileChange? Change { get; } = change;
+
+    // Asana は戻せたがファイルで失敗したとき、やり直しで Asana を二度呼ばないための印
+    public bool IsAsanaReopened { get; set; }
+}
+
+public sealed record CompletionResult(bool Success, string Message, TaskCompletion? Completion);
+
+public sealed record UndoResult(bool Success, string Message, bool CanRetry);
 
 // プロジェクトカードのViewModel
 public partial class ProjectCardViewModel : ObservableObject
@@ -55,14 +77,74 @@ public partial class ProjectCardViewModel : ObservableObject
     public int DecisionLogCount => Info.DecisionLogCount;
     public bool HasUncommittedChanges => Info.HasUncommittedChanges;
     public int UncommittedRepoCount => Info.UncommittedRepoPaths.Count;
-    public string UncommittedBadgeText => $"Uncommitted {UncommittedRepoCount}";
+    public string UncommittedText => $"{UncommittedRepoCount} uncommitted";
     public string UncommittedChangesTooltip => HasUncommittedChanges
         ? $"Uncommitted changes detected:\n{string.Join("\n", Info.UncommittedRepoPaths.Select(p => $"- {p}"))}"
         : "No uncommitted changes.";
     public IReadOnlyList<ActivityDay> ActivityDays { get; }
 
-    public string FocusAgeText => FocusAge.HasValue ? $"{FocusAge}d" : "–";
-    public string SummaryAgeText => SummaryAge.HasValue ? $"{SummaryAge}d" : "–";
+    public string FocusAgeText => FocusAge.HasValue ? $"{FocusAge}d" : "-";
+    public string SummaryAgeText => SummaryAge.HasValue ? $"{SummaryAge}d" : "-";
+
+    // ---- 一覧の 2 行目と「Needs attention」 ----
+
+    public const int OldFocusDays = 15;
+    public bool IsFocusOld => FocusAge >= OldFocusDays;
+
+    private IReadOnlyList<string> BrokenLinks
+    {
+        get
+        {
+            var broken = new List<string>();
+            if (JunctionShared == "Broken") broken.Add("Shared folder link broken");
+            if (JunctionObsidian == "Broken") broken.Add("Obsidian link broken");
+            if (JunctionContext == "Broken") broken.Add("Context link broken");
+            return broken;
+        }
+    }
+
+    public bool HasBrokenLink => BrokenLinks.Count > 0;
+    public bool NeedsAttention => HasBrokenLink || HasUncommittedChanges || IsFocusOld;
+
+    // "link" | "uncommitted" | "none"。重い方だけを 2 行目に出す
+    public string IssueKind => HasBrokenLink ? "link" : HasUncommittedChanges ? "uncommitted" : "none";
+
+    public string SubText => IssueKind switch
+    {
+        "link" => BrokenLinks[0],
+        "uncommitted" => UncommittedText,
+        _ => string.Join(" · ", new[]
+        {
+            Tier == "mini" ? "Mini" : "",
+            Category == "domain" ? "Domain" : "",
+            DecisionText,
+        }.Where(s => s.Length > 0)),
+    };
+
+    public string DecisionText => DecisionLogCount switch
+    {
+        0 => "No decisions",
+        1 => "1 decision",
+        _ => $"{DecisionLogCount} decisions",
+    };
+
+    public string SubToolTip => IssueKind == "none"
+        ? "View decisions"
+        : string.Join("\n", BrokenLinks
+            .Append(HasUncommittedChanges ? UncommittedChangesTooltip : "")
+            .Append(DecisionText)
+            .Where(s => s.Length > 0));
+
+    public string FocusName => FocusAge.HasValue
+        ? $"{Info.Name}, focus updated {FocusAge} days ago. Open current_focus.md"
+        : $"{Info.Name}, no focus file";
+    public string SummaryName => SummaryAge.HasValue
+        ? $"{Info.Name}, summary updated {SummaryAge} days ago. Open project_summary.md"
+        : $"{Info.Name}, no summary file";
+    public string ActivityName => $"{Info.Name}, active on {ActivityDays.Count(d => d.IsActive)} of the last 30 days. Open Timeline";
+    public string ClosedWorkstreamsLabel => ShowClosedWorkstreams
+        ? "Hide closed"
+        : $"Show closed ({_allWorkstreams.Count(w => w.IsClosed)})";
 
     // "fresh" | "ok" | "aging" | "stale" | "missing"
     public string FocusFreshness => GetFreshness(FocusAge);
@@ -85,6 +167,7 @@ public partial class ProjectCardViewModel : ObservableObject
     private bool isWorkstreamExpanded = false;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ClosedWorkstreamsLabel))]
     private bool showClosedWorkstreams = false;
 
     partial void OnShowClosedWorkstreamsChanged(bool value) => RebuildVisibleWorkstreams();
@@ -138,7 +221,8 @@ public partial class ProjectCardViewModel : ObservableObject
                 Label = ws.Label,
                 FocusFile = ws.FocusFile,
                 FocusFreshness = GetFreshness(ws.FocusAge),
-                FocusAgeText = ws.FocusAge.HasValue ? $"{ws.FocusAge}d" : "–",
+                FocusAgeText = ws.FocusAge.HasValue ? $"{ws.FocusAge}d" : "-",
+                IsFocusOld = ws.FocusAge >= OldFocusDays,
                 DecisionLogCount = ws.DecisionLogCount,
                 IsClosed = ws.IsClosed,
                 HasTeamView = hasWsTeamView,
@@ -172,6 +256,7 @@ public partial class DashboardViewModel : ObservableObject
     private readonly FocusUpdateService _focusUpdateService;
     private readonly ProposalInboxService _proposalInboxService;
     private readonly SharedPinService _sharedPinService;
+    private readonly ToastService _toastService;
     private System.Timers.Timer? _refreshTimer;
     private readonly AsyncInitializationGate _initialization = new();
     private List<string> _hiddenKeys = [];
@@ -206,6 +291,27 @@ public partial class DashboardViewModel : ObservableObject
 
     private List<TodayQueueTask> _cachedAllTasks = [];
 
+    // 完了と Undo の最中のタスク。一覧を読み直しても押せないままにし、二重の操作を防ぐ
+    private readonly HashSet<string> _busyTaskKeys = [];
+
+    // tasks.md を変えるたびに増やす。読んでいる間に変わったら、古い中身を出さずに読み直す
+    private int _taskFileVersion;
+
+    /// <summary>今の絞り込みに合うが、上限で出していないものも含めた件数。</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowAllButtonLabel))]
+    [NotifyPropertyChangedFor(nameof(CanToggleShowAll))]
+    private int matchingTaskCount;
+
+    /// <summary>タスクがないとき、読めなかったときに一覧の代わりに出す文。</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasTodayMessage))]
+    private string todayMessage = "";
+
+    public bool HasTodayMessage => TodayMessage.Length > 0;
+    public bool HasWorkstreamFilter => !string.IsNullOrEmpty(SelectedWorkstreamFilter)
+                                       && SelectedWorkstreamFilter != "All Workstreams";
+
     [ObservableProperty]
     private bool showHidden = false;
 
@@ -221,9 +327,52 @@ public partial class DashboardViewModel : ObservableObject
     partial void OnShowHiddenChanged(bool value) => ApplyFilter();
 
     public int HiddenCount => _allCards.Count(c => c.IsHidden);
+    public string HiddenMenuLabel => $"Show hidden projects ({HiddenCount})";
+
+    // ---------- All / Needs attention ----------
 
     [ObservableProperty]
+    private bool showNeedsAttentionOnly;
+
+    partial void OnShowNeedsAttentionOnlyChanged(bool value) => ApplyFilter();
+
+    private IEnumerable<ProjectCardViewModel> ListedCards => _allCards.Where(c => ShowHidden || !c.IsHidden);
+
+    public string AllProjectsLabel => $"All {ListedCards.Count()}";
+    public string NeedsAttentionLabel => $"Needs attention {ListedCards.Count(c => c.NeedsAttention)}";
+
+    /// <summary>一覧が空のときに出す文。</summary>
+    public string ProjectsMessage
+    {
+        get
+        {
+            if (Projects.Count > 0 || !_hasLoadedProjects) return "";
+            if (_allCards.Count == 0) return "No projects yet. Create one in Setup.";
+            return ShowNeedsAttentionOnly && ListedCards.Any()
+                ? "Nothing needs attention."
+                : "All projects are hidden.";
+        }
+    }
+
+    public bool HasProjectsMessage => ProjectsMessage.Length > 0;
+    private bool _hasLoadedProjects;
+
+    private void NotifyProjectCounts()
+    {
+        OnPropertyChanged(nameof(HiddenCount));
+        OnPropertyChanged(nameof(HiddenMenuLabel));
+        OnPropertyChanged(nameof(AllProjectsLabel));
+        OnPropertyChanged(nameof(NeedsAttentionLabel));
+        OnPropertyChanged(nameof(ProjectsMessage));
+        OnPropertyChanged(nameof(HasProjectsMessage));
+    }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasSnoozed))]
+    [NotifyPropertyChangedFor(nameof(SnoozeSummary))]
     private int snoozeCount;
+
+    public string SnoozeSummary => $"{SnoozeCount} snoozed";
 
     // Snooze カウントが 0 より大きい場合のみ表示用
     public bool HasSnoozed => SnoozeCount > 0;
@@ -238,19 +387,41 @@ public partial class DashboardViewModel : ObservableObject
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasSilenceAlerts))]
+    [NotifyPropertyChangedFor(nameof(SilenceAlertSummary))]
     private ObservableCollection<SilenceAlert> silenceAlerts = [];
 
     public bool HasSilenceAlerts => SilenceAlerts.Count > 0;
+    public string SilenceAlertSummary => SilenceAlerts.Count == 1
+        ? "1 project may need a check-in"
+        : $"{SilenceAlerts.Count} projects may need a check-in";
+
+    // まとめの行を開いているか
+    [ObservableProperty]
+    private bool isSilenceAlertsOpen;
+
+    [ObservableProperty]
+    private bool isProposalsOpen;
 
     // ---------- Proposal Inbox ----------
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasPendingProposals))]
+    [NotifyPropertyChangedFor(nameof(ProposalSummary))]
     private ObservableCollection<ProposalItem> pendingProposals = [];
 
     public bool HasPendingProposals => PendingProposals.Count > 0;
+    public string ProposalSummary => PendingProposals.Count == 1
+        ? "1 focus update to review"
+        : $"{PendingProposals.Count} focus updates to review";
 
-    public int AutoRefreshMinutes { get; set; }
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(AutoRefreshLabel))]
+    private int autoRefreshMinutes;
+
+    public string AutoRefreshLabel => AutoRefreshMinutes > 0
+        ? $"Auto refresh: {AutoRefreshMinutes} min"
+        : "Auto refresh: Off";
+
     public int TodayQueueLimit { get; set; }
 
     // Dashboard -> Editor 遷移コールバック
@@ -268,7 +439,8 @@ public partial class DashboardViewModel : ObservableObject
         FocusSignalCollectorService focusSignalCollectorService,
         FocusUpdateService focusUpdateService,
         ProposalInboxService proposalInboxService,
-        SharedPinService sharedPinService)
+        SharedPinService sharedPinService,
+        ToastService toastService)
     {
         _discoveryService = discoveryService;
         _configService = configService;
@@ -279,6 +451,7 @@ public partial class DashboardViewModel : ObservableObject
         _focusUpdateService = focusUpdateService;
         _proposalInboxService = proposalInboxService;
         _sharedPinService = sharedPinService;
+        _toastService = toastService;
         var settings = configService.LoadSettings();
         AutoRefreshMinutes = settings.DashboardAutoRefreshMinutes;
         TodayQueueLimit = settings.DashboardTodayQueueLimit;
@@ -298,6 +471,14 @@ public partial class DashboardViewModel : ObservableObject
             });
         WeakReferenceMessenger.Default.Register<ProposalInboxChangedMessage>(this,
             (_, _) => _ = LoadPendingProposalsAsync());
+        // Settings で保存された間隔をすぐに使う
+        WeakReferenceMessenger.Default.Register<AutoRefreshChangedMessage>(this,
+            (_, msg) =>
+            {
+                if (AutoRefreshMinutes == msg.Minutes) return;
+                AutoRefreshMinutes = msg.Minutes;
+                SetupAutoRefresh();
+            });
 
         SilenceAlerts = new ObservableCollection<SilenceAlert>(_silenceAlertService.CurrentAlerts);
         _silenceAlertService.AlertsUpdated += OnSilenceAlertsUpdated;
@@ -346,6 +527,7 @@ public partial class DashboardViewModel : ObservableObject
                     IsHidden = _hiddenKeys.Contains(p.HiddenKey)
                 };
             }).ToList();
+            _hasLoadedProjects = true;
             ApplyFilter();
             // Today Queue もキャッシュ済みリストで更新
             await LoadTodayQueueInternalAsync(list);
@@ -440,6 +622,10 @@ public partial class DashboardViewModel : ObservableObject
     public Task RejectProposalAsync(ProposalItem item)
         => _proposalInboxService.UpdateStatusAsync(item, ProposalStatus.Rejected);
 
+    /// <summary>Reject を取り消す。対象のファイルが変わっていたら戻せず false。</summary>
+    public Task<bool> RestoreProposalAsync(ProposalItem item)
+        => _proposalInboxService.RestoreRejectedAsync(item);
+
     public Task ExpireProposalAsync(ProposalItem item)
         => _proposalInboxService.UpdateStatusAsync(item, ProposalStatus.Expired);
 
@@ -454,6 +640,7 @@ public partial class DashboardViewModel : ObservableObject
         catch (Exception ex)
         {
             TodayQueueStatus = $"Today Queue: Error - {ex.Message}";
+            TodayMessage = $"Tasks couldn’t be loaded. {ex.Message}";
         }
     }
 
@@ -462,9 +649,20 @@ public partial class DashboardViewModel : ObservableObject
         try
         {
             TodayQueueLimit = _configService.LoadSettings().DashboardTodayQueueLimit;
-            var allTasks = await Task.Run(() => _todayQueueService.GetAllTasksSorted(projects, 10000));
+            List<TodayQueueTask> allTasks;
+            int version;
+            do
+            {
+                version = Volatile.Read(ref _taskFileVersion);
+                allTasks = await Task.Run(() => _todayQueueService.GetAllTasksSorted(projects, 10000));
+            }
+            while (version != Volatile.Read(ref _taskFileVersion));
             _todayQueueService.EnsureSnoozeLoaded();
-            _cachedAllTasks = allTasks;
+            lock (_busyTaskKeys)
+            {
+                foreach (var t in allTasks) t.IsBusy = _busyTaskKeys.Contains(t.CompletionKey);
+                _cachedAllTasks = allTasks;
+            }
 
             // フィルタ一覧を更新 (現在の選択値を保持)
             var projectNames = allTasks
@@ -507,12 +705,19 @@ public partial class DashboardViewModel : ObservableObject
         catch (Exception ex)
         {
             Application.Current.Dispatcher.Invoke(() =>
-                TodayQueueStatus = $"Today Queue: Error - {ex.Message}");
+            {
+                TodayQueueStatus = $"Today Queue: Error - {ex.Message}";
+                TodayMessage = $"Tasks couldn’t be loaded. {ex.Message}";
+            });
         }
     }
 
     partial void OnSelectedProjectFilterChanged(string value) => ApplyProjectFilter();
-    partial void OnSelectedWorkstreamFilterChanged(string value) => ApplyProjectFilter();
+    partial void OnSelectedWorkstreamFilterChanged(string value)
+    {
+        OnPropertyChanged(nameof(HasWorkstreamFilter));
+        ApplyProjectFilter();
+    }
 
     private void ApplyProjectFilter()
     {
@@ -556,15 +761,19 @@ public partial class DashboardViewModel : ObservableObject
         }
 
         var limit = ShowAllTasks ? int.MaxValue : TodayQueueLimit;
-        var visible = tasks.Where(t => !_todayQueueService.IsSnoozed(t.SnoozeKey)).Take(limit).ToList();
-        var snoozed = tasks.Count(t => _todayQueueService.IsSnoozed(t.SnoozeKey));
+        var active = tasks.Where(t => !_todayQueueService.IsSnoozed(t.SnoozeKey)).ToList();
+        var visible = active.Take(limit).ToList();
+        var snoozed = tasks.Count - active.Count;
 
         Application.Current.Dispatcher.Invoke(() =>
         {
-            TodayQueueTasks.Clear();
-            foreach (var t in visible) TodayQueueTasks.Add(t);
+            SyncTasks(visible);
             SnoozeCount = snoozed;
-            OnPropertyChanged(nameof(HasSnoozed));
+            MatchingTaskCount = active.Count;
+            TodayMessage = visible.Count > 0 ? ""
+                : snoozed > 0 ? "Everything here is snoozed until tomorrow."
+                : isProjectFiltered || isWorkstreamFiltered ? "No tasks match this filter."
+                : "No open tasks.";
 
             string status;
             if (visible.Count == 0 && snoozed == 0)
@@ -586,28 +795,127 @@ public partial class DashboardViewModel : ObservableObject
         });
     }
 
-    public async Task CompleteTaskAsync(TodayQueueTask task)
+    // 残る行のオブジェクトはそのままにして、増えた行と減った行だけを動かす (フォーカスと位置を保つ)
+    private void SyncTasks(List<TodayQueueTask> target)
     {
-        if (task.IsLocalOnly)
+        var keep = target.ToHashSet();
+        for (int i = TodayQueueTasks.Count - 1; i >= 0; i--)
+            if (!keep.Contains(TodayQueueTasks[i])) TodayQueueTasks.RemoveAt(i);
+
+        for (int i = 0; i < target.Count; i++)
         {
-            TodayQueueStatus = "Today Queue: Completing local task...";
-            await Task.Run(() => _todayQueueService.MarkLocalTaskCompletedInFile(task));
-            _cachedAllTasks.Remove(task);
-            Application.Current.Dispatcher.Invoke(() => TodayQueueTasks.Remove(task));
-            TodayQueueStatus = "Today Queue: Task completed.";
+            if (i < TodayQueueTasks.Count && ReferenceEquals(TodayQueueTasks[i], target[i])) continue;
+            var current = TodayQueueTasks.IndexOf(target[i]);
+            if (current >= 0) TodayQueueTasks.RemoveAt(current);
+            TodayQueueTasks.Insert(i, target[i]);
         }
-        else
+    }
+
+    // 始められたら true。同じタスクがすでに処理中なら false
+    private bool TryBeginTask(string key)
+    {
+        lock (_busyTaskKeys)
         {
-            TodayQueueStatus = "Today Queue: Submitting to Asana...";
-            var (ok, msg) = await _todayQueueService.CompleteAsanaTaskAsync(task.AsanaTaskGid!);
-            if (ok)
+            if (!_busyTaskKeys.Add(key)) return false;
+            SetBusy(key, true);
+            return true;
+        }
+    }
+
+    private void EndTask(string key)
+    {
+        lock (_busyTaskKeys)
+        {
+            _busyTaskKeys.Remove(key);
+            SetBusy(key, false);
+        }
+    }
+
+    private void SetBusy(string key, bool busy)
+    {
+        foreach (var t in _cachedAllTasks.Where(t => t.CompletionKey == key)) t.IsBusy = busy;
+    }
+
+    /// <summary>
+    /// タスクをすぐに完了にする。Asana のタスクは Asana を先に変え、成功してから tasks.md を変える。
+    /// 同じタスクを処理中なら null を返す。
+    /// </summary>
+    public async Task<CompletionResult?> CompleteTaskAsync(TodayQueueTask task)
+    {
+        var key = task.CompletionKey;
+        if (!TryBeginTask(key)) return null;
+        try
+        {
+            TaskFileChange? change;
+            string? fileError;
+            if (task.IsLocalOnly)
             {
-                await Task.Run(() => _todayQueueService.MarkTaskCompletedInFile(task));
-                _cachedAllTasks.Remove(task);
-                Application.Current.Dispatcher.Invoke(() => TodayQueueTasks.Remove(task));
+                TodayQueueStatus = "Today Queue: Completing local task...";
+                (change, fileError) = await Task.Run(() => _todayQueueService.MarkLocalTaskCompletedInFile(task));
+                if (change == null)
+                {
+                    TodayQueueStatus = "Today Queue: Task not completed.";
+                    return new CompletionResult(false, fileError ?? "", null);
+                }
             }
-            TodayQueueStatus = $"Today Queue: {msg}";
+            else
+            {
+                TodayQueueStatus = "Today Queue: Submitting to Asana...";
+                var (ok, msg) = await _todayQueueService.CompleteAsanaTaskAsync(task.AsanaTaskGid!);
+                TodayQueueStatus = $"Today Queue: {msg}";
+                if (!ok) return new CompletionResult(false, msg, null);
+                (change, fileError) = await Task.Run(() => _todayQueueService.MarkTaskCompletedInFile(task));
+            }
+
+            Interlocked.Increment(ref _taskFileVersion);
+            _cachedAllTasks.RemoveAll(t => t.CompletionKey == key);
+            ApplyProjectFilter();
+            if (task.IsLocalOnly) TodayQueueStatus = "Today Queue: Task completed.";
+            return new CompletionResult(true, fileError ?? "", new TaskCompletion(task, change));
         }
+        finally
+        {
+            EndTask(key);
+        }
+    }
+
+    /// <summary>
+    /// 完了を取り消す。Asana のタスクは Asana を先に戻し、成功してから tasks.md の変えた行だけを戻す。
+    /// </summary>
+    public async Task<UndoResult> UndoCompletionAsync(TaskCompletion completion)
+    {
+        var task = completion.Task;
+        var key = task.CompletionKey;
+        if (!TryBeginTask(key)) return new UndoResult(false, "This task is still being updated.", true);
+        try
+        {
+            if (!task.IsLocalOnly && !completion.IsAsanaReopened)
+            {
+                var (ok, msg) = await _todayQueueService.SetAsanaTaskCompletedAsync(task.AsanaTaskGid!, false);
+                if (!ok) return new UndoResult(false, msg, true);
+                completion.IsAsanaReopened = true;
+            }
+
+            var result = completion.Change == null
+                ? TaskFileRestoreResult.Restored
+                : await Task.Run(() => _todayQueueService.RestoreLinesInFile(completion.Change));
+            Interlocked.Increment(ref _taskFileVersion);
+
+            var prefix = task.IsLocalOnly ? "" : "Reopened in Asana. ";
+            if (result == TaskFileRestoreResult.Failed)
+                return new UndoResult(false, $"{prefix}tasks.md couldn’t be written.", true);
+            if (result == TaskFileRestoreResult.FileChanged)
+            {
+                await LoadTodayQueueAsync();
+                return new UndoResult(false, $"{prefix}The file changed, so it wasn’t restored.", false);
+            }
+        }
+        finally
+        {
+            EndTask(key);
+        }
+        await LoadTodayQueueAsync();
+        return new UndoResult(true, "", false);
     }
 
     public async Task<(bool Success, string Message)> ChangeDueDateAsync(
@@ -653,14 +961,25 @@ public partial class DashboardViewModel : ObservableObject
         _refreshTimer.Start();
     }
 
+    /// <summary>自動更新の間隔を変えて保存する。Settings の表示にも反映される。</summary>
+    public void SetAutoRefreshMinutes(int minutes)
+    {
+        if (AutoRefreshMinutes == minutes) return;
+        AutoRefreshMinutes = minutes;
+        SetupAutoRefresh();
+        var settings = _configService.LoadSettings();
+        settings.DashboardAutoRefreshMinutes = minutes;
+        _configService.SaveSettings(settings);
+        WeakReferenceMessenger.Default.Send(new AutoRefreshChangedMessage(minutes));
+    }
+
     private void ApplyFilter()
     {
         Application.Current.Dispatcher.Invoke(() =>
         {
             Projects.Clear();
-            var src = ShowHidden ? _allCards : _allCards.Where(c => !c.IsHidden);
-            foreach (var c in src) Projects.Add(c);
-            OnPropertyChanged(nameof(HiddenCount));
+            foreach (var c in ListedCards.Where(c => !ShowNeedsAttentionOnly || c.NeedsAttention)) Projects.Add(c);
+            NotifyProjectCounts();
         });
     }
 
@@ -674,14 +993,16 @@ public partial class DashboardViewModel : ObservableObject
         card.IsHidden = true;
         if (!ShowHidden)
             Projects.Remove(card);
-        OnPropertyChanged(nameof(HiddenCount));
+        NotifyProjectCounts();
     }
 
     public void UnhideProject(ProjectCardViewModel card)
     {
         _hiddenKeys.Remove(card.Info.HiddenKey);
         _configService.SaveHiddenProjects(_hiddenKeys);
+        // 更新でカードが作り直されていることがあるので、今のカードも探して戻す
         card.IsHidden = false;
+        foreach (var c in _allCards.Where(c => c.Info.HiddenKey == card.Info.HiddenKey)) c.IsHidden = false;
         ApplyFilter();
     }
 
@@ -741,6 +1062,37 @@ public partial class DashboardViewModel : ObservableObject
         _ = RefreshSharedPinStateAsync();
     }
 
+    /// <summary>今のピンの並び。Undo で順番を戻すときに使う。</summary>
+    public IReadOnlyList<PinnedFolder> SnapshotPinnedFolders() => [.. _pinnedFoldersList];
+
+    /// <summary>
+    /// 外したピンを、外す前の並び (before) の位置に戻す。その間に足したピンや変えた並びは残す。
+    /// </summary>
+    public void RestorePinnedFolders(IReadOnlyList<PinnedFolder> before, IEnumerable<PinnedFolder> removed)
+    {
+        var targets = removed.ToHashSet();
+        for (int i = 0; i < before.Count; i++)
+        {
+            var pf = before[i];
+            if (!targets.Contains(pf) || _pinnedFoldersList.Any(p =>
+                    p.Project == pf.Project && p.Workstream == pf.Workstream && p.Folder == pf.Folder))
+                continue;
+
+            // 直前にあったピンの後ろ。なければ、直後にあったピンの前
+            int index = -1;
+            for (int j = i - 1; j >= 0 && index < 0; j--)
+                index = _pinnedFoldersList.IndexOf(before[j]) is var p and >= 0 ? p + 1 : -1;
+            for (int j = i + 1; j < before.Count && index < 0; j++)
+                index = _pinnedFoldersList.IndexOf(before[j]);
+            if (index < 0) index = 0;
+
+            _pinnedFoldersList.Insert(index, pf);
+            PinnedFolders.Insert(index, pf);
+        }
+        _configService.SavePinnedFolders(_pinnedFoldersList);
+        _ = RefreshSharedPinStateAsync();
+    }
+
     public void ClearPinnedFolders()
     {
         _pinnedFoldersList.Clear();
@@ -754,11 +1106,7 @@ public partial class DashboardViewModel : ObservableObject
         if (Directory.Exists(pf.FullPath))
             Process.Start("explorer.exe", $"\"{pf.FullPath}\"");
         else
-            System.Windows.MessageBox.Show(
-                "The folder no longer exists.",
-                "Folder Not Found",
-                System.Windows.MessageBoxButton.OK,
-                System.Windows.MessageBoxImage.Information);
+            _toastService.ShowError($"“{pf.FullPath}” no longer exists. Unpin it, or restore the folder.");
     }
 
     // ---------- Pinned Folders: リモート共有 (PC 間同期) ----------
@@ -772,7 +1120,9 @@ public partial class DashboardViewModel : ObservableObject
 
     public bool HasRemotePinCandidates => RemotePinCandidateCount > 0;
 
-    public string RemotePinImportLabel => $"Import Remote ({RemotePinCandidateCount})";
+    public string RemotePinImportLabel => RemotePinCandidateCount == 1
+        ? "Import 1 remote pin"
+        : $"Import {RemotePinCandidateCount} remote pins";
 
     public List<RemotePinCandidate> GetRemotePinCandidates() => [.. _remotePinCandidates];
 
@@ -836,11 +1186,7 @@ public partial class DashboardViewModel : ObservableObject
         var projectPath = GetProjectPath(pf.Project);
         if (projectPath == null || !_sharedPinService.SharePin(projectPath, pf))
         {
-            System.Windows.MessageBox.Show(
-                "Could not share this pin. The project's shared folder was not found.",
-                "Share Pin to Remote",
-                System.Windows.MessageBoxButton.OK,
-                System.Windows.MessageBoxImage.Warning);
+            _toastService.ShowError("The pin wasn’t shared because the project’s shared folder wasn’t found. Check the project in Setup.");
             return;
         }
         pf.IsShared = true;
@@ -949,11 +1295,7 @@ public partial class DashboardViewModel : ObservableObject
         if (Directory.Exists(workRoot))
             Process.Start("explorer.exe", $"\"{workRoot}\"");
         else
-            System.Windows.MessageBox.Show(
-                "The shared\\_work folder does not exist.",
-                "Folder Not Found",
-                System.Windows.MessageBoxButton.OK,
-                System.Windows.MessageBoxImage.Information);
+            _toastService.ShowError($"“{card.Info.Name}” has no shared\\_work folder yet. Create a work folder first.");
     }
 
     public void OpenWorkstreamWorkRoot(ProjectCardViewModel card, WorkstreamCardItem workstream)
@@ -962,11 +1304,7 @@ public partial class DashboardViewModel : ObservableObject
         if (Directory.Exists(workstreamRoot))
             Process.Start("explorer.exe", $"\"{workstreamRoot}\"");
         else
-            System.Windows.MessageBox.Show(
-                "The workstream work root folder does not exist.",
-                "Folder Not Found",
-                System.Windows.MessageBoxButton.OK,
-                System.Windows.MessageBoxImage.Information);
+            _toastService.ShowError($"“{workstream.Label}” has no work folder yet. Create one first.");
     }
 
     public string? CreateTodayGeneralWorkFolder(ProjectCardViewModel card, string featureName)
@@ -985,7 +1323,7 @@ public partial class DashboardViewModel : ObservableObject
         OpenAgentAtPath(card.Info.Path, agent);
     }
 
-    private static string? CreateTodayWorkFolder(string projectPath, string? workstreamId, string featureName)
+    private string? CreateTodayWorkFolder(string projectPath, string? workstreamId, string featureName)
     {
         try
         {
@@ -996,11 +1334,7 @@ public partial class DashboardViewModel : ObservableObject
             var safeFeature = NormalizeWorkFolderSuffix(featureName);
             if (string.IsNullOrWhiteSpace(safeFeature))
             {
-                System.Windows.MessageBox.Show(
-                    "Feature name is required.",
-                    "Invalid Name",
-                    System.Windows.MessageBoxButton.OK,
-                    System.Windows.MessageBoxImage.Information);
+                _toastService.ShowError("The work folder wasn’t created because it has no name.");
                 return null;
             }
 
@@ -1017,11 +1351,7 @@ public partial class DashboardViewModel : ObservableObject
         catch (Exception ex)
         {
             Debug.WriteLine($"[Dashboard] Failed to create today work folder: {ex}");
-            System.Windows.MessageBox.Show(
-                $"Failed to create work folder.\n{ex.Message}",
-                "Create Folder Failed",
-                System.Windows.MessageBoxButton.OK,
-                System.Windows.MessageBoxImage.Error);
+            _toastService.ShowError($"The work folder wasn’t created. {ex.Message}");
             return null;
         }
     }
@@ -1062,13 +1392,18 @@ public partial class DashboardViewModel : ObservableObject
 
     public void OpenInTimeline(ProjectCardViewModel card) => OnOpenInTimeline?.Invoke(card.Info);
 
-    public string ShowAllButtonLabel => ShowAllTasks ? $"Show Top {TodayQueueLimit}" : "Show All";
+    public string ShowAllButtonLabel => ShowAllTasks
+        ? $"Show top {TodayQueueLimit}"
+        : $"Show all {MatchingTaskCount}";
+
+    public bool CanToggleShowAll => ShowAllTasks || MatchingTaskCount > TodayQueueLimit;
 
     [RelayCommand]
     private void ToggleShowAll()
     {
         ShowAllTasks = !ShowAllTasks;
         OnPropertyChanged(nameof(ShowAllButtonLabel));
+        OnPropertyChanged(nameof(CanToggleShowAll));
         ApplyProjectFilter();
     }
 }

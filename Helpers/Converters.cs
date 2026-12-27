@@ -19,12 +19,12 @@ public class InverseBoolConverter : IValueConverter
         => value is bool b && !b;
 }
 
-/// <summary>bool (Dirty状態) を "●" または空文字に変換する。</summary>
+/// <summary>bool (Dirty状態) を "Modified" または空文字に変換する。</summary>
 [ValueConversion(typeof(bool), typeof(string))]
 public class DirtyConverter : IValueConverter
 {
     public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
-        => value is bool b && b ? "●" : "";
+        => value is bool b && b ? "Modified" : "";
 
     public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture)
         => throw new NotImplementedException();
@@ -65,67 +65,14 @@ public class DirIconConverter : IValueConverter
         => throw new NotImplementedException();
 }
 
-/// <summary>0..1 の強度を Heatmap セルの背景色に変換する。</summary>
-[ValueConversion(typeof(double), typeof(MediaBrush))]
-public class HeatmapIntensityToBrushConverter : IValueConverter
-{
-    public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
-    {
-        var intensity = value is double v ? Math.Clamp(v, 0d, 1d) : 0d;
-
-        var surface = Application.Current.TryFindResource("AppSurface1") as SolidColorBrush;
-        if (intensity <= 0.001 || surface == null)
-            return surface?.CloneCurrentValue() ?? new SolidColorBrush(MediaColor.FromRgb(48, 54, 61));
-
-        var accent = Application.Current.TryFindResource("AppBlue") as SolidColorBrush;
-        var accentColor = accent?.Color ?? MediaColor.FromRgb(88, 166, 255);
-
-        // Keep low intensity visible while preserving contrast for dark themes.
-        var alpha = (byte)(45 + (int)(intensity * 185));
-        return new SolidColorBrush(MediaColor.FromArgb(alpha, accentColor.R, accentColor.G, accentColor.B));
-    }
-
-    public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture)
-        => throw new NotImplementedException();
-}
-
 /// <summary>int が 0 より大きい場合に Visible、それ以外の場合に Collapsed を返す。</summary>
 [ValueConversion(typeof(int), typeof(Visibility))]
 public class IntToVisibilityConverter : IValueConverter
 {
     public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
-        => value is int i && i > 0 ? Visibility.Visible : Visibility.Collapsed;
+        => (value is int i && i > 0) != (parameter as string == "zero") ? Visibility.Visible : Visibility.Collapsed;
 
     public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture)
-        => throw new NotImplementedException();
-}
-
-/// <summary>タイプ別色分けヒートマップセルコンバーター。Values[0]=Intensity(double 0..1), Values[1]=DominantType(string)。</summary>
-public class HeatmapTypedCellConverter : IMultiValueConverter
-{
-    public object Convert(object[] values, Type targetType, object parameter, CultureInfo culture)
-    {
-        var intensity = values.Length > 0 && values[0] is double v ? Math.Clamp(v, 0d, 1d) : 0d;
-        var type = values.Length > 1 ? values[1] as string ?? "" : "";
-
-        var surface = Application.Current.TryFindResource("AppSurface1") as SolidColorBrush;
-        if (intensity <= 0.001 || surface == null)
-            return surface?.CloneCurrentValue() ?? new SolidColorBrush(MediaColor.FromRgb(48, 54, 61));
-
-        var colorKey = type switch
-        {
-            "Decision" => "AppGreen",
-            "Work"     => "AppPeach",
-            _          => "AppBlue",
-        };
-        var accent = Application.Current.TryFindResource(colorKey) as SolidColorBrush;
-        var accentColor = accent?.Color ?? MediaColor.FromRgb(88, 166, 255);
-
-        var alpha = (byte)(45 + (int)(intensity * 185));
-        return new SolidColorBrush(MediaColor.FromArgb(alpha, accentColor.R, accentColor.G, accentColor.B));
-    }
-
-    public object[] ConvertBack(object value, Type[] targetTypes, object parameter, CultureInfo culture)
         => throw new NotImplementedException();
 }
 
@@ -208,17 +155,20 @@ public class SyncLogKindToMarginConverter : IValueConverter
         => throw new NotImplementedException();
 }
 
-/// <summary>SilenceSeverity を左ボーダーの Brush に変換する。high=赤, medium=オレンジ, low=グレー。</summary>
+/// <summary>SilenceSeverity をアイコンの Brush に変換する。high=AppRed, medium=AppYellow, low=AppOverlay0。</summary>
 [ValueConversion(typeof(Models.SilenceSeverity), typeof(MediaBrush))]
 public class SilenceSeverityToBrushConverter : IValueConverter
 {
     public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
         => value is Models.SilenceSeverity s ? s switch
         {
-            Models.SilenceSeverity.High   => new SolidColorBrush(MediaColor.FromRgb(0xFF, 0x44, 0x44)),
-            Models.SilenceSeverity.Medium => new SolidColorBrush(MediaColor.FromRgb(0xFF, 0x88, 0x00)),
-            _                             => new SolidColorBrush(MediaColor.FromRgb(0x88, 0x88, 0x88)),
-        } : new SolidColorBrush(MediaColor.FromRgb(0x88, 0x88, 0x88));
+            Models.SilenceSeverity.High   => ThemeBrush("AppRed"),
+            Models.SilenceSeverity.Medium => ThemeBrush("AppYellow"),
+            _                             => ThemeBrush("AppOverlay0"),
+        } : ThemeBrush("AppOverlay0");
+
+    private static object ThemeBrush(string key)
+        => System.Windows.Application.Current?.TryFindResource(key) ?? DependencyProperty.UnsetValue;
 
     public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture)
         => throw new NotImplementedException();

@@ -27,6 +27,14 @@ public class AgentCompatibilityChangedMessage(bool isCompatible)
 }
 
 /// <summary>
+/// 自動更新の間隔 (分) が Dashboard か Settings で保存されたときのメッセージ。
+/// </summary>
+public class AutoRefreshChangedMessage(int minutes)
+{
+    public int Minutes { get; } = minutes;
+}
+
+/// <summary>
 /// Editor / Wiki のフォントサイズが変わったときのメッセージ。
 /// </summary>
 public class FontSizeChangedMessage(int editorFontSize, int markdownRenderFontSize)

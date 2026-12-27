@@ -5,11 +5,12 @@ using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using System.Diagnostics;
+using CommunityToolkit.Mvvm.ComponentModel;
 using Curia.Models;
 
 namespace Curia.Services;
 
-public class TodayQueueTask
+public partial class TodayQueueTask : ObservableObject
 {
     private static readonly Regex DisplayLeadingTagRx =
         new(@"^\[[^\]]+\]\s*", RegexOptions.Compiled);
@@ -63,6 +64,23 @@ public class TodayQueueTask
         ? $"{ProjectShortName} / {WorkstreamLabel}"
         : ProjectShortName;
     public string? AsanaFilePath { get; set; }
+
+    // tasks.md の中の位置 (0 始まり) と、読んだときの行の中身。題名が同じ行を取り違えないために使う
+    public int SourceLineIndex { get; set; } = -1;
+    public string SourceLine { get; set; } = "";
+
+    /// <summary>同じ行を指すタスクかどうかの識別キー。読み直しでオブジェクトが作り直されても変わらない。</summary>
+    public string CompletionKey => IsLocalOnly
+        ? $"{AsanaFilePath}|{SourceLineIndex}|{SourceLine}"
+        : $"{AsanaFilePath}|{AsanaTaskGid}";
+
+    // 完了を送っている間は行を押せなくする
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsIdle))]
+    private bool isBusy;
+
+    public bool IsIdle => !IsBusy;
+
     // ローカルタスク (GID なし) もファイルパスがあれば完了可能
     public bool CanComplete => !string.IsNullOrWhiteSpace(AsanaTaskGid)
                             || !string.IsNullOrWhiteSpace(AsanaFilePath);
@@ -84,11 +102,49 @@ public class TodayQueueTask
         _ => "normal"
     };
 
+    // Dashboard の見出し。並びは SortBucket のまま
+    public string DueGroup => SortBucket switch
+    {
+        0 => "Overdue",
+        1 => "Today",
+        2 => "Next 2 days",
+        _ => "Later"
+    };
+
+    // 見出しと重ならない、行の右に出す短い期限
+    public string DueShortLabel => SortBucket switch
+    {
+        0 => $"{SortRank}d late",
+        1 => "",
+        5 => "No due",
+        _ => $"{SortRank}d"
+    };
+
+    // 2 行目: プロジェクト名 · ワークストリーム · 親タスク
+    public string DisplaySubText => string.Join(" · ", new[]
+        {
+            ProjectShortName,
+            WorkstreamLabel?.Trim() ?? "",
+            IsSubtask ? NormalizeDisplayText(ParentTitle) : "",
+        }.Where(s => !string.IsNullOrWhiteSpace(s)));
+
+    public string RowToolTip => DueDate is { } due
+        ? $"{DisplayMainTitle}\n{DisplaySubText}\nDue {due:yyyy/MM/dd}"
+        : $"{DisplayMainTitle}\n{DisplaySubText}\nNo due date";
+
     private static string NormalizeDisplayText(string? s)
         => string.IsNullOrWhiteSpace(s)
             ? ""
             : DisplayLeadingTagRx.Replace(s, "").Trim();
 }
+
+/// <summary>tasks.md の変えた 1 行。</summary>
+public sealed record TaskLineChange(int LineIndex, string Before, string After);
+
+/// <summary>完了にしたときに変えた行の記録。Undo はこの行だけを戻す。</summary>
+public sealed record TaskFileChange(string Path, IReadOnlyList<TaskLineChange> Lines);
+
+public enum TaskFileRestoreResult { Restored, FileChanged, Failed }
 
 public class TodayQueueService
 {
@@ -99,6 +155,9 @@ public class TodayQueueService
     // Snooze 状態: key → snooze解除日時
     private Dictionary<string, DateTime> _snooze = [];
     private bool _snoozeLoaded;
+
+    // 続けて完了したときに、同じ tasks.md の読み書きが重ならないようにする
+    private readonly object _fileGate = new();
 
     // PS1 の TabTodayQueue.ps1 から移植したパターン
     private static readonly Regex TopLevelAnyRx =
@@ -204,8 +263,9 @@ public class TodayQueueService
         bool inProgress = false;
         TodayQueueTask? currentParent = null;
 
-        foreach (var line in lines)
+        for (int lineIndex = 0; lineIndex < lines.Length; lineIndex++)
         {
+            var line = lines[lineIndex];
             if (InProgressHeadingRx.IsMatch(line)) { inProgress = true; currentParent = null; continue; }
             if (DoneHeadingRx.IsMatch(line)) { inProgress = false; currentParent = null; continue; }
             if (!inProgress) continue;
@@ -235,6 +295,8 @@ public class TodayQueueService
                     AsanaUrl = asanaUrl,
                     AsanaTaskGid = asanaGid,
                     AsanaFilePath = asanaPath,
+                    SourceLineIndex = lineIndex,
+                    SourceLine = line,
                     IsSubtask = false,
                 };
                 // [コラボ]/[他] の親でも currentParent に設定する。
@@ -272,6 +334,8 @@ public class TodayQueueService
                         AsanaUrl = asanaUrl,
                         AsanaTaskGid = asanaGid,
                         AsanaFilePath = asanaPath,
+                        SourceLineIndex = lineIndex,
+                        SourceLine = line,
                         IsSubtask = true,
                     });
                 }
@@ -385,11 +449,11 @@ public class TodayQueueService
     public async Task<(bool Success, string Message)> SetAsanaTaskCompletedAsync(string taskGid, bool completed, CancellationToken ct = default)
     {
         if (string.IsNullOrWhiteSpace(taskGid))
-            return (false, "Asana task GID が見つかりません。");
+            return (false, "This task has no Asana ID.");
 
         var token = GetAsanaToken();
         if (string.IsNullOrWhiteSpace(token))
-            return (false, "ASANA_TOKEN 環境変数または _config/asana_global.json の asana_token が未設定です。");
+            return (false, "The Asana token isn’t set. Add it in Settings, or set ASANA_TOKEN.");
 
         try
         {
@@ -404,16 +468,34 @@ public class TodayQueueService
             var resp = await _http.SendAsync(req, ct);
             if (resp.IsSuccessStatusCode)
                 return (true, completed
-                    ? $"Asana タスクを完了にしました ({taskGid})"
-                    : $"Asana タスクを未完了に戻しました ({taskGid})");
+                    ? $"Marked as done in Asana ({taskGid})"
+                    : $"Reopened in Asana ({taskGid})");
 
             var err = await resp.Content.ReadAsStringAsync(ct);
-            var snippet = err.Length > 200 ? err[..200] : err;
-            return (false, $"Asana API エラー: {(int)resp.StatusCode} {snippet}");
+            return (false, (int)resp.StatusCode == 401
+                ? "Asana didn’t accept the token. Check it in Settings."
+                : $"Asana returned an error ({(int)resp.StatusCode}). {ReadAsanaError(err)}".TrimEnd());
         }
         catch (Exception ex)
         {
-            return (false, $"Asana 通信エラー: {ex.Message}");
+            Debug.WriteLine($"[TodayQueue] SetAsanaTaskCompletedAsync error: {ex}");
+            return (false, ex is OperationCanceledException
+                ? "Asana didn’t respond in time."
+                : "Asana couldn’t be reached. Check your connection.");
+        }
+    }
+
+    // {"errors":[{"message":"..."}]} から理由の文だけを取り出す。形が違えば空
+    private static string ReadAsanaError(string body)
+    {
+        try
+        {
+            using var doc = JsonDocument.Parse(body);
+            return doc.RootElement.GetProperty("errors")[0].GetProperty("message").GetString() ?? "";
+        }
+        catch (Exception)
+        {
+            return "";
         }
     }
 
@@ -511,53 +593,132 @@ public class TodayQueueService
 
     /// <summary>
     /// tasks.md 内の該当タスク行のチェックボックスを [ ] から [x] に更新する。
+    /// 変えた行の記録を返す。該当する行がなければ Change も Error も null。
     /// </summary>
-    public void MarkTaskCompletedInFile(TodayQueueTask task)
+    public (TaskFileChange? Change, string? Error) MarkTaskCompletedInFile(TodayQueueTask task)
     {
-        if (string.IsNullOrWhiteSpace(task.AsanaFilePath) || !File.Exists(task.AsanaFilePath))
-            return;
-        if (string.IsNullOrWhiteSpace(task.AsanaTaskGid))
-            return;
+        if (string.IsNullOrWhiteSpace(task.AsanaTaskGid)) return (null, null);
 
-        try
-        {
-            var (content, encoding) = _fileEncodingService.ReadFile(task.AsanaFilePath);
-            // GID を含む行の [ ] を [x] に置換 (GIDは一意のため最初の1件のみ)
-            var pattern = @"(?m)^([ \t]*-\s+)\[ \](.*" + Regex.Escape(task.AsanaTaskGid) + @".*)$";
-            var updated = Regex.Replace(content, pattern, "$1[x]$2", RegexOptions.None, TimeSpan.FromSeconds(5));
-            if (updated != content)
-                _fileEncodingService.WriteFile(task.AsanaFilePath, updated, encoding);
-        }
-        catch (Exception ex)
-        {
-            Debug.WriteLine($"[TodayQueue] MarkTaskCompletedInFile error: {ex}");
-        }
+        // GID を含む未完了の行を全部変える
+        var rx = new Regex(@"^[ \t]*-\s+\[ \].*" + Regex.Escape(task.AsanaTaskGid));
+        return CheckLines(task, (lines, _) =>
+            [.. Enumerable.Range(0, lines.Count).Where(i => rx.IsMatch(lines[i].Text))]);
     }
 
     /// <summary>
     /// ローカルタスク (GID なし) のチェックボックスを [ ] → [x] に更新する。
-    /// タイトルの完全一致で対象行を特定する。
+    /// 読んだときの行の位置と中身で特定する。題名が同じ別の行は変えない。
     /// </summary>
-    public void MarkLocalTaskCompletedInFile(TodayQueueTask task)
+    public (TaskFileChange? Change, string? Error) MarkLocalTaskCompletedInFile(TodayQueueTask task)
     {
-        if (string.IsNullOrWhiteSpace(task.AsanaFilePath) || !File.Exists(task.AsanaFilePath))
-            return;
+        var (change, error) = CheckLines(task, (lines, encoding) =>
+        {
+            bool IsSource(int i) => AsParsed(lines[i].Text, encoding) == task.SourceLine;
 
-        try
+            if (task.SourceLineIndex >= 0 && task.SourceLineIndex < lines.Count && IsSource(task.SourceLineIndex))
+                return [task.SourceLineIndex];
+
+            // 上に行が足されるなどして位置がずれたときは、同じ中身の行が 1 つだけなら続ける
+            var same = Enumerable.Range(0, lines.Count).Where(IsSource).ToList();
+            return same.Count == 1 ? same : [];
+        });
+        return change == null && error == null
+            ? (null, "Its line in tasks.md has changed. Refresh and try again.")
+            : (change, error);
+    }
+
+    /// <summary>
+    /// 完了で変えた行だけを元に戻す。1 行でも中身が変わっていたら何も書き換えない。
+    /// </summary>
+    public TaskFileRestoreResult RestoreLinesInFile(TaskFileChange change)
+    {
+        lock (_fileGate)
         {
-            var (content, encoding) = _fileEncodingService.ReadFile(task.AsanaFilePath);
-            var escapedTitle = Regex.Escape(task.Title.Trim());
-            var pattern = @"(?m)^([ \t]*-\s+)\[ \](\s+" + escapedTitle + @"\s*(?:\([^)]*\))?\s*)$";
-            var updated = Regex.Replace(content, pattern, "$1[x]$2",
-                RegexOptions.None, TimeSpan.FromSeconds(5));
-            if (updated != content)
-                _fileEncodingService.WriteFile(task.AsanaFilePath, updated, encoding);
-        }
-        catch (Exception ex)
-        {
-            Debug.WriteLine($"[TodayQueue] MarkLocalTaskCompletedInFile error: {ex}");
+            try
+            {
+                if (!File.Exists(change.Path)) return TaskFileRestoreResult.FileChanged;
+                var (content, encoding) = _fileEncodingService.ReadFile(change.Path);
+                var lines = SplitLines(content);
+                if (change.Lines.Any(c => c.LineIndex >= lines.Count || lines[c.LineIndex].Text != c.After))
+                    return TaskFileRestoreResult.FileChanged;
+
+                _fileEncodingService.WriteFile(change.Path,
+                    ReplaceLines(content, lines, change.Lines.Select(c => (c.LineIndex, c.Before))), encoding);
+                return TaskFileRestoreResult.Restored;
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine($"[TodayQueue] RestoreLinesInFile error: {ex}");
+                return TaskFileRestoreResult.Failed;
+            }
         }
     }
+
+    private static readonly Regex UncheckedBoxRx =
+        new(@"^([ \t]*-\s+)\[ \]", RegexOptions.Compiled);
+
+    private (TaskFileChange? Change, string? Error) CheckLines(
+        TodayQueueTask task,
+        Func<List<(int Start, string Text)>, string, List<int>> findLines)
+    {
+        lock (_fileGate)
+        {
+            try
+            {
+                if (string.IsNullOrWhiteSpace(task.AsanaFilePath) || !File.Exists(task.AsanaFilePath))
+                    return (null, "tasks.md wasn’t found.");
+
+                var (content, encoding) = _fileEncodingService.ReadFile(task.AsanaFilePath);
+                var lines = SplitLines(content);
+                var changes = findLines(lines, encoding)
+                    .Select(i => new TaskLineChange(i, lines[i].Text, UncheckedBoxRx.Replace(lines[i].Text, "$1[x]")))
+                    .Where(c => c.Before != c.After)
+                    .ToList();
+                if (changes.Count == 0) return (null, null);
+
+                _fileEncodingService.WriteFile(task.AsanaFilePath,
+                    ReplaceLines(content, lines, changes.Select(c => (c.LineIndex, c.After))), encoding);
+                return (new TaskFileChange(task.AsanaFilePath, changes), null);
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine($"[TodayQueue] CheckLines error: {ex}");
+                return (null, ex is IOException
+                    ? "tasks.md couldn’t be written. Another app may be using it."
+                    : $"tasks.md couldn’t be written ({ex.GetType().Name}).");
+            }
+        }
+    }
+
+    // 行の数え方は File.ReadAllLines と同じ (\r\n、\n、\r)。改行そのものは content に残す
+    private static List<(int Start, string Text)> SplitLines(string content)
+    {
+        var lines = new List<(int, string)>();
+        int start = 0;
+        while (start < content.Length)
+        {
+            int end = content.AsSpan(start).IndexOfAny('\r', '\n');
+            end = end < 0 ? content.Length : start + end;
+            lines.Add((start, content[start..end]));
+            start = end + (end + 1 < content.Length && content[end] == '\r' && content[end + 1] == '\n' ? 2 : 1);
+        }
+        return lines;
+    }
+
+    private static string ReplaceLines(
+        string content, List<(int Start, string Text)> lines, IEnumerable<(int Index, string Text)> replacements)
+    {
+        var sb = new StringBuilder(content);
+        foreach (var (index, text) in replacements.OrderByDescending(r => r.Index))
+            sb.Remove(lines[index].Start, lines[index].Text.Length).Insert(lines[index].Start, text);
+        return sb.ToString();
+    }
+
+    // 一覧は tasks.md を常に UTF-8 として読んでいる。Shift_JIS のファイルでも比べられるよう、同じ読み方に直す
+    private static string AsParsed(string line, string encoding)
+        => encoding == "SJIS"
+            ? Encoding.UTF8.GetString(Encoding.GetEncoding("shift_jis").GetBytes(line))
+            : line;
 
     // PS1: Get-TodayQueueAsanaToken 相当
     private string GetAsanaToken()

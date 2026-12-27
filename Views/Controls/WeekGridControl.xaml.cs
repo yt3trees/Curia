@@ -2,6 +2,7 @@ using System.Collections.Specialized;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
+using System.Windows.Documents;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Shapes;
@@ -36,9 +37,10 @@ public partial class WeekGridControl : WpfUserControl
     private const double SlotHeight = 24.0;   // 1スロット(30分) の高さ (px)
     private const double SlotMinutes = 30.0;
     private const int    SlotCount = 48;       // 1日のスロット数
-    private const double TimeColWidth = 60.0;  // 時刻ラベル列の幅
-    private const double HeaderHeight = 36.0;
+    private const double TimeColWidth = 48.0;  // 時刻ラベル列の幅
+    private const double HeaderHeight = 40.0;
     private const double AllDayLaneHeight = 28.0; // 1レーンの高さ
+    private const double CardInset = 4.0;         // 予定と列の端の間
 
     // --- ViewModel ---
     private WeeklyScheduleViewModel? _vm;
@@ -106,14 +108,14 @@ public partial class WeekGridControl : WpfUserControl
     // --- カラーマップ ---
     private static readonly Dictionary<string, Color> ColorMap = new()
     {
-        ["blue"]   = Color.FromRgb(0x00, 0x78, 0xD4),
-        ["green"]  = Color.FromRgb(0x10, 0x7C, 0x10),
-        ["orange"] = Color.FromRgb(0xFF, 0x8C, 0x00),
-        ["purple"] = Color.FromRgb(0x87, 0x64, 0xB8),
-        ["teal"]   = Color.FromRgb(0x00, 0xB2, 0x94),
-        ["pink"]   = Color.FromRgb(0xC2, 0x39, 0xB3),
-        ["cyan"]   = Color.FromRgb(0x00, 0xB7, 0xC3),
-        ["red"]    = Color.FromRgb(0xE8, 0x11, 0x23),
+        ["blue"]   = Color.FromRgb(0x00, 0x91, 0xFF),
+        ["green"]  = Color.FromRgb(0x30, 0xD1, 0x58),
+        ["orange"] = Color.FromRgb(0xFF, 0x92, 0x30),
+        ["purple"] = Color.FromRgb(0xDB, 0x34, 0xF2),
+        ["teal"]   = Color.FromRgb(0x00, 0xD2, 0xE0),
+        ["pink"]   = Color.FromRgb(0xFF, 0x37, 0x5F),
+        ["cyan"]   = Color.FromRgb(0x3C, 0xD3, 0xFE),
+        ["red"]    = Color.FromRgb(0xFF, 0x42, 0x45),
     };
 
     public WeekGridControl()
@@ -181,19 +183,6 @@ public partial class WeekGridControl : WpfUserControl
         var weekStart = _vm.WeekStart;
         var today = DateTime.Today;
 
-        // 時刻列プレースホルダ (60px)
-        var timePlaceholder = new TextBlock
-        {
-            Text = "Week",
-            Foreground = GetBrush("AppSubtext0"),
-            FontSize = 11,
-            VerticalAlignment = VerticalAlignment.Center,
-            Width = TimeColWidth,
-        };
-        Canvas.SetLeft(timePlaceholder, 0);
-        Canvas.SetTop(timePlaceholder, 10);
-        HeaderCanvas.Children.Add(timePlaceholder);
-
         // 曜日ヘッダー
         var dayNames = new[] { "Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun" };
         for (int i = 0; i < 7; i++)
@@ -207,12 +196,11 @@ public partial class WeekGridControl : WpfUserControl
                 Height = HeaderHeight,
                 Child = new TextBlock
                 {
-                    Text = $"{dayNames[i]} {date:MM/dd}",
+                    Text = _dayColWidth < 48 ? $"{date.Day}" : $"{dayNames[i]} {date.Day}",
+                    ToolTip = $"{dayNames[i]}, {DayText(date)}",
                     FontSize = 12,
-                    FontWeight = isToday ? FontWeights.Bold : FontWeights.Normal,
-                    Foreground = isToday
-                        ? GetBrush("AppBlue")
-                        : GetBrush(i >= 5 ? "AppSubtext0" : "AppText"),
+                    FontWeight = FontWeights.SemiBold,
+                    Foreground = GetBrush(isToday ? "AppBlue" : "AppText"),
                     HorizontalAlignment = HorizontalAlignment.Center,
                     VerticalAlignment = VerticalAlignment.Center,
                 },
@@ -242,35 +230,18 @@ public partial class WeekGridControl : WpfUserControl
         var totalLanes = Math.Max(1, laneCount + outlookLaneCount);
         var laneHeight = totalLanes * AllDayLaneHeight;
 
-        AllDayBorder.Height = laneHeight + 2;
+        AllDayBorder.Height = laneHeight + 5;
 
-        // 背景: 縦線と "All-day" ラベル
+        // 背景: "All day" ラベル
         var allDayLabel = new TextBlock
         {
-            Text = "All-day",
-            FontSize = 10,
+            Text = "All day",
+            FontSize = 12,
             Foreground = GetBrush("AppSubtext0"),
-            Width = TimeColWidth - 4,
-            TextAlignment = TextAlignment.Right,
-            VerticalAlignment = VerticalAlignment.Top,
         };
-        Canvas.SetLeft(allDayLabel, 0);
-        Canvas.SetTop(allDayLabel, 6);
+        Canvas.SetLeft(allDayLabel, 4);
+        Canvas.SetTop(allDayLabel, 8);
         AllDayBgCanvas.Children.Add(allDayLabel);
-
-        for (int i = 0; i <= 7; i++)
-        {
-            var line = new Line
-            {
-                X1 = TimeColWidth + i * _dayColWidth,
-                Y1 = 0,
-                X2 = TimeColWidth + i * _dayColWidth,
-                Y2 = laneHeight,
-                Stroke = GetBrush("AppSurface2"),
-                StrokeThickness = 0.5,
-            };
-            AllDayBgCanvas.Children.Add(line);
-        }
 
         // AllDay ブロックカード
         var weekStart = _vm.WeekStart;
@@ -293,8 +264,8 @@ public partial class WeekGridControl : WpfUserControl
             int laneIdx = GetLaneIndex(block);
             var card = CreateAllDayCard(block, spanDays, continuesLeft, continuesRight);
 
-            Canvas.SetLeft(card, TimeColWidth + startDayIdx * _dayColWidth + 2);
-            Canvas.SetTop(card, laneIdx * AllDayLaneHeight + 2);
+            Canvas.SetLeft(card, TimeColWidth + startDayIdx * _dayColWidth + CardInset);
+            Canvas.SetTop(card, laneIdx * AllDayLaneHeight + 4);
             AllDayBlockCanvas.Children.Add(card);
         }
 
@@ -317,8 +288,8 @@ public partial class WeekGridControl : WpfUserControl
             int laneIdx = GetOutlookAllDayLane(ev) + laneCount; // Curia レーンの下に続ける
             var card = CreateOutlookAllDayCard(ev, spanDays, continuesLeft, continuesRight);
 
-            Canvas.SetLeft(card, TimeColWidth + startDayIdx * _dayColWidth + 2);
-            Canvas.SetTop(card, laneIdx * AllDayLaneHeight + 2);
+            Canvas.SetLeft(card, TimeColWidth + startDayIdx * _dayColWidth + CardInset);
+            Canvas.SetTop(card, laneIdx * AllDayLaneHeight + 4);
             OutlookAllDayCanvas.Children.Add(card);
         }
     }
@@ -374,7 +345,7 @@ public partial class WeekGridControl : WpfUserControl
                 {
                     Width = _dayColWidth,
                     Height = SlotCount * SlotHeight,
-                    Fill = new SolidColorBrush(Color.FromArgb(0x10, 0x00, 0x78, 0xD4)),
+                    Fill = new SolidColorBrush(Color.FromArgb(0x10, 0x00, 0x91, 0xFF)),
                 };
                 Canvas.SetLeft(todayBg, TimeColWidth + d * _dayColWidth);
                 Canvas.SetTop(todayBg, 0);
@@ -394,8 +365,8 @@ public partial class WeekGridControl : WpfUserControl
                 Y1 = y,
                 X2 = TimeGridContainer.ActualWidth,
                 Y2 = y,
-                Stroke = GetBrush("AppSurface2"),
-                StrokeThickness = isHour ? 0.7 : 0.3,
+                Stroke = GetBrush("AppBorderSubtle"),
+                StrokeThickness = isHour ? 1 : 0.4,
             };
             TimeGridBgCanvas.Children.Add(line);
 
@@ -405,31 +376,16 @@ public partial class WeekGridControl : WpfUserControl
                 var hour = slot / 2;
                 var label = new TextBlock
                 {
-                    Text = $"{hour:D2}:00",
-                    FontSize = 10,
+                    Text = $"{hour}:00",
+                    FontSize = 12,
                     Foreground = GetBrush("AppSubtext0"),
-                    Width = TimeColWidth - 6,
-                    TextAlignment = TextAlignment.Right,
                 };
-                Canvas.SetLeft(label, 0);
-                Canvas.SetTop(label, y - 7);
+                Canvas.SetLeft(label, 8);
+                Canvas.SetTop(label, y + 4);
                 TimeGridBgCanvas.Children.Add(label);
             }
         }
 
-        // 縦線 (曜日境界)
-        for (int d = 0; d <= 7; d++)
-        {
-            double x = TimeColWidth + d * _dayColWidth;
-            var line = new Line
-            {
-                X1 = x, Y1 = 0,
-                X2 = x, Y2 = SlotCount * SlotHeight,
-                Stroke = GetBrush("AppSurface2"),
-                StrokeThickness = 0.5,
-            };
-            TimeGridBgCanvas.Children.Add(line);
-        }
     }
 
     // ─── Timed ブロック描画 ──────────────────────────────────────────
@@ -451,9 +407,9 @@ public partial class WeekGridControl : WpfUserControl
             int dayIdx = (startAt.Date - weekStart.Date).Days;
             int slotIdx = (int)(startAt.TimeOfDay.TotalMinutes / 30);
             double top = slotIdx * SlotHeight;
-            double left = TimeColWidth + dayIdx * _dayColWidth;
+            double left = TimeColWidth + dayIdx * _dayColWidth + CardInset;
             double height = block.DurationSlots * SlotHeight;
-            double width = _dayColWidth - 2;
+            double width = Math.Max(4, _dayColWidth - CardInset * 2);
 
             var card = CreateTimedCard(block, width, height);
             Canvas.SetLeft(card, left);
@@ -488,8 +444,8 @@ public partial class WeekGridControl : WpfUserControl
             int dayIdx = (startAt.Date - weekStart.Date).Days;
             double top = startAt.TimeOfDay.TotalMinutes / SlotMinutes * SlotHeight;
             double height = Math.Max(SlotHeight, (endAt - startAt).TotalMinutes / SlotMinutes * SlotHeight);
-            double left = TimeColWidth + dayIdx * _dayColWidth + 1;
-            double width = _dayColWidth - 4;
+            double left = TimeColWidth + dayIdx * _dayColWidth + CardInset;
+            double width = _dayColWidth - CardInset * 2;
 
             var card = CreateOutlookTimedCard(ev, width, height);
             Canvas.SetLeft(card, left);
@@ -500,70 +456,18 @@ public partial class WeekGridControl : WpfUserControl
 
     private Border CreateOutlookTimedCard(OutlookEvent ev, double width, double height)
     {
-        // 半透明グレー背景 (読み取り専用を視覚的に表現)
-        var bgColor = Color.FromArgb(0x55, 0x6E, 0x76, 0x81);
-        var borderColor = ev.HasLinkedTask
-            ? Color.FromArgb(0xCC, 0x00, 0x78, 0xD4)  // リンク済み: アクセントカラー
-            : Color.FromArgb(0x99, 0x6E, 0x76, 0x81);
-
-        var timeText = $"{ev.Start:HH:mm} - {ev.End:HH:mm}";
-
-        var subjectBlock = new TextBlock
-        {
-            Text = ev.Subject,
-            FontSize = 11,
-            FontStyle = FontStyles.Italic,
-            Foreground = GetBrush("AppSubtext0"),
-            TextTrimming = TextTrimming.CharacterEllipsis,
-            TextWrapping = TextWrapping.NoWrap,
-            Margin = new Thickness(4, 0, 4, 0),
-        };
-
-        var timeBlock = new TextBlock
-        {
-            Text = timeText,
-            FontSize = 10,
-            FontStyle = FontStyles.Italic,
-            Foreground = new SolidColorBrush(Color.FromArgb(0xAA, 0x8B, 0x94, 0x9E)),
-            Margin = new Thickness(4, 0, 4, 0),
-        };
-
-        var badgeText = ev.HasLinkedTask ? "⛓" : "OL";
-        var badge = new Border
-        {
-            Background = new SolidColorBrush(Color.FromArgb(0x60, 0x6E, 0x76, 0x81)),
-            CornerRadius = new CornerRadius(2),
-            Padding = new Thickness(2, 0, 2, 0),
-            HorizontalAlignment = HorizontalAlignment.Right,
-            VerticalAlignment = VerticalAlignment.Top,
-            Margin = new Thickness(0, 2, 2, 0),
-            Child = new TextBlock
-            {
-                Text = badgeText,
-                FontSize = 9,
-                Foreground = ev.HasLinkedTask ? GetBrush("AppBlue") : GetBrush("AppSubtext0"),
-            },
-        };
-
-        var content = new Grid { Margin = new Thickness(0, 2, 0, 2) };
-        content.Children.Add(badge);
-
-        var textPanel = new StackPanel();
-        textPanel.Children.Add(subjectBlock);
-        if (height >= 40) textPanel.Children.Add(timeBlock);
-        content.Children.Add(textPanel);
-
+        // 外の予定は塗らず、輪郭だけで Curia の予定と見分ける
         var card = new Border
         {
             Width = Math.Max(4, width),
             Height = height,
-            Background = new SolidColorBrush(bgColor),
-            BorderBrush = new SolidColorBrush(borderColor),
+            Background = Brushes.Transparent,
+            BorderBrush = GetBrush("AppOverlay0"),
             BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(3),
+            CornerRadius = new CornerRadius(4),
             ClipToBounds = true,
             IsHitTestVisible = ev.HasLinkedTask,
-            Child = content,
+            Child = BuildCardContent(ev.Subject, ev.Start, height, ev.HasLinkedTask),
         };
 
         if (ev.HasLinkedTask)
@@ -572,38 +476,100 @@ public partial class WeekGridControl : WpfUserControl
         return card;
     }
 
+    /// <summary>予定の題名と開始時刻。タスクにつながる外の予定には鎖の印を付ける。</summary>
+    private Grid BuildCardContent(string titleText, DateTime? start, double height, bool isLinked = false)
+    {
+        var text = new StackPanel
+        {
+            Margin = new Thickness(8, height >= 40 ? 4 : 0, 8, 0),
+            VerticalAlignment = height >= 40 ? VerticalAlignment.Top : VerticalAlignment.Center,
+            IsHitTestVisible = false,
+        };
+        text.Children.Add(new TextBlock
+        {
+            Text = titleText,
+            FontSize = 12,
+            LineHeight = 16,
+            FontWeight = FontWeights.SemiBold,
+            Foreground = GetBrush("AppText"),
+            TextTrimming = TextTrimming.CharacterEllipsis,
+            Margin = new Thickness(0, 0, isLinked ? 16 : 0, 0),
+        });
+        if (height >= 40 && start.HasValue)
+            text.Children.Add(new TextBlock
+            {
+                Text = $"{start.Value:H:mm}",
+                FontSize = 12,
+                LineHeight = 16,
+                Foreground = GetBrush("AppText"),
+            });
+
+        var content = new Grid();
+        content.Children.Add(text);
+        if (isLinked)
+            content.Children.Add(new Wpf.Ui.Controls.SymbolIcon
+            {
+                Symbol = Wpf.Ui.Controls.SymbolRegular.Link16,
+                FontSize = 16,
+                Foreground = GetBrush("AppBlue"),
+                HorizontalAlignment = HorizontalAlignment.Right,
+                VerticalAlignment = VerticalAlignment.Top,
+                Margin = new Thickness(0, 4, 4, 0),
+                IsHitTestVisible = false,
+            });
+        return content;
+    }
+
+    /// <summary>終日の予定の題名。週の外へ続く側に矢印を付ける。</summary>
+    private DockPanel BuildAllDayContent(string titleText, bool continuesLeft, bool continuesRight, bool isLinked = false)
+    {
+        var panel = new DockPanel { Margin = new Thickness(8, 0, 8, 0), IsHitTestVisible = false };
+        void AddIcon(Wpf.Ui.Controls.SymbolRegular symbol, Dock dock, string brushKey)
+        {
+            var icon = new Wpf.Ui.Controls.SymbolIcon
+            {
+                Symbol = symbol,
+                FontSize = 16,
+                Foreground = GetBrush(brushKey),
+                VerticalAlignment = VerticalAlignment.Center,
+                Margin = dock == Dock.Left ? new Thickness(-4, 0, 0, 0) : new Thickness(0, 0, -4, 0),
+            };
+            DockPanel.SetDock(icon, dock);
+            panel.Children.Add(icon);
+        }
+        if (continuesLeft)  AddIcon(Wpf.Ui.Controls.SymbolRegular.ChevronLeft16, Dock.Left, "AppText");
+        if (continuesRight) AddIcon(Wpf.Ui.Controls.SymbolRegular.ChevronRight16, Dock.Right, "AppText");
+        if (isLinked)       AddIcon(Wpf.Ui.Controls.SymbolRegular.Link16, Dock.Right, "AppBlue");
+        panel.Children.Add(new TextBlock
+        {
+            Text = titleText,
+            FontSize = 12,
+            FontWeight = FontWeights.SemiBold,
+            Foreground = GetBrush("AppText"),
+            TextTrimming = TextTrimming.CharacterEllipsis,
+            VerticalAlignment = VerticalAlignment.Center,
+        });
+        return panel;
+    }
+
     private Border CreateOutlookAllDayCard(OutlookEvent ev, int spanDays,
         bool continuesLeft, bool continuesRight)
     {
-        var title = new TextBlock
-        {
-            Text = (continuesLeft ? "◀ " : "") + ev.Subject + (continuesRight ? " ▶" : ""),
-            FontSize = 11,
-            FontStyle = FontStyles.Italic,
-            Foreground = new SolidColorBrush(Color.FromArgb(0xCC, 0x8B, 0x94, 0x9E)),
-            TextTrimming = TextTrimming.CharacterEllipsis,
-            TextWrapping = TextWrapping.NoWrap,
-            VerticalAlignment = VerticalAlignment.Center,
-            Margin = new Thickness(4, 0, 4, 0),
-        };
-
         var allDayCard = new Border
         {
-            Width = Math.Max(4, spanDays * _dayColWidth - 4),
+            Width = Math.Max(4, spanDays * _dayColWidth - CardInset * 2),
             Height = AllDayLaneHeight - 4,
-            Background = new SolidColorBrush(Color.FromArgb(0x44, 0x6E, 0x76, 0x81)),
-            BorderBrush = new SolidColorBrush(ev.HasLinkedTask
-                ? Color.FromArgb(0xCC, 0x00, 0x78, 0xD4)
-                : Color.FromArgb(0x66, 0x6E, 0x76, 0x81)),
+            Background = Brushes.Transparent,
+            BorderBrush = GetBrush("AppOverlay0"),
             BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(
-                continuesLeft ? 0 : 3,
-                continuesRight ? 0 : 3,
-                continuesRight ? 0 : 3,
-                continuesLeft ? 0 : 3),
+                continuesLeft ? 0 : 4,
+                continuesRight ? 0 : 4,
+                continuesRight ? 0 : 4,
+                continuesLeft ? 0 : 4),
             ClipToBounds = true,
             IsHitTestVisible = ev.HasLinkedTask,
-            Child = title,
+            Child = BuildAllDayContent(ev.Subject, continuesLeft, continuesRight, ev.HasLinkedTask),
         };
         if (ev.HasLinkedTask)
             allDayCard.ContextMenu = BuildOutlookEventContextMenu(ev);
@@ -628,24 +594,35 @@ public partial class WeekGridControl : WpfUserControl
         double top = now.TotalMinutes / SlotMinutes * SlotHeight;
         double left = TimeColWidth + dayIdx * _dayColWidth;
 
+        // 週を通した細い線と、今日の列の太い線
+        var week = new Line
+        {
+            Tag = "CurrentTime",
+            X1 = TimeColWidth, Y1 = top,
+            X2 = TimeColWidth + 7 * _dayColWidth, Y2 = top,
+            Stroke = GetBrush("AppRed"),
+            StrokeThickness = 1,
+            IsHitTestVisible = false,
+        };
         var line = new Line
         {
             Tag = "CurrentTime",
-            X1 = left - 4,
-            Y1 = top,
-            X2 = left + _dayColWidth,
-            Y2 = top,
-            Stroke = new SolidColorBrush(Color.FromRgb(0x00, 0x78, 0xD4)),
+            X1 = left, Y1 = top,
+            X2 = left + _dayColWidth, Y2 = top,
+            Stroke = GetBrush("AppRed"),
             StrokeThickness = 2,
+            IsHitTestVisible = false,
         };
         var dot = new Ellipse
         {
             Tag = "CurrentTime",
             Width = 8, Height = 8,
-            Fill = new SolidColorBrush(Color.FromRgb(0x00, 0x78, 0xD4)),
+            Fill = GetBrush("AppRed"),
+            IsHitTestVisible = false,
         };
-        Canvas.SetLeft(dot, left - 8);
+        Canvas.SetLeft(dot, left - 4);
         Canvas.SetTop(dot, top - 4);
+        TimeBlockCanvas.Children.Add(week);
         TimeBlockCanvas.Children.Add(line);
         TimeBlockCanvas.Children.Add(dot);
     }
@@ -662,44 +639,13 @@ public partial class WeekGridControl : WpfUserControl
 
     private Border CreateTimedCard(ScheduleBlock block, double width, double height)
     {
-        var color = GetBlockColor(block.ColorKey);
-        var bg = new SolidColorBrush(Color.FromArgb(0xCC, color.R, color.G, color.B));
-        var border = new SolidColorBrush(color);
-
-        var titleBlock = new TextBlock
-        {
-            Text = block.TitleSnapshot,
-            FontSize = 11,
-            Foreground = Brushes.White,
-            TextTrimming = TextTrimming.CharacterEllipsis,
-            TextWrapping = TextWrapping.NoWrap,
-            Margin = new Thickness(3, 0, 3, 0),
-        };
-
-        var timeBlock = new TextBlock
-        {
-            Text = GetTimedBlockTimeText(block),
-            FontSize = 10,
-            Foreground = new SolidColorBrush(Color.FromArgb(0xCC, 0xFF, 0xFF, 0xFF)),
-            Margin = new Thickness(3, 0, 3, 0),
-        };
-
-        var content = new StackPanel { Margin = new Thickness(0, 2, 0, 2) };
-        content.Children.Add(titleBlock);
-        if (height >= 40) content.Children.Add(timeBlock);
+        var content = BuildCardContent(block.TitleSnapshot, block.StartAt, height);
 
         // cardRef は後で card を代入する前方参照。クロージャが card を間接キャプチャする。
         Border? cardRef = null;
 
         // リサイズ Thumb (上端) — DragDelta でカード直接更新、DragCompleted でモデル確定
-        var topThumb = new Thumb
-        {
-            Height = 5,
-            Cursor = Cursors.SizeNS,
-            Background = new SolidColorBrush(Color.FromArgb(0x50, 0xFF, 0xFF, 0xFF)),
-            BorderThickness = new Thickness(0),
-            HorizontalAlignment = HorizontalAlignment.Stretch,
-        };
+        var topThumb = CreateResizeThumb();
         topThumb.DragDelta += (s, e) =>
         {
             if (cardRef == null) return;
@@ -725,14 +671,7 @@ public partial class WeekGridControl : WpfUserControl
         };
 
         // リサイズ Thumb (下端)
-        var bottomThumb = new Thumb
-        {
-            Height = 5,
-            Cursor = Cursors.SizeNS,
-            Background = new SolidColorBrush(Color.FromArgb(0x50, 0xFF, 0xFF, 0xFF)),
-            BorderThickness = new Thickness(0),
-            HorizontalAlignment = HorizontalAlignment.Stretch,
-        };
+        var bottomThumb = CreateResizeThumb();
         bottomThumb.DragDelta += (s, e) =>
         {
             if (cardRef == null) return;
@@ -748,24 +687,19 @@ public partial class WeekGridControl : WpfUserControl
         };
 
         var grid = new Grid();
-        grid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(5) });
-        grid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
-        grid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(5) });
-        Grid.SetRow(topThumb, 0);
-        Grid.SetRow(content, 1);
-        Grid.SetRow(bottomThumb, 2);
-        grid.Children.Add(topThumb);
+        topThumb.VerticalAlignment = VerticalAlignment.Top;
+        bottomThumb.VerticalAlignment = VerticalAlignment.Bottom;
+        // つまみは題名の上に重ね、30分の予定でも題名が切れないようにする
         grid.Children.Add(content);
+        grid.Children.Add(topThumb);
         grid.Children.Add(bottomThumb);
 
         var card = new Border
         {
             Width = width,
             Height = height,
-            Background = bg,
-            BorderBrush = border,
-            BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(3),
+            Background = GetBlockFill(block.ColorKey),
+            CornerRadius = new CornerRadius(4),
             ClipToBounds = true,
             Cursor = Cursors.SizeAll,
             Child = grid,
@@ -782,40 +716,44 @@ public partial class WeekGridControl : WpfUserControl
         return card;
     }
 
+    /// <summary>予定の上下の端で長さを変えるつまみ。重ねたときだけ見える。</summary>
+    private Thumb CreateResizeThumb()
+    {
+        var face = new FrameworkElementFactory(typeof(Border));
+        face.SetValue(Border.BackgroundProperty, new TemplateBindingExtension(BackgroundProperty));
+        var thumb = new Thumb
+        {
+            Height = 5,
+            Cursor = Cursors.SizeNS,
+            Background = Brushes.Transparent,
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            Template = new ControlTemplate(typeof(Thumb)) { VisualTree = face },
+        };
+        thumb.MouseEnter += (_, _) => thumb.Background = GetBrush("AppOverlay0");
+        thumb.MouseLeave += (_, _) => thumb.Background = Brushes.Transparent;
+        return thumb;
+    }
+
     // ─── カード生成: AllDay ──────────────────────────────────────────
 
     private Border CreateAllDayCard(ScheduleBlock block, int spanDays,
         bool continuesLeft, bool continuesRight)
     {
-        var color = GetBlockColor(block.ColorKey);
-        var bg = new SolidColorBrush(Color.FromArgb(0xCC, color.R, color.G, color.B));
-
-        double width = spanDays * _dayColWidth - 4;
-
-        var title = new TextBlock
-        {
-            Text = (continuesLeft ? "◀ " : "") + block.TitleSnapshot + (continuesRight ? " ▶" : ""),
-            FontSize = 11,
-            Foreground = Brushes.White,
-            TextTrimming = TextTrimming.CharacterEllipsis,
-            TextWrapping = TextWrapping.NoWrap,
-            VerticalAlignment = VerticalAlignment.Center,
-            Margin = new Thickness(4, 0, 4, 0),
-        };
+        double width = spanDays * _dayColWidth - CardInset * 2;
 
         var card = new Border
         {
             Width = Math.Max(4, width),
             Height = AllDayLaneHeight - 4,
-            Background = bg,
+            Background = GetBlockFill(block.ColorKey),
             CornerRadius = new CornerRadius(
-                continuesLeft ? 0 : 3,
-                continuesRight ? 0 : 3,
-                continuesRight ? 0 : 3,
-                continuesLeft ? 0 : 3),
+                continuesLeft ? 0 : 4,
+                continuesRight ? 0 : 4,
+                continuesRight ? 0 : 4,
+                continuesLeft ? 0 : 4),
             ClipToBounds = true,
             Cursor = Cursors.SizeAll,
-            Child = title,
+            Child = BuildAllDayContent(block.TitleSnapshot, continuesLeft, continuesRight),
         };
 
         card.MouseLeftButtonDown += (s, e) => OnAllDayCardMouseDown(card, block, e);
@@ -914,8 +852,8 @@ public partial class WeekGridControl : WpfUserControl
             int dayIdx = (startAt.Date - weekStart.Date).Days;
             double top    = startAt.TimeOfDay.TotalMinutes / SlotMinutes * SlotHeight;
             double height = Math.Max(SlotHeight, (endAt - startAt).TotalMinutes / SlotMinutes * SlotHeight);
-            double left   = TimeColWidth + dayIdx * _dayColWidth + 1;
-            double width  = _dayColWidth - 4;
+            double left   = TimeColWidth + dayIdx * _dayColWidth + CardInset;
+            double width  = _dayColWidth - CardInset * 2;
 
             if (pos.X >= left && pos.X <= left + width &&
                 pos.Y >= top  && pos.Y <= top  + height)
@@ -942,7 +880,7 @@ public partial class WeekGridControl : WpfUserControl
 
     private StackPanel BuildOutlookEventToolTipPanel(OutlookEvent ev)
     {
-        var panel = new StackPanel { Margin = new Thickness(2) };
+        var panel = new StackPanel { Margin = new Thickness(0) };
 
         // カレンダー名
         if (!string.IsNullOrEmpty(ev.CalendarName))
@@ -950,7 +888,7 @@ public partial class WeekGridControl : WpfUserControl
             panel.Children.Add(new TextBlock
             {
                 Text = ev.CalendarName,
-                FontSize = 10,
+                FontSize = 12,
                 Foreground = GetBrush("AppSubtext0"),
             });
         }
@@ -959,7 +897,7 @@ public partial class WeekGridControl : WpfUserControl
         panel.Children.Add(new TextBlock
         {
             Text = ev.Subject,
-            FontSize = 12,
+            FontSize = 14,
             FontWeight = FontWeights.SemiBold,
             Foreground = GetBrush("AppText"),
             TextWrapping = TextWrapping.Wrap,
@@ -969,16 +907,16 @@ public partial class WeekGridControl : WpfUserControl
         // 時刻 / 日付
         string rangeText = ev.IsAllDay
             ? ev.Start.Date == ev.End.Date.AddDays(-1)
-                ? ev.Start.ToString("M/d")
-                : $"{ev.Start:M/d} - {ev.End.AddDays(-1):M/d}"
-            : $"{ev.Start:HH:mm} - {ev.End:HH:mm}";
+                ? DayText(ev.Start)
+                : $"{DayText(ev.Start)} – {DayText(ev.End.AddDays(-1))}"
+            : $"{ev.Start:H:mm} – {ev.End:H:mm}";
 
         panel.Children.Add(new TextBlock
         {
             Text = rangeText,
-            FontSize = 11,
+            FontSize = 12,
             Foreground = GetBrush("AppSubtext0"),
-            Margin = new Thickness(0, 2, 0, 0),
+            Margin = new Thickness(0, 4, 0, 0),
         });
 
         // 場所
@@ -987,11 +925,11 @@ public partial class WeekGridControl : WpfUserControl
             panel.Children.Add(new TextBlock
             {
                 Text = ev.Location,
-                FontSize = 11,
+                FontSize = 12,
                 Foreground = GetBrush("AppSubtext0"),
                 TextWrapping = TextWrapping.Wrap,
                 MaxWidth = 260,
-                Margin = new Thickness(0, 2, 0, 0),
+                Margin = new Thickness(0, 4, 0, 0),
             });
         }
 
@@ -1001,13 +939,13 @@ public partial class WeekGridControl : WpfUserControl
             panel.Children.Add(new System.Windows.Shapes.Rectangle
             {
                 Height = 1,
-                Fill = GetBrush("AppSurface2"),
-                Margin = new Thickness(0, 6, 0, 4),
+                Fill = GetBrush("AppBorderSubtle"),
+                Margin = new Thickness(0, 8, 0, 4),
             });
             panel.Children.Add(new TextBlock
             {
-                Text = $"⛓ {ev.LinkedProjectShortName ?? ""} / {ev.LinkedTaskTitle ?? ev.LinkedAsanaGid}",
-                FontSize = 11,
+                Text = $"Linked: {ev.LinkedProjectShortName ?? ""} / {ev.LinkedTaskTitle ?? ev.LinkedAsanaGid}",
+                FontSize = 12,
                 Foreground = GetBrush("AppBlue"),
                 TextWrapping = TextWrapping.Wrap,
                 MaxWidth = 260,
@@ -1015,10 +953,9 @@ public partial class WeekGridControl : WpfUserControl
             panel.Children.Add(new TextBlock
             {
                 Text = "Right-click to log meeting notes",
-                FontSize = 10,
-                FontStyle = FontStyles.Italic,
+                FontSize = 12,
                 Foreground = GetBrush("AppSubtext0"),
-                Margin = new Thickness(0, 2, 0, 0),
+                Margin = new Thickness(0, 4, 0, 0),
             });
         }
 
@@ -1068,7 +1005,7 @@ public partial class WeekGridControl : WpfUserControl
 
     private System.Windows.Controls.ToolTip BuildBlockToolTip(ScheduleBlock block)
     {
-        var panel = new StackPanel { Margin = new Thickness(2) };
+        var panel = new StackPanel { Margin = new Thickness(0) };
 
         // プロジェクト名
         if (!string.IsNullOrEmpty(block.ProjectShortName))
@@ -1076,7 +1013,7 @@ public partial class WeekGridControl : WpfUserControl
             panel.Children.Add(new TextBlock
             {
                 Text = block.ProjectShortName,
-                FontSize = 10,
+                FontSize = 12,
                 Foreground = GetBrush("AppSubtext0"),
             });
         }
@@ -1085,7 +1022,7 @@ public partial class WeekGridControl : WpfUserControl
         panel.Children.Add(new TextBlock
         {
             Text = block.TitleSnapshot,
-            FontSize = 12,
+            FontSize = 14,
             FontWeight = FontWeights.SemiBold,
             Foreground = GetBrush("AppText"),
             TextWrapping = TextWrapping.Wrap,
@@ -1097,8 +1034,8 @@ public partial class WeekGridControl : WpfUserControl
             ? GetTimedBlockTimeText(block)
             : block.StartDate.HasValue && block.EndDate.HasValue
                 ? block.StartDate.Value.Date == block.EndDate.Value.Date
-                    ? block.StartDate.Value.ToString("M/d")
-                    : $"{block.StartDate.Value:M/d} - {block.EndDate.Value:M/d}"
+                    ? DayText(block.StartDate.Value)
+                    : $"{DayText(block.StartDate.Value)} – {DayText(block.EndDate.Value)}"
                 : "";
 
         if (!string.IsNullOrEmpty(rangeText))
@@ -1106,9 +1043,9 @@ public partial class WeekGridControl : WpfUserControl
             panel.Children.Add(new TextBlock
             {
                 Text = rangeText,
-                FontSize = 11,
+                FontSize = 12,
                 Foreground = GetBrush("AppSubtext0"),
-                Margin = new Thickness(0, 2, 0, 0),
+                Margin = new Thickness(0, 4, 0, 0),
             });
         }
 
@@ -1118,8 +1055,7 @@ public partial class WeekGridControl : WpfUserControl
             panel.Children.Add(new TextBlock
             {
                 Text = block.Note,
-                FontSize = 11,
-                FontStyle = FontStyles.Italic,
+                FontSize = 12,
                 Foreground = GetBrush("AppSubtext0"),
                 TextWrapping = TextWrapping.Wrap,
                 MaxWidth = 260,
@@ -1130,10 +1066,6 @@ public partial class WeekGridControl : WpfUserControl
         return new System.Windows.Controls.ToolTip
         {
             Content = panel,
-            Background = GetBrush("AppSurface1"),
-            BorderBrush = GetBrush("AppSurface2"),
-            BorderThickness = new Thickness(1),
-            Padding = new Thickness(8, 6, 8, 6),
         };
     }
 
@@ -1195,7 +1127,7 @@ public partial class WeekGridControl : WpfUserControl
         newTop = Math.Round(newTop / SlotHeight) * SlotHeight;
         int dayIdx = (int)Math.Round((newLeft - TimeColWidth) / _dayColWidth);
         dayIdx = Math.Max(0, Math.Min(6, dayIdx));
-        newLeft = TimeColWidth + dayIdx * _dayColWidth;
+        newLeft = TimeColWidth + dayIdx * _dayColWidth + CardInset;
 
         Canvas.SetLeft(card, newLeft);
         Canvas.SetTop(card, Math.Max(0, Math.Min(SlotCount * SlotHeight - card.Height, newTop)));
@@ -1326,8 +1258,8 @@ public partial class WeekGridControl : WpfUserControl
         {
             Width  = Math.Max(2, width),
             Height = Math.Max(2, height),
-            Fill   = new SolidColorBrush(Color.FromArgb(0x50, 0x00, 0x78, 0xD4)),
-            Stroke = new SolidColorBrush(Color.FromArgb(0xA0, 0x00, 0x78, 0xD4)),
+            Fill   = new SolidColorBrush(Color.FromArgb(0x50, 0x00, 0x91, 0xFF)),
+            Stroke = new SolidColorBrush(Color.FromArgb(0xA0, 0x00, 0x91, 0xFF)),
             StrokeThickness = 1,
         };
         Canvas.SetLeft(rect, left);
@@ -1341,89 +1273,12 @@ public partial class WeekGridControl : WpfUserControl
 
         if (_allDayTaskPickerPopup != null) _allDayTaskPickerPopup.IsOpen = false;
 
-        var listBox = new ListBox
-        {
-            MaxHeight = 280,
-            Background = GetBrush("AppSurface1"),
-            Foreground = GetBrush("AppText"),
-            BorderThickness = new Thickness(0),
-        };
-
-        var scheduledIdentitiesAd = _vm.TimedBlocks
-            .Select(b => b.TaskIdentity)
-            .Concat(_vm.AllDayBlocks.Select(b => b.TaskIdentity))
-            .ToHashSet(StringComparer.Ordinal);
-
-        foreach (var group in _vm.AllTaskGroups)
-        {
-            listBox.Items.Add(new ListBoxItem
-            {
-                Content = $"── {group.ProjectShortName} ──",
-                IsEnabled = false,
-                Foreground = GetBrush("AppSubtext0"),
-                FontSize = 11,
-            });
-            foreach (var task in group.Tasks)
-            {
-                var isScheduled = scheduledIdentitiesAd.Contains(WeeklyScheduleViewModel.BuildIdentity(task));
-                var item = new ListBoxItem
-                {
-                    Content = isScheduled
-                        ? $"{task.DisplayMainTitle}  [scheduled]"
-                        : task.DisplayMainTitle,
-                    Tag = task,
-                    Foreground = isScheduled ? GetBrush("AppSubtext0") : GetBrush("AppText"),
-                    FontSize = 12,
-                };
-                listBox.Items.Add(item);
-            }
-        }
-
         var startLabel = _pendingAllDayStart == _pendingAllDayEnd
-            ? _pendingAllDayStart.ToString("MM/dd")
-            : $"{_pendingAllDayStart:MM/dd} - {_pendingAllDayEnd:MM/dd}";
+            ? DayText(_pendingAllDayStart)
+            : $"{DayText(_pendingAllDayStart)} – {DayText(_pendingAllDayEnd)}";
 
-        listBox.MouseDoubleClick += (s, e) =>
-        {
-            if (listBox.SelectedItem is ListBoxItem li && li.Tag is TodayQueueTask task)
-            {
-                _vm.AddAllDayBlock(task, _pendingAllDayStart, _pendingAllDayEnd);
-                _allDayTaskPickerPopup!.IsOpen = false;
-            }
-        };
-
-        var popup = new Popup
-        {
-            Child = new Border
-            {
-                Background = GetBrush("AppSurface1"),
-                BorderBrush = GetBrush("AppSurface2"),
-                BorderThickness = new Thickness(1),
-                CornerRadius = new CornerRadius(4),
-                Padding = new Thickness(4),
-                MinWidth = 220,
-                MaxWidth = 320,
-                Child = new StackPanel
-                {
-                    Children =
-                    {
-                        new TextBlock
-                        {
-                            Text = $"Add All-day block ({startLabel})",
-                            FontSize = 11,
-                            Foreground = GetBrush("AppSubtext0"),
-                            Margin = new Thickness(4, 2, 4, 4),
-                        },
-                        listBox,
-                    }
-                },
-            },
-            StaysOpen = false,
-            Placement = PlacementMode.MousePoint,
-            IsOpen = true,
-        };
-
-        _allDayTaskPickerPopup = popup;
+        _allDayTaskPickerPopup = CreateTaskPicker($"Add all-day block ({startLabel})",
+            task => _vm.AddAllDayBlock(task, _pendingAllDayStart, _pendingAllDayEnd));
     }
 
     // ─── DragDrop: 左ペインからのドロップ ───────────────────────────
@@ -1509,8 +1364,8 @@ public partial class WeekGridControl : WpfUserControl
         TimeSelectionCanvas.Children.Clear();
         _selectionRect = new Rectangle
         {
-            Fill = new SolidColorBrush(Color.FromArgb(0x40, 0x00, 0x78, 0xD4)),
-            Stroke = new SolidColorBrush(Color.FromArgb(0x80, 0x00, 0x78, 0xD4)),
+            Fill = new SolidColorBrush(Color.FromArgb(0x40, 0x00, 0x91, 0xFF)),
+            Stroke = new SolidColorBrush(Color.FromArgb(0x80, 0x00, 0x91, 0xFF)),
             StrokeThickness = 1,
             Width = _dayColWidth - 2,
             Height = (endSlot - startSlot) * SlotHeight,
@@ -1549,15 +1404,22 @@ public partial class WeekGridControl : WpfUserControl
 
         if (_taskPickerPopup != null) _taskPickerPopup.IsOpen = false;
 
+        var end = _pendingTimedStart.AddMinutes(_pendingTimedSlots * SlotMinutes);
+        _taskPickerPopup = CreateTaskPicker($"Assign task ({_pendingTimedStart:H:mm} – {end:H:mm})",
+            task => _vm.AddTimedBlock(task, _pendingTimedStart, _pendingTimedSlots));
+    }
+
+    /// <summary>プロジェクトごとにタスクを並べ、ダブルクリックで選ぶ小さな一覧を開く。</summary>
+    private Popup CreateTaskPicker(string title, Action<TodayQueueTask> onPick)
+    {
         var listBox = new ListBox
         {
-            MaxHeight = 280,
-            Background = GetBrush("AppSurface1"),
-            Foreground = GetBrush("AppText"),
-            BorderThickness = new Thickness(0),
+            MaxHeight = 320,
+            ItemContainerStyle = (Style)FindResource("PickRow"),
         };
+        listBox.SetResourceReference(StyleProperty, "PickList");
 
-        var scheduledIdentities = _vm.TimedBlocks
+        var scheduledIdentities = _vm!.TimedBlocks
             .Select(b => b.TaskIdentity)
             .Concat(_vm.AllDayBlocks.Select(b => b.TaskIdentity))
             .ToHashSet(StringComparer.Ordinal);
@@ -1566,68 +1428,86 @@ public partial class WeekGridControl : WpfUserControl
         {
             listBox.Items.Add(new ListBoxItem
             {
-                Content = $"── {group.ProjectShortName} ──",
                 IsEnabled = false,
-                Foreground = GetBrush("AppSubtext0"),
-                FontSize = 11,
+                Height = 32,
+                Content = new TextBlock
+                {
+                    Text = group.ProjectShortName,
+                    FontSize = 12,
+                    FontWeight = FontWeights.SemiBold,
+                    Foreground = GetBrush("AppSubtext0"),
+                    TextTrimming = TextTrimming.CharacterEllipsis,
+                },
             });
             foreach (var task in group.Tasks)
             {
                 var isScheduled = scheduledIdentities.Contains(WeeklyScheduleViewModel.BuildIdentity(task));
-                var item = new ListBoxItem
+                listBox.Items.Add(new ListBoxItem
                 {
-                    Content = isScheduled
-                        ? $"{task.DisplayMainTitle}  [scheduled]"
-                        : task.DisplayMainTitle,
                     Tag = task,
-                    Foreground = isScheduled ? GetBrush("AppSubtext0") : GetBrush("AppText"),
-                    FontSize = 12,
-                };
-                listBox.Items.Add(item);
+                    Height = 32,
+                    ToolTip = task.DisplayMainTitle,
+                    Content = new TextBlock
+                    {
+                        Text = isScheduled ? $"{task.DisplayMainTitle} (scheduled)" : task.DisplayMainTitle,
+                        FontSize = 14,
+                        Foreground = GetBrush(isScheduled ? "AppSubtext0" : "AppText"),
+                        TextTrimming = TextTrimming.CharacterEllipsis,
+                    },
+                });
             }
         }
 
-        listBox.MouseDoubleClick += (s, e) =>
+        var popup = new Popup
         {
-            if (listBox.SelectedItem is ListBoxItem li && li.Tag is TodayQueueTask task)
+            StaysOpen = false,
+            AllowsTransparency = true,
+            Placement = PlacementMode.MousePoint,
+        };
+        listBox.MouseDoubleClick += (_, _) =>
+        {
+            if (listBox.SelectedItem is ListBoxItem { Tag: TodayQueueTask task })
             {
-                _vm.AddTimedBlock(task, _pendingTimedStart, _pendingTimedSlots);
-                _taskPickerPopup!.IsOpen = false;
+                onPick(task);
+                popup.IsOpen = false;
             }
         };
 
-        var popup = new Popup
+        var card = new Border
         {
-            Child = new Border
+            Background = GetBrush("AppSurface1"),
+            BorderBrush = GetBrush("AppBorderSubtle"),
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(12),
+            Padding = new Thickness(8),
+            Width = 320,
+            Child = new StackPanel
             {
-                Background = GetBrush("AppSurface1"),
-                BorderBrush = GetBrush("AppSurface2"),
-                BorderThickness = new Thickness(1),
-                CornerRadius = new CornerRadius(4),
-                Padding = new Thickness(4),
-                MinWidth = 220,
-                MaxWidth = 320,
-                Child = new StackPanel
+                Children =
                 {
-                    Children =
+                    new TextBlock
                     {
-                        new TextBlock
-                        {
-                            Text = $"Assign task ({_pendingTimedStart:HH:mm} - {_pendingTimedStart.AddMinutes(_pendingTimedSlots * 30):HH:mm})",
-                            FontSize = 11,
-                            Foreground = GetBrush("AppSubtext0"),
-                            Margin = new Thickness(4, 2, 4, 4),
-                        },
-                        listBox,
-                    }
-                },
+                        Text = title,
+                        FontSize = 14,
+                        FontWeight = FontWeights.SemiBold,
+                        Foreground = GetBrush("AppText"),
+                        Margin = new Thickness(8, 4, 8, 0),
+                    },
+                    new TextBlock
+                    {
+                        Text = "Double-click a task to add it.",
+                        FontSize = 12,
+                        Foreground = GetBrush("AppSubtext0"),
+                        Margin = new Thickness(8, 4, 8, 8),
+                    },
+                    listBox,
+                }
             },
-            StaysOpen = false,
-            Placement = PlacementMode.MousePoint,
-            IsOpen = true,
         };
-
-        _taskPickerPopup = popup;
+        TextElement.SetFontFamily(card, FontFamily);
+        popup.Child = card;
+        popup.IsOpen = true;
+        return popup;
     }
 
     // ─── ユーティリティ ──────────────────────────────────────────────
@@ -1645,28 +1525,31 @@ public partial class WeekGridControl : WpfUserControl
     {
         if (!block.StartAt.HasValue) return "";
         var end = block.StartAt.Value.AddMinutes(block.DurationSlots * SlotMinutes);
-        return $"{block.StartAt.Value:HH:mm} - {end:HH:mm}";
+        return $"{block.StartAt.Value:H:mm} – {end:H:mm}";
     }
+
+    private static string DayText(DateTime date)
+        => date.ToString("MMM d", System.Globalization.CultureInfo.InvariantCulture);
 
     private static Color GetBlockColor(string? colorKey)
     {
         if (colorKey != null && ColorMap.TryGetValue(colorKey, out var c)) return c;
-        return Color.FromRgb(0x00, 0x78, 0xD4);
+        return ColorMap["blue"];
+    }
+
+    /// <summary>予定の面。その色を24%、カードの面 (AppSurface0) に重ねた不透明な色。</summary>
+    private Brush GetBlockFill(string? colorKey)
+    {
+        const double Amount = 0.24;
+        var c = GetBlockColor(colorKey);
+        var under = GetBrush("AppSurface0") is SolidColorBrush s ? s.Color : Color.FromRgb(0x1C, 0x1C, 0x1E);
+        byte Mix(byte over, byte below) => (byte)Math.Round(over * Amount + below * (1 - Amount));
+        return new SolidColorBrush(Color.FromRgb(Mix(c.R, under.R), Mix(c.G, under.G), Mix(c.B, under.B)));
     }
 
     private Brush GetBrush(string key)
     {
-        if (TryFindResource(key) is Brush b) return b;
-        return key switch
-        {
-            "AppText"      => new SolidColorBrush(Color.FromRgb(0xC9, 0xD1, 0xD9)),
-            "AppSubtext0"  => new SolidColorBrush(Color.FromRgb(0x8B, 0x94, 0x9E)),
-            "AppBlue"      => new SolidColorBrush(Color.FromRgb(0x58, 0xA6, 0xFF)),
-            "AppSurface1"  => new SolidColorBrush(Color.FromRgb(0x30, 0x36, 0x3D)),
-            "AppSurface2"  => new SolidColorBrush(Color.FromRgb(0x48, 0x4F, 0x58)),
-            "AppBackground"=> new SolidColorBrush(Color.FromRgb(0x0D, 0x11, 0x17)),
-            _ => Brushes.Gray,
-        };
+        return TryFindResource(key) as Brush ?? Brushes.Gray;
     }
 
     // AllDay レーン割り当て: greedy アルゴリズム。spec §7-1 参照。

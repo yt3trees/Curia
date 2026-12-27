@@ -10,7 +10,7 @@
     <Grid x:Name="RootGrid">
         <Grid.RowDefinitions>
             <!-- ヘッダー行 (日付) -->
-            <RowDefinition Height="36"/>
+            <RowDefinition Height="40"/>
             <!-- All-day lane (動的高さ) -->
             <RowDefinition Height="Auto"/>
             <!-- 時刻グリッド (スクロール可) -->
@@ -19,8 +19,7 @@
 
         <!-- ヘッダー行 -->
         <Border Grid.Row="0"
-                Background="{DynamicResource AppSurface1}"
-                BorderBrush="{DynamicResource AppSurface2}"
+                BorderBrush="{DynamicResource AppBorderSubtle}"
                 BorderThickness="0,0,0,1">
             <Canvas x:Name="HeaderCanvas" />
         </Border>
@@ -28,9 +27,8 @@
         <!-- All-day lane -->
         <Border Grid.Row="1"
                 x:Name="AllDayBorder"
-                MinHeight="28"
-                Background="{DynamicResource AppBackground}"
-                BorderBrush="{DynamicResource AppSurface2}"
+                MinHeight="32"
+                BorderBrush="{DynamicResource AppBorderSubtle}"
                 BorderThickness="0,0,0,1"
                 SizeChanged="OnAllDaySizeChanged">
             <Grid>

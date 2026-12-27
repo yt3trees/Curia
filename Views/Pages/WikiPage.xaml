@@ -4,7 +4,6 @@
         xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-        xmlns:helpers="clr-namespace:Curia.Helpers"
         mc:Ignorable="d"
         d:DesignHeight="750" d:DesignWidth="1100"
         Loaded="OnLoaded"
@@ -13,1432 +12,986 @@
         DragEnter="OnDragEnter">
 
     <UserControl.Resources>
-        <BooleanToVisibilityConverter x:Key="BoolToVis"/>
-        <helpers:InverseBoolToVisibilityConverter x:Key="InverseBoolToVis"/>
-        <helpers:IntToVisibilityConverter x:Key="IntToVisibilityConverter"/>
-        <helpers:InverseBoolConverter x:Key="InverseBoolConverter"/>
+        <ContextMenu x:Key="PageMenu" DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}">
+            <MenuItem Header="New domain..." Command="{Binding ShowCreateDomainCommand}"/>
+            <MenuItem Header="Reload pages" Command="{Binding ReloadCategoriesCommand}"/>
+        </ContextMenu>
 
-        <Style x:Key="PromptExpanderStyle" TargetType="Expander">
-            <Setter Property="Background" Value="Transparent"/>
-            <Setter Property="BorderThickness" Value="0,0,0,1"/>
-            <Setter Property="BorderBrush" Value="{DynamicResource AppBorderSubtle}"/>
-            <Setter Property="Margin" Value="0,0,0,4"/>
-            <Setter Property="IsExpanded" Value="False"/>
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="Expander">
-                        <StackPanel>
-                            <ToggleButton x:Name="HeaderSite"
-                                          IsChecked="{Binding IsExpanded, Mode=TwoWay,
-                                                      RelativeSource={RelativeSource TemplatedParent}}"
-                                          Background="Transparent"
-                                          BorderThickness="0"
-                                          Padding="0,4,0,6"
-                                          Cursor="Hand"
-                                          FocusVisualStyle="{x:Null}">
-                                <ToggleButton.Template>
-                                    <ControlTemplate TargetType="ToggleButton">
-                                        <Border Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}">
-                                            <Grid>
-                                                <Grid.ColumnDefinitions>
-                                                    <ColumnDefinition Width="Auto"/>
-                                                    <ColumnDefinition Width="*"/>
-                                                </Grid.ColumnDefinitions>
-                                                <TextBlock x:Name="Arrow" Grid.Column="0"
-                                                           Text="▶" FontSize="9"
-                                                           Foreground="{DynamicResource AppSubtext0}"
-                                                           VerticalAlignment="Center" Margin="0,0,6,0"/>
-                                                <ContentPresenter Grid.Column="1" VerticalAlignment="Center"/>
-                                            </Grid>
-                                        </Border>
-                                        <ControlTemplate.Triggers>
-                                            <Trigger Property="IsChecked" Value="True">
-                                                <Setter TargetName="Arrow" Property="Text" Value="▼"/>
-                                            </Trigger>
-                                            <Trigger Property="IsMouseOver" Value="True">
-                                                <Setter Property="Background" Value="{DynamicResource AppSurface1}"/>
-                                            </Trigger>
-                                        </ControlTemplate.Triggers>
-                                    </ControlTemplate>
-                                </ToggleButton.Template>
-                                <ContentPresenter ContentSource="Header"/>
-                            </ToggleButton>
-                            <ContentPresenter x:Name="ExpandSite"
-                                              Visibility="Collapsed"
-                                              Margin="0,0,0,8"/>
-                        </StackPanel>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsExpanded" Value="True">
-                                <Setter TargetName="ExpandSite" Property="Visibility" Value="Visible"/>
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
-
-        <Style x:Key="WikiTabBtnStyle" TargetType="Button">
-            <Setter Property="Background" Value="Transparent"/>
-            <Setter Property="Foreground" Value="{DynamicResource AppSubtext0}"/>
-            <Setter Property="BorderThickness" Value="0"/>
-            <Setter Property="Padding" Value="12,5"/>
-            <Setter Property="FontSize" Value="12"/>
-            <Setter Property="Cursor" Value="Hand"/>
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="Button">
-                        <Border Background="{TemplateBinding Background}"
-                                CornerRadius="7"
-                                Padding="{TemplateBinding Padding}">
-                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                        </Border>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
-
-        <Style x:Key="WikiListItemStyle" TargetType="ListBoxItem">
-            <Setter Property="Padding" Value="8,5"/>
+        <Style x:Key="FieldLabel" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="14"/>
+            <Setter Property="LineHeight" Value="20"/>
+            <Setter Property="Margin" Value="0,0,0,8"/>
             <Setter Property="Foreground" Value="{DynamicResource AppText}"/>
-            <Setter Property="Background" Value="Transparent"/>
-            <Setter Property="BorderThickness" Value="0"/>
-            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
-            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="ListBoxItem">
-                        <Border Background="{TemplateBinding Background}"
-                                CornerRadius="6"
-                                Padding="{TemplateBinding Padding}"
-                                BorderThickness="{TemplateBinding BorderThickness}">
-                            <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"/>
-                        </Border>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-            <Style.Triggers>
-                <Trigger Property="IsSelected" Value="True">
-                    <Setter Property="Background" Value="{DynamicResource AppGhostHover}"/>
-                    <Setter Property="Foreground" Value="{DynamicResource AppText}"/>
-                </Trigger>
-                <MultiTrigger>
-                    <MultiTrigger.Conditions>
-                        <Condition Property="IsMouseOver" Value="True"/>
-                        <Condition Property="IsSelected" Value="False"/>
-                    </MultiTrigger.Conditions>
-                    <Setter Property="Background" Value="{DynamicResource AppRowHover}"/>
-                </MultiTrigger>
-            </Style.Triggers>
         </Style>
-
-        <Style x:Key="WikiCardButtonStyle" TargetType="Button">
-            <Setter Property="Background" Value="{DynamicResource AppSurface0}"/>
-            <Setter Property="Foreground" Value="{DynamicResource AppText}"/>
-            <Setter Property="BorderBrush" Value="{DynamicResource AppBorderSubtle}"/>
-            <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="Padding" Value="0"/>
-            <Setter Property="Cursor" Value="Hand"/>
-            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
-            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+        <Style x:Key="PromptBox" TargetType="TextBox" BasedOn="{StaticResource InputTextBox}">
+            <Setter Property="AcceptsReturn" Value="True"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
             <Setter Property="VerticalContentAlignment" Value="Stretch"/>
+            <Setter Property="VerticalScrollBarVisibility" Value="Auto"/>
+        </Style>
+
+        <!-- 一覧の行 (Wikiを開く) -->
+        <Style x:Key="WikiRowButton" TargetType="Button">
+            <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRingInside}"/>
+            <Setter Property="Height" Value="48"/>
+            <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
-                        <Border x:Name="CardBorder"
-                                Background="{TemplateBinding Background}"
-                                BorderBrush="{TemplateBinding BorderBrush}"
-                                BorderThickness="{TemplateBinding BorderThickness}"
-                                CornerRadius="10"
-                                Padding="{TemplateBinding Padding}">
-                            <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
-                                              VerticalAlignment="{TemplateBinding VerticalContentAlignment}"/>
+                        <Border BorderThickness="0,1,0,0" BorderBrush="{DynamicResource AppBorderSubtle}" Background="Transparent">
+                            <Border x:Name="State">
+                                <ContentPresenter Margin="16,0" VerticalAlignment="Center"/>
+                            </Border>
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="CardBorder" Property="Background" Value="{DynamicResource AppSurface0Hover}"/>
-                                <Setter TargetName="CardBorder" Property="BorderBrush" Value="{DynamicResource AppBorderHover}"/>
+                                <Setter TargetName="State" Property="Background" Value="{DynamicResource AppRowHover}"/>
                             </Trigger>
                             <Trigger Property="IsPressed" Value="True">
-                                <Setter TargetName="CardBorder" Property="Background" Value="{DynamicResource AppSurface1}"/>
+                                <Setter TargetName="State" Property="Background" Value="{DynamicResource AppGhostPressed}"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>
         </Style>
+
+        <!-- 縦に並ぶ項目 (Prompts の5項目と、質問の履歴)。選択は面の色と左の印で示す -->
+        <Style x:Key="SideRow" TargetType="ListBoxItem">
+            <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRingInside}"/>
+            <Setter Property="Height" Value="40"/>
+            <Setter Property="Margin" Value="0,0,0,4"/>
+            <Setter Property="FontSize" Value="14"/>
+            <Setter Property="Foreground" Value="{DynamicResource AppText}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ListBoxItem">
+                        <Grid Background="Transparent">
+                            <Border x:Name="Bd" CornerRadius="8"/>
+                            <Border x:Name="State" CornerRadius="8"/>
+                            <Border x:Name="Mark" Width="4" Height="16" CornerRadius="2" HorizontalAlignment="Left"
+                                    Background="{DynamicResource color.accent}" Visibility="Collapsed"/>
+                            <ContentPresenter Margin="12,0" VerticalAlignment="Center"/>
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="State" Property="Background" Value="{DynamicResource AppGhostHover}"/>
+                            </Trigger>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource SoftBlueBg}"/>
+                                <Setter TargetName="Mark" Property="Visibility" Value="Visible"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="PromptRow" TargetType="ListBoxItem" BasedOn="{StaticResource SideRow}">
+            <Style.Triggers>
+                <Trigger Property="IsSelected" Value="True">
+                    <Setter Property="Foreground" Value="{DynamicResource AppBlue}"/>
+                    <Setter Property="FontWeight" Value="SemiBold"/>
+                </Trigger>
+            </Style.Triggers>
+        </Style>
     </UserControl.Resources>
 
-    <Grid Margin="12,8,12,40">
+    <Grid>
         <Grid.RowDefinitions>
-            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="56"/>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
-            <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
 
-        <!-- Header: title + project selector -->
-        <Grid Grid.Row="0" Margin="0,0,0,8">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="Auto"/>
-                <ColumnDefinition Width="*"/>
-                <ColumnDefinition Width="Auto"/>
-            </Grid.ColumnDefinitions>
-
-            <StackPanel Grid.Column="0" Orientation="Horizontal">
-                <TextBlock Text="Wiki" FontSize="18" FontWeight="SemiBold"
-                           Foreground="{DynamicResource AppText}" VerticalAlignment="Center"/>
-                <ui:Button Command="{Binding ReturnToWikiLandingCommand}"
-                           ToolTip="Back to Wiki list"
-                           Visibility="{Binding IsLanding, Converter={StaticResource InverseBoolToVis}}"
-                           Margin="8,0,0,0"
-                           Padding="6,3">
-                    <ui:SymbolIcon Symbol="Home24" FontSize="15"/>
-                </ui:Button>
+        <!-- ===== 上の帯 ===== -->
+        <DockPanel Margin="24,0">
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="16,0,0,0">
+                <StackPanel Orientation="Horizontal" Visibility="{Binding ShowLanding, Converter={StaticResource BooleanToVisibilityConverter}}">
+                    <ui:Button Style="{StaticResource SecondaryButton}" Width="32" Padding="0"
+                               Command="{Binding RefreshWikiCardsCommand}"
+                               IsEnabled="{Binding IsLoading, Converter={StaticResource InverseBoolConverter}}"
+                               ToolTip="Refresh the wiki list" AutomationProperties.Name="Refresh the wiki list">
+                        <ui:SymbolIcon Symbol="ArrowSync20" FontSize="20" Foreground="{DynamicResource AppText}"/>
+                    </ui:Button>
+                    <ui:Button Style="{StaticResource PrimaryButton}" Margin="8,0,0,0" Content="New domain"
+                               Command="{Binding ShowCreateDomainCommand}" ToolTip="Create a wiki domain in a project"/>
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" Visibility="{Binding ShowWiki, Converter={StaticResource BooleanToVisibilityConverter}}">
+                    <ui:Button Style="{StaticResource SecondaryButton}" Width="32" Padding="0"
+                               Command="{Binding OpenFolderCommand}"
+                               ToolTip="Open folder in Explorer" AutomationProperties.Name="Open folder in Explorer">
+                        <ui:SymbolIcon Symbol="FolderOpen20" FontSize="20" Foreground="{DynamicResource AppText}"/>
+                    </ui:Button>
+                    <ui:Button Style="{StaticResource SecondaryButton}" Width="32" Padding="0" Margin="8,0,0,0"
+                               Click="OnWikiTermClick"
+                               ToolTip="Open terminal. Right-click to start an AI agent" AutomationProperties.Name="Open terminal">
+                        <ui:Button.ContextMenu>
+                            <ContextMenu>
+                                <MenuItem Header="Claude" Tag="claude" Click="OnWikiTermMenuAgent"/>
+                                <MenuItem Header="Gemini" Tag="gemini" Click="OnWikiTermMenuAgent"/>
+                                <MenuItem Header="Codex" Tag="codex" Click="OnWikiTermMenuAgent"/>
+                                <MenuItem Header="Copilot" Tag="copilot" Click="OnWikiTermMenuAgent"/>
+                            </ContextMenu>
+                        </ui:Button.ContextMenu>
+                        <ui:SymbolIcon Symbol="WindowConsole20" FontSize="20" Foreground="{DynamicResource AppText}"/>
+                    </ui:Button>
+                    <Grid Visibility="{Binding IsAiEnabled, Converter={StaticResource BooleanToVisibilityConverter}}">
+                        <ui:Button x:Name="ImportBtn" Style="{StaticResource PrimaryButton}" Margin="8,0,0,0" Content="Import source"
+                                   Click="OnImportClick" ToolTip="Turn files into wiki pages with AI. You can also drop files here"
+                                   Visibility="{Binding IsPagesTab, Converter={StaticResource BooleanToVisibilityConverter}}"/>
+                    </Grid>
+                    <ui:Button Style="{StaticResource PrimaryButton}" Margin="8,0,0,0" Content="Run lint"
+                               Command="{Binding RunLintCommand}"
+                               IsEnabled="{Binding IsLinting, Converter={StaticResource InverseBoolConverter}}"
+                               ToolTip="Check the pages for problems"
+                               Visibility="{Binding IsLintTab, Converter={StaticResource BooleanToVisibilityConverter}}"/>
+                    <ui:Button Style="{StaticResource IconButton}" Margin="8,0,0,0"
+                               ContextMenu="{StaticResource PageMenu}" Click="OnMoreClick"
+                               ToolTip="More" AutomationProperties.Name="More actions">
+                        <ui:SymbolIcon Symbol="MoreHorizontal20" FontSize="20"/>
+                    </ui:Button>
+                </StackPanel>
             </StackPanel>
 
-            <StackPanel Grid.Column="2" Orientation="Horizontal">
-                <TextBlock Text="Project:" VerticalAlignment="Center" Margin="0,0,6,0"
-                           FontSize="12" Foreground="{DynamicResource AppSubtext0}"/>
-                <ComboBox ItemsSource="{Binding Projects}"
-                          SelectedItem="{Binding SelectedProject}"
-                          DisplayMemberPath="Name"
-                          MinWidth="160" MaxWidth="220"
-                          Padding="6,4,4,4"
-                          Background="{DynamicResource AppSurface0}"
-                          Foreground="{DynamicResource AppText}"
-                          BorderBrush="{DynamicResource AppSurface2}"/>
-
-                <TextBlock Text="Domain:" VerticalAlignment="Center" Margin="12,0,6,0"
-                           FontSize="12" Foreground="{DynamicResource AppSubtext0}"
-                           Visibility="{Binding Domains.Count, Converter={StaticResource IntToVisibilityConverter}}"/>
-                <ComboBox ItemsSource="{Binding Domains}"
-                          SelectedItem="{Binding SelectedDomain}"
-                          MinWidth="120" MaxWidth="180"
-                          Padding="6,4,4,4"
-                          Background="{DynamicResource AppSurface0}"
-                          Foreground="{DynamicResource AppText}"
-                          BorderBrush="{DynamicResource AppSurface2}"
+            <ui:Button Style="{StaticResource IconButton}" Margin="0,0,8,0"
+                       Command="{Binding ReturnToWikiLandingCommand}"
+                       ToolTip="Back to the wiki list" AutomationProperties.Name="Back to the wiki list"
+                       Visibility="{Binding ShowLanding, Converter={StaticResource InverseBoolToVisConverter}}">
+                <ui:SymbolIcon Symbol="ArrowLeft20" FontSize="20"/>
+            </ui:Button>
+            <TextBlock Text="Wiki" FontSize="22" LineHeight="28" FontWeight="Bold" VerticalAlignment="Center"
+                       Foreground="{DynamicResource AppText}"/>
+            <Grid Margin="16,0,0,0" VerticalAlignment="Center" Visibility="{Binding ShowSelectors, Converter={StaticResource BooleanToVisibilityConverter}}">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="3*" MaxWidth="200"/>
+                    <ColumnDefinition Width="8"/>
+                    <ColumnDefinition Width="2*" MaxWidth="160"/>
+                    <ColumnDefinition Width="0"/>
+                </Grid.ColumnDefinitions>
+                <ComboBox Style="{StaticResource InputComboBox}"
+                          ItemsSource="{Binding Projects}" SelectedItem="{Binding SelectedProject}" DisplayMemberPath="Name"
+                          ToolTip="Project" AutomationProperties.Name="Project"/>
+                <ComboBox Grid.Column="2" Style="{StaticResource InputComboBox}"
+                          ItemsSource="{Binding Domains}" SelectedItem="{Binding SelectedDomain}"
+                          ToolTip="Domain" AutomationProperties.Name="Domain"
                           Visibility="{Binding Domains.Count, Converter={StaticResource IntToVisibilityConverter}}"/>
+            </Grid>
+        </DockPanel>
 
-                <ui:Button Command="{Binding ShowCreateDomainCommand}"
-                           ToolTip="Create new Wiki Domain"
-                           Margin="4,0,0,0"
-                           Padding="8,3"
-                           Visibility="{Binding IsProjectSelected, Converter={StaticResource BoolToVis}}">
-                    <ui:SymbolIcon Symbol="Add24" FontSize="16"/>
-                </ui:Button>
-
-                <ui:Button Command="{Binding OpenFolderCommand}"
-                           ToolTip="Open folder in Explorer"
-                           Margin="4,0,0,0"
-                           Padding="8,3"
-                           Visibility="{Binding HasWiki, Converter={StaticResource BoolToVis}}">
-                    <ui:SymbolIcon Symbol="FolderOpen24" FontSize="16"/>
-                </ui:Button>
-
-                <ui:Button Click="OnWikiTermClick"
-                           ToolTip="Open terminal / Right-click: launch AI agent"
-                           Margin="4,0,0,0"
-                           Padding="8,3"
-                           Visibility="{Binding HasWiki, Converter={StaticResource BoolToVis}}">
-                    <ui:Button.ContextMenu>
-                        <ContextMenu>
-                            <MenuItem Header="Claude" Tag="claude" Click="OnWikiTermMenuAgent"/>
-                            <MenuItem Header="Gemini" Tag="gemini" Click="OnWikiTermMenuAgent"/>
-                            <MenuItem Header="Codex"  Tag="codex"  Click="OnWikiTermMenuAgent"/>
-                            <MenuItem Header="Copilot" Tag="copilot" Click="OnWikiTermMenuAgent"/>
-                        </ContextMenu>
-                    </ui:Button.ContextMenu>
-                    <ui:SymbolIcon Symbol="WindowConsole20" FontSize="16"/>
-                </ui:Button>
+        <!-- ===== 2段目：面の切り替えと、直前の結果 ===== -->
+        <DockPanel Grid.Row="1" Margin="24,0,24,12" Visibility="{Binding ShowWiki, Converter={StaticResource BooleanToVisibilityConverter}}">
+            <Border Style="{StaticResource SegmentTrack}">
+                <StackPanel Orientation="Horizontal">
+                    <RadioButton x:Name="PagesTabBtn" Style="{StaticResource SegmentItem}" Content="Pages" IsChecked="{Binding IsPagesTab, Mode=OneWay}" Command="{Binding SwitchToPagesCommand}"/>
+                    <RadioButton x:Name="QueryTabBtn" Style="{StaticResource SegmentItem}" Content="Query" IsChecked="{Binding IsQueryTab, Mode=OneWay}" Command="{Binding SwitchToQueryCommand}"/>
+                    <RadioButton x:Name="LintTabBtn" Style="{StaticResource SegmentItem}" Content="Lint" IsChecked="{Binding IsLintTab, Mode=OneWay}" Command="{Binding SwitchToLintCommand}"/>
+                    <RadioButton x:Name="PromptsTabBtn" Style="{StaticResource SegmentItem}" Content="Prompts" IsChecked="{Binding IsPromptsTab, Mode=OneWay}" Command="{Binding SwitchToPromptsCommand}"/>
+                </StackPanel>
+            </Border>
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Visibility="{Binding IsLintTab, Converter={StaticResource BooleanToVisibilityConverter}}">
+                <ToggleButton Style="{StaticResource FilterChip}" Margin="8,0,0,0" IsChecked="{Binding ShowLintHigh}"
+                              Content="{Binding LintHighCount}" ContentStringFormat="High {0}" AutomationProperties.Name="High"/>
+                <ToggleButton Style="{StaticResource FilterChip}" Margin="8,0,0,0" IsChecked="{Binding ShowLintMedium}"
+                              Content="{Binding LintMediumCount}" ContentStringFormat="Medium {0}" AutomationProperties.Name="Medium"/>
+                <ToggleButton Style="{StaticResource FilterChip}" Margin="8,0,0,0" IsChecked="{Binding ShowLintLow}"
+                              Content="{Binding LintLowCount}" ContentStringFormat="Low {0}" AutomationProperties.Name="Low"/>
             </StackPanel>
+            <TextBlock Text="{Binding LintLastRunText}" ToolTip="{Binding LintLastRunText}" TextTrimming="CharacterEllipsis" Margin="12,0,0,0" FontSize="12" VerticalAlignment="Center"
+                       Foreground="{DynamicResource AppSubtext0}" Visibility="{Binding IsLintTab, Converter={StaticResource BooleanToVisibilityConverter}}"/>
+            <StackPanel Orientation="Horizontal" Margin="12,0,0,0" VerticalAlignment="Center"
+                        ToolTip="Turn on AI features in Settings &gt; LLM API to import sources and ask questions"
+                        Visibility="{Binding IsAiEnabled, Converter={StaticResource InverseBoolToVisConverter}}">
+                <ui:SymbolIcon Symbol="Info16" FontSize="16" Foreground="{DynamicResource AppSubtext0}"/>
+                <TextBlock Text="AI is off" Margin="4,0,0,0" FontSize="12" VerticalAlignment="Center"
+                           Foreground="{DynamicResource AppSubtext0}"/>
+            </StackPanel>
+            <TextBlock x:Name="WikiStatusText" Text="{Binding StatusText}" ToolTip="{Binding StatusText}" Margin="16,0,0,0"
+                       FontSize="12" VerticalAlignment="Center" TextAlignment="Right" TextTrimming="CharacterEllipsis"
+                       AutomationProperties.LiveSetting="Polite" Foreground="{DynamicResource AppSubtext0}"/>
+        </DockPanel>
+
+        <!-- ===== 一覧 ===== -->
+        <Grid Grid.Row="2" Margin="24,0,24,24" Visibility="{Binding ShowLanding, Converter={StaticResource BooleanToVisibilityConverter}}">
+            <Border Style="{StaticResource Card}" Padding="0,8" VerticalAlignment="Top" Visibility="{Binding HasWikiCards, Converter={StaticResource BooleanToVisibilityConverter}}">
+                <DockPanel>
+                    <Grid DockPanel.Dock="Top" Height="32" Margin="16,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="176"/>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="80"/>
+                            <ColumnDefinition Width="112"/>
+                            <ColumnDefinition Width="20"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Style="{StaticResource ColumnHeaderText}" Text="Domain"/>
+                        <TextBlock Grid.Column="1" Style="{StaticResource ColumnHeaderText}" Text="Project"/>
+                        <TextBlock Grid.Column="2" Style="{StaticResource ColumnHeaderText}" Text="Pages" TextAlignment="Right"/>
+                        <TextBlock Grid.Column="3" Style="{StaticResource ColumnHeaderText}" Text="Updated" Margin="16,0,0,0"/>
+                    </Grid>
+                    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+                        <ItemsControl ItemsSource="{Binding WikiCards}" AutomationProperties.Name="Wikis">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Button Style="{StaticResource WikiRowButton}"
+                                            Command="{Binding DataContext.SelectWikiCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                            CommandParameter="{Binding}"
+                                            AutomationProperties.Name="{Binding CardTitle}">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="176"/>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="80"/>
+                                                <ColumnDefinition Width="112"/>
+                                                <ColumnDefinition Width="20"/>
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Text="{Binding Domain}" ToolTip="{Binding Domain}" FontSize="14" FontWeight="SemiBold"
+                                                       Margin="0,0,16,0" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
+                                                       Foreground="{DynamicResource AppText}"/>
+                                            <TextBlock Grid.Column="1" Text="{Binding ProjectName}" ToolTip="{Binding ProjectName}" FontSize="14"
+                                                       TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
+                                                       Foreground="{DynamicResource AppText}"/>
+                                            <TextBlock Grid.Column="2" Text="{Binding PageCount}" FontSize="14" TextAlignment="Right"
+                                                       Typography.NumeralAlignment="Tabular" VerticalAlignment="Center"
+                                                       Foreground="{DynamicResource AppText}"/>
+                                            <TextBlock Grid.Column="3" Text="{Binding UpdatedDateText}" ToolTip="{Binding LastUpdatedText}" FontSize="14"
+                                                       Typography.NumeralAlignment="Tabular" Margin="16,0,0,0" VerticalAlignment="Center"
+                                                       Foreground="{DynamicResource AppText}"/>
+                                            <ui:SymbolIcon Grid.Column="4" Symbol="ChevronRight20" FontSize="20"
+                                                           Foreground="{DynamicResource AppSubtext0}"/>
+                                        </Grid>
+                                    </Button>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+                </DockPanel>
+            </Border>
+
+            <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="400">
+                <StackPanel.Style>
+                    <Style TargetType="StackPanel">
+                        <Setter Property="Visibility" Value="Collapsed"/>
+                        <Style.Triggers>
+                            <MultiDataTrigger>
+                                <MultiDataTrigger.Conditions><Condition Binding="{Binding HasWikiCards}" Value="False"/><Condition Binding="{Binding IsLoading}" Value="False"/></MultiDataTrigger.Conditions>
+                                <Setter Property="Visibility" Value="Visible"/>
+                            </MultiDataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </StackPanel.Style>
+                <TextBlock Text="No wikis yet" FontSize="17" LineHeight="24" FontWeight="SemiBold" TextAlignment="Center"
+                           Foreground="{DynamicResource AppText}"/>
+                <TextBlock Text="Choose New domain to start a wiki in one of your projects." FontSize="14" LineHeight="20" Foreground="{DynamicResource AppSubtext0}" TextWrapping="Wrap" Margin="0,4,0,0" TextAlignment="Center"/>
+            </StackPanel>
+
+            <Grid Visibility="{Binding IsLoading, Converter={StaticResource BooleanToVisibilityConverter}}">
+                <Grid Background="{DynamicResource AppBase}" Margin="0,0,0,-24"/>
+                <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+                    <ui:ProgressRing Width="32" Height="32" IsIndeterminate="True"/>
+                    <TextBlock Text="Loading wikis..." Margin="0,8,0,0" FontSize="14" Foreground="{DynamicResource AppSubtext0}"/>
+                </StackPanel>
+            </Grid>
         </Grid>
 
-        <!-- Tab bar: [Pages] [Query] [Lint] -->
-        <Border Grid.Row="1"
-                Background="{DynamicResource AppSurface1}"
-                CornerRadius="6,6,0,0"
-            Padding="6,4"
-            Visibility="{Binding IsLanding, Converter={StaticResource InverseBoolToVis}}">
-            <StackPanel Orientation="Horizontal">
-                <Button x:Name="PagesTabBtn"
-                        Style="{StaticResource WikiTabBtnStyle}"
-                        Command="{Binding SwitchToPagesCommand}">
-                    <StackPanel Orientation="Horizontal">
-                        <ui:SymbolIcon Symbol="BookDatabase24" FontSize="12"
-                                       Foreground="{DynamicResource AppBlue}"
-                                       VerticalAlignment="Center" Margin="0,1,4,0"/>
-                        <TextBlock Text="Pages" VerticalAlignment="Center"/>
-                    </StackPanel>
-                </Button>
+        <!-- ===== Projectだけ選んだとき ===== -->
+        <StackPanel Grid.Row="2" HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="400" Visibility="{Binding ShowDomainChoice, Converter={StaticResource BooleanToVisibilityConverter}}">
+            <TextBlock Text="Choose a domain" FontSize="17" LineHeight="24" FontWeight="SemiBold" TextAlignment="Center"
+                       Foreground="{DynamicResource AppText}"/>
+            <TextBlock Text="Pick a domain of this project at the top, or create a new one." FontSize="14" LineHeight="20" Foreground="{DynamicResource AppSubtext0}" TextWrapping="Wrap" Margin="0,4,0,16" TextAlignment="Center"/>
+            <ui:Button Style="{StaticResource PrimaryButton}" HorizontalAlignment="Center" Content="New domain"
+                       Command="{Binding ShowCreateDomainCommand}"/>
+        </StackPanel>
 
-                <Button x:Name="QueryTabBtn"
-                        Style="{StaticResource WikiTabBtnStyle}"
-                        Command="{Binding SwitchToQueryCommand}"
-                        Margin="2,0,0,0">
-                    <StackPanel Orientation="Horizontal">
-                        <ui:SymbolIcon Symbol="Chat24" FontSize="12"
-                                       Foreground="{DynamicResource AppGreen}"
-                                       VerticalAlignment="Center" Margin="0,1,4,0"/>
-                        <TextBlock Text="Query" VerticalAlignment="Center"/>
-                    </StackPanel>
-                </Button>
-
-                <Button x:Name="LintTabBtn"
-                        Style="{StaticResource WikiTabBtnStyle}"
-                        Command="{Binding SwitchToLintCommand}"
-                        Margin="2,0,0,0">
-                    <StackPanel Orientation="Horizontal">
-                        <ui:SymbolIcon Symbol="Warning24" FontSize="12"
-                                       Foreground="{DynamicResource AppYellow}"
-                                       VerticalAlignment="Center" Margin="0,1,4,0"/>
-                        <TextBlock Text="Lint" VerticalAlignment="Center"/>
-                    </StackPanel>
-                </Button>
-
-                <Button x:Name="PromptsTabBtn"
-                        Style="{StaticResource WikiTabBtnStyle}"
-                        Command="{Binding SwitchToPromptsCommand}"
-                        Margin="2,0,0,0">
-                    <StackPanel Orientation="Horizontal">
-                        <ui:SymbolIcon Symbol="Settings24" FontSize="12"
-                                       Foreground="{DynamicResource AppSubtext0}"
-                                       VerticalAlignment="Center" Margin="0,1,4,0"/>
-                        <TextBlock Text="Prompts" VerticalAlignment="Center"/>
-                    </StackPanel>
-                </Button>
-
-                <Border Background="{DynamicResource AppSurface2}" CornerRadius="4"
-                        Padding="6,2" Margin="16,0,0,0" VerticalAlignment="Center"
-                        Visibility="{Binding IsAiEnabled, Converter={StaticResource InverseBoolToVisConverter}}">
-                    <TextBlock Text="AI disabled (Settings > LLM API)"
-                               FontSize="10" Foreground="{DynamicResource AppSubtext0}"/>
-                </Border>
+        <!-- ===== 作るとき ===== -->
+        <Border Grid.Row="2" Style="{StaticResource Card}" Width="400" Margin="24,0,24,24"
+                HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="{Binding ShowCreateForm, Converter={StaticResource BooleanToVisibilityConverter}}">
+            <StackPanel>
+                <TextBlock Text="New wiki domain" FontSize="17" LineHeight="24" FontWeight="SemiBold" Margin="0,0,0,16"
+                           Foreground="{DynamicResource AppText}"/>
+                <TextBlock Style="{StaticResource FieldLabel}" Text="Project"/>
+                <ComboBox Style="{StaticResource InputComboBox}" AutomationProperties.Name="Project of the new domain"
+                          ItemsSource="{Binding Projects}" SelectedItem="{Binding SelectedProject}" DisplayMemberPath="Name"/>
+                <TextBlock Style="{StaticResource FieldLabel}" Margin="0,16,0,8" Text="Domain name"/>
+                <TextBox x:Name="NewDomainBox" Style="{StaticResource InputTextBox}" AutomationProperties.Name="Domain name"
+                         Text="{Binding NewWikiDomain, UpdateSourceTrigger=PropertyChanged}"/>
+                <TextBlock Text="For example ERP, Web or Infra" Margin="0,4,0,0" FontSize="12" LineHeight="16"
+                           Foreground="{DynamicResource AppSubtext0}"/>
+                <TextBlock Text="{Binding StatusText}" Margin="0,12,0,0" FontSize="14" LineHeight="20" TextWrapping="Wrap"
+                           AutomationProperties.LiveSetting="Polite">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock">
+                            <Setter Property="Foreground" Value="{DynamicResource AppPeach}"/>
+                            <Style.Triggers>
+                                <Trigger Property="Text" Value=""><Setter Property="Visibility" Value="Collapsed"/></Trigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,16,0,0">
+                    <ui:Button Style="{StaticResource SecondaryButton}" Content="Cancel" Command="{Binding CancelCreateDomainCommand}"
+                               Visibility="{Binding IsCreatingNewDomain, Converter={StaticResource BooleanToVisibilityConverter}}"/>
+                    <ui:Button Style="{StaticResource PrimaryButton}" Margin="8,0,0,0" Content="Create domain"
+                               Command="{Binding InitializeWikiCommand}"/>
+                </StackPanel>
             </StackPanel>
         </Border>
 
-        <!-- Content area -->
-        <Border Grid.Row="2"
-                Background="{DynamicResource AppSurface0}"
-                BorderBrush="{DynamicResource AppSurface2}"
-                BorderThickness="1" CornerRadius="0,0,6,6">
-            <Grid>
+        <!-- ===== Pages ===== -->
+        <Grid Grid.Row="2" Visibility="{Binding ShowWiki, Converter={StaticResource BooleanToVisibilityConverter}}">
+        <Grid Margin="24,0,24,24" Visibility="{Binding IsPagesTab, Converter={StaticResource BooleanToVisibilityConverter}}">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="240" MinWidth="160" MaxWidth="400"/>
+                <ColumnDefinition Width="24"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
 
-            <!-- No wiki state or New Domain state -->
-            <Grid>
-                <Grid.Style>
-                    <Style TargetType="Grid">
-                        <Setter Property="Visibility" Value="Collapsed"/>
-                        <Style.Triggers>
-                            <DataTrigger Binding="{Binding HasWiki}" Value="False">
-                                <Setter Property="Visibility" Value="Visible"/>
-                            </DataTrigger>
-                            <DataTrigger Binding="{Binding IsCreatingNewDomain}" Value="True">
-                                <Setter Property="Visibility" Value="Visible"/>
-                            </DataTrigger>
-                        </Style.Triggers>
-                    </Style>
-                </Grid.Style>
-
-                <!-- Case 1: Wiki landing -->
-                <Grid>
-                    <Grid.Style>
-                        <Style TargetType="Grid">
-                            <Setter Property="Visibility" Value="Collapsed"/>
-                            <Style.Triggers>
-                                <DataTrigger Binding="{Binding IsProjectSelected}" Value="False">
-                                    <Setter Property="Visibility" Value="Visible"/>
-                                </DataTrigger>
-                            </Style.Triggers>
-                        </Style>
-                    </Grid.Style>
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto"/>
-                        <RowDefinition Height="*"/>
-                    </Grid.RowDefinitions>
-
-                    <Grid Grid.Row="0" Margin="16,14,16,8">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*"/>
-                            <ColumnDefinition Width="Auto"/>
-                        </Grid.ColumnDefinitions>
-                        <StackPanel>
-                            <TextBlock Text="Select a Wiki"
-                                       FontSize="15" FontWeight="SemiBold"
-                                       Foreground="{DynamicResource AppText}"/>
-                            <TextBlock Text="Open a Wiki by project and domain."
-                                       FontSize="11" Foreground="{DynamicResource AppSubtext0}"
-                                       Margin="0,3,0,0"/>
-                        </StackPanel>
-                        <ui:Button Grid.Column="1"
-                                   Command="{Binding RefreshWikiCardsCommand}"
-                                   IsEnabled="{Binding IsLoading, Converter={StaticResource InverseBoolConverter}}"
-                                   ToolTip="Refresh Wiki cards"
-                                   Padding="8,4">
-                            <ui:SymbolIcon Symbol="ArrowSync24" FontSize="15"/>
-                        </ui:Button>
-                    </Grid>
-
-                    <Grid Grid.Row="1" Margin="16,0,16,16">
-                        <ScrollViewer VerticalScrollBarVisibility="Auto"
-                                      HorizontalScrollBarVisibility="Disabled"
-                                      Visibility="{Binding HasWikiCards, Converter={StaticResource BoolToVis}}">
-                            <ItemsControl ItemsSource="{Binding WikiCards}">
-                                <ItemsControl.ItemsPanel>
-                                    <ItemsPanelTemplate>
-                                        <WrapPanel Orientation="Horizontal"/>
-                                    </ItemsPanelTemplate>
-                                </ItemsControl.ItemsPanel>
-                                <ItemsControl.ItemTemplate>
-                                    <DataTemplate>
-                                        <Button Style="{StaticResource WikiCardButtonStyle}"
-                                                Command="{Binding DataContext.SelectWikiCommand,
-                                                          RelativeSource={RelativeSource AncestorType=UserControl}}"
-                                                CommandParameter="{Binding}"
-                                                ToolTip="{Binding CardTitle}"
-                                                Width="220" Height="132"
-                                                Margin="0,0,12,12">
-                                            <Grid Margin="12">
-                                                <Grid.RowDefinitions>
-                                                    <RowDefinition Height="Auto"/>
-                                                    <RowDefinition Height="*"/>
-                                                    <RowDefinition Height="Auto"/>
-                                                    <RowDefinition Height="Auto"/>
-                                                </Grid.RowDefinitions>
-                                                <TextBlock Text="{Binding ProjectName}"
-                                                           FontSize="12" FontWeight="SemiBold"
-                                                           Foreground="{DynamicResource AppText}"
-                                                           TextTrimming="CharacterEllipsis"
-                                                           ToolTip="{Binding ProjectName}"/>
-                                                <TextBlock Grid.Row="1" Text="{Binding Domain}"
-                                                           FontSize="15" FontWeight="SemiBold"
-                                                           Foreground="{DynamicResource AppBlue}"
-                                                           TextTrimming="CharacterEllipsis"
-                                                           VerticalAlignment="Center"
-                                                           ToolTip="{Binding Domain}"/>
-                                                <TextBlock Grid.Row="2" Text="{Binding PageCountText}"
-                                                           FontSize="11" Foreground="{DynamicResource AppSubtext0}"/>
-                                                <TextBlock Grid.Row="3" Text="{Binding LastUpdatedText}"
-                                                           FontSize="10" Foreground="{DynamicResource AppOverlay1}"
-                                                           Margin="0,4,0,0"/>
-                                            </Grid>
-                                        </Button>
-                                    </DataTemplate>
-                                </ItemsControl.ItemTemplate>
-                            </ItemsControl>
-                        </ScrollViewer>
-
-                        <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center"
-                                    Visibility="{Binding HasWikiCards, Converter={StaticResource InverseBoolToVis}}">
-                            <ui:SymbolIcon Symbol="Library24" FontSize="48"
-                                           Foreground="{DynamicResource AppSurface2}"
-                                           HorizontalAlignment="Center" Margin="0,0,0,12"/>
-                            <TextBlock Text="No Wiki Found"
-                                       FontSize="14" Foreground="{DynamicResource AppSubtext0}"
-                                       HorizontalAlignment="Center" Margin="0,0,0,4"/>
-                            <TextBlock Text="Select a project above to initialize or open a Wiki domain."
-                                       FontSize="11" Foreground="{DynamicResource AppOverlay1}"
-                                       HorizontalAlignment="Center"/>
-                        </StackPanel>
-
-                        <Border Background="{DynamicResource AppSurface0}"
-                                Visibility="{Binding IsLoading, Converter={StaticResource BoolToVis}}">
-                            <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
-                                <ui:ProgressRing Width="24" Height="24" IsIndeterminate="True"
-                                                 HorizontalAlignment="Center"/>
-                                <TextBlock Text="Loading Wiki cards..."
-                                           Margin="0,8,0,0" FontSize="12"
-                                           Foreground="{DynamicResource AppSubtext0}"
-                                           HorizontalAlignment="Center"/>
-                            </StackPanel>
-                        </Border>
-                    </Grid>
-                </Grid>
-
-                <!-- Case 2: Project selected but no domain selected -->
-                <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
-                    <StackPanel.Style>
-                        <Style TargetType="StackPanel">
-                            <Setter Property="Visibility" Value="Collapsed"/>
-                            <Style.Triggers>
-                                <MultiDataTrigger>
-                                    <MultiDataTrigger.Conditions>
-                                        <Condition Binding="{Binding IsProjectSelected}" Value="True"/>
-                                        <Condition Binding="{Binding IsDomainSelected}" Value="False"/>
-                                    </MultiDataTrigger.Conditions>
-                                    <Setter Property="Visibility" Value="Visible"/>
-                                </MultiDataTrigger>
-                            </Style.Triggers>
-                        </Style>
-                    </StackPanel.Style>
-                    <ui:SymbolIcon Symbol="FolderOpen24" FontSize="48"
-                                   Foreground="{DynamicResource AppSurface2}"
-                                   HorizontalAlignment="Center" Margin="0,0,0,12"/>
-                    <TextBlock Text="Select a Wiki Domain"
-                               FontSize="14" Foreground="{DynamicResource AppSubtext0}"
-                               HorizontalAlignment="Center" Margin="0,0,0,4"/>
-                    <TextBlock Text="Choose a domain (e.g., ERP, Web) or create a new one."
-                               FontSize="11" Foreground="{DynamicResource AppOverlay1}"
-                               HorizontalAlignment="Center"/>
-                </StackPanel>
-
-                <!-- Case 3: Project and Domain selected, but Wiki folder doesn't exist (Initialize) -->
-                <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
-                    <StackPanel.Style>
-                        <Style TargetType="StackPanel">
-                            <Setter Property="Visibility" Value="Collapsed"/>
-                            <Style.Triggers>
-                                <MultiDataTrigger>
-                                    <MultiDataTrigger.Conditions>
-                                        <Condition Binding="{Binding IsDomainSelected}" Value="True"/>
-                                        <Condition Binding="{Binding HasWiki}" Value="False"/>
-                                    </MultiDataTrigger.Conditions>
-                                    <Setter Property="Visibility" Value="Visible"/>
-                                </MultiDataTrigger>
-                                <DataTrigger Binding="{Binding IsCreatingNewDomain}" Value="True">
-                                    <Setter Property="Visibility" Value="Visible"/>
-                                </DataTrigger>
-                            </Style.Triggers>
-                        </Style>
-                    </StackPanel.Style>
-                    <ui:SymbolIcon Symbol="BookDatabase24" FontSize="48"
-                                   Foreground="{DynamicResource AppSurface2}"
-                                   HorizontalAlignment="Center" Margin="0,0,0,12"/>
-                    <TextBlock Text="Initialize Wiki Domain"
-                               FontSize="14" Foreground="{DynamicResource AppSubtext0}"
-                               HorizontalAlignment="Center" Margin="0,0,0,4"/>
-                    <TextBlock Text="Enter a domain name to create a new Wiki section."
-                               FontSize="11" Foreground="{DynamicResource AppOverlay1}"
-                               HorizontalAlignment="Center" Margin="0,0,0,16"/>
-
-                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,0,0,16">
-                        <TextBlock Text="Domain:" Foreground="{DynamicResource AppSubtext0}"
-                                   VerticalAlignment="Center" Margin="0,0,8,0" FontSize="12"/>
-                        <TextBox Text="{Binding NewWikiDomain, UpdateSourceTrigger=PropertyChanged}"
-                                 Width="200" Padding="6,4"
-                                 Background="{DynamicResource AppSurface1}"
-                                 Foreground="{DynamicResource AppText}"
-                                 BorderBrush="{DynamicResource AppSurface2}"/>
-                        <TextBlock Text="(e.g. ERP, Web, Infra)"
-                                   FontSize="10" Foreground="{DynamicResource AppOverlay1}"
-                                   VerticalAlignment="Center" Margin="8,0,0,0"/>
-                    </StackPanel>
-
-                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
-                        <Button Content="Initialize Wiki"
-                                Command="{Binding InitializeWikiCommand}"
-                                Padding="16,6"
-                                Background="{DynamicResource AppBlue}"
-                                Foreground="{DynamicResource AppBackground}"
-                                FontWeight="Normal"
-                                HorizontalContentAlignment="Center"
-                                VerticalContentAlignment="Center"
-                                BorderThickness="0"/>
-                        <Button Content="Cancel"
-                                Command="{Binding CancelCreateDomainCommand}"
-                                Visibility="{Binding HasWiki, Converter={StaticResource BoolToVis}}"
-                                Margin="8,0,0,0"
-                                Padding="16,6"
-                                Background="{DynamicResource AppSurface2}"
-                                Foreground="{DynamicResource AppText}"
-                                BorderThickness="0"/>
-                    </StackPanel>
-                </StackPanel>
-            </Grid>
-
-            <!-- Wiki present: tab content -->
-            <Grid>
-                <Grid.Style>
-                    <Style TargetType="Grid">
-                        <Setter Property="Visibility" Value="Visible"/>
-                        <Style.Triggers>
-                            <DataTrigger Binding="{Binding HasWiki}" Value="False">
-                                <Setter Property="Visibility" Value="Collapsed"/>
-                            </DataTrigger>
-                            <DataTrigger Binding="{Binding IsCreatingNewDomain}" Value="True">
-                                <Setter Property="Visibility" Value="Collapsed"/>
-                            </DataTrigger>
-                        </Style.Triggers>
-                    </Style>
-                </Grid.Style>
-
-                <!-- PAGES TAB -->
-                <Grid Visibility="{Binding IsPagesTab, Converter={StaticResource BoolToVis}}">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="220" MinWidth="160"/>
-                        <ColumnDefinition Width="4"/>
-                        <ColumnDefinition Width="*"/>
-                    </Grid.ColumnDefinitions>
-
-                    <!-- Left: search + page tree -->
-                    <Grid Grid.Column="0">
-                        <Grid.RowDefinitions>
-                            <RowDefinition Height="Auto"/>
-                            <RowDefinition Height="*"/>
-                        </Grid.RowDefinitions>
-
-                        <Border Grid.Row="0"
-                                Background="{DynamicResource AppSurface1}"
-                                BorderBrush="{DynamicResource AppSurface2}"
-                                BorderThickness="0,0,0,1"
-                                Padding="6">
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="Auto"/>
-                                    <ColumnDefinition Width="*"/>
-                                    <ColumnDefinition Width="Auto"/>
-                                </Grid.ColumnDefinitions>
-                                <ui:SymbolIcon Grid.Column="0" Symbol="Search24" FontSize="12"
-                                               Foreground="{DynamicResource AppSubtext0}"
-                                               VerticalAlignment="Center" Margin="0,0,4,0"/>
-                                <TextBox Grid.Column="1"
-                                         Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}"
-                                         Background="Transparent"
-                                         BorderThickness="0"
-                                         Foreground="{DynamicResource AppText}"
-                                         FontSize="12"/>
-                                <Button Grid.Column="2"
-                                        Command="{Binding ReloadCategoriesCommand}"
-                                        Background="Transparent" BorderThickness="0"
-                                        Padding="4,2" Cursor="Hand"
-                                        ToolTip="Refresh pages">
-                                    <ui:SymbolIcon Symbol="ArrowSync24" FontSize="12"
-                                                   Foreground="{DynamicResource AppSubtext0}"/>
-                                </Button>
-                            </Grid>
-                        </Border>
-
-                        <Grid Grid.Row="1">
-                            <Grid.Resources>
-                                <!-- TreeViewItem のカスタムスタイル: デフォルトの選択色などを消す -->
-                                <Style x:Key="WikiTreeViewItemStyle" TargetType="TreeViewItem">
+            <Border Style="{StaticResource Card}" Padding="8">
+                <DockPanel>
+                    <ui:TextBox DockPanel.Dock="Top" Style="{StaticResource InputUiTextBox}" Margin="0,0,0,8"
+                                Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}"
+                                PlaceholderText="Search pages" AutomationProperties.Name="Search pages">
+                        <ui:TextBox.Icon>
+                            <ui:SymbolIcon Symbol="Search16" Foreground="{DynamicResource AppSubtext0}"/>
+                        </ui:TextBox.Icon>
+                    </ui:TextBox>
+                    <Grid>
+                        <TreeView x:Name="PageTreeView" ItemsSource="{Binding PageTree}"
+                                  Background="Transparent" BorderThickness="0" Padding="0"
+                                  AutomationProperties.Name="Pages"
+                                  ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                  SelectedItemChanged="OnTreeViewSelectedItemChanged">
+                            <TreeView.Resources>
+                                <Style TargetType="TreeViewItem" BasedOn="{StaticResource TreeRow}">
                                     <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}"/>
-                                    <Setter Property="Padding" Value="4,2"/>
-                                    <Setter Property="Background" Value="Transparent"/>
-                                    <Setter Property="BorderThickness" Value="0"/>
-                                    <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
-                                    <Setter Property="Template">
-                                        <Setter.Value>
-                                            <ControlTemplate TargetType="TreeViewItem">
-                                                <StackPanel>
-                                                    <Grid Name="HeaderGrid" Background="Transparent" Margin="0,1">
-                                                        <Grid.ColumnDefinitions>
-                                                            <ColumnDefinition Width="Auto"/>
-                                                            <ColumnDefinition Width="*"/>
-                                                        </Grid.ColumnDefinitions>
-                                                        
-                                                        <!-- Toggle Button (Expander) -->
-                                                        <ToggleButton x:Name="Expander" 
-                                                                      IsChecked="{Binding IsExpanded, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}"
-                                                                      ClickMode="Press">
-                                                            <ToggleButton.Style>
-                                                                <Style TargetType="ToggleButton">
-                                                                    <Setter Property="Template">
-                                                                        <Setter.Value>
-                                                                            <ControlTemplate TargetType="ToggleButton">
-                                                                                <Border Background="Transparent" Width="16" Height="16">
-                                                                                    <TextBlock x:Name="Arrow" Text="▶" FontSize="8" 
-                                                                                               VerticalAlignment="Center" HorizontalAlignment="Center"
-                                                                                               Foreground="{DynamicResource AppSubtext0}"/>
-                                                                                </Border>
-                                                                                <ControlTemplate.Triggers>
-                                                                                    <Trigger Property="IsChecked" Value="True">
-                                                                                        <Setter TargetName="Arrow" Property="Text" Value="▼"/>
-                                                                                    </Trigger>
-                                                                                </ControlTemplate.Triggers>
-                                                                            </ControlTemplate>
-                                                                        </Setter.Value>
-                                                                    </Setter>
-                                                                </Style>
-                                                            </ToggleButton.Style>
-                                                        </ToggleButton>
-
-                                                        <ContentPresenter x:Name="PART_Header" Grid.Column="1" 
-                                                                          ContentSource="Header" VerticalAlignment="Center"
-                                                                          RecognizesAccessKey="True"/>
-                                                    </Grid>
-                                                    <ItemsPresenter x:Name="ItemsHost" Margin="14,0,0,0" Visibility="Collapsed"/>
-                                                </StackPanel>
-                                                <ControlTemplate.Triggers>
-                                                    <Trigger Property="IsExpanded" Value="True">
-                                                        <Setter TargetName="ItemsHost" Property="Visibility" Value="Visible"/>
-                                                    </Trigger>
-                                                    <Trigger Property="HasItems" Value="False">
-                                                        <Setter TargetName="Expander" Property="Visibility" Value="Hidden"/>
-                                                    </Trigger>
-                                                    <Trigger Property="IsSelected" Value="True">
-                                                        <Setter TargetName="HeaderGrid" Property="Background" Value="{DynamicResource AppSurface2}"/>
-                                                    </Trigger>
-                                                    <MultiTrigger>
-                                                        <MultiTrigger.Conditions>
-                                                            <Condition SourceName="HeaderGrid" Property="IsMouseOver" Value="True"/>
-                                                            <Condition Property="IsSelected" Value="False"/>
-                                                        </MultiTrigger.Conditions>
-                                                        <Setter TargetName="HeaderGrid" Property="Background" Value="{DynamicResource AppSurface1}"/>
-                                                    </MultiTrigger>
-                                                </ControlTemplate.Triggers>
-                                            </ControlTemplate>
-                                        </Setter.Value>
-                                    </Setter>
+                                    <Setter Property="AutomationProperties.Name" Value="{Binding Title}"/>
                                 </Style>
-                            </Grid.Resources>
-
-                            <!-- 再帰的な TreeView -->
-                            <TreeView ItemsSource="{Binding PageTree}"
-                                      SelectedItemChanged="OnTreeViewSelectedItemChanged"
-                                      ItemContainerStyle="{StaticResource WikiTreeViewItemStyle}"
-                                      Background="Transparent"
-                                      BorderThickness="0"
-                                      ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-                                      ScrollViewer.VerticalScrollBarVisibility="Auto">
-                                <TreeView.ItemTemplate>
-                                    <HierarchicalDataTemplate ItemsSource="{Binding Children}">
-                                        <Grid Margin="0,1">
-                                            <Grid.ColumnDefinitions>
-                                                <ColumnDefinition Width="Auto"/>
-                                                <ColumnDefinition Width="*"/>
-                                            </Grid.ColumnDefinitions>
-                                            
-                                            <!-- Folder/File Icon -->
-                                            <ui:SymbolIcon Symbol="Folder24" FontSize="14" Margin="0,0,6,0"
-                                                          Foreground="{DynamicResource AppSubtext1}"
-                                                          Visibility="{Binding IsCategory, Converter={StaticResource BoolToVis}}"/>
-                                            <ui:SymbolIcon Symbol="Document24" FontSize="14" Margin="0,0,6,0"
-                                                          Foreground="{DynamicResource AppSubtext0}"
-                                                          Visibility="{Binding IsCategory, Converter={StaticResource InverseBoolToVis}}"/>
-
-                                            <TextBlock Grid.Column="1" Text="{Binding Title}"
-                                                       FontSize="12"
-                                                       Foreground="{DynamicResource AppText}"
-                                                       TextTrimming="CharacterEllipsis"
-                                                       VerticalAlignment="Center"/>
-                                        </Grid>
-                                    </HierarchicalDataTemplate>
-                                </TreeView.ItemTemplate>
-                            </TreeView>
-
-                            <!-- Page tree loading overlay -->
-                            <Border Background="{DynamicResource AppSurface0}"
-                                    Visibility="{Binding IsLoading, Converter={StaticResource BoolToVis}}">
-                                <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
-                                    <ui:ProgressRing Width="24" Height="24" IsIndeterminate="True"
-                                                     HorizontalAlignment="Center"/>
-                                    <TextBlock Text="Loading..."
-                                               Margin="0,8,0,0" FontSize="12"
-                                               Foreground="{DynamicResource AppSubtext0}"
-                                               HorizontalAlignment="Center"/>
-                                </StackPanel>
-                            </Border>
-                        </Grid>
-                    </Grid>
-
-                    <GridSplitter Grid.Column="1"
-                                  Width="4" HorizontalAlignment="Stretch"
-                                  Background="{DynamicResource AppSurface2}"/>
-
-                    <!-- Right: editor -->
-                    <Grid Grid.Column="2">
-                        <Grid.RowDefinitions>
-                            <RowDefinition Height="Auto"/>
-                            <RowDefinition Height="*"/>
-                        </Grid.RowDefinitions>
-
-                        <Border Grid.Row="0"
-                                Background="{DynamicResource AppSurface1}"
-                                BorderBrush="{DynamicResource AppSurface2}"
-                                BorderThickness="0,0,0,1"
-                                Padding="6,4">
-                            <StackPanel Orientation="Horizontal">
-                                <TextBlock Text="{Binding SelectedPagePath}"
-                                           FontSize="11" Foreground="{DynamicResource AppSubtext0}"
-                                           VerticalAlignment="Center" Margin="0,0,12,0"
-                                           TextTrimming="CharacterEllipsis" MaxWidth="300"/>
-                                <ui:Button Command="{Binding SwitchToRenderModeCommand}"
-                                           ToolTip="Render mode"
-                                           Margin="0,0,6,0"
-                                           Padding="6,3">
-                                    <ui:SymbolIcon Symbol="Eye24" FontSize="14" Filled="False"/>
-                                </ui:Button>
-                                <ui:Button Command="{Binding SwitchToEditModeCommand}"
-                                           ToolTip="Edit mode"
-                                           Margin="0,0,6,0"
-                                           Padding="6,3">
-                                    <ui:SymbolIcon Symbol="Edit24" FontSize="14" Filled="False"/>
-                                </ui:Button>
-                                <TextBlock Text="Unsaved"
-                                           FontSize="11"
-                                           Foreground="{DynamicResource AppYellow}"
-                                           VerticalAlignment="Center"
-                                           Margin="0,0,12,0"
-                                           Visibility="{Binding IsPageDirty, Converter={StaticResource BoolToVis}}"/>
-                                <ui:Button Command="{Binding SaveCurrentPageCommand}"
-                                           ToolTip="Save (Ctrl+S)"
-                                           IsEnabled="{Binding IsPageDirty}"
-                                           Margin="8,0,0,0"
-                                           Padding="6,3">
-                                    <ui:SymbolIcon Symbol="Save24" FontSize="14" Filled="False"/>
-                                </ui:Button>
+                            </TreeView.Resources>
+                            <TreeView.ItemTemplate>
+                                <HierarchicalDataTemplate ItemsSource="{Binding Children}">
+                                    <DockPanel ToolTip="{Binding Title}">
+                                        <ui:SymbolIcon Symbol="Folder16" FontSize="16" Margin="0,0,4,0" VerticalAlignment="Center"
+                                                       Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=TreeViewItem}}"
+                                                       Visibility="{Binding IsCategory, Converter={StaticResource BooleanToVisibilityConverter}}"/>
+                                        <ui:SymbolIcon Symbol="Document16" FontSize="16" Margin="0,0,4,0" VerticalAlignment="Center"
+                                                       Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=TreeViewItem}}"
+                                                       Visibility="{Binding IsCategory, Converter={StaticResource InverseBoolToVisConverter}}"/>
+                                        <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                                    </DockPanel>
+                                </HierarchicalDataTemplate>
+                            </TreeView.ItemTemplate>
+                        </TreeView>
+                        <TextBlock Text="No pages found." FontSize="14" LineHeight="20" Foreground="{DynamicResource AppSubtext0}" TextWrapping="Wrap" Margin="8,4" Visibility="{Binding PageTree.Count, Converter={StaticResource IntToVisibilityConverter}, ConverterParameter=zero}"/>
+                        <Grid Background="{DynamicResource AppSurface0}" Visibility="{Binding IsLoading, Converter={StaticResource BooleanToVisibilityConverter}}">
+                            <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+                                <ui:ProgressRing Width="32" Height="32" IsIndeterminate="True"/>
+                                <TextBlock Text="Loading pages..." Margin="0,8,0,0" FontSize="14" Foreground="{DynamicResource AppSubtext0}"/>
                             </StackPanel>
-                        </Border>
-
-                        <Grid Grid.Row="1">
-                            <ContentPresenter x:Name="WikiRenderHost"
-                                              Visibility="{Binding IsRenderMode, Converter={StaticResource BoolToVis}}"/>
-                            <ContentPresenter x:Name="WikiEditorHost"
-                                              Visibility="{Binding IsEditMode, Converter={StaticResource BoolToVis}}"/>
-
-                            <!-- Loading overlay -->
-                            <Border Background="{DynamicResource AppSurface0}"
-                                    Visibility="{Binding IsLoading, Converter={StaticResource BoolToVis}}">
-                                <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
-                                    <ui:ProgressRing Width="24" Height="24" IsIndeterminate="True"
-                                                     HorizontalAlignment="Center"/>
-                                    <TextBlock Text="Loading..."
-                                               Margin="0,8,0,0" FontSize="12"
-                                               Foreground="{DynamicResource AppSubtext0}"
-                                               HorizontalAlignment="Center"/>
-                                </StackPanel>
-                            </Border>
-
-                            <!-- Empty state (no page selected, not loading) -->
-                            <Border>
-                                <Border.Style>
-                                    <Style TargetType="Border">
-                                        <Setter Property="Visibility" Value="Collapsed"/>
-                                        <Style.Triggers>
-                                            <MultiDataTrigger>
-                                                <MultiDataTrigger.Conditions>
-                                                    <Condition Binding="{Binding IsLoading}" Value="False"/>
-                                                    <Condition Binding="{Binding SelectedPagePath}" Value=""/>
-                                                </MultiDataTrigger.Conditions>
-                                                <Setter Property="Visibility" Value="Visible"/>
-                                            </MultiDataTrigger>
-                                        </Style.Triggers>
-                                    </Style>
-                                </Border.Style>
-                                <TextBlock Text="Select a page"
-                                           HorizontalAlignment="Center" VerticalAlignment="Center"
-                                           FontSize="13" Foreground="{DynamicResource AppOverlay1}"/>
-                            </Border>
                         </Grid>
                     </Grid>
+                </DockPanel>
+            </Border>
+
+            <GridSplitter Grid.Column="1" HorizontalAlignment="Stretch" Background="Transparent"
+                          AutomationProperties.Name="Resize the page list"
+                          FocusVisualStyle="{StaticResource FocusRingInside}"/>
+
+            <Border Grid.Column="2" Style="{StaticResource Card}">
+                <Grid>
+                    <DockPanel>
+                        <DockPanel.Style>
+                            <Style TargetType="DockPanel">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding SelectedPagePath}" Value="">
+                                        <Setter Property="Visibility" Value="Hidden"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </DockPanel.Style>
+                        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="16,0,0,0">
+                                <TextBlock Text="Unsaved" FontSize="14" Margin="0,0,16,0" VerticalAlignment="Center"
+                                           Foreground="{DynamicResource AppSubtext0}" Visibility="{Binding IsPageDirty, Converter={StaticResource BooleanToVisibilityConverter}}"/>
+                                <Border Style="{StaticResource SegmentTrack}">
+                                    <StackPanel Orientation="Horizontal">
+                                        <RadioButton Style="{StaticResource SegmentItem}" Content="Read"
+                                                     IsChecked="{Binding IsRenderMode, Mode=OneWay}" Command="{Binding SwitchToRenderModeCommand}"/>
+                                        <RadioButton Style="{StaticResource SegmentItem}" Content="Edit"
+                                                     IsChecked="{Binding IsEditMode, Mode=OneWay}" Command="{Binding SwitchToEditModeCommand}"/>
+                                    </StackPanel>
+                                </Border>
+                                <ui:Button Style="{StaticResource SecondaryButton}" Margin="8,0,0,0" Content="Save"
+                                           Command="{Binding SaveCurrentPageCommand}" IsEnabled="{Binding IsPageDirty}"
+                                           ToolTip="Save (Ctrl+S)" ToolTipService.ShowOnDisabled="True"/>
+                            </StackPanel>
+                            <TextBlock Text="{Binding SelectedPagePath}" ToolTip="{Binding SelectedPagePath}"
+                                       FontSize="12" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
+                                       Foreground="{DynamicResource AppSubtext0}"/>
+                        </DockPanel>
+                        <Grid>
+                            <ContentPresenter x:Name="WikiRenderHost" Visibility="{Binding IsRenderMode, Converter={StaticResource BooleanToVisibilityConverter}}"/>
+                            <ContentPresenter x:Name="WikiEditorHost" Visibility="{Binding IsEditMode, Converter={StaticResource BooleanToVisibilityConverter}}"/>
+                        </Grid>
+                    </DockPanel>
+                    <TextBlock Text="Select a page to read" FontSize="14" HorizontalAlignment="Center" VerticalAlignment="Center">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Setter Property="Foreground" Value="{DynamicResource AppSubtext0}"/>
+                                <Setter Property="Visibility" Value="Collapsed"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding SelectedPagePath}" Value="">
+                                        <Setter Property="Visibility" Value="Visible"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
                 </Grid>
+            </Border>
+        </Grid>
 
-                <!-- QUERY TAB -->
-                <Grid Visibility="{Binding IsQueryTab, Converter={StaticResource BoolToVis}}"
-                      Margin="12,8">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*"/>
-                        <ColumnDefinition Width="8"/>
-                        <ColumnDefinition Width="180"/>
-                    </Grid.ColumnDefinitions>
+        <!-- ===== Query ===== -->
+        <Grid Margin="24,0,24,24" Visibility="{Binding IsQueryTab, Converter={StaticResource BooleanToVisibilityConverter}}">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="2*"/>
+                <ColumnDefinition Width="24"/>
+                <ColumnDefinition Width="*" MaxWidth="280"/>
+            </Grid.ColumnDefinitions>
 
-                    <Grid Grid.Column="0">
-                        <Grid.RowDefinitions>
-                            <RowDefinition Height="Auto"/>
-                            <RowDefinition Height="Auto"/>
-                            <RowDefinition Height="*"/>
-                        </Grid.RowDefinitions>
-
-                        <TextBlock Grid.Row="0" Text="Ask the Wiki:"
-                                   FontSize="12" Foreground="{DynamicResource AppSubtext0}"
-                                   Margin="0,0,0,4"/>
-                        <Grid Grid.Row="1" Margin="0,0,0,12">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="Auto"/>
-                            </Grid.ColumnDefinitions>
-                            <TextBox Grid.Column="0"
-                                     Text="{Binding QueryText, UpdateSourceTrigger=PropertyChanged}"
-                                     Padding="8,6"
-                                     Background="{DynamicResource AppSurface1}"
-                                     Foreground="{DynamicResource AppText}"
-                                     BorderBrush="{DynamicResource AppSurface2}"
-                                     FontSize="13"
-                                     KeyDown="OnQueryKeyDown"/>
-                            <Button Grid.Column="1"
-                                    Content="Ask"
-                                    Command="{Binding RunQueryCommand}"
-                                    IsEnabled="{Binding IsQuerying, Converter={StaticResource InverseBoolConverter}}"
-                                    Margin="6,0,0,0" Padding="16,6"
-                                    Background="{DynamicResource AppBlue}"
-                                    Foreground="{DynamicResource AppBackground}"
-                                    FontWeight="Normal"
-                                    HorizontalContentAlignment="Center"
-                                    VerticalContentAlignment="Center"
-                                    BorderThickness="0"/>
-                        </Grid>
-
-                        <Border Grid.Row="2"
-                                Background="{DynamicResource AppSurface1}"
-                                BorderBrush="{DynamicResource AppSurface2}"
-                                BorderThickness="1" CornerRadius="6">
-                            <Grid>
-                                <Grid.RowDefinitions>
-                                    <RowDefinition Height="Auto"/>
-                                    <RowDefinition Height="*"/>
-                                    <RowDefinition Height="Auto"/>
-                                </Grid.RowDefinitions>
-
-                                <Border Grid.Row="0"
-                                        Background="{DynamicResource AppSurface2}"
-                                        Padding="8,4" CornerRadius="6,6,0,0">
-                                    <Grid>
-                                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Left">
-                                            <TextBlock Text="Answer" FontSize="11" FontWeight="SemiBold"
-                                                       Foreground="{DynamicResource AppSubtext0}"
-                                                       VerticalAlignment="Center"/>
-                                            <TextBlock Text=" (loading...)" FontSize="11"
-                                                       Foreground="{DynamicResource AppYellow}"
-                                                       VerticalAlignment="Center"
-                                                       Visibility="{Binding IsQuerying, Converter={StaticResource BoolToVis}}"/>
-                                        </StackPanel>
-                                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                                            <Button Command="{Binding SaveAnswerAsPageCommand}"
-                                                    IsEnabled="{Binding IsAiEnabled}"
-                                                    Visibility="{Binding HasQueryAnswer, Converter={StaticResource BoolToVis}}"
-                                                    ToolTip="Save as Wiki Page"
-                                                    Padding="6,4" Margin="0,0,2,0"
-                                                    Background="{DynamicResource AppSurface1}"
-                                                    Foreground="{DynamicResource AppSubtext0}"
-                                                    BorderThickness="0">
-                                                <ui:SymbolIcon Symbol="Save24" FontSize="14" Filled="False"/>
-                                            </Button>
-                                            <Button Command="{Binding ResetConversationCommand}"
-                                                    IsEnabled="{Binding IsQuerying, Converter={StaticResource InverseBoolConverter}}"
-                                                    ToolTip="New conversation"
-                                                    Padding="6,4"
-                                                    Background="{DynamicResource AppSurface1}"
-                                                    Foreground="{DynamicResource AppSubtext0}"
-                                                    BorderThickness="0">
-                                                <ui:SymbolIcon Symbol="ChatAdd24" FontSize="14" Filled="False"/>
-                                            </Button>
-                                        </StackPanel>
-                                    </Grid>
-                                </Border>
-
-                                <ContentPresenter x:Name="WikiQueryAnswerHost" Grid.Row="1"/>
-
-                                <Border Grid.Row="2"
-                                        Background="{DynamicResource AppSurface0}"
-                                        Padding="8,4" CornerRadius="0,0,6,6"
-                                        Visibility="{Binding HasQueryAnswer, Converter={StaticResource BoolToVis}}">
-                                    <WrapPanel Orientation="Horizontal">
-                                        <TextBlock Text="Refs:"
-                                                   FontSize="10" Foreground="{DynamicResource AppSubtext0}"
-                                                   VerticalAlignment="Center" Margin="0,0,6,0"/>
-                                        <ItemsControl ItemsSource="{Binding QueryReferencedPages}">
-                                            <ItemsControl.ItemsPanel>
-                                                <ItemsPanelTemplate>
-                                                    <WrapPanel Orientation="Horizontal"/>
-                                                </ItemsPanelTemplate>
-                                            </ItemsControl.ItemsPanel>
-                                            <ItemsControl.ItemTemplate>
-                                                <DataTemplate>
-                                                    <Button Command="{Binding DataContext.NavigateToPageCommand,
-                                                                RelativeSource={RelativeSource AncestorType=UserControl}}"
-                                                            CommandParameter="{Binding}"
-                                                            Background="Transparent"
-                                                            BorderThickness="0"
-                                                            Padding="0" Margin="0,2,4,2"
-                                                            Cursor="Hand">
-                                                        <Border Background="{DynamicResource AppSurface2}"
-                                                                CornerRadius="3" Padding="5,2">
-                                                            <TextBlock Text="{Binding}" FontSize="10"
-                                                                       Foreground="{DynamicResource AppBlue}"
-                                                                       TextDecorations="Underline"/>
-                                                        </Border>
-                                                    </Button>
-                                                </DataTemplate>
-                                            </ItemsControl.ItemTemplate>
-                                        </ItemsControl>
-                                    </WrapPanel>
-                                </Border>
-                            </Grid>
-                        </Border>
+            <DockPanel>
+                <!-- 質問の欄は下に固定 -->
+                <DockPanel DockPanel.Dock="Bottom" Margin="0,16,0,0" Visibility="{Binding IsAiEnabled, Converter={StaticResource BooleanToVisibilityConverter}}">
+                    <ui:Button DockPanel.Dock="Right" Margin="8,0,0,0" VerticalAlignment="Bottom" MinWidth="56"
+                               Command="{Binding RunQueryCommand}" ToolTip="Ask (Enter)"
+                               IsEnabled="{Binding IsQuerying, Converter={StaticResource InverseBoolConverter}}">
+                        <ui:Button.Style>
+                            <Style TargetType="ui:Button" BasedOn="{StaticResource PrimaryButton}">
+                                <Setter Property="Content" Value="Ask"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsQuerying}" Value="True">
+                                        <Setter Property="Content" Value="Asking..."/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </ui:Button.Style>
+                    </ui:Button>
+                    <Grid>
+                        <TextBox x:Name="QueryBox" Style="{StaticResource InputTextBox}" Height="64" TextWrapping="Wrap"
+                                 VerticalContentAlignment="Stretch" VerticalScrollBarVisibility="Auto"
+                                 AutomationProperties.Name="Ask the wiki"
+                                 Text="{Binding QueryText, UpdateSourceTrigger=PropertyChanged}"
+                                 KeyDown="OnQueryKeyDown"/>
+                        <TextBlock Text="Ask the wiki" FontSize="14" Margin="12,5,0,0" IsHitTestVisible="False">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="Foreground" Value="{DynamicResource AppSubtext0}"/>
+                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding QueryText}" Value="">
+                                            <Setter Property="Visibility" Value="Visible"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
                     </Grid>
+                </DockPanel>
+                <Border DockPanel.Dock="Bottom" CornerRadius="8" Padding="12,8" Margin="0,16,0,0" Background="{DynamicResource AppSurface1}" Visibility="{Binding IsAiEnabled, Converter={StaticResource InverseBoolToVisConverter}}">
+                    <DockPanel>
+                        <ui:SymbolIcon Symbol="Info16" FontSize="16" Margin="0,2,8,0" VerticalAlignment="Top" Foreground="{DynamicResource AppSubtext0}"/>
+                        <TextBlock Text="AI is off. Turn it on in Settings &gt; LLM API to ask questions. Past answers stay here." FontSize="14" LineHeight="20" TextWrapping="Wrap" VerticalAlignment="Center"
+                                   Foreground="{DynamicResource AppText}"/>
+                    </DockPanel>
+                </Border>
 
-                    <!-- History panel -->
-                    <Grid Grid.Column="2">
-                        <Grid.RowDefinitions>
-                            <RowDefinition Height="Auto"/>
-                            <RowDefinition Height="*"/>
-                            <RowDefinition Height="Auto"/>
-                        </Grid.RowDefinitions>
-                        <TextBlock Grid.Row="0" Text="History"
-                                   FontSize="11" FontWeight="SemiBold"
-                                   Foreground="{DynamicResource AppSubtext0}"
-                                   Margin="0,0,0,6"/>
-                        <ListBox Grid.Row="1"
-                                 ItemsSource="{Binding QueryHistory}"
-                                 SelectedItem="{Binding SelectedQueryRecord}"
-                                 Background="{DynamicResource AppSurface1}"
-                                 BorderBrush="{DynamicResource AppSurface2}"
-                                 BorderThickness="1">
+                <Border Style="{StaticResource Card}">
+                    <Grid>
+                        <DockPanel>
+                            <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8" Visibility="{Binding HasQueryAnswer, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                <Grid DockPanel.Dock="Right" Margin="16,0,0,0" VerticalAlignment="Top" Visibility="{Binding IsAiEnabled, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                    <ui:Button Style="{StaticResource SecondaryButton}" Content="Save as page"
+                                               Visibility="{Binding CanSaveAnswer, Converter={StaticResource BooleanToVisibilityConverter}}"
+                                               Command="{Binding SaveAnswerAsPageCommand}"
+                                               ToolTip="Save the last answer as a page in analysis"/>
+                                </Grid>
+                                <TextBlock x:Name="QueryTitleText" FontSize="17" LineHeight="24" FontWeight="SemiBold" Margin="0,4,0,4"
+                                           TextWrapping="Wrap" MaxHeight="48" TextTrimming="CharacterEllipsis"
+                                           ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"
+                                           Foreground="{DynamicResource AppText}"/>
+                            </DockPanel>
+                            <StackPanel DockPanel.Dock="Bottom">
+                                <StackPanel Orientation="Horizontal" Margin="0,12,0,0" Visibility="{Binding IsQuerying, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                    <ui:ProgressRing Width="20" Height="20" IsIndeterminate="True"/>
+                                    <TextBlock Text="Reading the wiki..." Margin="8,0,0,0" FontSize="14" VerticalAlignment="Center"
+                                               Foreground="{DynamicResource AppSubtext0}"/>
+                                </StackPanel>
+                                <Grid Visibility="{Binding HasQueryAnswer, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                    <DockPanel Margin="0,8,0,0"
+                                               Visibility="{Binding QueryReferencedPages.Count, Converter={StaticResource IntToVisibilityConverter}}">
+                                        <TextBlock Text="References" FontSize="12" Margin="0,12,8,0" VerticalAlignment="Top"
+                                                   Foreground="{DynamicResource AppSubtext0}"/>
+                                        <ScrollViewer MaxHeight="120" VerticalScrollBarVisibility="Auto" Focusable="False">
+                                            <ItemsControl ItemsSource="{Binding QueryReferencedPages}" AutomationProperties.Name="References">
+                                                <ItemsControl.ItemsPanel>
+                                                    <ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate>
+                                                </ItemsControl.ItemsPanel>
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate>
+                                                        <ui:Button Style="{StaticResource SecondaryButton}" Margin="0,4,8,4" Padding="8,0"
+                                                                   Command="{Binding DataContext.NavigateToPageCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                                   CommandParameter="{Binding}"
+                                                                   ToolTip="{Binding}" AutomationProperties.Name="{Binding}">
+                                                            <StackPanel Orientation="Horizontal">
+                                                                <ui:SymbolIcon Symbol="Document16" FontSize="16" Margin="0,0,4,0" Foreground="{DynamicResource AppSubtext0}"/>
+                                                                <TextBlock Text="{Binding}" MaxWidth="240" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
+                                                                           Foreground="{DynamicResource AppText}"/>
+                                                            </StackPanel>
+                                                        </ui:Button>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                        </ScrollViewer>
+                                    </DockPanel>
+                                </Grid>
+                            </StackPanel>
+                            <ContentPresenter x:Name="WikiQueryAnswerHost" Visibility="{Binding HasQueryAnswer, Converter={StaticResource BooleanToVisibilityConverter}}"/>
+                        </DockPanel>
+                        <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="400">
+                            <StackPanel.Style>
+                                <Style TargetType="StackPanel">
+                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                    <Style.Triggers>
+                                        <MultiDataTrigger>
+                                            <MultiDataTrigger.Conditions><Condition Binding="{Binding HasQueryAnswer}" Value="False"/><Condition Binding="{Binding IsQuerying}" Value="False"/><Condition Binding="{Binding IsAiEnabled}" Value="True"/></MultiDataTrigger.Conditions>
+                                            <Setter Property="Visibility" Value="Visible"/>
+                                        </MultiDataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </StackPanel.Style>
+                            <TextBlock Text="Ask a question about this wiki. The answer lists the pages it came from." FontSize="14" LineHeight="20" Foreground="{DynamicResource AppSubtext0}" TextWrapping="Wrap" TextAlignment="Center"/>
+                        </StackPanel>
+                    </Grid>
+                </Border>
+            </DockPanel>
+
+            <Border Grid.Column="2" Style="{StaticResource Card}" Padding="8">
+                <DockPanel>
+                    <DockPanel DockPanel.Dock="Top" Margin="0,8,0,8">
+                        <ui:Button DockPanel.Dock="Right" Style="{StaticResource IconButton}"
+                                   Command="{Binding ResetConversationCommand}"
+                                   IsEnabled="{Binding IsQuerying, Converter={StaticResource InverseBoolConverter}}"
+                                   ToolTip="New conversation" AutomationProperties.Name="New conversation">
+                            <ui:SymbolIcon Symbol="ChatAdd20" FontSize="20"/>
+                        </ui:Button>
+                        <TextBlock Text="History" Margin="8,0,0,0" FontSize="14" LineHeight="20" FontWeight="SemiBold" VerticalAlignment="Center"
+                                   Foreground="{DynamicResource AppText}"/>
+                    </DockPanel>
+                    <ui:Button DockPanel.Dock="Bottom" Style="{StaticResource SecondaryButton}" HorizontalAlignment="Left" Margin="8"
+                               Content="Load more" Command="{Binding LoadMoreHistoryCommand}" Visibility="{Binding HasMoreHistory, Converter={StaticResource BooleanToVisibilityConverter}}"/>
+                    <Grid>
+                        <ListBox x:Name="HistoryList" Style="{StaticResource PickList}" Padding="0" AutomationProperties.Name="History"
+                                 ItemsSource="{Binding QueryHistory}" SelectedItem="{Binding SelectedQueryRecord}">
                             <ListBox.ItemTemplate>
                                 <DataTemplate>
-                                    <StackPanel Margin="0,2">
-                                        <TextBlock Text="{Binding AskedAt, StringFormat='[{0:MM-dd HH:mm}]'}"
-                                                   FontSize="10" Foreground="{DynamicResource AppSubtext0}"/>
-                                        <TextBlock Text="{Binding Question}"
-                                                   FontSize="11" Foreground="{DynamicResource AppText}"
-                                                   TextTrimming="CharacterEllipsis" MaxWidth="160"/>
+                                    <StackPanel>
+                                        <TextBlock Text="{Binding Question}" ToolTip="{Binding Question}" FontSize="14" LineHeight="20"
+                                                   TextTrimming="CharacterEllipsis" Foreground="{DynamicResource AppText}"/>
+                                        <TextBlock Text="{Binding AskedAt, StringFormat='MMM d, yyyy, HH:mm'}" FontSize="12" LineHeight="16"
+                                                   Foreground="{DynamicResource AppSubtext0}"/>
                                     </StackPanel>
                                 </DataTemplate>
                             </ListBox.ItemTemplate>
                             <ListBox.ItemContainerStyle>
-                                <Style TargetType="ListBoxItem" BasedOn="{StaticResource WikiListItemStyle}">
-                                    <Setter Property="Tag"
-                                            Value="{Binding DataContext.DeleteQueryFromHistoryCommand,
-                                                RelativeSource={RelativeSource AncestorType=UserControl}}"/>
+                                <Style TargetType="ListBoxItem" BasedOn="{StaticResource SideRow}">
+                                    <Setter Property="Height" Value="48"/>
+                                    <Setter Property="AutomationProperties.Name" Value="{Binding Question}"/>
+                                    <Setter Property="Tag" Value="{Binding DataContext.DeleteQueryFromHistoryCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"/>
                                     <Setter Property="ContextMenu">
                                         <Setter.Value>
                                             <ContextMenu>
                                                 <MenuItem Header="Delete"
-                                                          Command="{Binding PlacementTarget.Tag,
-                                                              RelativeSource={RelativeSource AncestorType=ContextMenu}}"
-                                                          CommandParameter="{Binding PlacementTarget.DataContext,
-                                                              RelativeSource={RelativeSource AncestorType=ContextMenu}}"/>
+                                                          Command="{Binding PlacementTarget.Tag, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                                          CommandParameter="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource AncestorType=ContextMenu}}"/>
                                             </ContextMenu>
                                         </Setter.Value>
                                     </Setter>
                                 </Style>
                             </ListBox.ItemContainerStyle>
                         </ListBox>
-                        <Button Grid.Row="2"
-                                Content="Load more..."
-                                Command="{Binding LoadMoreHistoryCommand}"
-                                Visibility="{Binding HasMoreHistory, Converter={StaticResource BoolToVis}}"
-                                Margin="0,4,0,0" Padding="6,4"
-                                FontSize="11"
-                                Background="{DynamicResource AppSurface2}"
-                                Foreground="{DynamicResource AppSubtext0}"
-                                HorizontalAlignment="Stretch"
-                                HorizontalContentAlignment="Center"
-                                BorderThickness="0"/>
+                        <TextBlock Text="Questions you ask appear here." FontSize="14" LineHeight="20" Foreground="{DynamicResource AppSubtext0}" TextWrapping="Wrap" Margin="8,0" Visibility="{Binding QueryHistory.Count, Converter={StaticResource IntToVisibilityConverter}, ConverterParameter=zero}"/>
                     </Grid>
+                </DockPanel>
+            </Border>
+        </Grid>
+
+        <!-- ===== Lint ===== -->
+        <Border Style="{StaticResource Card}" Padding="0,8" Margin="24,0,24,24" VerticalAlignment="Top" Visibility="{Binding IsLintTab, Converter={StaticResource BooleanToVisibilityConverter}}">
+            <DockPanel>
+                <Grid DockPanel.Dock="Top" Height="32" Margin="16,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="120"/>
+                        <ColumnDefinition Width="120"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Style="{StaticResource ColumnHeaderText}" Text="Severity"/>
+                    <TextBlock Grid.Column="1" Style="{StaticResource ColumnHeaderText}" Text="Category"/>
+                    <TextBlock Grid.Column="2" Style="{StaticResource ColumnHeaderText}" Text="Issue"/>
                 </Grid>
-
-                <!-- LINT TAB -->
-                <Grid Visibility="{Binding IsLintTab, Converter={StaticResource BoolToVis}}"
-                      Margin="12,8">
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto"/>
-                        <RowDefinition Height="Auto"/>
-                        <RowDefinition Height="*"/>
-                    </Grid.RowDefinitions>
-
-                    <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="0,0,0,8">
-                        <Button Content="Run Lint"
-                                Command="{Binding RunLintCommand}"
-                                IsEnabled="{Binding IsLinting, Converter={StaticResource InverseBoolConverter}}"
-                                Padding="16,6"
-                                Background="{DynamicResource AppBlue}"
-                                Foreground="{DynamicResource AppBackground}"
-                                FontWeight="Normal"
-                                HorizontalContentAlignment="Center"
-                                VerticalContentAlignment="Center"
-                                BorderThickness="0"/>
-                        <TextBlock Text="{Binding LintLastRun, StringFormat='Last run: {0}'}"
-                                   FontSize="11" Foreground="{DynamicResource AppSubtext0}"
-                                   VerticalAlignment="Center" Margin="12,0,0,0"/>
-                        <TextBlock Text=" (running...)" FontSize="11"
-                                   Foreground="{DynamicResource AppYellow}"
-                                   VerticalAlignment="Center"
-                                   Visibility="{Binding IsLinting, Converter={StaticResource BoolToVis}}"/>
+                <Border DockPanel.Dock="Bottom" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource AppBorderSubtle}" Padding="16,12"
+                        Visibility="{Binding LintIssues.Count, Converter={StaticResource IntToVisibilityConverter}, ConverterParameter=zero}">
+                    <StackPanel Orientation="Horizontal">
+                        <ui:ProgressRing Width="20" Height="20" Margin="0,0,8,0" IsIndeterminate="True" Visibility="{Binding IsLinting, Converter={StaticResource BooleanToVisibilityConverter}}"/>
+                        <TextBlock Text="{Binding LintEmptyText}" FontSize="14" LineHeight="20" VerticalAlignment="Center"
+                                   Foreground="{DynamicResource AppSubtext0}"/>
                     </StackPanel>
-
-                    <!-- Counters (always visible) -->
-                    <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,0,0,8">
-                        <Border Background="{DynamicResource SoftRedBg}"
-                                BorderBrush="{DynamicResource SoftRedBorder}"
-                                BorderThickness="1"
-                                CornerRadius="6" Padding="10,4" Margin="0,0,6,0">
-                            <StackPanel Orientation="Horizontal">
-                                <TextBlock Text="{Binding LintHighCount}" FontWeight="SemiBold"
-                                           Typography.NumeralAlignment="Tabular"
-                                           Foreground="{DynamicResource SoftRedText}" FontSize="13" Margin="0,0,4,0"/>
-                                <TextBlock Text="High" Foreground="{DynamicResource SoftRedText}" FontSize="12" VerticalAlignment="Center"/>
-                            </StackPanel>
-                        </Border>
-                        <Border Background="{DynamicResource SoftPeachBg}"
-                                BorderBrush="{DynamicResource SoftPeachBorder}"
-                                BorderThickness="1"
-                                CornerRadius="6" Padding="10,4" Margin="0,0,6,0">
-                            <StackPanel Orientation="Horizontal">
-                                <TextBlock Text="{Binding LintMediumCount}" FontWeight="SemiBold"
-                                           Typography.NumeralAlignment="Tabular"
-                                           Foreground="{DynamicResource SoftPeachText}" FontSize="13" Margin="0,0,4,0"/>
-                                <TextBlock Text="Medium" Foreground="{DynamicResource SoftPeachText}" FontSize="12" VerticalAlignment="Center"/>
-                            </StackPanel>
-                        </Border>
-                        <Border Background="{DynamicResource SoftGreenBg}"
-                                BorderBrush="{DynamicResource SoftGreenBorder}"
-                                BorderThickness="1"
-                                CornerRadius="6" Padding="10,4" Margin="0,0,6,0">
-                            <StackPanel Orientation="Horizontal">
-                                <TextBlock Text="{Binding LintLowCount}" FontWeight="SemiBold"
-                                           Typography.NumeralAlignment="Tabular"
-                                           Foreground="{DynamicResource SoftGreenText}" FontSize="13" Margin="0,0,4,0"/>
-                                <TextBlock Text="Low" Foreground="{DynamicResource SoftGreenText}" FontSize="12" VerticalAlignment="Center"/>
-                            </StackPanel>
-                        </Border>
-                    </StackPanel>
-
-                    <ListBox Grid.Row="2"
-                             ItemsSource="{Binding LintIssues}"
-                             ItemContainerStyle="{StaticResource WikiListItemStyle}"
-                             Background="{DynamicResource AppSurface1}"
-                             BorderBrush="{DynamicResource AppSurface2}"
-                             BorderThickness="1">
-                        <ListBox.ItemTemplate>
-                            <DataTemplate>
-                                <Grid Margin="0,2">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="90"/>
-                                        <ColumnDefinition Width="60"/>
-                                        <ColumnDefinition Width="*"/>
-                                    </Grid.ColumnDefinitions>
-                                    <TextBlock Grid.Column="0"
-                                               Text="{Binding Category}"
-                                               FontSize="11" FontWeight="SemiBold"
-                                               VerticalAlignment="Top" Padding="0,1"/>
-                                    <TextBlock Grid.Column="1"
-                                               Text="{Binding Severity}"
-                                               FontSize="10"
-                                               Foreground="{DynamicResource AppSubtext0}"
-                                               VerticalAlignment="Top" Padding="0,1"/>
-                                    <TextBlock Grid.Column="2"
-                                               Text="{Binding Description}"
-                                               FontSize="12"
-                                               Foreground="{DynamicResource AppText}"
-                                               TextWrapping="Wrap"/>
-                                </Grid>
-                            </DataTemplate>
-                        </ListBox.ItemTemplate>
-                    </ListBox>
-                </Grid>
-
-                <!-- PROMPTS TAB -->
-                <Grid Visibility="{Binding IsPromptsTab, Converter={StaticResource BoolToVis}}"
-                      Margin="12,8">
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto"/>
-                        <RowDefinition Height="Auto"/>
-                        <RowDefinition Height="*"/>
-                        <RowDefinition Height="Auto"/>
-                    </Grid.RowDefinitions>
-
-                    <!-- Read-only warning -->
-                    <Border Grid.Row="0"
-                            Visibility="{Binding IsPromptReadOnly, Converter={StaticResource BoolToVis}}"
-                            Background="{DynamicResource AppYellow}" CornerRadius="4"
-                            Padding="8,4" Margin="0,0,0,8">
-                        <TextBlock Text="{Binding PromptStatusText}"
-                                   Foreground="{DynamicResource AppBase}"
-                                   FontSize="11" TextWrapping="Wrap"/>
-                    </Border>
-
-                    <!-- AI disabled notice -->
-                    <Border Grid.Row="1"
-                            Visibility="{Binding IsAiEnabled, Converter={StaticResource InverseBoolToVisConverter}}"
-                            Background="{DynamicResource AppSurface2}" CornerRadius="4"
-                            Padding="8,4" Margin="0,0,0,8">
-                        <TextBlock Text="AI is disabled. Enable it in Settings &gt; LLM API to run Import, Query, and Lint. Prompt settings can be edited here regardless."
-                                   Foreground="{DynamicResource AppSubtext0}"
-                                   FontSize="11" TextWrapping="Wrap"/>
-                    </Border>
-
-                    <!-- Prompt editors -->
-                    <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto">
-                        <StackPanel>
-                            <!-- Wiki Schema -->
-                            <Expander Style="{StaticResource PromptExpanderStyle}">
-                                <Expander.Header>
+                </Border>
+                <ListBox x:Name="LintList" ItemsSource="{Binding LintIssues}" Background="Transparent" BorderThickness="0" Padding="0"
+                         AutomationProperties.Name="Issues" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                    <ListBox.ItemContainerStyle>
+                        <Style TargetType="ListBoxItem" BasedOn="{StaticResource TableRow}">
+                            <Setter Property="Height" Value="Auto"/>
+                            <Setter Property="MinHeight" Value="40"/>
+                            <Setter Property="Padding" Value="16,8"/>
+                        </Style>
+                    </ListBox.ItemContainerStyle>
+                    <ListBox.ItemTemplate>
+                        <DataTemplate>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="120"/>
+                                    <ColumnDefinition Width="120"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <Border x:Name="SeverityBadge" Style="{StaticResource Badge}" HorizontalAlignment="Left" VerticalAlignment="Top">
                                     <StackPanel Orientation="Horizontal">
-                                        <TextBlock Text="Wiki Schema" FontSize="13" FontWeight="SemiBold"
-                                                   Foreground="{DynamicResource AppText}" VerticalAlignment="Center"/>
-                                        <TextBlock Text="(injected into Import and Query system prompts)"
-                                                   FontSize="10" Foreground="{DynamicResource AppSubtext0}"
-                                                   VerticalAlignment="Center" Margin="8,1,0,0"/>
+                                        <ui:SymbolIcon x:Name="SeverityIcon" Symbol="Info16" FontSize="16" Margin="0,0,4,0"
+                                                       Foreground="{DynamicResource AppSubtext0}"/>
+                                        <TextBlock Style="{StaticResource BadgeText}" Text="{Binding Severity}"/>
                                     </StackPanel>
-                                </Expander.Header>
-                                <StackPanel Margin="16,0,0,0">
-                                    <TextBox x:Name="WikiSchemaTextBox"
-                                             Text="{Binding WikiSchemaContent, UpdateSourceTrigger=PropertyChanged}"
-                                             Height="200" AcceptsReturn="True" TextWrapping="Wrap"
-                                             Background="{DynamicResource AppSurface1}"
-                                             Foreground="{DynamicResource AppText}"
-                                             BorderBrush="{DynamicResource AppSurface2}"
-                                             FontFamily="Consolas" FontSize="11"
-                                             Margin="0,0,0,4" Padding="6" VerticalScrollBarVisibility="Auto"
-                                             HorizontalScrollBarVisibility="Disabled"
-                                             PreviewKeyDown="OnWikiSchemaKeyDown"/>
-                                    <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
-                                        <Button Content="Save Schema"
-                                                Command="{Binding SaveWikiSchemaCommand}"
-                                                Padding="8,3" FontSize="12"/>
-                                        <TextBlock Text="●" Foreground="{DynamicResource AppYellow}"
-                                                   FontSize="10" VerticalAlignment="Center" Margin="8,0,4,0"
-                                                   Visibility="{Binding IsWikiSchemaDirty, Converter={StaticResource BoolToVis}}"/>
-                                        <TextBlock Text="{Binding WikiSchemaStatusText}"
-                                                   FontSize="11" Foreground="{DynamicResource AppSubtext0}"
-                                                   VerticalAlignment="Center" Margin="4,0,0,0"/>
+                                </Border>
+                                <TextBlock Grid.Column="1" Text="{Binding Category}" ToolTip="{Binding Category}" FontSize="14" LineHeight="20"
+                                           Margin="0,2,16,0" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource AppText}"/>
+                                <TextBlock Grid.Column="2" Text="{Binding Description}" FontSize="14" LineHeight="20" Margin="0,2"
+                                           TextWrapping="Wrap" Foreground="{DynamicResource AppText}"/>
+                            </Grid>
+                            <DataTemplate.Triggers>
+                                <DataTrigger Binding="{Binding Severity}" Value="High">
+                                    <Setter TargetName="SeverityBadge" Property="Style" Value="{StaticResource BadgeError}"/>
+                                    <Setter TargetName="SeverityIcon" Property="Symbol" Value="ErrorCircle16"/>
+                                    <Setter TargetName="SeverityIcon" Property="Foreground" Value="{DynamicResource AppRed}"/>
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding Severity}" Value="Medium">
+                                    <Setter TargetName="SeverityBadge" Property="Style" Value="{StaticResource BadgeWarning}"/>
+                                    <Setter TargetName="SeverityIcon" Property="Symbol" Value="Warning16"/>
+                                    <Setter TargetName="SeverityIcon" Property="Foreground" Value="{DynamicResource AppPeach}"/>
+                                </DataTrigger>
+                            </DataTemplate.Triggers>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </DockPanel>
+        </Border>
+
+        <!-- ===== Prompts ===== -->
+        <Grid Margin="24,0,24,24" Visibility="{Binding IsPromptsTab, Converter={StaticResource BooleanToVisibilityConverter}}">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="200"/>
+                <ColumnDefinition Width="24"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+
+            <ListBox x:Name="PromptList" Style="{StaticResource PickList}" Background="Transparent" Padding="0" SelectedIndex="0"
+                     AutomationProperties.Name="Prompt settings" ItemContainerStyle="{StaticResource PromptRow}">
+                <ListBoxItem Content="Wiki schema"/>
+                <ListBoxItem Content="Import"/>
+                <ListBoxItem Content="Query"/>
+                <ListBoxItem Content="Lint"/>
+                <ListBoxItem Content="Categories"/>
+            </ListBox>
+
+            <Border Grid.Column="2" Style="{StaticResource Card}">
+                <DockPanel>
+                    <Border DockPanel.Dock="Top" CornerRadius="8" Padding="12,8" Margin="0,0,0,12" Background="{DynamicResource SoftYellowBg}" Visibility="{Binding IsPromptReadOnly, Converter={StaticResource BooleanToVisibilityConverter}}">
+                        <DockPanel>
+                            <ui:SymbolIcon Symbol="Warning16" FontSize="16" Margin="0,2,8,0" VerticalAlignment="Top" Foreground="{DynamicResource AppPeach}"/>
+                            <TextBlock Text="{Binding PromptStatusText}" FontSize="14" LineHeight="20" TextWrapping="Wrap" VerticalAlignment="Center"
+                                       Foreground="{DynamicResource AppText}"/>
+                        </DockPanel>
+                    </Border>
+                    <Border DockPanel.Dock="Top" CornerRadius="8" Padding="12,8" Margin="0,0,0,12" Background="{DynamicResource AppSurface1}" Visibility="{Binding IsAiEnabled, Converter={StaticResource InverseBoolToVisConverter}}">
+                        <DockPanel>
+                            <ui:SymbolIcon Symbol="Info16" FontSize="16" Margin="0,2,8,0" VerticalAlignment="Top" Foreground="{DynamicResource AppSubtext0}"/>
+                            <TextBlock Text="AI is off. You can still edit these prompts. To run Import, Query and Lint with AI, turn it on in Settings &gt; LLM API." FontSize="14" LineHeight="20" TextWrapping="Wrap" VerticalAlignment="Center"
+                                       Foreground="{DynamicResource AppText}"/>
+                        </DockPanel>
+                    </Border>
+                    <Grid>
+                        <DockPanel>
+                            <DockPanel.Style>
+                                <Style TargetType="DockPanel">
+                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding SelectedIndex, ElementName=PromptList}" Value="0">
+                                            <Setter Property="Visibility" Value="Visible"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </DockPanel.Style>
+                            <TextBlock DockPanel.Dock="Top" Text="Wiki schema" FontSize="17" LineHeight="24" FontWeight="SemiBold"
+                                       Foreground="{DynamicResource AppText}"/>
+                            <TextBlock DockPanel.Dock="Top" Text="Added to the Import and Query system prompts." Margin="0,4,0,12"
+                                       FontSize="14" LineHeight="20" TextWrapping="Wrap" Foreground="{DynamicResource AppSubtext0}"/>
+                            <DockPanel DockPanel.Dock="Bottom" Margin="0,16,0,0">
+                                <ui:Button DockPanel.Dock="Right" Style="{StaticResource PrimaryButton}" Margin="16,0,0,0" Content="Save schema"
+                                           Command="{Binding SaveWikiSchemaCommand}" ToolTip="Save (Ctrl+S)"/>
+                                <TextBlock DockPanel.Dock="Right" Text="Unsaved" FontSize="14" VerticalAlignment="Center"
+                                           Foreground="{DynamicResource AppSubtext0}" Visibility="{Binding IsWikiSchemaDirty, Converter={StaticResource BooleanToVisibilityConverter}}"/>
+                                <TextBlock Text="{Binding WikiSchemaStatusText}" ToolTip="{Binding WikiSchemaStatusText}" FontSize="12"
+                                           TextTrimming="CharacterEllipsis" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite"
+                                           Foreground="{DynamicResource AppSubtext0}"/>
+                            </DockPanel>
+                            <TextBox x:Name="WikiSchemaTextBox" Style="{StaticResource PromptBox}" AutomationProperties.Name="Wiki schema"
+                                     FontFamily="JetBrains Mono, Cascadia Mono, Consolas"
+                                     Text="{Binding WikiSchemaContent, UpdateSourceTrigger=PropertyChanged}"
+                                     PreviewKeyDown="OnWikiSchemaKeyDown"/>
+                        </DockPanel>
+                        <DockPanel>
+                            <DockPanel.Style>
+                                <Style TargetType="DockPanel">
+                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding SelectedIndex, ElementName=PromptList}" Value="1">
+                                            <Setter Property="Visibility" Value="Visible"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </DockPanel.Style>
+                            <TextBlock DockPanel.Dock="Top" Text="Import prompts" FontSize="17" LineHeight="24" FontWeight="SemiBold" Margin="0,0,0,12"
+                                       Foreground="{DynamicResource AppText}"/>
+                            <DockPanel DockPanel.Dock="Bottom" Margin="0,16,0,0">
+                                <ui:Button DockPanel.Dock="Right" Style="{StaticResource PrimaryButton}" Margin="8,0,0,0" Content="Save prompts"
+                                           Command="{Binding SavePromptSettingsCommand}"
+                                           IsEnabled="{Binding IsPromptReadOnly, Converter={StaticResource InverseBoolConverter}}"
+                                           ToolTip="Saves the Import, Query and Lint prompts"/>
+                                <ui:Button DockPanel.Dock="Right" Style="{StaticResource SecondaryButton}" Margin="16,0,0,0" Content="Reset to defaults"
+                                           Click="OnResetPromptsClick"
+                                           IsEnabled="{Binding IsPromptReadOnly, Converter={StaticResource InverseBoolConverter}}"
+                                           ToolTip="Clears the prefix and suffix of Import, Query and Lint. Nothing is saved until you choose Save prompts"/>
+                                <TextBlock Text="{Binding PromptStatusText}" ToolTip="{Binding PromptStatusText}" FontSize="12" LineHeight="16"
+                                           TextWrapping="Wrap" MaxHeight="32" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
+                                           AutomationProperties.LiveSetting="Polite"
+                                           Foreground="{DynamicResource AppSubtext0}" Visibility="{Binding IsPromptReadOnly, Converter={StaticResource InverseBoolToVisConverter}}"/>
+                            </DockPanel>
+                            <!-- 余白 4 は欄のフォーカス枠の分 -->
+                            <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False" Margin="-4,0">
+                                <StackPanel Margin="4,0,4,4">
+                                    <TextBlock Style="{StaticResource FieldLabel}" Text="System prefix"/>
+                                    <TextBox Style="{StaticResource PromptBox}" Height="96" AutomationProperties.Name="System prefix"
+                                             Text="{Binding PromptImportSystemPrefix, UpdateSourceTrigger=PropertyChanged}"
+                                             IsReadOnly="{Binding IsPromptReadOnly}"/>
+                                    <StackPanel Orientation="Horizontal" Margin="0,16,0,8">
+                                        <ui:SymbolIcon Symbol="LockClosed16" FontSize="16" Margin="0,0,4,0" Foreground="{DynamicResource AppSubtext0}"/>
+                                        <TextBlock Style="{StaticResource FieldLabel}" Margin="0" Text="Default system prompt (read-only)"/>
+                                    </StackPanel>
+                                    <TextBox Style="{StaticResource PromptBox}" Height="160" AutomationProperties.Name="Default system prompt"
+                                             ToolTip="Generated when the prompt runs"
+                                             Text="{Binding DefaultImportSystemPrompt, Mode=OneWay}" IsReadOnly="True"/>
+                                    <TextBlock Style="{StaticResource FieldLabel}" Margin="0,16,0,8" Text="System suffix"/>
+                                    <TextBox Style="{StaticResource PromptBox}" Height="96" AutomationProperties.Name="System suffix"
+                                             Text="{Binding PromptImportSystemSuffix, UpdateSourceTrigger=PropertyChanged}"
+                                             IsReadOnly="{Binding IsPromptReadOnly}"/>
+                                </StackPanel>
+                            </ScrollViewer>
+                        </DockPanel>
+                        <DockPanel>
+                            <DockPanel.Style>
+                                <Style TargetType="DockPanel">
+                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding SelectedIndex, ElementName=PromptList}" Value="2">
+                                            <Setter Property="Visibility" Value="Visible"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </DockPanel.Style>
+                            <TextBlock DockPanel.Dock="Top" Text="Query prompts" FontSize="17" LineHeight="24" FontWeight="SemiBold" Margin="0,0,0,12"
+                                       Foreground="{DynamicResource AppText}"/>
+                            <DockPanel DockPanel.Dock="Bottom" Margin="0,16,0,0">
+                                <ui:Button DockPanel.Dock="Right" Style="{StaticResource PrimaryButton}" Margin="8,0,0,0" Content="Save prompts"
+                                           Command="{Binding SavePromptSettingsCommand}"
+                                           IsEnabled="{Binding IsPromptReadOnly, Converter={StaticResource InverseBoolConverter}}"
+                                           ToolTip="Saves the Import, Query and Lint prompts"/>
+                                <ui:Button DockPanel.Dock="Right" Style="{StaticResource SecondaryButton}" Margin="16,0,0,0" Content="Reset to defaults"
+                                           Click="OnResetPromptsClick"
+                                           IsEnabled="{Binding IsPromptReadOnly, Converter={StaticResource InverseBoolConverter}}"
+                                           ToolTip="Clears the prefix and suffix of Import, Query and Lint. Nothing is saved until you choose Save prompts"/>
+                                <TextBlock Text="{Binding PromptStatusText}" ToolTip="{Binding PromptStatusText}" FontSize="12" LineHeight="16"
+                                           TextWrapping="Wrap" MaxHeight="32" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
+                                           AutomationProperties.LiveSetting="Polite"
+                                           Foreground="{DynamicResource AppSubtext0}" Visibility="{Binding IsPromptReadOnly, Converter={StaticResource InverseBoolToVisConverter}}"/>
+                            </DockPanel>
+                            <!-- 余白 4 は欄のフォーカス枠の分 -->
+                            <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False" Margin="-4,0">
+                                <StackPanel Margin="4,0,4,4">
+                                    <TextBlock Style="{StaticResource FieldLabel}" Text="System prefix"/>
+                                    <TextBox Style="{StaticResource PromptBox}" Height="96" AutomationProperties.Name="System prefix"
+                                             Text="{Binding PromptQuerySystemPrefix, UpdateSourceTrigger=PropertyChanged}"
+                                             IsReadOnly="{Binding IsPromptReadOnly}"/>
+                                    <StackPanel Orientation="Horizontal" Margin="0,16,0,8">
+                                        <ui:SymbolIcon Symbol="LockClosed16" FontSize="16" Margin="0,0,4,0" Foreground="{DynamicResource AppSubtext0}"/>
+                                        <TextBlock Style="{StaticResource FieldLabel}" Margin="0" Text="Default system prompt (read-only)"/>
+                                    </StackPanel>
+                                    <TextBox Style="{StaticResource PromptBox}" Height="160" AutomationProperties.Name="Default system prompt"
+                                             ToolTip="Generated when the prompt runs"
+                                             Text="{Binding DefaultQuerySystemPrompt, Mode=OneWay}" IsReadOnly="True"/>
+                                    <TextBlock Style="{StaticResource FieldLabel}" Margin="0,16,0,8" Text="System suffix"/>
+                                    <TextBox Style="{StaticResource PromptBox}" Height="96" AutomationProperties.Name="System suffix"
+                                             Text="{Binding PromptQuerySystemSuffix, UpdateSourceTrigger=PropertyChanged}"
+                                             IsReadOnly="{Binding IsPromptReadOnly}"/>
+                                </StackPanel>
+                            </ScrollViewer>
+                        </DockPanel>
+                        <DockPanel>
+                            <DockPanel.Style>
+                                <Style TargetType="DockPanel">
+                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding SelectedIndex, ElementName=PromptList}" Value="3">
+                                            <Setter Property="Visibility" Value="Visible"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </DockPanel.Style>
+                            <TextBlock DockPanel.Dock="Top" Text="Lint prompts" FontSize="17" LineHeight="24" FontWeight="SemiBold" Margin="0,0,0,12"
+                                       Foreground="{DynamicResource AppText}"/>
+                            <DockPanel DockPanel.Dock="Bottom" Margin="0,16,0,0">
+                                <ui:Button DockPanel.Dock="Right" Style="{StaticResource PrimaryButton}" Margin="8,0,0,0" Content="Save prompts"
+                                           Command="{Binding SavePromptSettingsCommand}"
+                                           IsEnabled="{Binding IsPromptReadOnly, Converter={StaticResource InverseBoolConverter}}"
+                                           ToolTip="Saves the Import, Query and Lint prompts"/>
+                                <ui:Button DockPanel.Dock="Right" Style="{StaticResource SecondaryButton}" Margin="16,0,0,0" Content="Reset to defaults"
+                                           Click="OnResetPromptsClick"
+                                           IsEnabled="{Binding IsPromptReadOnly, Converter={StaticResource InverseBoolConverter}}"
+                                           ToolTip="Clears the prefix and suffix of Import, Query and Lint. Nothing is saved until you choose Save prompts"/>
+                                <TextBlock Text="{Binding PromptStatusText}" ToolTip="{Binding PromptStatusText}" FontSize="12" LineHeight="16"
+                                           TextWrapping="Wrap" MaxHeight="32" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
+                                           AutomationProperties.LiveSetting="Polite"
+                                           Foreground="{DynamicResource AppSubtext0}" Visibility="{Binding IsPromptReadOnly, Converter={StaticResource InverseBoolToVisConverter}}"/>
+                            </DockPanel>
+                            <!-- 余白 4 は欄のフォーカス枠の分 -->
+                            <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False" Margin="-4,0">
+                                <StackPanel Margin="4,0,4,4">
+                                    <TextBlock Style="{StaticResource FieldLabel}" Text="System prefix"/>
+                                    <TextBox Style="{StaticResource PromptBox}" Height="96" AutomationProperties.Name="System prefix"
+                                             Text="{Binding PromptLintSystemPrefix, UpdateSourceTrigger=PropertyChanged}"
+                                             IsReadOnly="{Binding IsPromptReadOnly}"/>
+                                    <StackPanel Orientation="Horizontal" Margin="0,16,0,8">
+                                        <ui:SymbolIcon Symbol="LockClosed16" FontSize="16" Margin="0,0,4,0" Foreground="{DynamicResource AppSubtext0}"/>
+                                        <TextBlock Style="{StaticResource FieldLabel}" Margin="0" Text="Default system prompt (read-only)"/>
+                                    </StackPanel>
+                                    <TextBox Style="{StaticResource PromptBox}" Height="160" AutomationProperties.Name="Default system prompt"
+                                             ToolTip="Generated when the prompt runs"
+                                             Text="{Binding DefaultLintSystemPrompt, Mode=OneWay}" IsReadOnly="True"/>
+                                    <TextBlock Style="{StaticResource FieldLabel}" Margin="0,16,0,8" Text="System suffix"/>
+                                    <TextBox Style="{StaticResource PromptBox}" Height="96" AutomationProperties.Name="System suffix"
+                                             Text="{Binding PromptLintSystemSuffix, UpdateSourceTrigger=PropertyChanged}"
+                                             IsReadOnly="{Binding IsPromptReadOnly}"/>
+                                </StackPanel>
+                            </ScrollViewer>
+                        </DockPanel>
+                        <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+                            <ScrollViewer.Style>
+                                <Style TargetType="ScrollViewer" BasedOn="{StaticResource {x:Type ScrollViewer}}">
+                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding SelectedIndex, ElementName=PromptList}" Value="4">
+                                            <Setter Property="Visibility" Value="Visible"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </ScrollViewer.Style>
+                            <StackPanel MaxWidth="672" HorizontalAlignment="Left" Margin="4,0,4,4">
+                                <StackPanel.Width>
+                                    <Binding Path="ViewportWidth" RelativeSource="{RelativeSource AncestorType=ScrollViewer}"/>
+                                </StackPanel.Width>
+                                <TextBlock Text="Categories" FontSize="17" LineHeight="24" FontWeight="SemiBold" Margin="0,0,0,12"
+                                           Foreground="{DynamicResource AppText}"/>
+                                <Border CornerRadius="8" Padding="12,8" Margin="0,0,0,12" Background="{DynamicResource SoftYellowBg}" Visibility="{Binding IsWikiReadOnly, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                    <DockPanel>
+                                        <ui:SymbolIcon Symbol="Warning16" FontSize="16" Margin="0,2,8,0" VerticalAlignment="Top" Foreground="{DynamicResource AppPeach}"/>
+                                        <ui:Button DockPanel.Dock="Right" Style="{StaticResource SecondaryButton}" Margin="12,0,0,0" VerticalAlignment="Top"
+                                                   Content="Reload" Command="{Binding ReloadCategoriesCommand}"/>
+                                        <TextBlock Text="{Binding WikiReadOnlyReason}" FontSize="14" LineHeight="20" TextWrapping="Wrap" VerticalAlignment="Center"
+                                                   Foreground="{DynamicResource AppText}"/>
+                                    </DockPanel>
+                                </Border>
+                                <Border CornerRadius="8" Padding="12,8" Margin="0,0,0,12" Background="{DynamicResource SoftYellowBg}" Visibility="{Binding HasAgentsMdWarning, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                    <DockPanel>
+                                        <ui:SymbolIcon Symbol="Warning16" FontSize="16" Margin="0,2,8,0" VerticalAlignment="Top" Foreground="{DynamicResource AppPeach}"/>
+                                        <ui:Button DockPanel.Dock="Right" Style="{StaticResource SecondaryButton}" Margin="12,0,0,0" VerticalAlignment="Top"
+                                                   Content="Repair" Command="{Binding RepairAgentsMdCommand}"/>
+                                        <TextBlock Text="{Binding AgentsMdCategoryWarning}" FontSize="14" LineHeight="20" TextWrapping="Wrap" VerticalAlignment="Center"
+                                                   Foreground="{DynamicResource AppText}"/>
+                                    </DockPanel>
+                                </Border>
+                                <ItemsControl x:Name="CategoryList" ItemsSource="{Binding DefinedCategories}" AutomationProperties.Name="Categories">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Border Height="40" BorderThickness="0,0,0,1" BorderBrush="{DynamicResource AppBorderSubtle}">
+                                                <DockPanel>
+                                                    <ui:Button DockPanel.Dock="Right" Style="{StaticResource DeleteButton}" VerticalAlignment="Center" Content="Delete"
+                                                               Click="OnDeleteCategoryClick" Tag="{Binding Name}" Visibility="{Binding IsDeletable, Converter={StaticResource BooleanToVisibilityConverter}}"/>
+                                                    <TextBlock DockPanel.Dock="Right" Text="Built-in" FontSize="14" VerticalAlignment="Center"
+                                                               Foreground="{DynamicResource AppSubtext0}" Visibility="{Binding IsDeletable, Converter={StaticResource InverseBoolToVisConverter}}"/>
+                                                    <TextBlock Text="{Binding Name}" ToolTip="{Binding Name}" FontSize="14" VerticalAlignment="Center"
+                                                               Margin="0,0,16,0" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource AppText}"/>
+                                                </DockPanel>
+                                            </Border>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                                <ItemsControl ItemsSource="{Binding UndefinedCategories}" AutomationProperties.Name="Categories not in the config">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Border Height="40" BorderThickness="0,0,0,1" BorderBrush="{DynamicResource AppBorderSubtle}">
+                                                <DockPanel>
+                                                    <TextBlock DockPanel.Dock="Right" Text="Not in the config, read-only" FontSize="14" VerticalAlignment="Center"
+                                                               Foreground="{DynamicResource AppSubtext0}"/>
+                                                    <TextBlock Text="{Binding}" ToolTip="{Binding}" FontSize="14" VerticalAlignment="Center"
+                                                               Margin="0,0,16,0" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource AppText}"/>
+                                                </DockPanel>
+                                            </Border>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                                <StackPanel Margin="0,24,0,0" Visibility="{Binding IsWikiReadOnly, Converter={StaticResource InverseBoolToVisConverter}}">
+                                    <TextBlock Style="{StaticResource FieldLabel}" Text="New category"/>
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBox Style="{StaticResource InputTextBox}" Width="240" AutomationProperties.Name="New category"
+                                                 Text="{Binding NewCategoryName, UpdateSourceTrigger=PropertyChanged}"/>
+                                        <ui:Button Style="{StaticResource SecondaryButton}" Margin="8,0,0,0" Content="Add category"
+                                                   Command="{Binding AddCategoryCommand}"/>
                                     </StackPanel>
                                 </StackPanel>
-                            </Expander>
-
-                            <!-- Import -->
-                            <Expander Style="{StaticResource PromptExpanderStyle}">
-                                <Expander.Header>
-                                    <TextBlock Text="Import Prompts" FontSize="13" FontWeight="SemiBold"
-                                               Foreground="{DynamicResource AppText}"/>
-                                </Expander.Header>
-                                <StackPanel Margin="16,0,0,0">
-                                    <TextBlock Text="System Prefix" FontSize="11" Foreground="{DynamicResource AppSubtext0}" Margin="0,0,0,2"/>
-                                    <TextBox Text="{Binding PromptImportSystemPrefix, UpdateSourceTrigger=PropertyChanged}"
-                                             Height="60" AcceptsReturn="True" TextWrapping="Wrap"
-                                             Background="{DynamicResource AppSurface1}"
-                                             Foreground="{DynamicResource AppText}"
-                                             BorderBrush="{DynamicResource AppSurface2}"
-                                             IsReadOnly="{Binding IsPromptReadOnly}"
-                                             Margin="0,0,0,4" Padding="4" VerticalScrollBarVisibility="Auto"/>
-                                    <TextBlock Text="— Default System Prompt (read-only, generated at runtime) —"
-                                               FontSize="10" Foreground="{DynamicResource AppSubtext0}"
-                                               FontStyle="Italic" Margin="0,0,0,2"/>
-                                    <TextBox Text="{Binding DefaultImportSystemPrompt, Mode=OneWay}"
-                                             Height="80" AcceptsReturn="True" TextWrapping="Wrap"
-                                             Background="{DynamicResource AppBase}"
-                                             Foreground="{DynamicResource AppSubtext0}"
-                                             BorderBrush="{DynamicResource AppSurface2}"
-                                             IsReadOnly="True"
-                                             Margin="0,0,0,4" Padding="4" VerticalScrollBarVisibility="Auto"/>
-                                    <TextBlock Text="System Suffix" FontSize="11" Foreground="{DynamicResource AppSubtext0}" Margin="0,0,0,2"/>
-                                    <TextBox Text="{Binding PromptImportSystemSuffix, UpdateSourceTrigger=PropertyChanged}"
-                                             Height="60" AcceptsReturn="True" TextWrapping="Wrap"
-                                             Background="{DynamicResource AppSurface1}"
-                                             Foreground="{DynamicResource AppText}"
-                                             BorderBrush="{DynamicResource AppSurface2}"
-                                             IsReadOnly="{Binding IsPromptReadOnly}"
-                                             Margin="0,0,0,4" Padding="4" VerticalScrollBarVisibility="Auto"/>
-                                </StackPanel>
-                            </Expander>
-
-                            <!-- Query -->
-                            <Expander Style="{StaticResource PromptExpanderStyle}">
-                                <Expander.Header>
-                                    <TextBlock Text="Query Prompts" FontSize="13" FontWeight="SemiBold"
-                                               Foreground="{DynamicResource AppText}"/>
-                                </Expander.Header>
-                                <StackPanel Margin="16,0,0,0">
-                                    <TextBlock Text="System Prefix" FontSize="11" Foreground="{DynamicResource AppSubtext0}" Margin="0,0,0,2"/>
-                                    <TextBox Text="{Binding PromptQuerySystemPrefix, UpdateSourceTrigger=PropertyChanged}"
-                                             Height="60" AcceptsReturn="True" TextWrapping="Wrap"
-                                             Background="{DynamicResource AppSurface1}"
-                                             Foreground="{DynamicResource AppText}"
-                                             BorderBrush="{DynamicResource AppSurface2}"
-                                             IsReadOnly="{Binding IsPromptReadOnly}"
-                                             Margin="0,0,0,4" Padding="4" VerticalScrollBarVisibility="Auto"/>
-                                    <TextBlock Text="— Default System Prompt (read-only, generated at runtime) —"
-                                               FontSize="10" Foreground="{DynamicResource AppSubtext0}"
-                                               FontStyle="Italic" Margin="0,0,0,2"/>
-                                    <TextBox Text="{Binding DefaultQuerySystemPrompt, Mode=OneWay}"
-                                             Height="80" AcceptsReturn="True" TextWrapping="Wrap"
-                                             Background="{DynamicResource AppBase}"
-                                             Foreground="{DynamicResource AppSubtext0}"
-                                             BorderBrush="{DynamicResource AppSurface2}"
-                                             IsReadOnly="True"
-                                             Margin="0,0,0,4" Padding="4" VerticalScrollBarVisibility="Auto"/>
-                                    <TextBlock Text="System Suffix" FontSize="11" Foreground="{DynamicResource AppSubtext0}" Margin="0,0,0,2"/>
-                                    <TextBox Text="{Binding PromptQuerySystemSuffix, UpdateSourceTrigger=PropertyChanged}"
-                                             Height="60" AcceptsReturn="True" TextWrapping="Wrap"
-                                             Background="{DynamicResource AppSurface1}"
-                                             Foreground="{DynamicResource AppText}"
-                                             BorderBrush="{DynamicResource AppSurface2}"
-                                             IsReadOnly="{Binding IsPromptReadOnly}"
-                                             Margin="0,0,0,4" Padding="4" VerticalScrollBarVisibility="Auto"/>
-                                </StackPanel>
-                            </Expander>
-
-                            <!-- Lint -->
-                            <Expander Style="{StaticResource PromptExpanderStyle}">
-                                <Expander.Header>
-                                    <TextBlock Text="Lint Prompts" FontSize="13" FontWeight="SemiBold"
-                                               Foreground="{DynamicResource AppText}"/>
-                                </Expander.Header>
-                                <StackPanel Margin="16,0,0,0">
-                                    <TextBlock Text="System Prefix" FontSize="11" Foreground="{DynamicResource AppSubtext0}" Margin="0,0,0,2"/>
-                                    <TextBox Text="{Binding PromptLintSystemPrefix, UpdateSourceTrigger=PropertyChanged}"
-                                             Height="60" AcceptsReturn="True" TextWrapping="Wrap"
-                                             Background="{DynamicResource AppSurface1}"
-                                             Foreground="{DynamicResource AppText}"
-                                             BorderBrush="{DynamicResource AppSurface2}"
-                                             IsReadOnly="{Binding IsPromptReadOnly}"
-                                             Margin="0,0,0,4" Padding="4" VerticalScrollBarVisibility="Auto"/>
-                                    <TextBlock Text="— Default System Prompt (read-only, generated at runtime) —"
-                                               FontSize="10" Foreground="{DynamicResource AppSubtext0}"
-                                               FontStyle="Italic" Margin="0,0,0,2"/>
-                                    <TextBox Text="{Binding DefaultLintSystemPrompt, Mode=OneWay}"
-                                             Height="80" AcceptsReturn="True" TextWrapping="Wrap"
-                                             Background="{DynamicResource AppBase}"
-                                             Foreground="{DynamicResource AppSubtext0}"
-                                             BorderBrush="{DynamicResource AppSurface2}"
-                                             IsReadOnly="True"
-                                             Margin="0,0,0,4" Padding="4" VerticalScrollBarVisibility="Auto"/>
-                                    <TextBlock Text="System Suffix" FontSize="11" Foreground="{DynamicResource AppSubtext0}" Margin="0,0,0,2"/>
-                                    <TextBox Text="{Binding PromptLintSystemSuffix, UpdateSourceTrigger=PropertyChanged}"
-                                             Height="60" AcceptsReturn="True" TextWrapping="Wrap"
-                                             Background="{DynamicResource AppSurface1}"
-                                             Foreground="{DynamicResource AppText}"
-                                             BorderBrush="{DynamicResource AppSurface2}"
-                                             IsReadOnly="{Binding IsPromptReadOnly}"
-                                             Margin="0,0,0,4" Padding="4" VerticalScrollBarVisibility="Auto"/>
-                                </StackPanel>
-                            </Expander>
-
-                            <!-- Categories -->
-                            <TextBlock Text="Categories" FontSize="13" FontWeight="SemiBold"
-                                       Foreground="{DynamicResource AppText}" Margin="0,0,0,6"/>
-                            <!-- Read-only mode banner -->
-                            <Border Visibility="{Binding IsWikiReadOnly, Converter={StaticResource BoolToVis}}"
-                                    Background="{DynamicResource AppYellow}" CornerRadius="4"
-                                    Padding="8,4" Margin="0,0,0,6">
-                                <StackPanel Orientation="Horizontal">
-                                    <TextBlock Text="{Binding WikiReadOnlyReason}"
-                                               Foreground="{DynamicResource AppBase}"
-                                               FontSize="11" TextWrapping="Wrap" VerticalAlignment="Center"/>
-                                    <Button Content="Reload" Command="{Binding ReloadCategoriesCommand}"
-                                            Margin="8,0,0,0" Padding="6,2" FontSize="11"/>
-                                </StackPanel>
-                            </Border>
-                            <!-- AGENTS.md warning -->
-                            <Border Visibility="{Binding HasAgentsMdWarning, Converter={StaticResource BoolToVis}}"
-                                    Background="{DynamicResource AppSurface2}" CornerRadius="4"
-                                    Padding="8,4" Margin="0,0,0,6">
-                                <StackPanel Orientation="Horizontal">
-                                    <TextBlock Text="{Binding AgentsMdCategoryWarning}"
-                                               Foreground="{DynamicResource AppYellow}"
-                                               FontSize="11" TextWrapping="Wrap" VerticalAlignment="Center" MaxWidth="400"/>
-                                    <Button Content="Repair" Command="{Binding RepairAgentsMdCommand}"
-                                            Margin="8,0,0,0" Padding="6,2" FontSize="11"/>
-                                </StackPanel>
-                            </Border>
-                            <!-- Category list -->
-                            <ItemsControl ItemsSource="{Binding DefinedCategories}" Margin="0,0,0,4">
-                                <ItemsControl.ItemTemplate>
-                                    <DataTemplate>
-                                        <StackPanel Orientation="Horizontal" Margin="0,2">
-                                            <TextBlock Text="{Binding Name}" FontSize="12"
-                                                       Foreground="{DynamicResource AppText}"
-                                                       VerticalAlignment="Center" MinWidth="120"/>
-                                            <Button Content="Delete"
-                                                    Command="{Binding DataContext.DeleteCategoryCommand,
-                                                              RelativeSource={RelativeSource AncestorType=ItemsControl}}"
-                                                    CommandParameter="{Binding Name}"
-                                                    Padding="4,1" FontSize="10" Margin="4,0,0,0"
-                                                    IsEnabled="{Binding IsDeletable}"/>
-                                        </StackPanel>
-                                    </DataTemplate>
-                                </ItemsControl.ItemTemplate>
-                            </ItemsControl>
-                            <!-- Undefined categories -->
-                            <ItemsControl ItemsSource="{Binding UndefinedCategories}" Margin="0,0,0,4">
-                                <ItemsControl.ItemTemplate>
-                                    <DataTemplate>
-                                        <StackPanel Orientation="Horizontal" Margin="0,2">
-                                            <TextBlock Text="{Binding}" FontSize="12"
-                                                       Foreground="{DynamicResource AppSubtext0}"
-                                                       VerticalAlignment="Center" MinWidth="120"/>
-                                            <TextBlock Text="(not in config — read-only)"
-                                                       FontSize="10" Foreground="{DynamicResource AppSubtext0}"
-                                                       VerticalAlignment="Center" Margin="4,0"/>
-                                        </StackPanel>
-                                    </DataTemplate>
-                                </ItemsControl.ItemTemplate>
-                            </ItemsControl>
-                            <!-- Add category -->
-                            <StackPanel Orientation="Horizontal" Margin="0,4,0,0"
-                                        Visibility="{Binding IsWikiReadOnly, Converter={StaticResource InverseBoolToVisConverter}}">
-                                <TextBox Text="{Binding NewCategoryName, UpdateSourceTrigger=PropertyChanged}"
-                                         Width="160" Padding="4,3" FontSize="12"
-                                         Background="{DynamicResource AppSurface1}"
-                                         Foreground="{DynamicResource AppText}"
-                                         BorderBrush="{DynamicResource AppSurface2}"/>
-                                <Button Content="Add Category" Command="{Binding AddCategoryCommand}"
-                                        Margin="6,0,0,0" Padding="8,3" FontSize="12"/>
                             </StackPanel>
-                        </StackPanel>
-                    </ScrollViewer>
+                        </ScrollViewer>
+                    </Grid>
+                </DockPanel>
+            </Border>
+        </Grid>
+        </Grid>
 
-                    <!-- Save / Reset buttons -->
-                    <StackPanel Grid.Row="3" Orientation="Horizontal" Margin="0,8,0,0">
-                        <Button Content="Save Prompt Settings"
-                                Command="{Binding SavePromptSettingsCommand}"
-                                IsEnabled="{Binding IsPromptReadOnly, Converter={StaticResource InverseBoolConverter}}"
-                                Padding="10,4" FontSize="12" Margin="0,0,8,0"/>
-                        <Button Content="Reset to Defaults"
-                                Command="{Binding ResetPromptSettingsCommand}"
-                                IsEnabled="{Binding IsPromptReadOnly, Converter={StaticResource InverseBoolConverter}}"
-                                Padding="10,4" FontSize="12"
-                                ToolTip="Clears all System Prefix and System Suffix fields for Import, Query, and Lint back to empty (no custom prompt). Click Save to apply."/>
-                        <TextBlock Text="{Binding PromptStatusText}" Margin="12,0,0,0"
-                                   FontSize="11" Foreground="{DynamicResource AppSubtext0}"
-                                   VerticalAlignment="Center"/>
+        <!-- ===== 取り込み中。画面全体を覆う ===== -->
+        <Grid Grid.RowSpan="3" Background="#66000000" Visibility="{Binding IsImporting, Converter={StaticResource BooleanToVisibilityConverter}}">
+            <Border HorizontalAlignment="Center" VerticalAlignment="Center" Width="400" CornerRadius="12" Padding="16"
+                    Background="{DynamicResource AppSurface1}">
+                <DockPanel>
+                    <ui:ProgressRing Width="20" Height="20" Margin="0,2,12,0" VerticalAlignment="Top" IsIndeterminate="True"/>
+                    <StackPanel>
+                        <TextBlock Text="Importing source" FontSize="14" LineHeight="20" FontWeight="SemiBold"
+                                   Foreground="{DynamicResource AppText}"/>
+                        <TextBlock Text="{Binding StatusText}" Margin="0,4,0,0" FontSize="14" LineHeight="20" TextWrapping="Wrap"
+                                   AutomationProperties.LiveSetting="Polite" Foreground="{DynamicResource AppSubtext0}"/>
                     </StackPanel>
-                </Grid>
-
-            </Grid>
-            </Grid>
-        </Border>
-
-        <!-- Status bar -->
-        <Border Grid.Row="3" Padding="8,4" Margin="0,4,0,0">
-            <Grid>
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*"/>
-                    <ColumnDefinition Width="Auto"/>
-                </Grid.ColumnDefinitions>
-
-                <TextBlock Grid.Column="0"
-                           Text="{Binding StatusText}"
-                           FontSize="11" Foreground="{DynamicResource AppSubtext0}"
-                           VerticalAlignment="Center"
-                           TextTrimming="CharacterEllipsis"/>
-
-                <ui:Button Grid.Column="1"
-                           x:Name="ImportBtn"
-                           Content="+ Import Source"
-                           Click="OnImportClick"
-                           IsEnabled="{Binding IsAiEnabled}"
-                           Visibility="{Binding IsPagesTab, Converter={StaticResource BoolToVis}}"
-                           MinHeight="30"
-                           Padding="12,4"
-                           FontSize="11"
-                           VerticalAlignment="Center"/>
-            </Grid>
-        </Border>
-
-        <!-- Loading overlay (import only) -->
-        <Grid Grid.RowSpan="4"
-              Background="#A0000000"
-              Visibility="{Binding IsImporting, Converter={StaticResource BoolToVis}}"
-              IsHitTestVisible="True">
-            <Border HorizontalAlignment="Center"
-                    VerticalAlignment="Center"
-                    Background="{DynamicResource AppSurface1}"
-                    BorderBrush="{DynamicResource AppSurface2}"
-                    BorderThickness="1"
-                    CornerRadius="8"
-                    Padding="16,12">
-                <StackPanel Orientation="Horizontal">
-                    <ui:ProgressRing Width="20" Height="20" IsIndeterminate="True"/>
-                    <TextBlock Text="Importing source..."
-                               Margin="10,0,0,0"
-                               FontSize="13"
-                               FontWeight="SemiBold"
-                               Foreground="{DynamicResource AppText}"
-                               VerticalAlignment="Center"/>
-                </StackPanel>
+                </DockPanel>
             </Border>
         </Grid>
     </Grid>
