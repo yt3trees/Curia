@@ -34,6 +34,12 @@ public partial class MemoryPage : System.Windows.Controls.UserControl
         MemoryHelpDialog.Show(Window.GetWindow(this));
     }
 
+    private void OnSharingItemHelpClick(object sender, RoutedEventArgs e)
+    {
+        if (_vm.SelectedSharingItem?.Source is not { } source) return;
+        MemorySharingHelpDialog.Show(Window.GetWindow(this), source);
+    }
+
     private void OnEntryMoreClick(object sender, RoutedEventArgs e)
     {
         if (sender is not FrameworkElement el || el.ContextMenu is not { } menu) return;

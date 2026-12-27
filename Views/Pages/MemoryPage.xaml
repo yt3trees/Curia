@@ -591,6 +591,13 @@
                                             </Border.Style>
                                             <TextBlock Text="{Binding SelectedSharingItem.StatusBadgeText}" Style="{StaticResource BadgeText}"/>
                                         </Border>
+                                        <ui:Button Style="{StaticResource IconButton}" Width="28" Height="28" Padding="0" Margin="6,0,0,0"
+                                                   VerticalAlignment="Center"
+                                                   Click="OnSharingItemHelpClick"
+                                                   ToolTip="{DynamicResource Str_Memory_SharingItemHelpTooltip}"
+                                                   AutomationProperties.Name="{DynamicResource Str_Memory_SharingItemHelpAutomation}">
+                                            <ui:SymbolIcon Symbol="QuestionCircle20" FontSize="16" Foreground="{DynamicResource AppSubtext0}"/>
+                                        </ui:Button>
                                     </StackPanel>
                                     <TextBlock Text="{Binding SelectedSharingItem.DetailsText}" Style="{StaticResource FieldHint}"
                                                TextWrapping="Wrap" Margin="0,4,0,0"/>

@@ -395,6 +395,123 @@ GitHub Copilot</sys:String>
     <sys:String x:Key="Str_Memory_HelpStep4Title">4. 確認して反映</sys:String>
     <sys:String x:Key="Str_Memory_HelpStep4Desc">「確認」タブで承認すると正本と次の要約を更新</sys:String>
 
+    <!-- ===== Memory AI Sharing item help dialogs ===== -->
+    <sys:String x:Key="Str_Memory_SharingItemHelpTooltip">この項目の詳しい仕組みと図解を見る</sys:String>
+    <sys:String x:Key="Str_Memory_SharingItemHelpAutomation">この項目のヘルプを表示</sys:String>
+
+    <!-- 1. Resume summary (focus.generated.md) -->
+    <sys:String x:Key="Str_Memory_ResumeHelpTitle">AI に渡す再開要約 (focus.generated.md)</sys:String>
+    <sys:String x:Key="Str_Memory_ResumeHelpSubtitle">Claude Code や GitHub Copilot が作業を再開するときに読み込む、自動生成・読み取り専用の引き継ぎファイルです。</sys:String>
+    <sys:String x:Key="Str_Memory_ResumeHelpFlowTitle">どう作られて、どこへ渡るか</sys:String>
+    <sys:String x:Key="Str_Memory_ResumeHelpSrcTasksTitle">タスク正本 (tasks.md)</sys:String>
+    <sys:String x:Key="Str_Memory_ResumeHelpSrcTasksSub">タスク ID・状態・期限・直近の変化</sys:String>
+    <sys:String x:Key="Str_Memory_ResumeHelpSrcHandoffsTitle">承認済みハンドオフ</sys:String>
+    <sys:String x:Key="Str_Memory_ResumeHelpSrcHandoffsSub">「確認」タブで承認した作業メモ・知見</sys:String>
+    <sys:String x:Key="Str_Memory_ResumeHelpCuriaTitle">Curia が自動生成</sys:String>
+    <sys:String x:Key="Str_Memory_ResumeHelpCuriaSub">タスク更新・Asana 同期・約 30 秒ごとに自動更新。個人メモや機密情報は自動で除外</sys:String>
+    <sys:String x:Key="Str_Memory_ResumeHelpOutTitle">focus.generated.md</sys:String>
+    <sys:String x:Key="Str_Memory_ResumeHelpOutSub">bridge/ 内に生成される読み取り専用ファイル</sys:String>
+    <sys:String x:Key="Str_Memory_ResumeHelpClientsTitle">Claude Code / Copilot</sys:String>
+    <sys:String x:Key="Str_Memory_ResumeHelpClientsSub">再開時にこの 1 ファイルだけを参照</sys:String>
+    <sys:String x:Key="Str_Memory_ResumeHelpCompareTitle">current_focus.md との役割の違い</sys:String>
+    <sys:String x:Key="Str_Memory_ResumeHelpCurrentFocusTitle">current_focus.md</sys:String>
+    <sys:String x:Key="Str_Memory_ResumeHelpCurrentFocusBadge">人間が管理・編集可</sys:String>
+    <sys:String x:Key="Str_Memory_ResumeHelpCurrentFocusBody" xml:space="preserve">- 対象: 人間と Curia 内のプロジェクト記録
+- 編集: 手書きメモや Update Focus 提案で更新
+- 扱い: 個人メモも含まれるため、外部 AI へはそのまま渡しません</sys:String>
+    <sys:String x:Key="Str_Memory_ResumeHelpGeneratedTitle">focus.generated.md</sys:String>
+    <sys:String x:Key="Str_Memory_ResumeHelpGeneratedBadge">自動生成・読み取り専用</sys:String>
+    <sys:String x:Key="Str_Memory_ResumeHelpGeneratedBody" xml:space="preserve">- 対象: 外部 AI (Claude Code / GitHub Copilot)
+- 編集: Curia が自動再生成 (手動編集は不要)
+- 扱い: タスクの事実と承認済みハンドオフだけを安全に渡します</sys:String>
+    <sys:String x:Key="Str_Memory_ResumeHelpReadTitle">Claude Code / GitHub Copilot が読み込む仕組み</sys:String>
+    <sys:String x:Key="Str_Memory_ResumeHelpStep1Title">1. 指示とスキルを配置</sys:String>
+    <sys:String x:Key="Str_Memory_ResumeHelpStep1Desc">CLAUDE.md / copilot-instructions.md と curia-resume スキルでパスを指定</sys:String>
+    <sys:String x:Key="Str_Memory_ResumeHelpStep2Title">2. 読み取りを許可</sys:String>
+    <sys:String x:Key="Str_Memory_ResumeHelpStep2Desc">bridge フォルダーの読み取りを許可 (--add-dir など)、または Curia MCP を登録</sys:String>
+    <sys:String x:Key="Str_Memory_ResumeHelpStep3Title">3. 再開時に自動読込</sys:String>
+    <sys:String x:Key="Str_Memory_ResumeHelpStep3Desc">「続きを始めます」や /curia-resume で最新のタスクと引き継ぎを読み込み</sys:String>
+    <sys:String x:Key="Str_Memory_ResumeHelpTipTitle">普段の運用で気をつけること</sys:String>
+    <sys:String x:Key="Str_Memory_ResumeHelpTipBody" xml:space="preserve">- 普段は Curia をトレイに常駐させておくだけで自動的に最新化されます。直接編集する必要はありません。
+- この画面は「外部 AI に意図しない内容が渡っていないか」を確認するためのプレビューです。</sys:String>
+
+    <!-- 2. Exclusions -->
+    <sys:String x:Key="Str_Memory_ExclusionsHelpTitle">AI に渡さない項目 (除外ルール)</sys:String>
+    <sys:String x:Key="Str_Memory_ExclusionsHelpSubtitle">外部 AI に情報が漏れないように Curia が自動で遮断する項目と、設定で切り替えられる範囲です。</sys:String>
+    <sys:String x:Key="Str_Memory_ExclusionsHelpDiagramTitle">プライバシー境界の仕組み</sys:String>
+    <sys:String x:Key="Str_Memory_ExclusionsHelpAllowedSrcTitle">共有対象のデータ</sys:String>
+    <sys:String x:Key="Str_Memory_ExclusionsHelpAllowedSrcSub">タスク ID・期限・状態 (+ 設定時のみタイトル・承認済みハンドオフ)</sys:String>
+    <sys:String x:Key="Str_Memory_ExclusionsHelpBlockedSrcTitle">常に除外されるデータ</sys:String>
+    <sys:String x:Key="Str_Memory_ExclusionsHelpBlockedSrcSub">確認リマインダー・Capture ログ・会話履歴・生の current_focus.md・他案件・機密文字列</sys:String>
+    <sys:String x:Key="Str_Memory_ExclusionsHelpFilterTitle">除外フィルター</sys:String>
+    <sys:String x:Key="Str_Memory_ExclusionsHelpFilterSub">設定と機密パターンで自動仕分け</sys:String>
+    <sys:String x:Key="Str_Memory_ExclusionsHelpOutSharedTitle">外部 AI に渡る</sys:String>
+    <sys:String x:Key="Str_Memory_ExclusionsHelpOutSharedSub">focus.generated.md のみ出力</sys:String>
+    <sys:String x:Key="Str_Memory_ExclusionsHelpOutLocalTitle">ローカルに留まる</sys:String>
+    <sys:String x:Key="Str_Memory_ExclusionsHelpOutLocalSub">PC 内のみ保存・外部 AI へは送信しない</sys:String>
+    <sys:String x:Key="Str_Memory_ExclusionsHelpOptionsTitle">接続設定で切り替えられる項目</sys:String>
+    <sys:String x:Key="Str_Memory_ExclusionsHelpOpt1Title">タスクのタイトル</sys:String>
+    <sys:String x:Key="Str_Memory_ExclusionsHelpOpt1Desc">オフにするとタスク ID・状態・期限だけを渡し、タスク本文のタイトルは伏せます。</sys:String>
+    <sys:String x:Key="Str_Memory_ExclusionsHelpOpt2Title">日次・承認済みハンドオフ</sys:String>
+    <sys:String x:Key="Str_Memory_ExclusionsHelpOpt2Desc">オフにすると過去の引き継ぎメモを含めず、タスク一覧のみを外部 AI へ渡します。</sys:String>
+    <sys:String x:Key="Str_Memory_ExclusionsHelpTipTitle">設定の変更場所</sys:String>
+    <sys:String x:Key="Str_Memory_ExclusionsHelpTipBody">右上の接続ボタン →「詳細オプション」から、タスクのタイトルやハンドオフの共有オン/オフを案件ごとに切り替えられます。</sys:String>
+
+    <!-- 3. Setup instructions -->
+    <sys:String x:Key="Str_Memory_SetupHelpTitle">AI ツール設定用の指示文</sys:String>
+    <sys:String x:Key="Str_Memory_SetupHelpSubtitle">Claude Code や GitHub Copilot に「どこから再開要約を読み、どこへ報告するか」を伝える設定スニペットです。</sys:String>
+    <sys:String x:Key="Str_Memory_SetupHelpDiagramTitle">使い始めるまでの 3 ステップ</sys:String>
+    <sys:String x:Key="Str_Memory_SetupHelpStep1Title">1. 指示とスキルを配置</sys:String>
+    <sys:String x:Key="Str_Memory_SetupHelpStep1Desc">接続設定の「スキルと指示をインストール」を押すか、この指示文をコピーして追記</sys:String>
+    <sys:String x:Key="Str_Memory_SetupHelpStep2Title">2. フォルダー権限を許可</sys:String>
+    <sys:String x:Key="Str_Memory_SetupHelpStep2Desc">CLI 起動時に --add-dir で bridge フォルダーを許可 (MCP 利用時は Curia.exe を登録)</sys:String>
+    <sys:String x:Key="Str_Memory_SetupHelpStep3Title">3. AI セッションで呼び出し</sys:String>
+    <sys:String x:Key="Str_Memory_SetupHelpStep3Desc">再開は「続きを始めます」または /curia-resume、終了時は /curia-remember を使用</sys:String>
+    <sys:String x:Key="Str_Memory_SetupHelpFilesTitle">クライアントごとの配置先</sys:String>
+    <sys:String x:Key="Str_Memory_SetupHelpClaudeTitle">Claude Code</sys:String>
+    <sys:String x:Key="Str_Memory_SetupHelpClaudeSub">CLAUDE.md と .claude/skills/curia-resume/ に配置</sys:String>
+    <sys:String x:Key="Str_Memory_SetupHelpCopilotTitle">GitHub Copilot</sys:String>
+    <sys:String x:Key="Str_Memory_SetupHelpCopilotSub">.github/copilot-instructions.md に配置 (チャット / CLI 向け)</sys:String>
+    <sys:String x:Key="Str_Memory_SetupHelpSharedTitle">共有リポジトリの場合</sys:String>
+    <sys:String x:Key="Str_Memory_SetupHelpSharedSub">個人パスは _ai-context/curia.local.md へ分離し、Git へコミットしない</sys:String>
+    <sys:String x:Key="Str_Memory_SetupHelpTipTitle">既存ファイルがあるとき</sys:String>
+    <sys:String x:Key="Str_Memory_SetupHelpTipBody">自動インストールは既存の CLAUDE.md や copilot-instructions.md を上書きしません。既存ファイルがある場合は、右上の「コピー」から必要な部分を手動で統合してください。</sys:String>
+
+    <!-- 4. Recent activity summary -->
+    <sys:String x:Key="Str_Memory_ActivityHelpTitle">最近の活動サマリー</sys:String>
+    <sys:String x:Key="Str_Memory_ActivityHelpSubtitle">この案件で直近に起きたローカル上の動きを「件数だけ」集計した表示です。外部 AI には送信されません。</sys:String>
+    <sys:String x:Key="Str_Memory_ActivityHelpDiagramTitle">収集元と使われ方</sys:String>
+    <sys:String x:Key="Str_Memory_ActivityHelpSrc1">ピン留めフォルダーの更新</sys:String>
+    <sys:String x:Key="Str_Memory_ActivityHelpSrc2">shared/_work の日付フォルダー</sys:String>
+    <sys:String x:Key="Str_Memory_ActivityHelpSrc3">Git コミット / 未コミット変更</sys:String>
+    <sys:String x:Key="Str_Memory_ActivityHelpSrc4">関連する Capture 記録</sys:String>
+    <sys:String x:Key="Str_Memory_ActivityHelpCenterTitle">件数だけを集計</sys:String>
+    <sys:String x:Key="Str_Memory_ActivityHelpCenterSub">ローカル専用・非共有。ファイル本文や推測は含めない</sys:String>
+    <sys:String x:Key="Str_Memory_ActivityHelpUsageTitle">確認と鮮度判定に利用</sys:String>
+    <sys:String x:Key="Str_Memory_ActivityHelpUsageSub">最近の動きの把握や、Focus 更新提案の要否判定に使用</sys:String>
+    <sys:String x:Key="Str_Memory_ActivityHelpPointsTitle">押さえておくポイント</sys:String>
+    <sys:String x:Key="Str_Memory_ActivityHelpPoint1Title">外部 AI には渡らない</sys:String>
+    <sys:String x:Key="Str_Memory_ActivityHelpPoint1Desc">focus.generated.md には出力されません。PC 上で確認するためのローカル専用情報です。</sys:String>
+    <sys:String x:Key="Str_Memory_ActivityHelpPoint2Title">推測された決定は含まない</sys:String>
+    <sys:String x:Key="Str_Memory_ActivityHelpPoint2Desc">事実としての件数だけを表示します。重要な判断は「確認」タブで承認して記録します。</sys:String>
+    <sys:String x:Key="Str_Memory_ActivityHelpTipTitle">どんなときに役立つか</sys:String>
+    <sys:String x:Key="Str_Memory_ActivityHelpTipBody">未コミットファイルや直近の作業フォルダーが増えているのにタスクや Focus が古いままになっていないか、ひと目で確認できます。</sys:String>
+
+    <!-- 5. Personal check-ins -->
+    <sys:String x:Key="Str_Memory_CheckinsHelpTitle">個人の確認リマインダー</sys:String>
+    <sys:String x:Key="Str_Memory_CheckinsHelpSubtitle">ダッシュボードで設定した「再確認日 (Check again)」とメモの一覧です。外部 AI には一切送信されません。</sys:String>
+    <sys:String x:Key="Str_Memory_CheckinsHelpCompareTitle">共有期限 (Due) との違い</sys:String>
+    <sys:String x:Key="Str_Memory_CheckinsHelpDueTitle">共有期限 (Due)</sys:String>
+    <sys:String x:Key="Str_Memory_CheckinsHelpDueBadge">正本・AI にも共有</sys:String>
+    <sys:String x:Key="Str_Memory_CheckinsHelpDueBody" xml:space="preserve">- Asana や tasks.md の正式な締切日
+- チームや外部 AI と共有される情報</sys:String>
+    <sys:String x:Key="Str_Memory_CheckinsHelpPrivateTitle">個人の確認リマインダー</sys:String>
+    <sys:String x:Key="Str_Memory_CheckinsHelpPrivateBadge">ローカルのみ・非共有</sys:String>
+    <sys:String x:Key="Str_Memory_CheckinsHelpPrivateBody" xml:space="preserve">- 「木曜に返答確認」など自分だけの再確認日とメモ
+- Asana も外部 AI も書き換えず、PC 内だけで管理</sys:String>
+    <sys:String x:Key="Str_Memory_CheckinsHelpTipTitle">使い分けのヒント</sys:String>
+    <sys:String x:Key="Str_Memory_CheckinsHelpTipBody">正式な提出期限はそのまま維持しつつ、先方の返答待ちや途中の確認日だけをダッシュボードからスヌーズ設定しておくと便利です。</sys:String>
+
     <!-- ===== Wiki page ===== -->
     <sys:String x:Key="Str_Wiki_MenuNewDomain">新しいドメイン...</sys:String>
     <sys:String x:Key="Str_Wiki_MenuReloadPages">ページを再読み込み</sys:String>
