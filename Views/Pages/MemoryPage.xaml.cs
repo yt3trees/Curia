@@ -1,4 +1,6 @@
 using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using Curia.Services;
 using Curia.ViewModels;
 
@@ -6,13 +8,51 @@ namespace Curia.Views.Pages;
 
 public partial class MemoryPage : System.Windows.Controls.UserControl
 {
+    private readonly MemoryViewModel _vm;
+    private bool _syncingSelection;
+
     public MemoryPage(MemoryViewModel vm, MemoryService memory)
     {
         InitializeComponent();
         DataContext = vm;
+        _vm = vm;
         vm.OpenEditor = (p, file) => (Window.GetWindow(this) as MainWindow)?.NavigateToEditorAndOpenFile(p, file);
         vm.OpenWiki = p => (Window.GetWindow(this) as MainWindow)?.NavigateToProjectWiki(p);
+        vm.ClearProposalSelection = () =>
+        {
+            if (ProposalList.SelectedItems.Count == 0) return;
+            _syncingSelection = true;
+            try { ProposalList.UnselectAll(); }
+            finally { _syncingSelection = false; }
+        };
         Loaded += async (_, _) => { if (vm.Project == null) await vm.OpenAsync(); };
         memory.Refreshed += () => Dispatcher.InvokeAsync(() => { if (IsVisible) vm.AutoRefresh(); });
+    }
+
+    private void OnEntryMoreClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is not FrameworkElement el || el.ContextMenu is not { } menu) return;
+        menu.PlacementTarget = el;
+        menu.Placement = PlacementMode.Bottom;
+        menu.IsOpen = true;
+    }
+
+    private void ProposalList_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_syncingSelection || sender is not System.Windows.Controls.ListBox list) return;
+        var selected = list.SelectedItems.OfType<ProposalReceipt>().Where(p => p.State == "Pending").ToList();
+        var invalid = list.SelectedItems.OfType<ProposalReceipt>().Where(p => p.State != "Pending").ToList();
+        if (invalid.Count > 0)
+        {
+            Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Background, new Action(() =>
+            {
+                _syncingSelection = true;
+                try { foreach (var item in invalid) list.SelectedItems.Remove(item); }
+                finally { _syncingSelection = false; }
+                if (DataContext is MemoryViewModel current)
+                    current.SetSelectedProposals(list.SelectedItems.OfType<ProposalReceipt>().Where(p => p.State == "Pending"));
+            }));
+        }
+        _vm.SetSelectedProposals(selected);
     }
 }

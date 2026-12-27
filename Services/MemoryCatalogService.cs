@@ -19,7 +19,7 @@ public sealed class MemoryCatalogService(CollaborationPaths paths, FileEncodingS
             list.Add(new("Preview", "Exclusions",
                 "Excluded from both clients: personal check-ins, Capture log, conversations, raw Focus, private history, other projects and workstreams.\n" +
                 (snapshot.Options.ShareTitles ? "Task titles enabled.\n" : "Task titles excluded.\n") +
-                (snapshot.Options.ShareHandoffs ? "Only recent Daily and Approved records are included." : "Handoffs excluded."),
+                (snapshot.Options.ShareHandoffs ? "Recent Daily and Approved records plus bounded older Approved knowledge are included." : "Handoffs excluded."),
                 "Local · sharing policy"));
             list.Add(new("Setup", "Project instructions", MemoryService.Instructions(project, ws, snapshot),
                 "Local paths · review before adding to existing instructions"));
