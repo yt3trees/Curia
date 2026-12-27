@@ -18,6 +18,7 @@ public class TrayService : IDisposable
     private WinForms.ToolStripMenuItem? _quickCaptureMenuItem;
     private WinForms.ToolStripMenuItem? _hotkeyMenuItem;
     private WinForms.ToolStripMenuItem? _proposalsMenuItem;
+    private WinForms.ToolStripMenuItem? _updatesMenuItem;
     private WinForms.ToolStripMenuItem? _exitMenuItem;
     private string _hotkeyDisplayText = "";
     private Icon? _currentIcon;
@@ -33,6 +34,8 @@ public class TrayService : IDisposable
     public Action? OnActivated { get; set; }
     public Action? OnCaptureActivated { get; set; }
     public Action? OnProposalsActivated { get; set; }
+    public Action? OnUpdatesActivated { get; set; }
+    public Action? OnExitRequested { get; set; }
 
     public BitmapSource? DiamondBitmapSource { get; private set; }
 
@@ -68,13 +71,22 @@ public class TrayService : IDisposable
             Loc.Format("Str_Tray_HotkeyFormat", Loc.Get("Str_Tray_HotkeyNone"))) { Enabled = false };
         contextMenu.Items.Add(_hotkeyMenuItem);
 
+        _updatesMenuItem = new WinForms.ToolStripMenuItem(Loc.Get("Str_Tray_Updates")) { Visible = false };
+        _updatesMenuItem.Click += (_, _) => OnUpdatesActivated?.Invoke();
+        contextMenu.Items.Add(_updatesMenuItem);
+
         contextMenu.Items.Add(new WinForms.ToolStripSeparator());
 
         _exitMenuItem = new WinForms.ToolStripMenuItem(Loc.Get("Str_Tray_Exit"));
         _exitMenuItem.Click += (_, _) =>
         {
-            Dispose();
-            System.Windows.Application.Current.Shutdown();
+            if (OnExitRequested != null)
+                OnExitRequested.Invoke();
+            else
+            {
+                Dispose();
+                System.Windows.Application.Current.Shutdown();
+            }
         };
         contextMenu.Items.Add(_exitMenuItem);
 
@@ -142,6 +154,17 @@ public class TrayService : IDisposable
             _proposalsMenuItem.Text = Loc.Format("Str_Tray_ProposalsFormat", count);
             _proposalsMenuItem.Enabled = count > 0;
         }
+    }
+
+    /// <summary>
+    /// トレイメニューの更新通知項目を更新する。
+    /// NotifyIcon を生成した UI スレッドから呼ぶこと。
+    /// </summary>
+    public void UpdateUpdateStatus(bool visible, string text)
+    {
+        if (_disposed || _updatesMenuItem == null) return;
+        _updatesMenuItem.Visible = visible;
+        _updatesMenuItem.Text = text;
     }
 
     public void ShowBalloonTip(string title, string text, int timeoutMs = 3000)

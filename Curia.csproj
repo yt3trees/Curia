@@ -26,8 +26,15 @@
   </ItemGroup>
 
   <ItemGroup>
+    <AssemblyAttribute Include="System.Runtime.CompilerServices.InternalsVisibleTo">
+      <_Parameter1>UpdateTests</_Parameter1>
+    </AssemblyAttribute>
+  </ItemGroup>
+
+  <ItemGroup>
     <EmbeddedResource Include="Assets\Markdown.xshd" />
     <EmbeddedResource Include="Assets\ContextCompressionLayer\**\*" />
+    <EmbeddedResource Include="UpdateBuild.json" LogicalName="Curia.UpdateBuild.json" Condition="Exists('UpdateBuild.json')" />
   </ItemGroup>
 
   <ItemGroup>
@@ -38,6 +45,11 @@
     <None Remove="ProjectCurator.Core\**\*;ProjectCurator.Desktop\**\*" />
     <Page Remove="ProjectCurator.Core\**\*;ProjectCurator.Desktop\**\*" />
     <Resource Remove="ProjectCurator.Core\**\*;ProjectCurator.Desktop\**\*" />
+    <Compile Remove="Updater\**\*.cs" />
+    <EmbeddedResource Remove="Updater\**\*" />
+    <None Remove="Updater\**\*" />
+    <Page Remove="Updater\**\*" />
+    <Resource Remove="Updater\**\*" />
   </ItemGroup>
 
 </Project>

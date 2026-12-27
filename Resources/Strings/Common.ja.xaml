@@ -29,6 +29,34 @@
     <sys:String x:Key="Str_Tray_Tooltip">Curia</sys:String>
     <sys:String x:Key="Str_Tray_TooltipPendingFormat">Curia - 保留中の提案 {0} 件</sys:String>
     <sys:String x:Key="Str_Tray_NewProposalTitle">新しい AI 提案</sys:String>
+    <sys:String x:Key="Str_Tray_Updates">更新</sys:String>
+
+    <!-- ===== Updates ===== -->
+    <sys:String x:Key="Str_Update_Checking">更新を確認しています…</sys:String>
+    <sys:String x:Key="Str_Update_NoUpdate">更新はありません。</sys:String>
+    <sys:String x:Key="Str_Update_DownloadingFormat">ダウンロード中 {0}</sys:String>
+    <sys:String x:Key="Str_Update_ReadyFormat">更新の準備完了: {0}</sys:String>
+    <sys:String x:Key="Str_Update_AvailableFormat">更新あり: {0}</sys:String>
+    <sys:String x:Key="Str_Update_FailedFormat">更新に失敗しました: {0}</sys:String>
+    <sys:String x:Key="Str_Update_NoticeFailed">更新に失敗しました</sys:String>
+    <sys:String x:Key="Str_Update_NoticeReady">更新の準備完了</sys:String>
+    <sys:String x:Key="Str_Update_NoticeAvailable">更新あり</sys:String>
+    <sys:String x:Key="Str_Update_SaveEditsFirst">更新前に編集内容を保存してください。</sys:String>
+    <sys:String x:Key="Str_Update_SectionHeading">更新</sys:String>
+    <sys:String x:Key="Str_Update_UnsignedHint">自動更新には署名付きのリリース版が必要です。</sys:String>
+    <sys:String x:Key="Str_Update_Channel">更新チャンネル</sys:String>
+    <sys:String x:Key="Str_Update_ChannelHint">安定版・最新版・手動確認のみから選択します。</sys:String>
+    <sys:String x:Key="Str_Update_ChannelOff">無効 (手動確認のみ)</sys:String>
+    <sys:String x:Key="Str_Update_ChannelStable">Stable (安定版)</sys:String>
+    <sys:String x:Key="Str_Update_ChannelLatest">Latest (最新版)</sys:String>
+    <sys:String x:Key="Str_Update_AutoDownload">自動的にダウンロードする</sys:String>
+    <sys:String x:Key="Str_Update_AutoDownloadHint">新しい更新が見つかったらバックグラウンドでダウンロードします。</sys:String>
+    <sys:String x:Key="Str_Update_ApplyOnExit">終了時に適用する (起動失敗時の自動復元なし)</sys:String>
+    <sys:String x:Key="Str_Update_ApplyOnExitHint">今すぐ再起動せず、Curia の終了時にダウンロード済みの更新を適用します。</sys:String>
+    <sys:String x:Key="Str_Update_CheckNow">今すぐ確認</sys:String>
+    <sys:String x:Key="Str_Update_ReleaseNotes">リリースノート</sys:String>
+    <sys:String x:Key="Str_Update_DownloadAndRestart">ダウンロードして再起動</sys:String>
+    <sys:String x:Key="Str_Update_RestartToUpdate">再起動して更新</sys:String>
 
     <!-- ===== Common controls / dialogs ===== -->
     <sys:String x:Key="Str_Common_Ok">OK</sys:String>

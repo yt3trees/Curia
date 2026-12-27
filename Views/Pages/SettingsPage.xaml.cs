@@ -28,6 +28,17 @@ public partial class SettingsPage : WpfUserControl, INavigableView<SettingsViewM
             });
         };
 
+        // 更新適用のための再起動リクエスト
+        ViewModel.OnRequestRestartForUpdate = () =>
+        {
+            if (Window.GetWindow(this) is MainWindow mw)
+            {
+                mw.RequestRestartForUpdate(out var err);
+                return err;
+            }
+            return null;
+        };
+
         InitializeComponent();
         Sections.SelectedIndex = 0;
     }

@@ -29,6 +29,34 @@
     <sys:String x:Key="Str_Tray_Tooltip">Curia</sys:String>
     <sys:String x:Key="Str_Tray_TooltipPendingFormat">Curia - {0} proposal(s) pending</sys:String>
     <sys:String x:Key="Str_Tray_NewProposalTitle">New AI proposal</sys:String>
+    <sys:String x:Key="Str_Tray_Updates">Updates</sys:String>
+
+    <!-- ===== Updates ===== -->
+    <sys:String x:Key="Str_Update_Checking">Checking for updates…</sys:String>
+    <sys:String x:Key="Str_Update_NoUpdate">No update available.</sys:String>
+    <sys:String x:Key="Str_Update_DownloadingFormat">Downloading {0}</sys:String>
+    <sys:String x:Key="Str_Update_ReadyFormat">Ready to install: {0}</sys:String>
+    <sys:String x:Key="Str_Update_AvailableFormat">Available: {0}</sys:String>
+    <sys:String x:Key="Str_Update_FailedFormat">Update failed: {0}</sys:String>
+    <sys:String x:Key="Str_Update_NoticeFailed">Update failed</sys:String>
+    <sys:String x:Key="Str_Update_NoticeReady">Update ready</sys:String>
+    <sys:String x:Key="Str_Update_NoticeAvailable">Update available</sys:String>
+    <sys:String x:Key="Str_Update_SaveEditsFirst">Save your edits before updating.</sys:String>
+    <sys:String x:Key="Str_Update_SectionHeading">Updates</sys:String>
+    <sys:String x:Key="Str_Update_UnsignedHint">Updates require a signed release build.</sys:String>
+    <sys:String x:Key="Str_Update_Channel">Update channel</sys:String>
+    <sys:String x:Key="Str_Update_ChannelHint">Choose whether to receive stable releases, latest builds, or check manually.</sys:String>
+    <sys:String x:Key="Str_Update_ChannelOff">Off (manual only)</sys:String>
+    <sys:String x:Key="Str_Update_ChannelStable">Stable</sys:String>
+    <sys:String x:Key="Str_Update_ChannelLatest">Latest</sys:String>
+    <sys:String x:Key="Str_Update_AutoDownload">Download automatically</sys:String>
+    <sys:String x:Key="Str_Update_AutoDownloadHint">Download new updates in the background when found.</sys:String>
+    <sys:String x:Key="Str_Update_ApplyOnExit">Apply on exit (no startup rollback)</sys:String>
+    <sys:String x:Key="Str_Update_ApplyOnExitHint">Install a downloaded update when you quit Curia instead of restarting now.</sys:String>
+    <sys:String x:Key="Str_Update_CheckNow">Check now</sys:String>
+    <sys:String x:Key="Str_Update_ReleaseNotes">Release notes</sys:String>
+    <sys:String x:Key="Str_Update_DownloadAndRestart">Download and restart</sys:String>
+    <sys:String x:Key="Str_Update_RestartToUpdate">Restart to update</sys:String>
 
     <!-- ===== Common controls / dialogs ===== -->
     <sys:String x:Key="Str_Common_Ok">OK</sys:String>

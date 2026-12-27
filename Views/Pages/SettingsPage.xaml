@@ -695,6 +695,88 @@
                                 </StackPanel>
                             </StackPanel>
                         </Border>
+                        <TextBlock Style="{StaticResource SectionTitle}" Text="{DynamicResource Str_Update_SectionHeading}"/>
+                        <Border Style="{StaticResource Card}" Padding="16,4">
+                            <StackPanel>
+                                <TextBlock Style="{StaticResource FieldHint}" Margin="0,8,0,8"
+                                           Text="{DynamicResource Str_Update_UnsignedHint}"
+                                           Visibility="{Binding UpdatesEnabled, Converter={StaticResource InverseBoolToVisConverter}}"/>
+                                <Border Style="{StaticResource SettingRow}">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel VerticalAlignment="Center">
+                                            <TextBlock Text="{DynamicResource Str_Update_Channel}" FontSize="14" LineHeight="20" TextWrapping="Wrap" Foreground="{DynamicResource AppText}"/>
+                                            <TextBlock Style="{StaticResource FieldHint}" Margin="0" Text="{DynamicResource Str_Update_ChannelHint}"/>
+                                        </StackPanel>
+                                        <Grid Grid.Column="1" Margin="16,0,0,0" VerticalAlignment="Center">
+                                            <ComboBox Style="{StaticResource InputComboBox}" Width="180"
+                                                      Padding="8,6,8,5"
+                                                      SelectedValuePath="Tag" SelectedValue="{Binding UpdateChannel, Mode=TwoWay}"
+                                                      IsEnabled="{Binding CanChangeUpdateChannel}"
+                                                      AutomationProperties.Name="{DynamicResource Str_Update_Channel}">
+                                                <ComboBoxItem Tag="off" Content="{DynamicResource Str_Update_ChannelOff}"/>
+                                                <ComboBoxItem Tag="stable" Content="{DynamicResource Str_Update_ChannelStable}"/>
+                                                <ComboBoxItem Tag="latest" Content="{DynamicResource Str_Update_ChannelLatest}"/>
+                                            </ComboBox>
+                                        </Grid>
+                                    </Grid>
+                                </Border>
+                                <Border Style="{StaticResource SettingRow}" BorderThickness="0,1,0,0">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel VerticalAlignment="Center">
+                                            <TextBlock Text="{DynamicResource Str_Update_AutoDownload}" FontSize="14" LineHeight="20" TextWrapping="Wrap" Foreground="{DynamicResource AppText}"/>
+                                            <TextBlock Style="{StaticResource FieldHint}" Margin="0" Text="{DynamicResource Str_Update_AutoDownloadHint}"/>
+                                        </StackPanel>
+                                        <Grid Grid.Column="1" Margin="16,0,0,0" VerticalAlignment="Center">
+                                            <ui:ToggleSwitch IsChecked="{Binding UpdateAutoDownload, Mode=TwoWay}"
+                                                             IsEnabled="{Binding CanToggleAutoDownload}"
+                                                             AutomationProperties.Name="{DynamicResource Str_Update_AutoDownload}"/>
+                                        </Grid>
+                                    </Grid>
+                                </Border>
+                                <Border Style="{StaticResource SettingRow}" BorderThickness="0,1,0,0">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel VerticalAlignment="Center">
+                                            <TextBlock Text="{DynamicResource Str_Update_ApplyOnExit}" FontSize="14" LineHeight="20" TextWrapping="Wrap" Foreground="{DynamicResource AppText}"/>
+                                            <TextBlock Style="{StaticResource FieldHint}" Margin="0" Text="{DynamicResource Str_Update_ApplyOnExitHint}"/>
+                                        </StackPanel>
+                                        <Grid Grid.Column="1" Margin="16,0,0,0" VerticalAlignment="Center">
+                                            <ui:ToggleSwitch IsChecked="{Binding UpdateApplyOnExit, Mode=TwoWay}"
+                                                             IsEnabled="{Binding CanToggleApplyOnExit}"
+                                                             AutomationProperties.Name="{DynamicResource Str_Update_ApplyOnExit}"/>
+                                        </Grid>
+                                    </Grid>
+                                </Border>
+                                <StackPanel Margin="0,8,0,0">
+                                    <TextBlock Text="{Binding UpdateStatusText}" FontSize="12" LineHeight="16" TextWrapping="Wrap"
+                                               Foreground="{DynamicResource AppSubtext0}"
+                                               Visibility="{Binding UpdateStatusText, Converter={StaticResource NullOrEmptyToVisConverter}}"/>
+                                    <ProgressBar Minimum="0" Maximum="100" Height="6" Margin="0,8,0,0"
+                                                 Foreground="{DynamicResource ProgressBarForeground}"
+                                                 Value="{Binding UpdateDownloadPercent, Mode=OneWay}"
+                                                 Visibility="{Binding IsUpdateProgressVisible, Converter={StaticResource BooleanToVisibilityConverter}}"/>
+                                </StackPanel>
+                                <StackPanel Orientation="Horizontal" Margin="0,12,0,8">
+                                    <ui:Button Style="{StaticResource SecondaryButton}" Content="{DynamicResource Str_Update_CheckNow}"
+                                               Command="{Binding CheckForUpdatesCommand}" IsEnabled="{Binding CanCheckForUpdates}"/>
+                                    <ui:Button Style="{StaticResource SecondaryButton}" Margin="8,0,0,0" Content="{DynamicResource Str_Update_ReleaseNotes}"
+                                               Command="{Binding OpenReleaseNotesCommand}" IsEnabled="{Binding CanOpenReleaseNotes}"/>
+                                    <ui:Button Style="{StaticResource PrimaryButton}" Margin="8,0,0,0" Content="{Binding UpdateRestartButtonText}"
+                                               Command="{Binding DownloadAndRestartCommand}" IsEnabled="{Binding CanRestartToUpdate}"/>
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
                     </StackPanel>
                 </Grid>
             </Grid>

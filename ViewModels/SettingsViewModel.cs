@@ -22,7 +22,9 @@ public partial class SettingsViewModel : ObservableObject
     private readonly OutlookCalendarService _outlookCalendarService;
     private readonly IcsCalendarService _icsCalendarService;
     private readonly LocalizationService _localizationService;
+    private readonly UpdateService _updateService;
     private bool _loading;
+    private bool _syncingUpdateState;
     private readonly AsyncInitializationGate _initialization = new();
 
     // ショートカット (表示・キャプチャ・コマンドパレット)
@@ -181,14 +183,48 @@ public partial class SettingsViewModel : ObservableObject
     public string EditorTextColor => $"#{EditorColorR:X2}{EditorColorG:X2}{EditorColorB:X2}";
     public string MarkdownRenderTextColor => $"#{MarkdownColorR:X2}{MarkdownColorG:X2}{MarkdownColorB:X2}";
 
-    // About
-    public string AppVersion { get; } =
-        "v" + (System.Reflection.Assembly.GetExecutingAssembly().GetName().Version?.ToString(3) ?? "0.0.0");
+    // About / Updates
+    public string AppVersion
+    {
+        get
+        {
+            var version = _updateService.Enabled
+                ? _updateService.CurrentVersion
+                : System.Reflection.Assembly.GetExecutingAssembly().GetName().Version?.ToString(3) ?? "0.0.0";
+            return version.Length > 0 && char.IsDigit(version[0]) ? "v" + version : version;
+        }
+    }
 
     public System.Windows.Media.Imaging.BitmapSource? AppIcon => _trayService.DiamondBitmapSource;
 
     // ホットキー表示更新コールバック (TrayService.UpdateHotkeyDisplay を呼ぶ)
     public Action<string>? OnHotkeyDisplayChanged;
+
+    // 更新適用のための再起動リクエスト (MainWindow.RequestRestartForUpdate を呼ぶ)
+    public Func<string?>? OnRequestRestartForUpdate { get; set; }
+
+    [ObservableProperty]
+    private string updateChannel = "off";
+
+    [ObservableProperty]
+    private bool updateAutoDownload = true;
+
+    [ObservableProperty]
+    private bool updateApplyOnExit;
+
+    public bool UpdatesEnabled => _updateService.Enabled;
+    public bool CanChangeUpdateChannel => _updateService.Enabled && !_updateService.IsChecking;
+    public bool CanToggleAutoDownload => CanChangeUpdateChannel && UpdateChannel != "off";
+    public bool CanToggleApplyOnExit => CanToggleAutoDownload && UpdateAutoDownload;
+    public bool CanCheckForUpdates => _updateService.Enabled && !_updateService.IsChecking;
+    public bool CanOpenReleaseNotes => _updateService.AvailableUpdate != null;
+    public bool CanRestartToUpdate => _updateService.AvailableUpdate != null && !_updateService.IsChecking;
+    public string UpdateRestartButtonText => _updateService.DownloadedPackagePath == null
+        ? Loc.Get("Str_Update_DownloadAndRestart")
+        : Loc.Get("Str_Update_RestartToUpdate");
+    public string UpdateStatusText => _updateService.StatusText;
+    public bool IsUpdateProgressVisible => _updateService.DownloadPercent != null;
+    public int UpdateDownloadPercent => _updateService.DownloadPercent ?? 0;
 
     public SettingsViewModel(
         ConfigService configService,
@@ -198,7 +234,8 @@ public partial class SettingsViewModel : ObservableObject
         AgentCompatibilityService agentCompatibilityService,
         OutlookCalendarService outlookCalendarService,
         IcsCalendarService icsCalendarService,
-        LocalizationService localizationService)
+        LocalizationService localizationService,
+        UpdateService updateService)
     {
         _configService = configService;
         _hotkeyService = hotkeyService;
@@ -208,6 +245,22 @@ public partial class SettingsViewModel : ObservableObject
         _outlookCalendarService = outlookCalendarService;
         _icsCalendarService = icsCalendarService;
         _localizationService = localizationService;
+        _updateService = updateService;
+
+        _syncingUpdateState = true;
+        try
+        {
+            updateChannel = _updateService.Channel;
+            updateAutoDownload = _updateService.AutoDownload;
+            updateApplyOnExit = _updateService.ApplyOnExit;
+        }
+        finally
+        {
+            _syncingUpdateState = false;
+        }
+
+        _updateService.StateChanged += () =>
+            Application.Current?.Dispatcher.BeginInvoke(new Action(RefreshUpdateState));
 
         Shortcuts =
         [
@@ -763,6 +816,82 @@ public partial class SettingsViewModel : ObservableObject
         _localizationService.ApplyLanguage(normalized);
     }
 
+    partial void OnUpdateChannelChanged(string value)
+    {
+        if (_loading || _syncingUpdateState) return;
+        _updateService.SaveUpdateSettings(value, UpdateAutoDownload, UpdateApplyOnExit);
+    }
+
+    partial void OnUpdateAutoDownloadChanged(bool value)
+    {
+        if (_loading || _syncingUpdateState) return;
+        _updateService.SaveUpdateSettings(UpdateChannel, value, UpdateApplyOnExit);
+    }
+
+    partial void OnUpdateApplyOnExitChanged(bool value)
+    {
+        if (_loading || _syncingUpdateState) return;
+        _updateService.SaveUpdateSettings(UpdateChannel, UpdateAutoDownload, value);
+    }
+
+    private void RefreshUpdateState()
+    {
+        _syncingUpdateState = true;
+        try
+        {
+            UpdateChannel = _updateService.Channel;
+            UpdateAutoDownload = _updateService.AutoDownload;
+            UpdateApplyOnExit = _updateService.ApplyOnExit;
+        }
+        finally
+        {
+            _syncingUpdateState = false;
+        }
+
+        OnPropertyChanged(nameof(AppVersion));
+        OnPropertyChanged(nameof(UpdatesEnabled));
+        OnPropertyChanged(nameof(CanChangeUpdateChannel));
+        OnPropertyChanged(nameof(CanToggleAutoDownload));
+        OnPropertyChanged(nameof(CanToggleApplyOnExit));
+        OnPropertyChanged(nameof(CanCheckForUpdates));
+        OnPropertyChanged(nameof(CanOpenReleaseNotes));
+        OnPropertyChanged(nameof(CanRestartToUpdate));
+        OnPropertyChanged(nameof(UpdateRestartButtonText));
+        OnPropertyChanged(nameof(UpdateStatusText));
+        OnPropertyChanged(nameof(IsUpdateProgressVisible));
+        OnPropertyChanged(nameof(UpdateDownloadPercent));
+    }
+
+    [RelayCommand]
+    private async Task CheckForUpdatesAsync()
+        => await _updateService.CheckForUpdatesAsync(manual: true);
+
+    [RelayCommand]
+    private void OpenReleaseNotes()
+    {
+        var url = _updateService.AvailableUpdate?.ReleaseNotesUrl;
+        if (string.IsNullOrWhiteSpace(url)) return;
+        try
+        {
+            Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
+        }
+        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException)
+        {
+        }
+    }
+
+    [RelayCommand]
+    private async Task DownloadAndRestartAsync()
+    {
+        if (_updateService.DownloadedPackagePath == null)
+            await _updateService.CheckForUpdatesAsync(manual: true, downloadCurrent: true);
+        if (_updateService.DownloadedPackagePath == null) return;
+
+        var error = OnRequestRestartForUpdate?.Invoke();
+        if (!string.IsNullOrEmpty(error))
+            MessageBox.Show(error, "Curia", MessageBoxButton.OK, MessageBoxImage.Warning);
+    }
+
     private void RefreshLocalizedTexts()
     {
         if (Shortcuts.Count >= 3)
@@ -777,5 +906,6 @@ public partial class SettingsViewModel : ObservableObject
         UpdateWorkspacePathsWarning();
         AgentCompatibilityStatus = GetAgentCompatibilityStatus(_configService.LoadSettings());
         OnPropertyChanged(nameof(AgentCompatibilityDisplay));
+        RefreshUpdateState();
     }
 }

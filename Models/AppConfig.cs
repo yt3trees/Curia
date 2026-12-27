@@ -104,6 +104,11 @@ public class AppSettings
     // ICS イベントの除外ワードリスト (カンマ区切り、完全一致)
     public string IcsExcludeSubjects { get; set; } = "出社,在宅";
 
+    // 自動更新 (空 = 署名付きビルドのデフォルトチャンネル、"off" | "stable" | "latest")
+    public string UpdateChannel { get; set; } = "";
+    public bool UpdateAutoDownload { get; set; } = true;
+    public bool UpdateApplyOnExit { get; set; } = false;
+
     /// <summary>キャッシュ返却時の副作用を防ぐため、参照型プロパティを含めて複製する。</summary>
     public AppSettings Clone()
     {

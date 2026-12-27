@@ -58,10 +58,24 @@ public partial class App : WpfApplication
 
         ShutdownMode = System.Windows.ShutdownMode.OnExplicitShutdown;
 
+        // アップデーターからの再起動時はハンドシェイク引数を分離して元の起動引数を保持する
+        string? handshakeEvent = null;
+        string[] originalArgs;
+        if (e.Args.Length >= 2 && e.Args[0] == "--update-handshake")
+        {
+            handshakeEvent = e.Args[1];
+            originalArgs = e.Args[2..];
+        }
+        else
+        {
+            originalArgs = e.Args;
+        }
+
         // DI コンテナ構築
         var services = new ServiceCollection();
         ConfigureServices(services);
         _serviceProvider = services.BuildServiceProvider();
+        _serviceProvider.GetRequiredService<UpdateService>().ConfigureStartupArgs(originalArgs, handshakeEvent);
 
         // 登録済みサービスにも初期言語を適用する
         var configService = _serviceProvider.GetRequiredService<ConfigService>();
@@ -120,6 +134,9 @@ public partial class App : WpfApplication
         // ポモドーロ古いログのアーカイブ
         var pomodoroService = sp.GetRequiredService<PomodoroService>();
         _ = pomodoroService.ArchiveOldLogsAsync();
+
+        // 自動更新チェック
+        sp.GetRequiredService<UpdateService>().Start();
     }
 
     private static void ConfigureServices(IServiceCollection services)
@@ -180,6 +197,8 @@ public partial class App : WpfApplication
         services.AddSingleton<AgentToolUsageLogService>();
         services.AddSingleton<TaskCompletionUndoStore>();
         services.AddSingleton<ToastService>();
+        services.AddSingleton<UpdateClient>();
+        services.AddSingleton<UpdateService>();
         services.AddSingleton<ICuriaAgentTool, ListProjectsTool>();
         services.AddSingleton<ICuriaAgentTool, GetTodayTasksTool>();
         services.AddSingleton<ICuriaAgentTool, GetProjectTasksTool>();

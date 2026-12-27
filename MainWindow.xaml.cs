@@ -30,6 +30,7 @@ public partial class MainWindow : FluentWindow
     private readonly IContentDialogService _contentDialogService;
     private readonly ConfigService _configService;
     private readonly CaptureService _captureService;
+    private readonly UpdateService _updateService;
     private IntPtr _hwnd;
     private CaptureWindow? _activeCaptureWindow;
     private CommandPaletteWindow? _activeCommandPaletteWindow;
@@ -52,7 +53,8 @@ public partial class MainWindow : FluentWindow
         IContentDialogService contentDialogService,
         ConfigService configService,
         CaptureService captureService,
-        ToastService toastService)
+        ToastService toastService,
+        UpdateService updateService)
     {
         _serviceProvider = serviceProvider;
         _hotkeyService = hotkeyService;
@@ -62,6 +64,7 @@ public partial class MainWindow : FluentWindow
         _contentDialogService = contentDialogService;
         _configService = configService;
         _captureService = captureService;
+        _updateService = updateService;
 
         DataContext = _viewModel;
         InitializeComponent();
@@ -328,8 +331,21 @@ public partial class MainWindow : FluentWindow
             BringToFront();
             RootNavigation.Navigate(typeof(DashboardPage));
         };
+        _trayService.OnExitRequested = () => RequestExit(applyUpdateIfReady: true);
+        _trayService.OnUpdatesActivated = () =>
+        {
+            BringToFront();
+            NavigateToSettingsAbout();
+        };
+        _updateService.StateChanged += () =>
+        {
+            if (Dispatcher.HasShutdownStarted) return;
+            Dispatcher.BeginInvoke(() =>
+                _trayService.UpdateUpdateStatus(_updateService.HasUpdateNotice, _updateService.NoticeText));
+        };
         _trayService.Initialize(this);
         _trayService.UpdateBadge(_serviceProvider.GetRequiredService<ProposalInboxService>().PendingCount);
+        _trayService.UpdateUpdateStatus(_updateService.HasUpdateNotice, _updateService.NoticeText);
 
         // ウィンドウアイコンをトレイアイコン (ダイヤモンド) と統一
         if (_trayService.DiamondBitmapSource != null)
@@ -355,15 +371,14 @@ public partial class MainWindow : FluentWindow
         // 起動時: App.xaml.cs で画面外位置に設定済み。
         // OnLoaded で WPF が描画完了後、ウィンドウを画面中央に移動して表示する。
         MoveOnScreen();
+        _updateService.SignalStartupHandshake();
     }
 
     private void OnClosing(object? sender, System.ComponentModel.CancelEventArgs e)
     {
         if (WpfKeyboard.Modifiers.HasFlag(WpfModifierKeys.Shift))
         {
-            _hotkeyService.Unregister();
-            _trayService.Dispose();
-            WpfApplication.Current.Shutdown();
+            RequestExit(applyUpdateIfReady: true);
         }
         else
         {
@@ -496,6 +511,38 @@ public partial class MainWindow : FluentWindow
     {
         RootNavigation.Navigate(typeof(SettingsPage));
         if (section != null) _serviceProvider.GetRequiredService<SettingsPage>().ShowSection(section);
+    }
+
+    public void NavigateToSettingsAbout() => NavigateToSettings("About");
+
+    /// <summary>
+    /// アプリを終了する。更新適用が有効な場合は、未保存の編集がなければアップデーターを起動する。
+    /// </summary>
+    public void RequestExit(bool applyUpdateIfReady)
+    {
+        if (applyUpdateIfReady && _updateService.ShouldApplyOnExit)
+        {
+            if (!_serviceProvider.GetRequiredService<EditorViewModel>().IsDirty)
+                _updateService.TryLaunchUpdater(restart: false, hasUnsavedEdits: null, out _);
+        }
+        _hotkeyService.Unregister();
+        _trayService.Dispose();
+        WpfApplication.Current.Shutdown();
+    }
+
+    /// <summary>
+    /// 更新を適用するために再起動する。編集中の内容がある場合は中止する。
+    /// </summary>
+    public bool RequestRestartForUpdate(out string? errorMessage)
+    {
+        if (_updateService.TryLaunchUpdater(restart: true,
+                hasUnsavedEdits: () => _serviceProvider.GetRequiredService<EditorViewModel>().IsDirty,
+                out errorMessage))
+        {
+            RequestExit(applyUpdateIfReady: false);
+            return true;
+        }
+        return false;
     }
 
     /// <summary>
