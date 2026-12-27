@@ -70,6 +70,7 @@ public partial class WeekGridControl : WpfUserControl
     // --- 状態 ---
     private double _dayColWidth;
     private DispatcherTimer? _clockTimer;
+    private bool _refreshPending;
 
     // Outlook イベントコールバック (WeeklySchedulePage がセット)
     public Action<Curia.Models.OutlookEvent>? OnLogMeetingNotes { get; set; }
@@ -138,6 +139,7 @@ public partial class WeekGridControl : WpfUserControl
 
     private void OnUnloaded(object sender, RoutedEventArgs e)
     {
+        _refreshPending = false;
         _clockTimer?.Stop();
         _clockTimer = null;
         if (_vm != null)
@@ -149,15 +151,29 @@ public partial class WeekGridControl : WpfUserControl
     }
 
     private void OnBlocksChanged(object? sender, NotifyCollectionChangedEventArgs e)
-        => Refresh();
+        => ScheduleRefresh();
 
     private void OnOutlookEventsChanged(object? sender, NotifyCollectionChangedEventArgs e)
-        => Refresh();
+        => ScheduleRefresh();
+
+    // 同一ディスパッチャターン内の連続変更 (Clear→逐次Add 等) を 1 回の描画に集約する
+    private void ScheduleRefresh()
+    {
+        if (!IsLoaded || _refreshPending) return;
+        _refreshPending = true;
+        Dispatcher.BeginInvoke(DispatcherPriority.DataBind, () =>
+        {
+            if (!_refreshPending) return;
+            _refreshPending = false;
+            Refresh();
+        });
+    }
 
     // ─── リフレッシュ ────────────────────────────────────────────────
 
     public void Refresh()
     {
+        _refreshPending = false;
         if (!IsLoaded) return;
         _dayColWidth = (RootGrid.ActualWidth - TimeColWidth) / 7.0;
         if (_dayColWidth <= 0) return;

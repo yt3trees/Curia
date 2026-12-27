@@ -40,6 +40,7 @@ public partial class WikiPage : WpfUserControl, INavigableView<WikiViewModel>
     private bool _syncingEditor;
     private IHighlightingDefinition? _markdownHighlighting;
     private string? _lastRenderedPath;
+    private bool _renderDirty;
     private readonly FlowDocumentScrollViewer _wikiQueryAnswerViewer;
 
     public WikiPage(WikiViewModel viewModel)
@@ -130,7 +131,15 @@ public partial class WikiPage : WpfUserControl, INavigableView<WikiViewModel>
                 if (args.PropertyName == nameof(WikiViewModel.PreviewContent))
                 {
                     SyncEditorFromViewModel();
-                    SyncRenderFromViewModel();
+                    if (ViewModel.IsEditMode)
+                        _renderDirty = true;
+                    else
+                        SyncRenderFromViewModel();
+                }
+                else if (args.PropertyName == nameof(WikiViewModel.IsEditMode))
+                {
+                    if (!ViewModel.IsEditMode && (_renderDirty || _lastRenderedPath != ViewModel.SelectedPagePath))
+                        SyncRenderFromViewModel();
                 }
                 else if (args.PropertyName == nameof(WikiViewModel.SelectedQueryRecord))
                     UpdateQueryAnswerView();
@@ -138,14 +147,20 @@ public partial class WikiPage : WpfUserControl, INavigableView<WikiViewModel>
                     _wikiEditor.FontSize = ViewModel.EditorFontSize;
                 else if (args.PropertyName == nameof(WikiViewModel.MarkdownRenderFontSize))
                 {
-                    SyncRenderFromViewModel();
+                    if (ViewModel.IsEditMode)
+                        _renderDirty = true;
+                    else
+                        SyncRenderFromViewModel();
                     UpdateQueryAnswerView();
                 }
                 else if (args.PropertyName == nameof(WikiViewModel.EditorTextColor))
                     ApplyEditorTheme();
                 else if (args.PropertyName == nameof(WikiViewModel.MarkdownRenderTextColor))
                 {
-                    SyncRenderFromViewModel();
+                    if (ViewModel.IsEditMode)
+                        _renderDirty = true;
+                    else
+                        SyncRenderFromViewModel();
                     UpdateQueryAnswerView();
                 }
             };
@@ -287,6 +302,7 @@ public partial class WikiPage : WpfUserControl, INavigableView<WikiViewModel>
 
     private void SyncRenderFromViewModel()
     {
+        _renderDirty = false;
         _wikiRenderViewer.Document = BuildMarkdownDocument(ViewModel.PreviewContent ?? "", ViewModel.MarkdownRenderFontSize, ViewModel.MarkdownRenderTextColor);
 
         // ファイルが切り替わった時のみスクロールをリセット（編集中に上に戻るのを防ぐ）

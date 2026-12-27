@@ -106,6 +106,8 @@ public partial class WikiViewModel : ObservableObject
     private readonly TrayService _trayService;
 
     private CancellationTokenSource? _cts;
+    private CancellationTokenSource? _searchDebounceCts;
+    private const int SearchDebounceMs = 250;
     private bool _suppressDirtyTracking;
     private string _loadedPageContent = "";
     private readonly AsyncInitializationGate _initialization = new();
@@ -381,6 +383,7 @@ public partial class WikiViewModel : ObservableObject
 
     partial void OnSelectedProjectChanged(ProjectInfo? value)
     {
+        CancelPendingSearch();
         OnPropertyChanged(nameof(IsProjectSelected));
         OnPropertyChanged(nameof(IsLanding));
         if (value == null) { HasWiki = false; WikiRoot = ""; Domains.Clear(); SelectedDomain = null; return; }
@@ -400,6 +403,7 @@ public partial class WikiViewModel : ObservableObject
 
     partial void OnSelectedDomainChanged(string? value)
     {
+        CancelPendingSearch();
         OnPropertyChanged(nameof(IsDomainSelected));
         if (SelectedProject == null || string.IsNullOrEmpty(value))
         {
@@ -722,24 +726,73 @@ public partial class WikiViewModel : ObservableObject
         IsPageDirty = !string.Equals(value, _loadedPageContent, StringComparison.Ordinal);
     }
 
-    partial void OnSearchTextChanged(string value)
+    private void CancelPendingSearch()
     {
-        if (string.IsNullOrWhiteSpace(value))
-        {
-            _ = LoadPagesAsync();
-            return;
-        }
-        _ = SearchPagesAsync(value);
+        _searchDebounceCts?.Cancel();
+        _searchDebounceCts?.Dispose();
+        _searchDebounceCts = null;
     }
 
-    private async Task SearchPagesAsync(string query)
+    partial void OnSearchTextChanged(string value)
+    {
+        CancelPendingSearch();
+        _searchDebounceCts = new CancellationTokenSource();
+        var ct = _searchDebounceCts.Token;
+
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            _ = ReloadPagesAfterSearchClearAsync(ct);
+            return;
+        }
+        _ = SearchPagesDebouncedAsync(value, ct);
+    }
+
+    private async Task ReloadPagesAfterSearchClearAsync(CancellationToken ct)
     {
         if (!HasWiki) return;
-        var pages = await Task.Run(() => _wikiService.GetAllPages(WikiRoot)
-            .Where(p => p.Title.Contains(query, StringComparison.OrdinalIgnoreCase) ||
-                        p.RelativePath.Contains(query, StringComparison.OrdinalIgnoreCase))
-            .ToList());
-        BuildPageTree(pages);
+        var wikiRoot = WikiRoot;
+        try
+        {
+            var pages = await Task.Run(() => _wikiService.GetAllPages(wikiRoot), ct);
+            if (ct.IsCancellationRequested || !HasWiki || !string.Equals(wikiRoot, WikiRoot, StringComparison.Ordinal))
+                return;
+            BuildPageTree(pages);
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine($"[Wiki] ReloadPagesAfterSearchClearAsync failed: {ex}");
+        }
+    }
+
+    private async Task SearchPagesDebouncedAsync(string query, CancellationToken ct)
+    {
+        if (!HasWiki) return;
+        var wikiRoot = WikiRoot;
+        try
+        {
+            await Task.Delay(SearchDebounceMs, ct);
+            if (ct.IsCancellationRequested || !HasWiki || !string.Equals(wikiRoot, WikiRoot, StringComparison.Ordinal))
+                return;
+
+            var pages = await Task.Run(() => _wikiService.GetAllPages(wikiRoot)
+                .Where(p => p.Title.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+                            p.RelativePath.Contains(query, StringComparison.OrdinalIgnoreCase))
+                .ToList(), ct);
+
+            if (ct.IsCancellationRequested || !HasWiki || !string.Equals(wikiRoot, WikiRoot, StringComparison.Ordinal))
+                return;
+            BuildPageTree(pages);
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine($"[Wiki] SearchPagesDebouncedAsync failed: {ex}");
+        }
     }
 
     [RelayCommand]

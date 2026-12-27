@@ -11,7 +11,20 @@ public class PinnedFolder : INotifyPropertyChanged
     public string FullPath { get; set; } = "";
     public string PinnedAt { get; set; } = "";
 
-    public bool FolderExists => System.IO.Directory.Exists(FullPath);
+    // フォルダが存在するか。起動時/リフレッシュ時/ピン操作時にバックグラウンドで事前計算される
+    private bool _folderExists = true;
+
+    [JsonIgnore]
+    public bool FolderExists
+    {
+        get => _folderExists;
+        set
+        {
+            if (_folderExists == value) return;
+            _folderExists = value;
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(FolderExists)));
+        }
+    }
 
     // "ProjectA / core-feature" or "ProjectA"
     public string ProjectLabel => Workstream is null ? Project : $"{Project} / {Workstream}";

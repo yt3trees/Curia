@@ -134,6 +134,7 @@ public class SharedPinService
                         && Matches(entry, p));
                     if (alreadyPinned) continue;
 
+                    var fullPath = ResolveFullPath(path, entry);
                     candidates.Add(new RemotePinCandidate
                     {
                         Pin = new PinnedFolder
@@ -141,8 +142,9 @@ public class SharedPinService
                             Project = name,
                             Workstream = entry.Workstream,
                             Folder = entry.Folder,
-                            FullPath = ResolveFullPath(path, entry),
+                            FullPath = fullPath,
                             PinnedAt = DateTime.Today.ToString("yyyy-MM-dd"),
+                            FolderExists = !string.IsNullOrEmpty(fullPath) && Directory.Exists(fullPath),
                         },
                         SharedBy = entry.SharedBy,
                         SharedAt = entry.SharedAt,

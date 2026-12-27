@@ -62,7 +62,7 @@ public partial class ProjectCardViewModel : ObservableObject
     [ObservableProperty]
     private bool isAutoUpdatingFocus;
 
-    public ProjectInfo Info { get; }
+    public ProjectInfo Info { get; private set; }
 
     public string DisplayName => Info.DisplayName;
     public string Tier => Info.Tier;
@@ -81,7 +81,7 @@ public partial class ProjectCardViewModel : ObservableObject
     public string UncommittedChangesTooltip => HasUncommittedChanges
         ? $"Uncommitted changes detected:\n{string.Join("\n", Info.UncommittedRepoPaths.Select(p => $"- {p}"))}"
         : "No uncommitted changes.";
-    public IReadOnlyList<ActivityDay> ActivityDays { get; }
+    public IReadOnlyList<ActivityDay> ActivityDays { get; private set; }
 
     public string FocusAgeText => FocusAge.HasValue ? $"{FocusAge}d" : "-";
     public string SummaryAgeText => SummaryAge.HasValue ? $"{SummaryAge}d" : "-";
@@ -160,8 +160,8 @@ public partial class ProjectCardViewModel : ObservableObject
     public bool HasClosedWorkstreams => _allWorkstreams.Any(w => w.IsClosed);
     public int ActiveWorkstreamCount => _allWorkstreams.Count(w => !w.IsClosed);
 
-    public bool HasTeamView { get; }
-    public string TeamTasksFilePath { get; }
+    public bool HasTeamView { get; private set; }
+    public string TeamTasksFilePath { get; private set; }
 
     [ObservableProperty]
     private bool isWorkstreamExpanded = false;
@@ -189,6 +189,147 @@ public partial class ProjectCardViewModel : ObservableObject
         // project_gids がある場合のみプロジェクトカードに [Team] ボタンを表示
         HasTeamView = hasTeamView && (teamViewConfig?.ProjectGids.Count > 0);
         TeamTasksFilePath = teamTasksFilePath;
+        ActivityDays = BuildActivityDays(info);
+        _allWorkstreams = BuildWorkstreams(info, teamViewConfig);
+
+        // 初期表示はアクティブのみ
+        foreach (var w in _allWorkstreams.Where(w => !w.IsClosed)) Workstreams.Add(w);
+    }
+
+    public void Update(
+        ProjectInfo info,
+        bool hasTeamView,
+        string teamTasksFilePath,
+        Models.TeamViewConfig? teamViewConfig,
+        bool isHidden)
+    {
+        var oldName = Info.Name;
+        var oldDisplayName = DisplayName;
+        var oldTier = Tier;
+        var oldCategory = Category;
+        var oldFocusAge = FocusAge;
+        var oldFocusFile = FocusFile;
+        var oldSummaryAge = SummaryAge;
+        var oldSummaryFile = SummaryFile;
+        var oldJunctionShared = JunctionShared;
+        var oldJunctionObsidian = JunctionObsidian;
+        var oldJunctionContext = JunctionContext;
+        var oldDecisionLogCount = DecisionLogCount;
+        var oldHasUncommitted = HasUncommittedChanges;
+        var oldUncommittedPaths = Info.UncommittedRepoPaths;
+        var oldHasTeamView = HasTeamView;
+
+        var newHasTeamView = hasTeamView && (teamViewConfig?.ProjectGids.Count > 0);
+        var newActivityDays = BuildActivityDays(info);
+        var activityChanged = ActivityDays.Count != newActivityDays.Count
+            || !ActivityDays.Zip(newActivityDays, (a, b) => a.IsActive == b.IsActive).All(eq => eq);
+
+        var newWorkstreams = BuildWorkstreams(info, teamViewConfig);
+        var workstreamsChanged = !WorkstreamsEqual(_allWorkstreams, newWorkstreams);
+
+        Info = info;
+        HasTeamView = newHasTeamView;
+        TeamTasksFilePath = teamTasksFilePath;
+        IsHidden = isHidden;
+
+        if (!string.Equals(oldName, info.Name, StringComparison.Ordinal))
+            OnPropertyChanged(nameof(Info));
+        if (!string.Equals(oldDisplayName, DisplayName, StringComparison.Ordinal))
+            OnPropertyChanged(nameof(DisplayName));
+        if (!string.Equals(oldTier, Tier, StringComparison.Ordinal))
+            OnPropertyChanged(nameof(Tier));
+        if (!string.Equals(oldCategory, Category, StringComparison.Ordinal))
+            OnPropertyChanged(nameof(Category));
+
+        if (HasTeamView != oldHasTeamView)
+            OnPropertyChanged(nameof(HasTeamView));
+
+        var focusChanged = FocusAge != oldFocusAge
+            || !string.Equals(FocusFile, oldFocusFile, StringComparison.Ordinal);
+        if (focusChanged)
+        {
+            OnPropertyChanged(nameof(FocusAge));
+            OnPropertyChanged(nameof(FocusFile));
+            OnPropertyChanged(nameof(FocusAgeText));
+            OnPropertyChanged(nameof(IsFocusOld));
+            OnPropertyChanged(nameof(FocusFreshness));
+            OnPropertyChanged(nameof(IsFocusStale));
+            OnPropertyChanged(nameof(FocusName));
+        }
+
+        var summaryChanged = SummaryAge != oldSummaryAge
+            || !string.Equals(SummaryFile, oldSummaryFile, StringComparison.Ordinal);
+        if (summaryChanged)
+        {
+            OnPropertyChanged(nameof(SummaryAge));
+            OnPropertyChanged(nameof(SummaryFile));
+            OnPropertyChanged(nameof(SummaryAgeText));
+            OnPropertyChanged(nameof(SummaryFreshness));
+            OnPropertyChanged(nameof(SummaryName));
+        }
+
+        var junctionChanged = !string.Equals(JunctionShared, oldJunctionShared, StringComparison.Ordinal)
+            || !string.Equals(JunctionObsidian, oldJunctionObsidian, StringComparison.Ordinal)
+            || !string.Equals(JunctionContext, oldJunctionContext, StringComparison.Ordinal);
+        if (junctionChanged)
+        {
+            OnPropertyChanged(nameof(JunctionShared));
+            OnPropertyChanged(nameof(JunctionObsidian));
+            OnPropertyChanged(nameof(JunctionContext));
+            OnPropertyChanged(nameof(HasBrokenLink));
+        }
+
+        var decisionChanged = DecisionLogCount != oldDecisionLogCount;
+        if (decisionChanged)
+        {
+            OnPropertyChanged(nameof(DecisionLogCount));
+            OnPropertyChanged(nameof(DecisionText));
+        }
+
+        var uncommittedChanged = HasUncommittedChanges != oldHasUncommitted
+            || !oldUncommittedPaths.SequenceEqual(info.UncommittedRepoPaths, StringComparer.Ordinal);
+        if (uncommittedChanged)
+        {
+            OnPropertyChanged(nameof(HasUncommittedChanges));
+            OnPropertyChanged(nameof(UncommittedRepoCount));
+            OnPropertyChanged(nameof(UncommittedText));
+            OnPropertyChanged(nameof(UncommittedChangesTooltip));
+        }
+
+        if (focusChanged || junctionChanged || uncommittedChanged)
+            OnPropertyChanged(nameof(NeedsAttention));
+
+        if (junctionChanged || uncommittedChanged || decisionChanged
+            || !string.Equals(oldTier, Tier, StringComparison.Ordinal)
+            || !string.Equals(oldCategory, Category, StringComparison.Ordinal))
+        {
+            OnPropertyChanged(nameof(IssueKind));
+            OnPropertyChanged(nameof(SubText));
+            OnPropertyChanged(nameof(SubToolTip));
+        }
+
+        if (activityChanged)
+        {
+            ActivityDays = newActivityDays;
+            OnPropertyChanged(nameof(ActivityDays));
+            OnPropertyChanged(nameof(ActivityName));
+        }
+
+        if (workstreamsChanged)
+        {
+            _allWorkstreams = newWorkstreams;
+            RebuildVisibleWorkstreams();
+            if (!HasWorkstreams && IsWorkstreamExpanded)
+                IsWorkstreamExpanded = false;
+            OnPropertyChanged(nameof(HasWorkstreams));
+            OnPropertyChanged(nameof(HasClosedWorkstreams));
+            OnPropertyChanged(nameof(ActiveWorkstreamCount));
+            OnPropertyChanged(nameof(ClosedWorkstreamsLabel));
+        }
+    }
+
+    private static List<ActivityDay> BuildActivityDays(ProjectInfo info)
+    {
         var today = DateTime.Today;
         var activeDates = info.FocusHistoryDates
             .Concat(info.DecisionLogDates)
@@ -197,12 +338,15 @@ public partial class ProjectCardViewModel : ObservableObject
         var days = new List<ActivityDay>(30);
         for (int i = 29; i >= 0; i--)
             days.Add(new ActivityDay { IsActive = activeDates.Contains(today.AddDays(-i)) });
-        ActivityDays = days;
+        return days;
+    }
 
+    private static List<WorkstreamCardItem> BuildWorkstreams(ProjectInfo info, Models.TeamViewConfig? teamViewConfig)
+    {
         // Workstream カードを構築 (workstream 単位の TeamView 情報も設定)
         var wsTeamGids = teamViewConfig?.WorkstreamProjectGids
             ?? new Dictionary<string, List<string>>();
-        _allWorkstreams = info.Workstreams.Select(ws =>
+        return info.Workstreams.Select(ws =>
         {
             wsTeamGids.TryGetValue(ws.Id, out var wsGids);
             var hasWsTeamView = teamViewConfig?.Enabled == true
@@ -229,9 +373,33 @@ public partial class ProjectCardViewModel : ObservableObject
                 WorkstreamTeamView = wsTeamView,
             };
         }).ToList();
+    }
 
-        // 初期表示はアクティブのみ
-        foreach (var w in _allWorkstreams.Where(w => !w.IsClosed)) Workstreams.Add(w);
+    private static bool WorkstreamsEqual(List<WorkstreamCardItem> a, List<WorkstreamCardItem> b)
+    {
+        if (a.Count != b.Count) return false;
+        for (int i = 0; i < a.Count; i++)
+        {
+            var x = a[i];
+            var y = b[i];
+            if (!string.Equals(x.Id, y.Id, StringComparison.Ordinal)
+                || !string.Equals(x.Label, y.Label, StringComparison.Ordinal)
+                || !string.Equals(x.FocusFile, y.FocusFile, StringComparison.Ordinal)
+                || !string.Equals(x.FocusFreshness, y.FocusFreshness, StringComparison.Ordinal)
+                || !string.Equals(x.FocusAgeText, y.FocusAgeText, StringComparison.Ordinal)
+                || x.IsFocusOld != y.IsFocusOld
+                || x.DecisionLogCount != y.DecisionLogCount
+                || x.IsClosed != y.IsClosed
+                || x.HasTeamView != y.HasTeamView)
+                return false;
+
+            var xGids = x.WorkstreamTeamView?.ProjectGids;
+            var yGids = y.WorkstreamTeamView?.ProjectGids;
+            if ((xGids == null) != (yGids == null)) return false;
+            if (xGids != null && !xGids.SequenceEqual(yGids!, StringComparer.Ordinal))
+                return false;
+        }
+        return true;
     }
 
     private static string GetFreshness(int? age) => age switch
@@ -514,7 +682,7 @@ public partial class DashboardViewModel : ObservableObject
         try
         {
             var list = await _discoveryService.GetProjectInfoListAsync(force: force);
-            _allCards = list.Select(p =>
+            var cardData = await Task.Run(() => list.Select(p =>
             {
                 var teamConfig = _configService.LoadAsanaProjectConfig(p);
                 var teamView = teamConfig?.TeamView;
@@ -522,13 +690,15 @@ public partial class DashboardViewModel : ObservableObject
                 var teamTasksFile = hasTeamView
                     ? System.IO.Path.Combine(_configService.GetObsidianProjectPath(p), "team-tasks.md")
                     : "";
-                return new ProjectCardViewModel(p, hasTeamView, teamTasksFile, teamView)
-                {
-                    IsHidden = _hiddenKeys.Contains(p.HiddenKey)
-                };
-            }).ToList();
-            _hasLoadedProjects = true;
-            ApplyFilter();
+                return (Info: p, HasTeamView: hasTeamView, TeamTasksFile: teamTasksFile, TeamView: teamView);
+            }).ToList());
+
+            Application.Current?.Dispatcher.Invoke(() =>
+            {
+                UpdateAllCards(cardData);
+                _hasLoadedProjects = true;
+                ApplyFilterCore();
+            });
             // Today Queue もキャッシュ済みリストで更新
             await LoadTodayQueueInternalAsync(list);
             // Proposal Inbox の Pending 一覧を更新
@@ -542,6 +712,42 @@ public partial class DashboardViewModel : ObservableObject
         {
             IsLoading = false;
         }
+    }
+
+    private void UpdateAllCards(
+        List<(ProjectInfo Info, bool HasTeamView, string TeamTasksFile, Models.TeamViewConfig? TeamView)> cardData)
+    {
+        var existingByKey = new Dictionary<string, Queue<ProjectCardViewModel>>(StringComparer.Ordinal);
+        foreach (var card in _allCards)
+        {
+            if (!existingByKey.TryGetValue(card.Info.HiddenKey, out var queue))
+            {
+                queue = new Queue<ProjectCardViewModel>();
+                existingByKey[card.Info.HiddenKey] = queue;
+            }
+            queue.Enqueue(card);
+        }
+
+        var nextCards = new List<ProjectCardViewModel>(cardData.Count);
+        foreach (var item in cardData)
+        {
+            var isHidden = _hiddenKeys.Contains(item.Info.HiddenKey);
+            if (existingByKey.TryGetValue(item.Info.HiddenKey, out var queue) && queue.Count > 0)
+            {
+                var reused = queue.Dequeue();
+                reused.Update(item.Info, item.HasTeamView, item.TeamTasksFile, item.TeamView, isHidden);
+                nextCards.Add(reused);
+            }
+            else
+            {
+                nextCards.Add(new ProjectCardViewModel(item.Info, item.HasTeamView, item.TeamTasksFile, item.TeamView)
+                {
+                    IsHidden = isHidden
+                });
+            }
+        }
+
+        _allCards = nextCards;
     }
 
     public Task EnsureInitializedAsync()
@@ -654,10 +860,13 @@ public partial class DashboardViewModel : ObservableObject
             do
             {
                 version = Volatile.Read(ref _taskFileVersion);
-                allTasks = await Task.Run(() => _todayQueueService.GetAllTasksSorted(projects, 10000));
+                allTasks = await Task.Run(() =>
+                {
+                    _todayQueueService.EnsureSnoozeLoaded();
+                    return _todayQueueService.GetAllTasksSorted(projects, 10000);
+                });
             }
             while (version != Volatile.Read(ref _taskFileVersion));
-            _todayQueueService.EnsureSnoozeLoaded();
             lock (_busyTaskKeys)
             {
                 foreach (var t in allTasks) t.IsBusy = _busyTaskKeys.Contains(t.CompletionKey);
@@ -975,12 +1184,32 @@ public partial class DashboardViewModel : ObservableObject
 
     private void ApplyFilter()
     {
-        Application.Current.Dispatcher.Invoke(() =>
+        Application.Current?.Dispatcher.Invoke(ApplyFilterCore);
+    }
+
+    private void ApplyFilterCore()
+    {
+        var target = ListedCards
+            .Where(c => !ShowNeedsAttentionOnly || c.NeedsAttention)
+            .ToList();
+        SyncProjects(target);
+        NotifyProjectCounts();
+    }
+
+    // 既存カードインスタンスを極力維持し、追加・削除・並べ替えだけを反映する
+    private void SyncProjects(List<ProjectCardViewModel> target)
+    {
+        var keep = target.ToHashSet();
+        for (int i = Projects.Count - 1; i >= 0; i--)
+            if (!keep.Contains(Projects[i])) Projects.RemoveAt(i);
+
+        for (int i = 0; i < target.Count; i++)
         {
-            Projects.Clear();
-            foreach (var c in ListedCards.Where(c => !ShowNeedsAttentionOnly || c.NeedsAttention)) Projects.Add(c);
-            NotifyProjectCounts();
-        });
+            if (i < Projects.Count && ReferenceEquals(Projects[i], target[i])) continue;
+            var current = Projects.IndexOf(target[i]);
+            if (current >= 0) Projects.Move(current, i);
+            else Projects.Insert(i, target[i]);
+        }
     }
 
     public void HideProject(ProjectCardViewModel card)
@@ -1104,9 +1333,15 @@ public partial class DashboardViewModel : ObservableObject
     public void OpenPinnedFolder(PinnedFolder pf)
     {
         if (Directory.Exists(pf.FullPath))
+        {
+            pf.FolderExists = true;
             Process.Start("explorer.exe", $"\"{pf.FullPath}\"");
+        }
         else
+        {
+            pf.FolderExists = false;
             _toastService.ShowError($"“{pf.FullPath}” no longer exists. Unpin it, or restore the folder.");
+        }
     }
 
     // ---------- Pinned Folders: リモート共有 (PC 間同期) ----------
@@ -1146,12 +1381,13 @@ public partial class DashboardViewModel : ObservableObject
             var flags = await Task.Run(() =>
             {
                 var entriesByProject = new Dictionary<string, List<SharedPinEntry>>(StringComparer.OrdinalIgnoreCase);
-                var result = new List<(PinnedFolder Pin, bool IsShared)>();
+                var result = new List<(PinnedFolder Pin, bool IsShared, bool FolderExists)>();
                 foreach (var pf in pins)
                 {
+                    var folderExists = !string.IsNullOrEmpty(pf.FullPath) && Directory.Exists(pf.FullPath);
                     if (!pathByProject.TryGetValue(pf.Project, out var projectPath))
                     {
-                        result.Add((pf, false));
+                        result.Add((pf, false, folderExists));
                         continue;
                     }
                     if (!entriesByProject.TryGetValue(pf.Project, out var entries))
@@ -1159,7 +1395,7 @@ public partial class DashboardViewModel : ObservableObject
                         entries = _sharedPinService.LoadSharedPins(projectPath);
                         entriesByProject[pf.Project] = entries;
                     }
-                    result.Add((pf, entries.Any(e => SharedPinService.Matches(e, pf))));
+                    result.Add((pf, entries.Any(e => SharedPinService.Matches(e, pf)), folderExists));
                 }
                 return result;
             });
@@ -1168,8 +1404,11 @@ public partial class DashboardViewModel : ObservableObject
 
             Application.Current?.Dispatcher.Invoke(() =>
             {
-                foreach (var (pin, isShared) in flags)
+                foreach (var (pin, isShared, folderExists) in flags)
+                {
                     pin.IsShared = isShared;
+                    pin.FolderExists = folderExists;
+                }
                 _remotePinCandidates = candidates;
                 RemotePinCandidateCount = candidates.Count;
             });
