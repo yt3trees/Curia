@@ -32,7 +32,7 @@ public class ObsidianNotesSourceAdapter : ICuriaSourceAdapter
                 var dir = Path.Combine(proj.AiContextPath, "obsidian_notes", folder);
                 if (!Directory.Exists(dir)) continue;
 
-                foreach (var file in Directory.GetFiles(dir, "*.md", SearchOption.AllDirectories))
+                foreach (var file in Directory.EnumerateFiles(dir, "*.md", SearchOption.AllDirectories))
                 {
                     ct.ThrowIfCancellationRequested();
                     var lastMod = File.GetLastWriteTime(file);
@@ -40,15 +40,10 @@ public class ObsidianNotesSourceAdapter : ICuriaSourceAdapter
 
                     try
                     {
-                        var content = await File.ReadAllTextAsync(file, Encoding.UTF8, ct);
-                        var titleLine = content.Split('\n')
-                            .FirstOrDefault(l => l.StartsWith("#"))
-                            ?? "";
-                        var title = titleLine.TrimStart('#', ' ').Trim();
-                        if (string.IsNullOrEmpty(title))
-                            title = Path.GetFileNameWithoutExtension(file);
-
-                        var snippet = content.Length > MaxSnippetLength ? content[..MaxSnippetLength] : content;
+                        var prefix = await MarkdownPrefixReader.ReadPrefixAsync(
+                            file, MarkdownPrefixReader.DefaultPrefixChars, ct);
+                        var title = MarkdownPrefixReader.ExtractFirstHeadingTitle(prefix, file);
+                        var snippet = prefix.Length > MaxSnippetLength ? prefix[..MaxSnippetLength] : prefix;
 
                         result.Add(new CuriaCandidateMeta
                         {

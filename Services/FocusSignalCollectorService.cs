@@ -220,19 +220,10 @@ public class FocusSignalCollectorService
         var devSource = Path.Combine(project.Path, "development", "source");
         if (!Directory.Exists(devSource)) return (commits, uncommitted);
 
-        IEnumerable<string> gitDirs;
-        try { gitDirs = Directory.EnumerateDirectories(devSource, ".git", SearchOption.AllDirectories); }
-        catch (Exception ex)
-        {
-            Debug.WriteLine($"[FocusSignalCollectorService] git dir scan failed: {ex.Message}");
-            return (commits, uncommitted);
-        }
+        var repoPaths = ProjectDiscoveryService.FindGitRepositoryPaths(devSource);
 
-        foreach (var gitDir in gitDirs)
+        foreach (var repoPath in repoPaths)
         {
-            var repoPath = Path.GetDirectoryName(gitDir);
-            if (string.IsNullOrWhiteSpace(repoPath)) continue;
-
             var repoName = repoPath.Length > devSource.Length
                 ? repoPath[devSource.Length..].TrimStart('\\', '/').Replace('\\', '/')
                 : ".";
@@ -288,9 +279,10 @@ public class FocusSignalCollectorService
                     StandardErrorEncoding = Encoding.UTF8
                 }
             };
-            process.Start();
+            if (!process.Start())
+                return null;
+            process.BeginErrorReadLine();
             var stdout = process.StandardOutput.ReadToEnd();
-            process.StandardError.ReadToEnd();
             process.WaitForExit();
             return process.ExitCode == 0 ? stdout : null;
         }

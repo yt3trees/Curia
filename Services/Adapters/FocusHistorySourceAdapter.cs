@@ -6,6 +6,8 @@ namespace Curia.Services.Adapters;
 
 public class FocusHistorySourceAdapter : ICuriaSourceAdapter
 {
+    private const int MaxSnippetLength = 500;
+
     public CuriaSourceType SourceType => CuriaSourceType.FocusHistory;
 
     public async Task<List<CuriaCandidateMeta>> EnumerateCandidatesAsync(
@@ -20,7 +22,7 @@ public class FocusHistorySourceAdapter : ICuriaSourceAdapter
             var histDir = Path.Combine(proj.AiContextContentPath, "focus_history");
             if (!Directory.Exists(histDir)) continue;
 
-            foreach (var file in Directory.GetFiles(histDir, "*.md"))
+            foreach (var file in Directory.EnumerateFiles(histDir, "*.md"))
             {
                 ct.ThrowIfCancellationRequested();
                 var lastMod = File.GetLastWriteTime(file);
@@ -28,9 +30,8 @@ public class FocusHistorySourceAdapter : ICuriaSourceAdapter
 
                 try
                 {
-                    var content = await File.ReadAllTextAsync(file, Encoding.UTF8, ct);
+                    var snippet = await MarkdownPrefixReader.ReadPrefixAsync(file, MaxSnippetLength, ct);
                     var title = Path.GetFileNameWithoutExtension(file);
-                    var snippet = content.Length > 500 ? content[..500] : content;
 
                     result.Add(new CuriaCandidateMeta
                     {
@@ -41,6 +42,10 @@ public class FocusHistorySourceAdapter : ICuriaSourceAdapter
                         Snippet = snippet,
                         LastModified = lastMod,
                     });
+                }
+                catch (OperationCanceledException) when (ct.IsCancellationRequested)
+                {
+                    throw;
                 }
                 catch { }
             }

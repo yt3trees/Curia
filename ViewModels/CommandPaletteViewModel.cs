@@ -26,7 +26,6 @@ public partial class CommandPaletteViewModel : ObservableObject
     private readonly ConfigService _configService;
     private readonly ProjectDiscoveryService _discoveryService;
     private readonly SetupViewModel _setupViewModel;
-    private readonly EditorViewModel _editorViewModel;
     private readonly TimelineViewModel _timelineViewModel;
     private readonly StandupGeneratorService _standupGeneratorService;
     private readonly IContentDialogService _contentDialogService;
@@ -59,7 +58,6 @@ public partial class CommandPaletteViewModel : ObservableObject
         ConfigService configService,
         ProjectDiscoveryService discoveryService,
         SetupViewModel setupViewModel,
-        EditorViewModel editorViewModel,
         TimelineViewModel timelineViewModel,
         StandupGeneratorService standupGeneratorService,
         IContentDialogService contentDialogService)
@@ -67,7 +65,6 @@ public partial class CommandPaletteViewModel : ObservableObject
         _configService = configService;
         _discoveryService = discoveryService;
         _setupViewModel = setupViewModel;
-        _editorViewModel = editorViewModel;
         _timelineViewModel = timelineViewModel;
         _standupGeneratorService = standupGeneratorService;
         _contentDialogService = contentDialogService;
@@ -201,10 +198,7 @@ public partial class CommandPaletteViewModel : ObservableObject
                 Label = $"edit {localName}",
                 Category = "project",
                 Display = $"[>]  edit {displayName}",
-                Action = (w) => {
-                    _editorViewModel.SelectedProject = _editorViewModel.Projects.FirstOrDefault(p => p.Name == proj.Name && p.Tier == proj.Tier && p.Category == proj.Category);
-                    w.RootNavigation.Navigate(typeof(EditorPage));
-                }
+                Action = (w) => w.NavigateToEditor(proj)
             });
 
             // > term ProjectName
@@ -253,10 +247,7 @@ public partial class CommandPaletteViewModel : ObservableObject
                 Label = localName,
                 Category = "editor",
                 Display = $"[@]  {displayName}",
-                Action = (w) => {
-                    _editorViewModel.SelectedProject = _editorViewModel.Projects.FirstOrDefault(p => p.Name == proj.Name && p.Tier == proj.Tier && p.Category == proj.Category);
-                    w.RootNavigation.Navigate(typeof(EditorPage));
-                }
+                Action = (w) => w.NavigateToEditor(proj)
             });
 
             // > timeline ProjectName
@@ -266,7 +257,11 @@ public partial class CommandPaletteViewModel : ObservableObject
                 Category = "project",
                 Display = $"[>]  timeline {displayName}",
                 Action = (w) => {
-                    _timelineViewModel.SelectedProject = _timelineViewModel.Projects.FirstOrDefault(p => p.Name == proj.Name && p.Tier == proj.Tier && p.Category == proj.Category);
+                    var match = _timelineViewModel.Projects.FirstOrDefault(p => p.HiddenKey == proj.HiddenKey);
+                    if (match != null)
+                        _timelineViewModel.SelectedProject = match;
+                    else
+                        _timelineViewModel.NavigateToProjectKey = proj.HiddenKey;
                     w.RootNavigation.Navigate(typeof(TimelinePage));
                 }
             });

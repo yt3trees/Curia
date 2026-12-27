@@ -13,9 +13,6 @@ public class WikiSourceAdapter : ICuriaSourceAdapter
 {
     private const int MaxSnippetLength = 500;
     private const int MaxContentLength = 200_000;
-    private readonly WikiService _wikiService;
-
-    public WikiSourceAdapter(WikiService wikiService) => _wikiService = wikiService;
 
     public CuriaSourceType SourceType => CuriaSourceType.Wiki;
 
@@ -33,21 +30,27 @@ public class WikiSourceAdapter : ICuriaSourceAdapter
             {
                 ct.ThrowIfCancellationRequested();
                 var wikiRoot = WikiService.GetWikiRoot(project.AiContextContentPath, domain);
-                foreach (var page in _wikiService.GetAllPages(wikiRoot).Where(page => !page.IsRoot))
+                var pagesDir = WikiService.GetPagesDir(wikiRoot);
+                if (!Directory.Exists(pagesDir)) continue;
+
+                foreach (var fullPath in Directory.EnumerateFiles(pagesDir, "*.md", SearchOption.AllDirectories))
                 {
                     ct.ThrowIfCancellationRequested();
-                    var fullPath = Path.Combine(wikiRoot, page.RelativePath.Replace('/', Path.DirectorySeparatorChar));
                     try
                     {
-                        var content = await File.ReadAllTextAsync(fullPath, Encoding.UTF8, ct);
+                        var prefix = await MarkdownPrefixReader.ReadPrefixAsync(
+                            fullPath, MarkdownPrefixReader.DefaultPrefixChars, ct);
+                        var title = MarkdownPrefixReader.ExtractWikiTitle(prefix, fullPath);
+                        var snippet = prefix.Length > MaxSnippetLength ? prefix[..MaxSnippetLength] : prefix;
+
                         result.Add(new CuriaCandidateMeta
                         {
                             Path = fullPath,
                             SourceType = SourceType,
                             ProjectId = project.Name,
-                            Title = $"{domain}: {page.Title}",
-                            Snippet = content.Length > MaxSnippetLength ? content[..MaxSnippetLength] : content,
-                            LastModified = page.LastModified,
+                            Title = $"{domain}: {title}",
+                            Snippet = snippet,
+                            LastModified = File.GetLastWriteTime(fullPath),
                         });
                     }
                     catch (IOException) { }

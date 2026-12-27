@@ -25,6 +25,12 @@ public class ConfigService
 
     public string ConfigDir { get; }
 
+    private readonly object _settingsCacheLock = new();
+    private AppSettings? _cachedSettings;
+    private bool _cachedSettingsExists;
+    private DateTime _cachedSettingsWriteTimeUtc;
+    private long _cachedSettingsLength = -1;
+
     public ConfigService()
     {
         ConfigDir = DetectConfigDir();
@@ -62,18 +68,7 @@ public class ConfigService
 
     public AppSettings LoadSettings()
     {
-        var settings = LoadSettingsCore();
-
-        // EnvironmentVariables 展開
-        settings.LocalProjectsRoot = Environment.ExpandEnvironmentVariables(settings.LocalProjectsRoot);
-        settings.CloudSyncRoot = Environment.ExpandEnvironmentVariables(settings.CloudSyncRoot);
-        settings.ObsidianVaultRoot = Environment.ExpandEnvironmentVariables(settings.ObsidianVaultRoot);
-
-        // デフォルト補正
-        settings.Hotkey ??= new HotkeyConfig();
-        settings.CaptureHotkey ??= new HotkeyConfig { Modifiers = "Ctrl+Shift", Key = "C" };
-        settings.AsanaSync ??= new AsanaSyncConfig();
-        return settings;
+        return GetCachedSettingsInternal().Clone();
     }
 
     public void SaveSettings(AppSettings settings)
@@ -81,7 +76,30 @@ public class ConfigService
         EnsureConfigDir();
         var path = Path.Combine(ConfigDir, "settings.json");
         var json = JsonSerializer.Serialize(settings, JsonOptions);
-        File.WriteAllText(path, json, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
+        lock (_settingsCacheLock)
+        {
+            try
+            {
+                File.WriteAllText(path, json, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
+                var fi = new FileInfo(path);
+                if (fi.Exists)
+                {
+                    _cachedSettings = NormalizeSettings(settings.Clone());
+                    _cachedSettingsExists = true;
+                    _cachedSettingsWriteTimeUtc = fi.LastWriteTimeUtc;
+                    _cachedSettingsLength = fi.Length;
+                }
+                else
+                {
+                    InvalidateSettingsCacheLocked();
+                }
+            }
+            catch
+            {
+                InvalidateSettingsCacheLocked();
+                throw;
+            }
+        }
     }
 
     // ---------- Asana モード判定 ----------
@@ -299,7 +317,7 @@ public class ConfigService
 
     public string ResolveAsanaConfigPath(Models.ProjectInfo project)
     {
-        var settings = LoadSettings();
+        var settings = GetCachedSettingsInternal();
         var syncRoot = settings.CloudSyncRoot.TrimEnd('\\', '/');
         return project.Category == "domain"
             ? project.Tier == "mini"
@@ -312,7 +330,7 @@ public class ConfigService
 
     public string GetObsidianProjectPath(Models.ProjectInfo project)
     {
-        var settings = LoadSettings();
+        var settings = GetCachedSettingsInternal();
         var obsRoot = settings.ObsidianVaultRoot.TrimEnd('\\', '/');
         var relPath = GetObsidianRelativePath(project);
         return Path.Combine(obsRoot, relPath);
@@ -338,10 +356,59 @@ public class ConfigService
             Directory.CreateDirectory(ConfigDir);
     }
 
-    private AppSettings LoadSettingsCore()
+    private AppSettings GetCachedSettingsInternal()
     {
         var path = Path.Combine(ConfigDir, "settings.json");
-        if (!File.Exists(path))
+        lock (_settingsCacheLock)
+        {
+            var fi = new FileInfo(path);
+            var exists = fi.Exists;
+            var writeTimeUtc = exists ? fi.LastWriteTimeUtc : DateTime.MinValue;
+            var length = exists ? fi.Length : -1L;
+
+            if (_cachedSettings != null
+                && _cachedSettingsExists == exists
+                && _cachedSettingsWriteTimeUtc == writeTimeUtc
+                && _cachedSettingsLength == length)
+            {
+                return _cachedSettings;
+            }
+
+            var loaded = NormalizeSettings(LoadSettingsCore(path, exists));
+            _cachedSettings = loaded;
+            _cachedSettingsExists = exists;
+            _cachedSettingsWriteTimeUtc = writeTimeUtc;
+            _cachedSettingsLength = length;
+            return loaded;
+        }
+    }
+
+    private void InvalidateSettingsCacheLocked()
+    {
+        _cachedSettings = null;
+        _cachedSettingsExists = false;
+        _cachedSettingsWriteTimeUtc = DateTime.MinValue;
+        _cachedSettingsLength = -1L;
+    }
+
+    private static AppSettings NormalizeSettings(AppSettings settings)
+    {
+        // EnvironmentVariables 展開
+        settings.LocalProjectsRoot = Environment.ExpandEnvironmentVariables(settings.LocalProjectsRoot ?? "");
+        settings.CloudSyncRoot = Environment.ExpandEnvironmentVariables(settings.CloudSyncRoot ?? "");
+        settings.ObsidianVaultRoot = Environment.ExpandEnvironmentVariables(settings.ObsidianVaultRoot ?? "");
+
+        // デフォルト補正
+        settings.Hotkey ??= new HotkeyConfig();
+        settings.CaptureHotkey ??= new HotkeyConfig { Modifiers = "Ctrl+Shift", Key = "C" };
+        settings.AsanaSync ??= new AsanaSyncConfig();
+        settings.LlmParameters ??= [];
+        return settings;
+    }
+
+    private static AppSettings LoadSettingsCore(string path, bool exists)
+    {
+        if (!exists)
             return new AppSettings();
 
         try

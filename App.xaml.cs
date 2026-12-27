@@ -51,24 +51,6 @@ public partial class App : WpfApplication
         ConfigureServices(services);
         _serviceProvider = services.BuildServiceProvider();
 
-        // Standup タイマー起動
-        var standup = _serviceProvider.GetRequiredService<StandupGeneratorService>();
-        standup.StartScheduler();
-
-        // Silence Alert スケジューラー起動
-        var silenceAlert = _serviceProvider.GetRequiredService<SilenceAlertService>();
-        silenceAlert.StartScheduler();
-
-        // Asana Sync スケジュールタイマー起動
-        var asanaSync = _serviceProvider.GetRequiredService<AsanaSyncViewModel>();
-        asanaSync.StartScheduler();
-
-        // Proposal Inbox: 陳腐化チェック + アーカイブ整理 + スケジューラ起動
-        var proposalInbox = _serviceProvider.GetRequiredService<ProposalInboxService>();
-        _ = proposalInbox.InitializeAsync();
-        var proposalScheduler = _serviceProvider.GetRequiredService<ProposalSchedulerService>();
-        proposalScheduler.StartScheduler();
-
         // MainWindow 表示
         var mainWindow = _serviceProvider.GetRequiredService<MainWindow>();
         // 画面外に配置してから Show() することで、DWM 初期化時のフラッシュを防ぐ。
@@ -77,20 +59,46 @@ public partial class App : WpfApplication
         mainWindow.Top = -32000;
         mainWindow.Show();
 
+        // スケジューラ類・起動後メンテナンスは初回描画後に開始し、起動直後の IO/CPU 競合を抑える
+        Dispatcher.BeginInvoke(
+            System.Windows.Threading.DispatcherPriority.ContextIdle,
+            new Action(StartBackgroundSchedulers));
+    }
+
+    private void StartBackgroundSchedulers()
+    {
+        var sp = _serviceProvider;
+        if (sp == null || Dispatcher.HasShutdownStarted)
+            return;
+
+        // Standup タイマー起動
+        var standup = sp.GetRequiredService<StandupGeneratorService>();
+        standup.StartScheduler();
+
+        // Silence Alert スケジューラー起動
+        var silenceAlert = sp.GetRequiredService<SilenceAlertService>();
+        silenceAlert.StartScheduler();
+
+        // Asana Sync スケジュールタイマー起動
+        var asanaSync = sp.GetRequiredService<AsanaSyncViewModel>();
+        asanaSync.StartScheduler();
+
+        // Proposal Inbox: 陳腐化チェック + アーカイブ整理 + スケジューラ起動
+        var proposalInbox = sp.GetRequiredService<ProposalInboxService>();
+        _ = proposalInbox.InitializeAsync();
+        var proposalScheduler = sp.GetRequiredService<ProposalSchedulerService>();
+        proposalScheduler.StartScheduler();
+
         // スケジュール通知タイマー起動 (TrayService は MainWindow.Show 内で初期化済み)
-        var scheduleNotification = _serviceProvider.GetRequiredService<ScheduleNotificationService>();
+        var scheduleNotification = sp.GetRequiredService<ScheduleNotificationService>();
         scheduleNotification.Start();
 
         // 会議終了フォローアップタイマー起動
-        var meetingFollowup = _serviceProvider.GetRequiredService<MeetingFollowupService>();
+        var meetingFollowup = sp.GetRequiredService<MeetingFollowupService>();
         meetingFollowup.Start();
 
-        // Ask Curia キャッシュウォームアップ
-        var curiaQuery = _serviceProvider.GetRequiredService<CuriaQueryService>();
-        _ = curiaQuery.WarmCacheAsync();
-
         // ポモドーロ古いログのアーカイブ
-        var pomodoroService = _serviceProvider.GetRequiredService<PomodoroService>();
+        var pomodoroService = sp.GetRequiredService<PomodoroService>();
         _ = pomodoroService.ArchiveOldLogsAsync();
     }
 
@@ -126,7 +134,6 @@ public partial class App : WpfApplication
         services.AddSingleton<WikiIngestService>();
         services.AddSingleton<WikiQueryService>();
         services.AddSingleton<WikiLintService>();
-        services.AddSingleton<StartupPreloadService>();
 
         // Curia cross-project query
         services.AddSingleton<ICuriaSourceAdapter, DecisionLogSourceAdapter>();
@@ -219,6 +226,7 @@ public partial class App : WpfApplication
     {
         if (_serviceProvider is IDisposable disposable)
             disposable.Dispose();
+        _serviceProvider = null;
 
         _mutex?.ReleaseMutex();
         _mutex?.Dispose();

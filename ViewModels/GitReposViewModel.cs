@@ -338,10 +338,8 @@ public partial class GitReposViewModel : ObservableObject
 
         try
         {
-            foreach (var gitDir in Directory.EnumerateDirectories(devSource, ".git",
-                         SearchOption.AllDirectories))
+            foreach (var repoPath in ProjectDiscoveryService.FindGitRepositoryPaths(devSource))
             {
-                var repoPath = Path.GetDirectoryName(gitDir)!;
                 var relative = repoPath.Length > devSource.Length
                     ? repoPath[devSource.Length..].TrimStart('\\', '/')
                     : ".";
@@ -388,6 +386,7 @@ public partial class GitReposViewModel : ObservableObject
             };
             using var proc = Process.Start(psi);
             if (proc == null) return "";
+            proc.BeginErrorReadLine();
             var stdout = proc.StandardOutput.ReadToEnd();
             proc.WaitForExit();
             return stdout.Trim();

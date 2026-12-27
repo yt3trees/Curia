@@ -34,14 +34,75 @@ public class TasksSourceAdapter : ICuriaSourceAdapter
 
             try
             {
-                var content = await File.ReadAllTextAsync(tasksFile, Encoding.UTF8, ct);
-                var lines = content.Split('\n');
-                string? currentSection = null;
+                using var stream = new FileStream(
+                    tasksFile,
+                    FileMode.Open,
+                    FileAccess.Read,
+                    FileShare.ReadWrite,
+                    bufferSize: 4096,
+                    options: FileOptions.Asynchronous | FileOptions.SequentialScan);
+                using var reader = new StreamReader(
+                    stream,
+                    Encoding.UTF8,
+                    detectEncodingFromByteOrderMarks: true,
+                    bufferSize: 4096,
+                    leaveOpen: false);
 
-                for (int i = 0; i < lines.Length; i++)
+                string? currentSection = null;
+                int lineNumber = 0;
+
+                int pendingLineNumber = 0;
+                string? pendingTitle = null;
+                string? pendingSection = null;
+                List<string>? pendingSnippetParts = null;
+                int pendingRemaining = 0;
+
+                void FlushPending()
+                {
+                    if (pendingTitle == null || pendingSnippetParts == null) return;
+                    if (pendingSection != null)
+                        pendingSnippetParts.Add($"[{pendingSection}]");
+
+                    result.Add(new CuriaCandidateMeta
+                    {
+                        Path = $"{tasksFile}#{pendingLineNumber}",
+                        SourceType = CuriaSourceType.Tasks,
+                        ProjectId = proj.Name,
+                        Title = pendingTitle,
+                        Snippet = string.Join(" / ", pendingSnippetParts.Where(s => !string.IsNullOrEmpty(s))),
+                        LastModified = lastMod,
+                    });
+
+                    pendingTitle = null;
+                    pendingSection = null;
+                    pendingSnippetParts = null;
+                    pendingRemaining = 0;
+                }
+
+                while (await reader.ReadLineAsync(ct).ConfigureAwait(false) is { } line)
                 {
                     ct.ThrowIfCancellationRequested();
-                    var line = lines[i];
+                    lineNumber++;
+
+                    if (pendingTitle != null)
+                    {
+                        if (pendingRemaining > 0)
+                        {
+                            if (line.TrimStart().StartsWith("> "))
+                            {
+                                pendingSnippetParts!.Add(line.Trim().TrimStart('>').Trim());
+                                pendingRemaining--;
+                                continue;
+                            }
+                            if (string.IsNullOrWhiteSpace(line))
+                            {
+                                pendingRemaining--;
+                                continue;
+                            }
+                        }
+
+                        FlushPending();
+                    }
 
                     if (line.StartsWith("## ") || line.StartsWith("# "))
                     {
@@ -58,30 +119,18 @@ public class TasksSourceAdapter : ICuriaSourceAdapter
                     var cleanTitle = CleanTagRegex.Replace(rawTitle, "").Trim();
 
                     // collect description lines (blockquotes following this task)
-                    var snippetParts = new List<string> { cleanTitle };
-                    for (int j = i + 1; j < lines.Length && j < i + 5; j++)
-                    {
-                        var next = lines[j];
-                        if (next.TrimStart().StartsWith("> "))
-                            snippetParts.Add(next.Trim().TrimStart('>').Trim());
-                        else if (string.IsNullOrWhiteSpace(next))
-                            continue;
-                        else
-                            break;
-                    }
-                    if (currentSection != null)
-                        snippetParts.Add($"[{currentSection}]");
-
-                    result.Add(new CuriaCandidateMeta
-                    {
-                        Path = $"{tasksFile}#{i + 1}",
-                        SourceType = CuriaSourceType.Tasks,
-                        ProjectId = proj.Name,
-                        Title = cleanTitle,
-                        Snippet = string.Join(" / ", snippetParts.Where(s => !string.IsNullOrEmpty(s))),
-                        LastModified = lastMod,
-                    });
+                    pendingLineNumber = lineNumber;
+                    pendingTitle = cleanTitle;
+                    pendingSection = currentSection;
+                    pendingSnippetParts = [cleanTitle];
+                    pendingRemaining = 4;
                 }
+
+                FlushPending();
+            }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested)
+            {
+                throw;
             }
             catch { }
         }

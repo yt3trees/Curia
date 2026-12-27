@@ -101,4 +101,31 @@ public class AppSettings
     public string IcsCalendarUrl { get; set; } = "";
     // ICS イベントの除外ワードリスト (カンマ区切り、完全一致)
     public string IcsExcludeSubjects { get; set; } = "出社,在宅";
+
+    /// <summary>キャッシュ返却時の副作用を防ぐため、参照型プロパティを含めて複製する。</summary>
+    public AppSettings Clone()
+    {
+        var copy = (AppSettings)MemberwiseClone();
+        copy.Hotkey = Hotkey is null
+            ? null
+            : new HotkeyConfig { Modifiers = Hotkey.Modifiers, Key = Hotkey.Key };
+        copy.CaptureHotkey = CaptureHotkey is null
+            ? null
+            : new HotkeyConfig { Modifiers = CaptureHotkey.Modifiers, Key = CaptureHotkey.Key };
+        copy.CommandPaletteHotkey = CommandPaletteHotkey is null
+            ? null
+            : new HotkeyConfig { Modifiers = CommandPaletteHotkey.Modifiers, Key = CommandPaletteHotkey.Key };
+        copy.AsanaSync = AsanaSync is null
+            ? null
+            : new AsanaSyncConfig
+            {
+                Enabled = AsanaSync.Enabled,
+                IntervalMin = AsanaSync.IntervalMin,
+                SkipHiddenProjects = AsanaSync.SkipHiddenProjects,
+            };
+        copy.LlmParameters = LlmParameters is null
+            ? []
+            : new Dictionary<string, string>(LlmParameters);
+        return copy;
+    }
 }
