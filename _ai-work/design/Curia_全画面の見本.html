@@ -1,0 +1,839 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8">
+<title>Curia 全画面の見本</title>
+<meta name="claude:search" content="デスクトップアプリCuriaの新しいデザインを、全画面と小窓、部品ごとに並べた見本。上の選択欄で画面を切り替え、暗い・明るい、全体・実寸を選んで見る。各画面に今からの変更点と対象のファイル名が付く。UI mock-up gallery, design spec。">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+/* ===== トークン（統一デザイン仕様） ===== */
+:root{color-scheme:light dark;
+--color-bg:light-dark(#f2f2f7,#000000);--color-surface:light-dark(#ffffff,#1c1c1e);--color-surfaceSecondary:light-dark(#f2f2f7,#2c2c2e);--color-surfaceTertiary:light-dark(#e5e5ea,#3a3a3c);
+--color-float:light-dark(#ffffff,#2c2c2e);--color-control:light-dark(#e5e5ea,#2c2c2e);
+--color-material:light-dark(color-mix(in srgb,#ffffff 72%,transparent),color-mix(in srgb,#1c1c1e 72%,transparent));
+--color-border:light-dark(rgba(60,60,67,.29),rgba(84,84,88,.6));--color-borderStrong:light-dark(#6c6c70,#8e8e93);
+--color-text:light-dark(#000000,#ffffff);--color-textSecondary:light-dark(#5c5c5f,rgba(235,235,245,.6));
+--color-accent:light-dark(#0088ff,#0091ff);--color-focus:light-dark(#1e6ef4,#0091ff);--color-link:light-dark(#1858c3,#5cb8ff);--color-accentFill:#2f6bd8;--color-onAccent:#ffffff;--color-errorFill:#c8323f;
+--color-success:light-dark(#006e28,#4ad968);--color-warning:light-dark(#9e4200,#ffa056);--color-error:light-dark(#ba1124,#ff6165);--color-chartMuted:#8e8e93;
+--color-accentTint:light-dark(#e0f1ff,#173146);--color-successTint:light-dark(#e0f1e6,#243e2b);--color-warningTint:light-dark(#f8eae0,#453428);--color-errorTint:light-dark(#fce3e6,#3e2629);
+--state-hover:light-dark(rgba(0,0,0,.08),rgba(255,255,255,.08));--state-press:light-dark(rgba(0,0,0,.16),rgba(255,255,255,.16));--state-controlHover:light-dark(rgba(0,0,0,.05),rgba(255,255,255,.05));--state-controlPress:light-dark(rgba(0,0,0,.1),rgba(255,255,255,.1));
+--state-fillHover:rgba(0,0,0,.08);--state-fillPress:rgba(0,0,0,.16);--state-deletePress:light-dark(rgba(0,0,0,.08),rgba(0,0,0,.16));--state-disabledFill:light-dark(rgba(0,0,0,.1),rgba(255,255,255,.1));--state-disabledText:light-dark(rgba(0,0,0,.38),rgba(255,255,255,.38));
+--shadow-float:0 8px 24px light-dark(rgba(0,0,0,.16),transparent),0 0 0 1px light-dark(transparent,rgba(84,84,88,.6));
+--space-0:0;--space-050:4px;--space-100:8px;--space-150:12px;--space-200:16px;--space-250:20px;--space-300:24px;--space-400:32px;--space-500:40px;--space-600:48px;--space-800:64px;
+--font-text:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Noto Sans JP","Yu Gothic UI",system-ui,sans-serif;
+--fs-largeTitle:2.125rem;--lh-largeTitle:2.5rem;--fs-title1:1.75rem;--lh-title1:2.25rem;--fs-title2:1.375rem;--lh-title2:1.75rem;--fs-title3:1.25rem;--lh-title3:1.75rem;
+--fs-headline:1.0625rem;--lh-headline:1.5rem;--fs-body:1.0625rem;--lh-body:1.75rem;--fs-callout:1rem;--lh-callout:1.5rem;--fs-subhead:.9375rem;--lh-subhead:1.5rem;--fs-data:.875rem;--lh-data:1.25rem;
+--fs-footnote:.8125rem;--lh-footnote:1.25rem;--fs-caption1:.75rem;--lh-caption1:1rem;--fs-caption2:.6875rem;--lh-caption2:1rem;
+--radius-sm:4px;--radius-md:8px;--radius-lg:12px;--radius-xl:20px;--radius-full:999px;
+--stroke-1:1px;--stroke-2:2px;--stroke-4:4px;
+--size-target:44px;--size-control:44px;--size-controlCompact:32px;--size-row:44px;--size-rowEdit:56px;--size-tabbar:64px;--radius-control:999px;--cell-pad:var(--space-200);
+--fs-control:var(--fs-subhead);--lh-control:var(--lh-subhead);--fs-input:var(--fs-callout);--lh-input:var(--lh-callout);
+--size-icon-sm:16px;--size-icon-md:20px;--size-icon-lg:24px;--size-dot:8px;
+--width-readable:672px;--width-content:720px;--width-max:1296px;--width-nav:256px;--width-pane:360px;--width-panel:400px;--width-dialog-sm:400px;--width-dialog-md:600px;--width-dialog-lg:800px;
+--z-sticky:10;--z-dropdown:20;--z-modal:30;--z-toast:40;--z-tooltip:50;
+--motion-duration-fast:100ms;--motion-duration-moderate:150ms;--motion-duration-slow:250ms;--motion-duration-slower:400ms;
+--motion-easing-standard:cubic-bezier(.2,0,0,1);--motion-easing-enter:cubic-bezier(0,0,0,1);--motion-easing-exit:cubic-bezier(.3,0,1,1);
+--margin:var(--space-200);--card-pad:var(--space-200);--section-gap:var(--space-400)}
+@media(min-width:600px){:root{--margin:var(--space-300);--card-pad:var(--space-300);--section-gap:var(--space-500)}}
+@media(min-width:840px){:root{--margin:var(--space-400)}}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+
+/* ===== このページの枠（Curiaの画面には使わない） ===== */
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--color-bg);color:var(--color-text);font:400 var(--fs-body)/var(--lh-body) var(--font-text);overflow-x:clip}
+main{max-width:var(--width-max);margin:auto;padding:var(--space-400) var(--margin) var(--space-800);word-break:auto-phrase}
+h1{font-size:var(--fs-title1);line-height:var(--lh-title1);margin:0 0 var(--space-100)}
+h2{font-size:var(--fs-title2);line-height:var(--lh-title2);margin:var(--space-300) 0 var(--space-150)}
+h3{font-size:var(--fs-headline);line-height:var(--lh-headline);font-weight:600;margin:0}
+.lead{margin:0;max-width:var(--width-readable)}
+.sub{font-size:var(--fs-footnote);line-height:var(--lh-footnote);color:var(--color-textSecondary)}
+.bar{position:sticky;top:0;z-index:var(--z-sticky);display:flex;flex-wrap:wrap;gap:var(--space-150);align-items:end;padding:var(--space-150) 0;background:var(--color-bg)}
+.bar label.f{display:grid;gap:var(--space-050);flex:1 1 240px;max-width:360px}
+.bar span.f,.bar legend{font-size:var(--fs-footnote);line-height:var(--lh-footnote);color:var(--color-textSecondary);padding:0}
+.bar select{min-height:44px;font:400 var(--fs-callout)/var(--lh-callout) var(--font-text);color:var(--color-text);background:var(--color-surface);border:1px solid var(--color-borderStrong);border-radius:var(--radius-md);padding:0 var(--space-150);width:100%}
+.bar fieldset{border:0;margin:0;padding:0}.bar legend{margin-bottom:var(--space-050)}
+.vs{display:inline-flex;background:var(--color-control);border-radius:var(--radius-full)}
+.vs label{position:relative;display:flex;align-items:center;min-height:44px;padding:0 var(--space-200);border-radius:var(--radius-full);font-size:var(--fs-subhead);line-height:var(--lh-subhead);cursor:pointer}
+.vs input{position:absolute;inset:0;width:100%;height:100%;opacity:0;margin:0;cursor:pointer}
+.vs label:has(:checked){background:var(--color-accentTint);color:var(--color-link);font-weight:600}
+.vs label:has(:focus-visible),:focus-visible{outline:2px solid var(--color-focus);outline-offset:2px}
+.stage{overflow:hidden;border-radius:var(--radius-md);box-shadow:0 0 0 1px var(--color-border)}
+.stage>.win{transform-origin:0 0}
+.real .stage{overflow:auto;max-height:80vh}
+.free{overflow-x:auto;padding:var(--space-100) 0 var(--space-300)}
+.txt{font-size:var(--fs-subhead);line-height:var(--lh-subhead);margin:0;padding-left:var(--space-300);max-width:var(--width-readable)}.txt li+li{margin-top:var(--space-100)}
+.shape{margin-top:var(--space-300)}
+
+/* ===== Curiaの画面。値は統一デザイン仕様のトークン。1px = WPFの1DIP。密度はcompact ===== */
+.win{width:1150px;height:850px;position:relative;overflow:hidden}
+.p{font-family:"Segoe UI","Yu Gothic UI",-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif;font-size:14px;line-height:20px;color:var(--color-text);background-color:var(--color-bg);white-space:nowrap;word-break:normal;color-scheme:dark}
+body.light .p{color-scheme:light}
+.p svg{fill:currentColor;flex:none;display:block}
+.p p{margin:0 0 12px;white-space:normal}
+.p .r{display:flex;align-items:center}.p .g{flex:1}.p .el{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.p .wr{white-space:normal}
+.p .s{color:var(--color-textSecondary)}.p .lnk{color:var(--color-link)}.p .warn{color:var(--color-warning)}.p .err{color:var(--color-error)}.p .okc{color:var(--color-success)}
+.p .c1{font-size:12px;line-height:16px}.p .tn,.p .num{font-variant-numeric:tabular-nums}.p .num{text-align:right}
+.p .h1{font-size:22px;line-height:28px;font-weight:700}.p .h2{font-size:17px;line-height:24px;font-weight:600}.p .nm{font-weight:600}
+.p .hd2{font-size:14px;font-weight:600;padding:8px}
+/* 枠：タイトルバー48、左のメニュー208、画面の余白24 */
+.p .title{height:48px;padding:0 16px;font-size:12px}.p .dia{color:var(--color-accent);margin-right:16px;font-size:14px}
+.p .nav{position:absolute;left:0;top:48px;bottom:0;width:208px;padding:8px}
+.p .ni{height:40px;border-radius:8px;padding:0 12px;gap:12px}.p .ni.on{background:var(--color-accentTint);color:var(--color-link);font-weight:600}
+.p .sep{height:1px;background:var(--color-border);margin:8px 12px}.p .foot{position:absolute;bottom:8px;left:8px;right:8px}
+.p .main{position:absolute;left:208px;right:0;top:48px;bottom:0;padding:0 24px 24px;display:flex;flex-direction:column}.p .main.hasfoot{bottom:32px;padding-bottom:16px}
+.p .strip{position:absolute;left:208px;right:0;bottom:0;height:32px;padding:0 24px;gap:16px;font-size:12px;color:var(--color-textSecondary);border-top:1px solid var(--color-border)}
+.p .tb{height:56px;gap:8px;flex:none}.p .hd{height:32px;gap:8px;margin-bottom:12px;flex:none}
+.p .cols{flex:1;display:grid;gap:24px;min-height:0}.p .c2{grid-template:minmax(0,1fr)/minmax(0,1fr) 360px}
+.p .col{display:flex;flex-direction:column;min-height:0;flex:1}
+.p .panel{background-color:var(--color-surface);border-radius:20px}.p .pad8{padding:8px}
+/* 部品 */
+.p .b{height:32px;border-radius:8px;padding:0 12px;display:inline-flex;align-items:center;gap:8px;background-color:var(--color-control);color:var(--color-link);flex:none}
+.p .b.fill{background-color:var(--color-accentFill);color:#fff;font-weight:600}.p .b.danger{background-color:var(--color-errorFill);color:#fff;font-weight:600}
+.p .b.del{background-color:var(--color-errorTint);color:var(--color-error)}
+.p .b.i{width:32px;padding:0;justify-content:center;color:var(--color-text)}.p .b.t{background:none}.p .b.i.t{color:var(--color-textSecondary)}.p .b.sm{padding:0 8px}
+.p .b.hv{background-image:linear-gradient(var(--state-controlHover),var(--state-controlHover))}.p .b.pr{background-image:linear-gradient(var(--state-controlPress),var(--state-controlPress))}.p .b.fo{outline:2px solid var(--color-focus);outline-offset:2px}.p .b.di{background:var(--state-disabledFill);color:var(--state-disabledText)}
+.p .sg{display:inline-flex;background-color:var(--color-control);border-radius:8px;height:32px;padding:4px;flex:none}.p .sg span{padding:0 8px;border-radius:4px;display:flex;align-items:center}.p .sg .on{background-color:var(--color-accentTint);color:var(--color-link);font-weight:600}
+.p .chip{height:32px;border-radius:8px;background-color:var(--color-control);padding:0 8px;display:inline-flex;align-items:center;gap:4px}.p .chip.on{background-color:var(--color-accentTint);color:var(--color-link)}
+.p .inp{min-height:32px;border:1px solid var(--color-borderStrong);border-radius:8px;background-color:var(--color-surface);padding:0 8px;gap:4px}.p .inp.ar{padding:4px 8px;white-space:pre-line;overflow:hidden}.p .inp.ro{background:none;border-color:var(--color-border)}
+.p .fld{margin-top:16px}.p .lb{margin-bottom:4px}.p .hp{margin-top:4px}
+.p .cb{width:16px;height:16px;border-radius:4px;border:1px solid var(--color-borderStrong);display:inline-grid;place-items:center;flex:none;color:#fff}.p .cb.on{background:var(--color-accentFill);border-color:var(--color-accentFill)}.p .ck2{gap:8px;min-height:32px}
+.p .sw2{width:40px;height:24px;border-radius:12px;background:var(--color-surfaceTertiary);box-shadow:inset 0 0 0 1px var(--color-borderStrong);flex:none;position:relative}.p .sw2::after{content:"";position:absolute;top:4px;left:4px;width:16px;height:16px;border-radius:50%;background:var(--color-borderStrong)}.p .sw2.on{background:var(--color-accentFill);box-shadow:none}.p .sw2.on::after{left:20px;background:#fff}
+.p .bdg{display:inline-flex;align-items:center;gap:4px;height:24px;padding:0 8px;border-radius:4px;border:1px solid var(--color-border);font-size:12px;background-color:var(--color-control)}.p .bdg.ok{background-color:var(--color-successTint)}.p .bdg.wa{background-color:var(--color-warningTint)}.p .bdg.er{background-color:var(--color-errorTint)}.p .bdg.in{background-color:var(--color-accentTint)}
+.p .set{min-height:48px;gap:16px;border-top:1px solid var(--color-border);padding:8px 0}.p .set:first-child{border:0}
+.p .ft{gap:8px;padding-top:24px}.p .form{padding:16px;overflow:hidden}
+.p .toast{display:flex;align-items:center;gap:8px;width:360px;background-color:var(--color-float);border-radius:12px;padding:8px 8px 8px 16px;box-shadow:var(--shadow-float);--color-control:var(--color-surfaceTertiary)}
+.p .code{font-family:"JetBrains Mono","Cascadia Mono",Consolas,ui-monospace,monospace;font-size:14px;line-height:24px;overflow:hidden}.p .log{padding:4px 16px 16px;line-height:20px}
+/* 一覧と表 */
+.p .lst{padding:8px 0;overflow:hidden}.p .lst2{overflow:hidden;padding-bottom:8px}
+.p .lh,.p .lr{display:grid;gap:8px;align-items:center;padding:0 8px 0 16px}.p .lh{height:32px;font-size:12px;font-weight:600;color:var(--color-textSecondary)}.p .lr{height:56px;border-top:1px solid var(--color-border)}
+.p .lr.sel{background-color:var(--color-accentTint);box-shadow:inset 4px 0 var(--color-accent)}
+.p .dg{grid-template-columns:minmax(0,1fr) 48px 60px 90px 96px;padding-left:8px}.p .dg>span:first-child:not(.r){padding-left:20px}
+.p .chv{width:16px;flex:none}.p .gtg{grid-template-columns:180px minmax(0,1fr) 130px 96px 96px}.p .wlg{grid-template-columns:160px minmax(0,1fr) 64px 120px 24px;gap:16px}.p .lng{grid-template-columns:112px 112px minmax(0,1fr)}.p .tlg{grid-template-columns:120px 120px minmax(0,1fr) 24px;height:40px}.p .hbg{grid-template-columns:minmax(0,1fr) repeat(5,56px);gap:0;padding-right:16px}.p .cc{display:grid;place-items:center}
+.p .is{display:flex;align-items:center;gap:4px;font-size:12px;line-height:16px}
+.p .act{display:flex;gap:1px;align-items:center}.p .act i{flex:1;height:12px;border-radius:1px;background:var(--color-surfaceTertiary)}.p .act i.on{background:var(--color-accent)}
+.p .ic{display:flex}.p .ic span{width:32px;height:32px;display:grid;place-items:center;color:var(--color-textSecondary)}
+.p .pl{gap:8px;margin-bottom:16px;flex:none;flex-wrap:wrap}
+.p .today{overflow:hidden;min-height:0}.p .th{padding:12px 12px 8px 20px;gap:4px}.p .note{height:32px;margin:0 12px;padding:0 8px;gap:8px;border-radius:8px;background-color:var(--color-accentTint)}
+.p .gh{padding:8px 20px 4px;font-size:12px;line-height:16px;font-weight:600;display:flex;gap:4px;align-items:center;color:var(--color-textSecondary)}
+.p .tr{display:flex;align-items:center;gap:4px;height:48px;padding:0 12px;margin:0 4px;border-radius:12px}.p .tr.hov{background-image:linear-gradient(var(--state-hover),var(--state-hover))}.p .ck{width:32px;height:32px;display:grid;place-items:center;color:var(--color-borderStrong);flex:none}
+.p .hi{padding:8px;border-radius:8px;min-height:40px}.p .hi.on{background-color:var(--color-accentTint)}.p .hi.r{gap:8px}
+/* 画面ごと */
+.p .tn2{height:32px;border-radius:8px;gap:4px;padding-right:8px}.p .tn2.on{background-color:var(--color-accentTint);color:var(--color-link)}
+.p .edp{overflow:hidden;padding-bottom:16px}.p .find{padding:12px;gap:4px;border-bottom:1px solid var(--color-border);margin-bottom:12px}.p .find .inp{width:240px}.p .cl{display:flex;gap:16px}.p .ln{width:40px;text-align:right;color:var(--color-textSecondary)}
+.p .tk{height:32px;gap:4px;padding:0 8px 0 4px;border-radius:8px}
+.p .cal{overflow:hidden;display:flex;flex-direction:column}.p .dh,.p .ad{display:grid;grid-template-columns:48px repeat(7,1fr);align-items:center;flex:none}.p .dh{height:40px;text-align:center;font-weight:600;font-size:12px}.p .dh .now{color:var(--color-link)}.p .ad{min-height:32px;border-block:1px solid var(--color-border);text-align:center}.p .ad .blk{width:auto;margin:4px;text-align:left;height:24px}
+.p .gridb{position:relative;flex:1;overflow:hidden}.p .lines div{height:48px;border-bottom:1px solid var(--color-border);padding:0 8px}
+.p .blk{position:absolute;border-radius:4px;padding:4px 8px;overflow:hidden;background-color:color-mix(in srgb,var(--k) 24%,var(--color-surface))}.p .blk.out{background-color:var(--color-surface);border:1px solid var(--color-borderStrong)}
+.p .k-purple{--k:light-dark(#cb30e0,#db34f2)}.p .k-indigo{--k:light-dark(#6155f5,#6d7cff)}.p .k-pink{--k:light-dark(#ff2d55,#ff375f)}.p .k-teal{--k:light-dark(#00c3d0,#00d2e0)}
+.p .nowl{position:absolute;left:48px;right:0;height:2px;background:var(--color-error)}
+.p .srch{width:240px}.p .hm{display:grid;grid-template-columns:120px repeat(30,1fr);gap:4px;height:24px;align-items:center}.p .hm i,.p .lg i{font-style:normal;font-size:11px;line-height:16px;text-align:center;height:16px;border-radius:4px;background:var(--color-surfaceSecondary)}.p .hm span{overflow:visible}.p .lg{gap:4px}.p .lg i{width:16px}
+.p i.f{background:var(--color-accentTint)!important}.p i.d{background:var(--color-accentFill)!important;color:#fff}.p i.w{background:var(--color-surfaceTertiary)!important}
+.p .art{padding:16px;overflow:hidden}.p .rd{max-width:672px;font-size:15px;line-height:24px}.p .ch{margin:auto;width:100%}
+.p .me{background-color:var(--color-accentTint);border-radius:12px;padding:8px 12px;width:fit-content;margin:16px 0 16px auto}.p .tool{gap:8px;height:40px;padding:0 12px;border-radius:12px;background-color:var(--color-surface);margin:12px 0;font-size:14px}.p .apr{padding:16px;font-size:14px;line-height:20px}.p .apr .tool{background-color:var(--color-surfaceSecondary)}
+/* 小窓 */
+.dl{border-radius:12px;background-color:var(--color-float)!important;box-shadow:var(--shadow-float);--color-control:var(--color-surfaceTertiary)}.dl .dt{padding:16px 16px 8px 24px;gap:8px}.dl .db{padding:0 24px 8px}.dl .df{padding:16px 24px 24px;gap:8px}.dl .in{padding:4px;border-radius:12px}
+.dl .fld:first-child{margin-top:0}.dl .diff{border-radius:8px;background:var(--color-surface);padding:8px 0}.dl .diff div{padding:0 12px;white-space:pre-wrap}.dl .add{background:var(--color-successTint)}.dl .del{background:var(--color-errorTint)}.dl .rs{gap:12px;padding:12px 0;border-top:1px solid var(--color-border);align-items:flex-start}.dl .rs:first-of-type{border:0}
+.p .spin{width:20px;height:20px;border-radius:50%;border:2px solid var(--color-border);border-top-color:var(--color-accent);flex:none}
+.partb{display:grid;gap:32px;padding:24px;border-radius:12px;width:fit-content;min-width:100%}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="maximize_16" viewBox="0 0 16 16"><path d="M4.5 3C3.67 3 3 3.67 3 4.5v7c0 .83.67 1.5 1.5 1.5h7c.83 0 1.5-.67 1.5-1.5v-7c0-.83-.67-1.5-1.5-1.5h-7Zm0 1h7c.28 0 .5.22.5.5v7a.5.5 0 0 1-.5.5h-7a.5.5 0 0 1-.5-.5v-7c0-.28.22-.5.5-.5Z"/></symbol>
+<symbol id="dismiss_16" viewBox="0 0 16 16"><path d="m2.59 2.72.06-.07a.5.5 0 0 1 .63-.06l.07.06L8 7.29l4.65-4.64a.5.5 0 0 1 .7.7L8.71 8l4.64 4.65c.18.17.2.44.06.63l-.06.07a.5.5 0 0 1-.63.06l-.07-.06L8 8.71l-4.65 4.64a.5.5 0 0 1-.7-.7L7.29 8 2.65 3.35a.5.5 0 0 1-.06-.63l.06-.07-.06.07Z"/></symbol>
+<symbol id="navigation_24" viewBox="0 0 24 24"><path d="M2.75 18h18.5a.75.75 0 0 1 .1 1.5H2.75a.75.75 0 0 1-.1-1.5h18.6-18.5Zm0-6.5h18.5a.75.75 0 0 1 .1 1.5H2.75a.75.75 0 0 1-.1-1.5h18.6-18.5Zm0-6.5h18.5a.75.75 0 0 1 .1 1.5H2.75a.75.75 0 0 1-.1-1.49h18.6-18.5Z"/></symbol>
+<symbol id="home_24" viewBox="0 0 24 24"><path d="M10.55 2.53c.84-.7 2.06-.7 2.9 0l6.75 5.7c.5.42.8 1.05.8 1.71v9.31c0 .97-.78 1.75-1.75 1.75h-3.5c-.97 0-1.75-.78-1.75-1.75v-5a.25.25 0 0 0-.25-.25h-3.5a.25.25 0 0 0-.25.25v5c0 .97-.78 1.75-1.75 1.75h-3.5C3.78 21 3 20.22 3 19.25v-9.3c0-.67.3-1.3.8-1.73l6.75-5.69Zm1.93 1.15a.75.75 0 0 0-.96 0l-6.75 5.7a.75.75 0 0 0-.27.56v9.31c0 .14.11.25.25.25h3.5c.14 0 .25-.1.25-.25v-5c0-.97.78-1.75 1.75-1.75h3.5c.97 0 1.75.78 1.75 1.75v5c0 .14.11.25.25.25h3.5c.14 0 .25-.1.25-.25v-9.3c0-.23-.1-.44-.27-.58l-6.75-5.7Z"/></symbol>
+<symbol id="document_edit_24" viewBox="0 0 24 24"><path d="M6.25 3.5a.75.75 0 0 0-.75.75v15.5c0 .41.34.75.75.75h3.78c-.1.55 0 1.07.27 1.5H6.25C5.01 22 4 21 4 19.75V4.25C4 3.01 5 2 6.25 2h6.09c.46 0 .9.18 1.23.51l5.92 5.92c.33.32.51.77.51 1.23V10h-6a2 2 0 0 1-2-2V3.5H6.25Zm7.25 1.06V8c0 .28.22.5.5.5h3.44L13.5 4.56ZM19.71 11a2.28 2.28 0 0 1 1.62 3.9l-5.9 5.9c-.35.35-.78.6-1.25.71l-1.83.46c-.8.2-1.52-.52-1.32-1.32l.46-1.83c.12-.47.36-.9.7-1.25l5.9-5.9a2.28 2.28 0 0 1 1.62-.67Z"/></symbol>
+<symbol id="calendar_week_numbers_24" viewBox="0 0 24 24"><path d="M17.75 3C19.55 3 21 4.46 21 6.25v11.5c0 1.8-1.46 3.25-3.25 3.25H6.25A3.25 3.25 0 0 1 3 17.75V6.25C3 4.45 4.46 3 6.25 3h11.5Zm0 1.5H6.25c-.97 0-1.75.78-1.75 1.75v11.5c0 .97.78 1.75 1.75 1.75h11.5c.97 0 1.75-.78 1.75-1.75V6.25c0-.97-.78-1.75-1.75-1.75ZM7.75 7c.38 0 .7.28.74.65l.01.1v1a.75.75 0 0 1-1.5.1v-1.1c0-.41.34-.75.75-.75Zm.74 8.15a.75.75 0 0 0-1.49.1v1.1a.75.75 0 0 0 1.5-.1v-1.1Zm.01-3.83a.75.75 0 0 0-1.5.1v1.25a.75.75 0 0 0 1.5-.1v-1.25Z"/></symbol>
+<symbol id="timeline_24" viewBox="0 0 24 24"><path d="M15.25 13c.97 0 1.75.78 1.75 1.75v4.5c0 .97-.78 1.75-1.75 1.75H3.75C2.78 21 2 20.22 2 19.25v-4.5c0-.97.78-1.75 1.75-1.75h11.5ZM21 14.9v5.35a.75.75 0 0 1-1.5.1V14.91a3 3 0 0 0 1.5-.01Zm-5.75-.4H3.75a.25.25 0 0 0-.25.25v4.5c0 .14.11.25.25.25h11.5c.14 0 .25-.11.25-.25v-4.5a.25.25 0 0 0-.25-.25Zm5-4.4a1.9 1.9 0 1 1 0 3.8 1.9 1.9 0 0 1 0-3.8Zm-5-7.1C16.2 3 17 3.78 17 4.75v4.5c0 .97-.79 1.75-1.75 1.75H3.75C2.78 11 2 10.22 2 9.25v-4.5c0-.92.7-1.67 1.6-1.74L3.75 3h11.5Zm0 1.5H3.69a.25.25 0 0 0-.2.25v4.5c0 .14.12.25.26.25h11.5c.13 0 .25-.11.25-.25v-4.5a.25.25 0 0 0-.25-.25Zm5-1.5c.38 0 .7.28.74.65l.01.1V9.1a3 3 0 0 0-1.5-.01V3.75c0-.41.34-.75.75-.75Z"/></symbol>
+<symbol id="book_database_24" viewBox="0 0 24 24"><path d="M7 6a1 1 0 0 1 1-1h8a1 1 0 0 1 1 1v2a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1V6Zm1.5 1.5h7v-1h-7v1ZM4 4.5A2.5 2.5 0 0 1 6.5 2H18a2.5 2.5 0 0 1 2.5 2.5v6.8a9.33 9.33 0 0 0-1.5-.25V4.5a1 1 0 0 0-1-1H6.5a1 1 0 0 0-1 1V18H12v1.5H5.5a1 1 0 0 0 1 1H12c0 .58.22 1.08.53 1.5H6.5A2.5 2.5 0 0 1 4 19.5v-15Zm15.5 7.61c.55.09 1.05.22 1.5.39 1.21.46 2 1.18 2 2 0 .82-.79 1.54-2 2-.45.17-.95.3-1.5.39A9.7 9.7 0 0 1 18 17c-2.76 0-5-1.12-5-2.5s2.24-2.5 5-2.5c.52 0 1.03.04 1.5.11Zm0 5.79a9.08 9.08 0 0 0 2.48-.74c.36-.17.71-.4 1.02-.67v4.01c0 1.38-2.24 2.5-5 2.5-2.05 0-3.81-.62-4.58-1.5-.27-.3-.42-.64-.42-1v-4c.31.26.66.49 1.02.66A9.1 9.1 0 0 0 18 18c.51 0 1.02-.04 1.5-.1Z"/></symbol>
+<symbol id="branch_fork_24" viewBox="0 0 24 24"><path d="M11 5.5a3.5 3.5 0 0 1-3 3.46v2.54h6.25c1.24 0 2.25-1 2.25-2.25v-.4a3.5 3.5 0 1 1 1.5.11v.29A3.75 3.75 0 0 1 14.25 13H8v2.04a3.5 3.5 0 1 1-1.5.1V8.86A3.5 3.5 0 1 1 11 5.5Zm-3.5 2a2 2 0 1 0 0-4 2 2 0 0 0 0 4Zm10 0a2 2 0 1 0 0-4 2 2 0 0 0 0 4Zm-8 11a2 2 0 1 0-4 0 2 2 0 0 0 4 0Z"/></symbol>
+<symbol id="arrow_sync_24" viewBox="0 0 24 24"><path d="M16.25 5.18c-.25.33-.19.8.14 1.05a7.24 7.24 0 0 1-3.6 12.98l.68-.68a.75.75 0 0 0-.98-1.13l-.08.07-2 2a.75.75 0 0 0-.07.98l.07.08 2 2a.75.75 0 0 0 1.13-.98l-.07-.08-.75-.75A8.75 8.75 0 0 0 17.3 5.04a.75.75 0 0 0-1.05.14Zm-5.72-3.71c-.3.3-.3.77 0 1.06l.75.75a8.75 8.75 0 0 0-4.85 15.47.75.75 0 1 0 .96-1.16A7.23 7.23 0 0 1 11.2 4.8l-.68.68a.75.75 0 1 0 1.06 1.06l2-2c.3-.3.3-.77 0-1.06l-2-2a.75.75 0 0 0-1.06 0Z"/></symbol>
+<symbol id="bot_sparkle_24" viewBox="0 0 24 24"><path d="M18.5 10.25v.14a1.54 1.54 0 0 0-1.5-.32V5.75a.75.75 0 0 0-.75-.75h-8.5a.75.75 0 0 0-.75.75v4.5c0 .42.34.75.75.75h8.28l-.01.03v.01l-.46 1.39v.02l-.03.05H7.75c-1.24 0-2.25-1-2.25-2.25v-4.5c0-1.24 1-2.25 2.25-2.25h3.5v-.75c0-.38.28-.7.65-.74L12 2c.38 0 .7.28.74.65l.01.1v.75h3.5c1.24 0 2.25 1 2.25 2.25v4.5Zm-5.46 3.79.12-.04h-6.9C5 14 4 15 4 16.25v.9c0 1.1.48 2.14 1.3 2.85 1.57 1.34 3.81 2 6.7 2 2.08 0 3.82-.34 5.21-1.03a1.55 1.55 0 0 1-1.17-1v-.01l-.03-.1a11.1 11.1 0 0 1-4.01.64c-2.56 0-4.45-.55-5.71-1.64a2.25 2.25 0 0 1-.79-1.7v-.91c0-.41.34-.75.75-.75H12a1.54 1.54 0 0 1 1.03-1.46h.01ZM11 7.74a1.25 1.25 0 1 0-2.5 0 1.25 1.25 0 0 0 2.5 0Zm3.24-1.24a1.25 1.25 0 1 1 0 2.5 1.25 1.25 0 0 1 0-2.5Zm1.85 10.91a2.83 2.83 0 0 0-1.35-.95L13.36 16a.54.54 0 0 1 0-1.03l1.38-.44a2.84 2.84 0 0 0 1.76-1.77l.01-.03.45-1.38a.54.54 0 0 1 1.03 0l.44 1.38a2.84 2.84 0 0 0 1.8 1.8l1.38.44.03.01a.54.54 0 0 1 0 1.03l-1.38.44a2.84 2.84 0 0 0-1.8 1.8l-.45 1.38a.55.55 0 0 1-.2.26.54.54 0 0 1-.82-.26l-.45-1.38c-.1-.3-.25-.6-.45-.85Zm7.7 3.8-.77-.25a1.58 1.58 0 0 1-1-1l-.25-.76a.3.3 0 0 0-.57 0l-.25.77a1.58 1.58 0 0 1-.98 1l-.77.24a.3.3 0 0 0 0 .57l.77.25a1.58 1.58 0 0 1 1 1l.25.77a.3.3 0 0 0 .57 0l.24-.77a1.58 1.58 0 0 1 1-1l.77-.24a.3.3 0 0 0 0-.57h-.02Z"/></symbol>
+<symbol id="chat_24" viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 1-4.59 18.89L3.6 21.96a1.25 1.25 0 0 1-1.54-1.54l1.06-3.83A10 10 0 0 1 12 2Zm0 1.5a8.5 8.5 0 0 0-7.43 12.64l.15.27-1.1 3.98 3.98-1.11.27.15A8.5 8.5 0 1 0 12 3.5ZM8.75 13h4.5a.75.75 0 0 1 .1 1.5h-4.6a.75.75 0 0 1-.1-1.5h4.6-4.5Zm0-3.5h6.5a.75.75 0 0 1 .1 1.5h-6.6a.75.75 0 0 1-.1-1.5h6.6-6.5Z"/></symbol>
+<symbol id="wrench_24" viewBox="0 0 24 24"><path d="M11 7.5a5.5 5.5 0 0 1 7.66-5.06.75.75 0 0 1 .24 1.22L16.3 6.25l1.44 1.44 2.59-2.59a.75.75 0 0 1 1.22.24 5.49 5.49 0 0 1-6.35 7.5l-8.3 8.32a2.87 2.87 0 1 1-4.07-4.06l8.31-8.31c-.1-.42-.15-.85-.15-1.29Zm5.5-4a4 4 0 0 0-3.8 5.27c.1.27.03.57-.18.77L3.9 18.16a1.37 1.37 0 0 0 1.94 1.94l8.63-8.62c.2-.2.5-.27.76-.18a4 4 0 0 0 5.25-4.22l-1.85 1.85c-.48.48-1.28.48-1.76 0l-1.8-1.8a1.25 1.25 0 0 1 0-1.76l1.85-1.85a4.06 4.06 0 0 0-.42-.02Z"/></symbol>
+<symbol id="settings_24" viewBox="0 0 24 24"><path d="M12.01 2.25c.74 0 1.47.1 2.18.25.32.07.55.33.59.65l.17 1.53a1.38 1.38 0 0 0 1.92 1.11l1.4-.61c.3-.13.64-.06.85.17a9.8 9.8 0 0 1 2.2 3.8c.1.3 0 .63-.26.82l-1.25.92a1.38 1.38 0 0 0 0 2.22l1.25.92c.26.19.36.52.27.82a9.8 9.8 0 0 1-2.2 3.8.75.75 0 0 1-.85.17l-1.4-.62a1.38 1.38 0 0 0-1.93 1.12l-.17 1.52a.75.75 0 0 1-.58.65 9.52 9.52 0 0 1-4.4 0 .75.75 0 0 1-.57-.65l-.17-1.52a1.38 1.38 0 0 0-1.93-1.11l-1.4.62a.75.75 0 0 1-.85-.18 9.8 9.8 0 0 1-2.2-3.8c-.1-.3 0-.63.26-.82l1.25-.92a1.38 1.38 0 0 0 0-2.22l-1.24-.92a.75.75 0 0 1-.28-.82 9.8 9.8 0 0 1 2.2-3.8c.23-.23.57-.3.86-.17l1.4.62c.4.17.86.15 1.25-.08.38-.22.63-.6.68-1.04l.17-1.53a.75.75 0 0 1 .58-.65c.72-.16 1.45-.24 2.2-.25Zm0 1.5c-.45 0-.9.04-1.35.12l-.11.97a2.89 2.89 0 0 1-4.03 2.33l-.9-.4A8.3 8.3 0 0 0 4.29 9.1l.8.59a2.88 2.88 0 0 1 0 4.64l-.8.59a8.3 8.3 0 0 0 1.35 2.32l.9-.4a2.88 2.88 0 0 1 4.02 2.32l.1.99c.9.15 1.8.15 2.7 0l.1-.99a2.88 2.88 0 0 1 4.02-2.32l.9.4a8.3 8.3 0 0 0 1.35-2.32l-.8-.59a2.88 2.88 0 0 1 0-4.64l.8-.59a8.3 8.3 0 0 0-1.35-2.32l-.9.4a2.88 2.88 0 0 1-4.02-2.32l-.1-.98c-.45-.08-.9-.11-1.34-.12ZM12 8.25a3.75 3.75 0 1 1 0 7.5 3.75 3.75 0 0 1 0-7.5Zm0 1.5a2.25 2.25 0 1 0 0 4.5 2.25 2.25 0 0 0 0-4.5Z"/></symbol>
+<symbol id="timer_20" viewBox="0 0 20 20"><path d="M7.5 2a.5.5 0 0 0 0 1h4a.5.5 0 0 0 0-1h-4Zm7.66 1.93a.5.5 0 1 0-.71.7l1.41 1.42a.5.5 0 1 0 .71-.7l-1.41-1.42ZM9.5 6a.5.5 0 0 0-.5.5v5a.5.5 0 0 0 1 0v-5a.5.5 0 0 0-.5-.5Zm0 12a7 7 0 1 0 0-14 7 7 0 0 0 0 14Zm0-1a6 6 0 1 1 0-12 6 6 0 0 1 0 12Z"/></symbol>
+<symbol id="more_horizontal_20" viewBox="0 0 20 20"><path d="M6.25 10a1.25 1.25 0 1 1-2.5 0 1.25 1.25 0 0 1 2.5 0Zm5 0a1.25 1.25 0 1 1-2.5 0 1.25 1.25 0 0 1 2.5 0ZM15 11.25a1.25 1.25 0 1 0 0-2.5 1.25 1.25 0 0 0 0 2.5Z"/></symbol>
+<symbol id="pin_24" viewBox="0 0 24 24"><path d="m16.24 2.93 4.83 4.83a2.75 2.75 0 0 1-.72 4.4l-4.87 2.44a.75.75 0 0 0-.37.42l-1.44 4.17a1.25 1.25 0 0 1-2.07.48l-3.1-3.1L4.06 21H3v-1.06l4.44-4.44-3.1-3.1c-.66-.66-.4-1.77.47-2.07l4.17-1.44c.18-.06.34-.2.42-.37l2.44-4.87a2.75 2.75 0 0 1 4.4-.72Zm3.77 5.89-4.83-4.83c-.6-.6-1.62-.44-2 .33l-2.44 4.87c-.26.52-.72.93-1.27 1.12l-3.8 1.3 6.71 6.71 1.31-3.79c.2-.55.6-1.01 1.12-1.27l4.87-2.44c.77-.38.93-1.4.33-2Z"/></symbol>
+<symbol id="chevron_right_16" viewBox="0 0 16 16"><path d="M5.65 3.15a.5.5 0 0 0 0 .7L9.79 8l-4.14 4.15a.5.5 0 0 0 .7.7l4.5-4.5a.5.5 0 0 0 0-.7l-4.5-4.5a.5.5 0 0 0-.7 0Z"/></symbol>
+<symbol id="branch_16" viewBox="0 0 16 16"><path d="M11.5 6a2.5 2.5 0 0 0-2.45 1.98c-1.88-.12-3.58-1.02-3.97-2.05A2.5 2.5 0 1 0 4 5.95v4.1a2.5 2.5 0 1 0 1 0V7.47a6.99 6.99 0 0 0 4.05 1.52A2.5 2.5 0 1 0 11.5 6ZM3 3.5a1.5 1.5 0 1 1 3 0 1.5 1.5 0 0 1-3 0Zm3 9a1.5 1.5 0 1 1-3 0 1.5 1.5 0 0 1 3 0Zm5.5-2.5a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3Z"/></symbol>
+<symbol id="folder_open_20" viewBox="0 0 20 20"><path d="M3 5.5v6.6l1.5-2.6A3 3 0 0 1 7.1 8H15v-.5c0-.83-.67-1.5-1.5-1.5h-4a.5.5 0 0 1-.35-.15l-1.71-1.7A.5.5 0 0 0 7.09 4H4.5C3.67 4 3 4.67 3 5.5Zm1.28 10.48.22.02h9.4a2 2 0 0 0 1.73-1l2.17-3.75A1.5 1.5 0 0 0 16.5 9H7.1a2 2 0 0 0-1.73 1L3.2 13.75a1.5 1.5 0 0 0 1.08 2.23ZM2 14.46V5.5A2.5 2.5 0 0 1 4.5 3h2.59c.4 0 .78.16 1.06.44L9.7 5h3.79A2.5 2.5 0 0 1 16 7.5V8h.5a2.5 2.5 0 0 1 2.16 3.75L16.5 15.5a3 3 0 0 1-2.6 1.5H4.5a2.54 2.54 0 0 1-1.62-.6A2.5 2.5 0 0 1 2 14.46Z"/></symbol>
+<symbol id="window_console_20" viewBox="0 0 20 20"><path d="M5.65 9.15c.2-.2.5-.2.7 0l2 2a.5.5 0 0 1 0 .7l-2 2a.5.5 0 0 1-.7-.7l1.64-1.65-1.64-1.65a.5.5 0 0 1 0-.7ZM14.5 13h-5a.5.5 0 0 0 0 1h5a.5.5 0 0 0 0-1ZM3 5.5A2.5 2.5 0 0 1 5.5 3h9A2.5 2.5 0 0 1 17 5.5v9a2.5 2.5 0 0 1-2.5 2.5h-9A2.5 2.5 0 0 1 3 14.5v-9ZM16 6v-.5c0-.83-.68-1.5-1.5-1.5h-9C4.67 4 4 4.67 4 5.5V6h12ZM4 7v7.5c0 .83.67 1.5 1.5 1.5h9c.82 0 1.5-.67 1.5-1.5V7H4Z"/></symbol>
+<symbol id="link_dismiss_20" viewBox="0 0 20 20"><path d="M8 4a.5.5 0 0 1 .09 1H6a3 3 0 0 0-.2 6H8a.5.5 0 0 1 .09 1H6a4 4 0 0 1-.22-8H8Zm6 0a4 4 0 0 1 3.52 5.9 5.49 5.49 0 0 0-.88-.47 3 3 0 0 0-2.44-4.42L14 5h-2a.5.5 0 0 1-.09-1H14ZM6 7.5h8a.5.5 0 0 1 .09 1H6a.5.5 0 0 1-.09-1H6Zm13 7a4.5 4.5 0 1 1-9 0 4.5 4.5 0 0 1 9 0Zm-2.73-1.06a.5.5 0 0 0-.7-.7l-1.07 1.05-1.06-1.06a.5.5 0 0 0-.7.7l1.05 1.07-1.06 1.06a.5.5 0 0 0 .7.7l1.07-1.05 1.06 1.06a.5.5 0 0 0 .7-.7l-1.05-1.07 1.06-1.06Z"/></symbol>
+<symbol id="warning_20" viewBox="0 0 20 20"><path d="M9.56 3.26a.5.5 0 0 1 .88 0l6.5 12a.5.5 0 0 1-.44.74h-13a.5.5 0 0 1-.44-.74l6.5-12Zm1.76-.47a1.5 1.5 0 0 0-2.64 0l-6.5 12A1.5 1.5 0 0 0 3.5 17h13a1.5 1.5 0 0 0 1.32-2.21l-6.5-12ZM10.5 7.5a.5.5 0 0 0-1 0v4a.5.5 0 1 0 1 0v-4Zm.25 6.25a.75.75 0 1 1-1.5 0 .75.75 0 0 1 1.5 0Z"/></symbol>
+<symbol id="chevron_down_16" viewBox="0 0 16 16"><path d="M3.15 5.65c.2-.2.5-.2.7 0L8 9.79l4.15-4.14a.5.5 0 0 1 .7.7l-4.5 4.5a.5.5 0 0 1-.7 0l-4.5-4.5a.5.5 0 0 1 0-.7Z"/></symbol>
+<symbol id="add_20" viewBox="0 0 20 20"><path d="M10 2.5a.5.5 0 0 0-1 0V9H2.5a.5.5 0 0 0 0 1H9v6.5a.5.5 0 0 0 1 0V10h6.5a.5.5 0 0 0 0-1H10V2.5Z"/></symbol>
+<symbol id="sparkle_20" viewBox="0 0 20 20"><path d="M7.4 12.8a1.04 1.04 0 0 0 1.59-.51l.45-1.37a2.34 2.34 0 0 1 1.47-1.48l1.4-.45A1.04 1.04 0 0 0 12.25 7l-1.37-.45A2.34 2.34 0 0 1 9.4 5.08L8.95 3.7a1.03 1.03 0 0 0-.82-.68 1.04 1.04 0 0 0-1.15.7l-.46 1.4a2.34 2.34 0 0 1-1.44 1.45L3.7 7a1.04 1.04 0 0 0 .02 1.97l1.37.45a2.33 2.33 0 0 1 1.48 1.48l.46 1.4c.07.2.2.37.38.5Zm.08-7.4.53-1.38.44 1.37a3.33 3.33 0 0 0 2.12 2.12l1.4.53-1.38.45a3.34 3.34 0 0 0-2.11 2.11l-.53 1.38-.45-1.38a3.34 3.34 0 0 0-2.1-2.12L4 7.96 5.4 7.5a3.36 3.36 0 0 0 2.08-2.12Zm6.06 11.45a.8.8 0 0 0 1.22-.4l.25-.76a1.09 1.09 0 0 1 .68-.68l.77-.25a.8.8 0 0 0-.02-1.52l-.77-.25a1.08 1.08 0 0 1-.68-.68l-.25-.77a.8.8 0 0 0-1.52.01l-.24.76a1.1 1.1 0 0 1-.67.68l-.77.25a.8.8 0 0 0 0 1.52l.77.25a1.09 1.09 0 0 1 .68.68l.25.77c.06.16.16.3.3.4Zm-.92-2.8-.18-.05.19-.06a2.09 2.09 0 0 0 1.3-1.32l.06-.18.05.18a2.08 2.08 0 0 0 1.32 1.32l.2.06-.18.06a2.08 2.08 0 0 0-1.32 1.32l-.06.18-.06-.18a2.07 2.07 0 0 0-1.32-1.32Z"/></symbol>
+<symbol id="circle_20" viewBox="0 0 20 20"><path d="M10 3a7 7 0 1 0 0 14 7 7 0 0 0 0-14Zm-8 7a8 8 0 1 1 16 0 8 8 0 0 1-16 0Z"/></symbol>
+<symbol id="alert_snooze_20" viewBox="0 0 20 20"><path d="M5 11.5V8.05a5 5 0 0 1 6.36-4.87.5.5 0 1 0 .27-.96A6 6 0 0 0 4 8v3.4l-.92 2.22A1 1 0 0 0 4 15h3.5a2.5 2.5 0 0 0 5 0H16a1 1 0 0 0 .92-1.38L16 11.4V10a.5.5 0 0 0-1 0v1.5c0 .07.01.13.04.2L16 14H4l.96-2.3a.5.5 0 0 0 .04-.2ZM8.5 15h3a1.5 1.5 0 0 1-3 0ZM14 2h3.5c.38 0 .6.4.45.71l-.04.08L14.96 7h2.54a.5.5 0 0 1 .09 1H14a.5.5 0 0 1-.45-.71l.04-.08L16.54 3H14a.5.5 0 0 1-.09-1H14ZM9.5 6H12c.4 0 .62.43.43.75l-.04.07L10.57 9H12a.5.5 0 0 1 .1 1H9.5a.5.5 0 0 1-.43-.75l.05-.07L10.93 7H9.5a.5.5 0 0 1-.09-1h.1Z"/></symbol>
+<symbol id="open_20" viewBox="0 0 20 20"><path d="M6 4a2 2 0 0 0-2 2v8c0 1.1.9 2 2 2h8a2 2 0 0 0 2-2v-2.5a.5.5 0 0 1 1 0V14a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3h2.5a.5.5 0 0 1 0 1H6Zm5-.5c0-.28.22-.5.5-.5h5c.28 0 .5.22.5.5v5a.5.5 0 0 1-1 0V4.7l-4.15 4.15a.5.5 0 0 1-.7-.7L15.29 4H11.5a.5.5 0 0 1-.5-.5Z"/></symbol>
+<symbol id="folder_24" viewBox="0 0 24 24"><path d="M3.5 6.25V8h4.63c.2 0 .39-.08.53-.22l1.53-1.53-1.53-1.53a.75.75 0 0 0-.53-.22H5.25c-.97 0-1.75.78-1.75 1.75Zm-1.5 0C2 4.45 3.46 3 5.25 3h2.88c.6 0 1.17.24 1.59.66l1.84 1.84h7.19c1.8 0 3.25 1.46 3.25 3.25v9c0 1.8-1.46 3.25-3.25 3.25H5.25A3.25 3.25 0 0 1 2 17.75V6.25ZM3.5 9.5v8.25c0 .97.78 1.75 1.75 1.75h13.5c.97 0 1.75-.78 1.75-1.75v-9c0-.97-.78-1.75-1.75-1.75h-7.19L9.72 8.84c-.42.42-1 .66-1.6.66H3.5Z"/></symbol>
+<symbol id="document_20" viewBox="0 0 20 20"><path d="M6 2a2 2 0 0 0-2 2v12c0 1.1.9 2 2 2h8a2 2 0 0 0 2-2V7.41c0-.4-.16-.78-.44-1.06l-3.91-3.91A1.5 1.5 0 0 0 10.59 2H6ZM5 4a1 1 0 0 1 1-1h4v3.5c0 .83.67 1.5 1.5 1.5H15v8a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4Zm9.8 3h-3.3a.5.5 0 0 1-.5-.5V3.2L14.8 7Z"/></symbol>
+<symbol id="chevron_up_16" viewBox="0 0 16 16"><path d="M3.15 10.35c.2.2.5.2.7 0L8 6.21l4.15 4.14a.5.5 0 0 0 .7-.7l-4.5-4.5a.5.5 0 0 0-.7 0l-4.5 4.5a.5.5 0 0 0 0 .7Z"/></symbol>
+<symbol id="chevron_left_20" viewBox="0 0 20 20"><path d="M12.35 15.85a.5.5 0 0 1-.7 0L6.16 10.4a.55.55 0 0 1 0-.78l5.49-5.46a.5.5 0 1 1 .7.7L7.2 10l5.16 5.15c.2.2.2.5 0 .7Z"/></symbol>
+<symbol id="chevron_right_20" viewBox="0 0 20 20"><path d="M7.65 4.15c.2-.2.5-.2.7 0l5.49 5.46c.21.22.21.57 0 .78l-5.49 5.46a.5.5 0 0 1-.7-.7L12.8 10 7.65 4.85a.5.5 0 0 1 0-.7Z"/></symbol>
+<symbol id="re_order_dots_vertical_16" viewBox="0 0 16 16"><path d="M6 5a1 1 0 1 0 0-2 1 1 0 0 0 0 2Zm0 4a1 1 0 1 0 0-2 1 1 0 0 0 0 2Zm1 3a1 1 0 1 1-2 0 1 1 0 0 1 2 0Zm3-7a1 1 0 1 0 0-2 1 1 0 0 0 0 2Zm1 3a1 1 0 1 1-2 0 1 1 0 0 1 2 0Zm-1 5a1 1 0 1 0 0-2 1 1 0 0 0 0 2Z"/></symbol>
+<symbol id="search_20" viewBox="0 0 20 20"><path d="M8.5 3a5.5 5.5 0 0 1 4.23 9.02l4.12 4.13a.5.5 0 0 1-.63.76l-.07-.06-4.13-4.12A5.5 5.5 0 1 1 8.5 3Zm0 1a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9Z"/></symbol>
+<symbol id="checkmark_16" viewBox="0 0 16 16"><path d="M13.86 3.66a.5.5 0 0 1-.02.7l-7.93 7.48a.6.6 0 0 1-.84-.02L2.4 9.1a.5.5 0 0 1 .72-.7l2.4 2.44 7.65-7.2a.5.5 0 0 1 .7.02Z"/></symbol>
+<symbol id="target_arrow_20" viewBox="0 0 20 20"><path d="M17.96 5.3a.5.5 0 0 1-.1.55l-2 2a.5.5 0 0 1-.36.15h-2.8l-1.35 1.35a1.5 1.5 0 1 1-.7-.7L12 7.29V4.5a.5.5 0 0 1 .15-.35l2-2a.5.5 0 0 1 .85.35V5h2.5c.2 0 .38.12.46.3ZM16.3 6H14.5a.5.5 0 0 1-.5-.5V3.7l-1 1V7h2.3l1-1Zm1.32 1.52a8 8 0 1 1-5.12-5.13l-.81.81A7.02 7.02 0 0 0 3 10a7 7 0 1 0 13.8-1.68l.8-.8ZM14.9 9a5.02 5.02 0 0 1-4.9 6 5 5 0 1 1 1-9.9v1.03A4 4 0 1 0 13.87 9h1.03Z"/></symbol>
+<symbol id="gavel_20" viewBox="0 0 20 20"><path d="M6.44 5.28a1.5 1.5 0 0 0 .23 2.31l1.76 1.18-5.85 5.86a1.98 1.98 0 1 0 2.8 2.8l5.85-5.86 1.18 1.76c.53.79 1.64.9 2.3.23l2.85-2.84a1.5 1.5 0 0 0-.19-2.28l-3.31-2.39a.5.5 0 0 1-.12-.11l-2.38-3.31a1.5 1.5 0 0 0-2.28-.19L6.44 5.28Zm4.22 5.44-6 6a.98.98 0 0 1-1.37-1.39l5.99-5.99.74.5c.06.04.1.08.14.14l.5.74ZM7.22 6.76a.5.5 0 0 1-.07-.77l2.84-2.84a.5.5 0 0 1 .76.06l.56.79-3.29 3.3-.8-.54Zm1.65 1.1 3.04-3.04 1.22 1.7c.1.14.21.25.34.35l1.7 1.22-3.03 3.04-1.15-1.71a1.5 1.5 0 0 0-.41-.41L8.87 7.86ZM16 8.7l.79.56a.5.5 0 0 1 .06.76L14 12.85a.5.5 0 0 1-.77-.07l-.53-.8 3.3-3.3Zm-4 7.81c0-.28.22-.5.5-.5h3a.5.5 0 1 1 0 1h2a.5.5 0 1 1 0 1h-7a.5.5 0 1 1 0-1h2a.5.5 0 0 1-.5-.5Z"/></symbol>
+<symbol id="folder_20" viewBox="0 0 20 20"><path d="M4.5 3A2.5 2.5 0 0 0 2 5.5v9A2.5 2.5 0 0 0 4.5 17h11a2.5 2.5 0 0 0 2.5-2.5v-7A2.5 2.5 0 0 0 15.5 5H9.7L8.23 3.51A1.75 1.75 0 0 0 6.98 3H4.5ZM3 5.5C3 4.67 3.67 4 4.5 4h2.48c.2 0 .4.08.53.22L8.8 5.5 7.44 6.85a.5.5 0 0 1-.35.15H3V5.5ZM3 8h4.09c.4 0 .78-.16 1.06-.44L9.7 6h5.79c.83 0 1.5.67 1.5 1.5v7c0 .83-.67 1.5-1.5 1.5h-11A1.5 1.5 0 0 1 3 14.5V8Z"/></symbol>
+<symbol id="arrow_clockwise_20" viewBox="0 0 20 20"><path d="M4 10a6 6 0 0 1 10.47-4H12.5a.5.5 0 0 0 0 1h3a.5.5 0 0 0 .5-.5v-3a.5.5 0 0 0-1 0v1.6a7 7 0 1 0 1.98 4.36.5.5 0 1 0-1 .08L16 10a6 6 0 0 1-12 0Z"/></symbol>
+<symbol id="chat_add_20" viewBox="0 0 20 20"><path d="M6.5 9.5a.5.5 0 0 0 0 1h3v3a.5.5 0 0 0 1 0v-3h3a.5.5 0 0 0 0-1h-3v-3a.5.5 0 0 0-1 0v3h-3ZM18 10a8 8 0 1 0-16 0v.35l.03.38c.1 1.01.38 1.99.83 2.89l.06.12-.9 3.64-.02.08v.08c.03.3.31.52.62.45l3.65-.91.12.06A8 8 0 0 0 18 10ZM3 10a7 7 0 1 1 3.58 6.1l-.09-.03-.1-.02a.5.5 0 0 0-.18 0l-3.02.76.75-3.02.02-.1a.5.5 0 0 0-.07-.27A6.97 6.97 0 0 1 3 10Z"/></symbol>
+<symbol id="error_circle_20" viewBox="0 0 20 20"><path d="M10 2a8 8 0 1 1 0 16 8 8 0 0 1 0-16Zm0 1a7 7 0 1 0 0 14 7 7 0 0 0 0-14Zm0 9.5a.75.75 0 1 1 0 1.5.75.75 0 0 1 0-1.5ZM10 6a.5.5 0 0 1 .5.41V11a.5.5 0 0 1-1 .09V6.5c0-.28.22-.5.5-.5Z"/></symbol>
+<symbol id="info_20" viewBox="0 0 20 20"><path d="M10.5 8.91a.5.5 0 0 0-1 .09v4.6a.5.5 0 0 0 1-.1V8.91Zm.3-2.16a.75.75 0 1 0-1.5 0 .75.75 0 0 0 1.5 0ZM18 10a8 8 0 1 0-16 0 8 8 0 0 0 16 0ZM3 10a7 7 0 1 1 14 0 7 7 0 0 1-14 0Z"/></symbol>
+<symbol id="lock_closed_16" viewBox="0 0 16 16"><path d="M9 9a1 1 0 1 1-2 0 1 1 0 0 1 2 0ZM5 4h-.5A2.5 2.5 0 0 0 2 6.5v5A2.5 2.5 0 0 0 4.5 14h7a2.5 2.5 0 0 0 2.5-2.5v-5A2.5 2.5 0 0 0 11.5 4H11v-.5a3 3 0 0 0-6 0V4Zm1-.5a2 2 0 1 1 4 0V4H6v-.5ZM11.5 5c.83 0 1.5.67 1.5 1.5v5c0 .83-.67 1.5-1.5 1.5h-7A1.5 1.5 0 0 1 3 11.5v-5C3 5.67 3.67 5 4.5 5h7Z"/></symbol>
+<symbol id="history_20" viewBox="0 0 20 20"><path d="M10 4a6 6 0 1 1-5.98 5.54.5.5 0 1 0-1-.08A7 7 0 1 0 5 5.1V3.5a.5.5 0 0 0-1 0v3c0 .28.22.5.5.5h3a.5.5 0 0 0 0-1H5.53c1.1-1.23 2.7-2 4.47-2Zm0 2.5a.5.5 0 0 0-1 0v4c0 .28.22.5.5.5h3a.5.5 0 0 0 0-1H10V6.5Z"/></symbol>
+<symbol id="edit_20" viewBox="0 0 20 20"><path d="M17.18 2.93a2.97 2.97 0 0 0-4.26-.06l-9.37 9.38c-.33.33-.56.74-.66 1.2l-.88 3.94a.5.5 0 0 0 .6.6l3.93-.87c.46-.1.9-.34 1.23-.68l9.36-9.36a2.97 2.97 0 0 0 .05-4.15Zm-3.55.65a1.97 1.97 0 1 1 2.8 2.8l-.68.66-2.8-2.79.68-.67Zm-1.38 1.38 2.8 2.8-7.99 7.97c-.2.2-.46.35-.74.41l-3.16.7.7-3.18c.07-.27.2-.51.4-.7l8-8Z"/></symbol>
+<symbol id="delete_20" viewBox="0 0 20 20"><path d="M8.5 4h3a1.5 1.5 0 0 0-3 0Zm-1 0a2.5 2.5 0 0 1 5 0h5a.5.5 0 0 1 0 1h-1.05l-1.2 10.34A3 3 0 0 1 12.27 18H7.73a3 3 0 0 1-2.98-2.66L3.55 5H2.5a.5.5 0 0 1 0-1h5ZM5.74 15.23A2 2 0 0 0 7.73 17h4.54a2 2 0 0 0 1.99-1.77L15.44 5H4.56l1.18 10.23ZM8.5 7.5c.28 0 .5.22.5.5v6a.5.5 0 0 1-1 0V8c0-.28.22-.5.5-.5ZM12 8a.5.5 0 0 0-1 0v6a.5.5 0 0 0 1 0V8Z"/></symbol>
+<symbol id="subtract_16" viewBox="0 0 16 16"><path d="M3 8c0-.28.22-.5.5-.5h9a.5.5 0 0 1 0 1h-9A.5.5 0 0 1 3 8Z"/></symbol>
+<symbol id="weather_sunny_24" viewBox="0 0 24 24"><path d="M12 2c.41 0 .75.34.75.75v1.5a.75.75 0 0 1-1.5 0v-1.5c0-.41.34-.75.75-.75Zm0 15a5 5 0 1 0 0-10 5 5 0 0 0 0 10Zm0-1.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7Zm9.25-2.75a.75.75 0 0 0 0-1.5h-1.5a.75.75 0 0 0 0 1.5h1.5ZM12 19c.41 0 .75.34.75.75v1.5a.75.75 0 0 1-1.5 0v-1.5c0-.41.34-.75.75-.75Zm-7.75-6.25a.75.75 0 0 0 0-1.5h-1.5a.75.75 0 0 0 0 1.5h1.5Zm-.03-8.53c.3-.3.77-.3 1.06 0l1.5 1.5a.75.75 0 0 1-1.06 1.06l-1.5-1.5a.75.75 0 0 1 0-1.06Zm1.06 15.56a.75.75 0 1 1-1.06-1.06l1.5-1.5a.75.75 0 1 1 1.06 1.06l-1.5 1.5Zm14.5-15.56a.75.75 0 0 0-1.06 0l-1.5 1.5a.75.75 0 0 0 1.06 1.06l1.5-1.5c.3-.3.3-.77 0-1.06Zm-1.06 15.56a.75.75 0 1 0 1.06-1.06l-1.5-1.5a.75.75 0 1 0-1.06 1.06l1.5 1.5Z"/></symbol>
+<symbol id="checkmark_circle_20" viewBox="0 0 20 20"><path d="M10 2a8 8 0 1 1 0 16 8 8 0 0 1 0-16Zm0 1a7 7 0 1 0 0 14 7 7 0 0 0 0-14Zm3.36 4.65c.17.17.2.44.06.63l-.06.07-4 4a.5.5 0 0 1-.64.07l-.07-.06-2-2a.5.5 0 0 1 .63-.77l.07.06L9 11.3l3.65-3.65c.2-.2.51-.2.7 0Z"/></symbol>
+<symbol id="pause_20" viewBox="0 0 20 20"><path d="M5 2a2 2 0 0 0-2 2v12c0 1.1.9 2 2 2h2a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H5ZM4 4a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V4Zm9-2a2 2 0 0 0-2 2v12c0 1.1.9 2 2 2h2a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2h-2Zm-1 2a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1h-2a1 1 0 0 1-1-1V4Z"/></symbol>
+<symbol id="stop_16" viewBox="0 0 16 16"><path d="M12.5 3c.28 0 .5.22.5.5v9a.5.5 0 0 1-.5.5h-9a.5.5 0 0 1-.5-.5v-9c0-.28.22-.5.5-.5h9Zm-9-1C2.67 2 2 2.67 2 3.5v9c0 .83.67 1.5 1.5 1.5h9c.83 0 1.5-.67 1.5-1.5v-9c0-.83-.67-1.5-1.5-1.5h-9Z"/></symbol>
+<symbol id="arrow_sync_20" viewBox="0 0 20 20"><path d="M11.41 3.64a.5.5 0 0 0 0-.71L9.3.8a.5.5 0 0 0-.7.7l1 1a7.5 7.5 0 0 0-4.08 13.5.5.5 0 0 0 .6-.8A6.5 6.5 0 0 1 10.14 3.5L8.59 5.04a.5.5 0 0 0 .7.7l2.12-2.11ZM8.6 16.36a.5.5 0 0 0 0 .71l2.12 2.12a.5.5 0 0 0 .7-.7l-1-1a7.5 7.5 0 0 0 4.07-13.5.5.5 0 1 0-.59.8A6.5 6.5 0 0 1 9.86 16.5l1.55-1.55a.5.5 0 1 0-.7-.7l-2.12 2.11Z"/></symbol></svg>
+<main>
+<h1>Curia 全画面の見本</h1>
+<p class="lead">Dashboardで決まった一覧の形と青を、ほかの画面と小窓にも広げた案です。</p>
+<div class="bar">
+<label class="f"><span class="f">画面</span><select id="scr"><option value="dashboard">Dashboard</option><option value="editor">Editor</option><option value="schedule">Schedule</option><option value="timeline">Timeline</option><option value="timeline-graph">Timeline：Graph</option><option value="wiki">Wiki：一覧</option><option value="wiki-pages">Wiki：Pages</option><option value="wiki-query">Wiki：Query</option><option value="wiki-lint">Wiki：Lint</option><option value="wiki-prompts">Wiki：Prompts</option><option value="git">Git Repos</option><option value="asana">Asana Sync</option><option value="agent-hub">Agent Hub</option><option value="agent-chat">Agent Chat</option><option value="setup">Setup：New project</option><option value="setup-archive">Setup：Archive</option><option value="settings">Settings：Hotkeys</option><option value="settings-ai">Settings：AI</option><option value="dialogs">小窓の8つの形</option><option value="parts">部品と状態</option></select></label>
+<fieldset><legend>大きさ</legend><div class="vs"><label><input type="radio" name="size" id="z1" value="fit" checked>全体</label><label><input type="radio" name="size" id="z2" value="real">実寸</label></div></fieldset>
+<fieldset><legend>明るさ</legend><div class="vs"><label><input type="radio" name="sch" id="m1" value="dark" checked>暗い</label><label><input type="radio" name="sch" id="m2" value="light">明るい</label></div></fieldset>
+</div>
+
+<!-- ==================== Dashboard ==================== -->
+<section data-s="dashboard">
+<div class="stage" role="group" aria-label="Dashboardの案">
+<div class="win p">
+<div class="title r"><span class="dia">◆</span>Curia<span class="g"></span><svg width="16" height="16" aria-hidden="true"><use href="#maximize_16"/></svg><span style="width:32px"></span><svg width="16" height="16" aria-hidden="true"><use href="#dismiss_16"/></svg></div>
+<div class="nav"><div class="ni r"><svg width="20" height="20" aria-hidden="true"><use href="#navigation_24"/></svg></div>
+<div class="ni r on"><svg width="20" height="20" aria-hidden="true"><use href="#home_24"/></svg>Dashboard</div>
+<div class="ni r"><svg width="20" height="20" aria-hidden="true"><use href="#document_edit_24"/></svg>Editor</div>
+<div class="ni r"><svg width="20" height="20" aria-hidden="true"><use href="#calendar_week_numbers_24"/></svg>Schedule</div>
+<div class="ni r"><svg width="20" height="20" aria-hidden="true"><use href="#timeline_24"/></svg>Timeline</div>
+<div class="ni r"><svg width="20" height="20" aria-hidden="true"><use href="#book_database_24"/></svg>Wiki</div>
+<div class="sep"></div>
+<div class="ni r"><svg width="20" height="20" aria-hidden="true"><use href="#branch_fork_24"/></svg>Git Repos</div>
+<div class="ni r"><svg width="20" height="20" aria-hidden="true"><use href="#arrow_sync_24"/></svg>Asana Sync</div>
+<div class="sep"></div>
+<div class="ni r"><svg width="20" height="20" aria-hidden="true"><use href="#bot_sparkle_24"/></svg>Agent Hub</div>
+<div class="ni r"><svg width="20" height="20" aria-hidden="true"><use href="#chat_24"/></svg>Agent Chat</div>
+<div class="foot"><div class="ni r"><svg width="20" height="20" aria-hidden="true"><use href="#wrench_24"/></svg>Setup</div>
+<div class="ni r"><svg width="20" height="20" aria-hidden="true"><use href="#settings_24"/></svg>Settings</div></div></div>
+<div class="main"><div class="tb r"><span class="g h1 el">Dashboard</span><span class="b"><svg width="20" height="20" aria-hidden="true"><use href="#timer_20"/></svg><span class="tn">25:00</span></span><span class="b">Plan my day</span><span class="b fill">What’s next</span><span class="b i t"><svg width="20" height="20" aria-hidden="true"><use href="#more_horizontal_20"/></svg></span></div>
+<div class="cols c2"><div class="col"><div class="hd r"><span class="h2 g">Projects</span><div class="sg"><span class="on">All 9</span><span>Needs attention 4</span></div></div>
+<div class="pl r"><span class="chip"><span class="s"><svg width="20" height="20" aria-hidden="true"><use href="#pin_24"/></svg></span>20260321_TEST1</span><span class="chip"><span class="s"><svg width="20" height="20" aria-hidden="true"><use href="#pin_24"/></svg></span>20260321_TEST2</span><span class="chip"><span class="s"><svg width="20" height="20" aria-hidden="true"><use href="#pin_24"/></svg></span>20260321_AOAI</span><span class="chip"><span class="s"><svg width="20" height="20" aria-hidden="true"><use href="#pin_24"/></svg></span>20260321_Claude</span><span class="chip"><span class="s"><svg width="20" height="20" aria-hidden="true"><use href="#pin_24"/></svg></span>20260321_Dify</span></div>
+<div class="panel lst"><div class="lh dg"><span>Project</span><span class="num">Focus</span><span class="num">Summary</span><span>30 days</span><span></span></div>
+<div class="lr dg"><span class="r" style="gap:4px"><span class="chv s"><svg width="16" height="16" aria-hidden="true"><use href="#chevron_right_16"/></svg></span><span><div class="nm el">_INHOUSE</div><span class="is"><span class="warn"><svg width="16" height="16" aria-hidden="true"><use href="#branch_16"/></svg></span>2 uncommitted</span></span></span><span class="num">0d</span><span class="num">0d</span><div class="act"><i class="on"></i><i></i><i class="on"></i><i></i><i></i><i></i><i></i><i class="on"></i><i class="on"></i><i class="on"></i><i></i><i></i><i></i><i></i><i></i><i></i><i class="on"></i><i></i><i></i><i></i><i></i><i class="on"></i><i class="on"></i><i></i><i></i><i></i><i class="on"></i><i></i><i></i><i class="on"></i></div><span class="ic"><span><svg width="20" height="20" aria-hidden="true"><use href="#folder_open_20"/></svg></span><span><svg width="20" height="20" aria-hidden="true"><use href="#window_console_20"/></svg></span><span><svg width="20" height="20" aria-hidden="true"><use href="#more_horizontal_20"/></svg></span></span></div>
+<div class="lr dg"><span class="r" style="gap:4px"><span class="chv s"><svg width="16" height="16" aria-hidden="true"><use href="#chevron_right_16"/></svg></span><span><div class="nm el">GenAI</div><span class="c1 s el">Domain · 2 decisions</span></span></span><span class="num">7d</span><span class="num">7d</span><div class="act"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i class="on"></i><i class="on"></i><i></i><i></i><i></i><i></i><i></i><i class="on"></i><i></i><i></i><i></i><i></i><i></i><i class="on"></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><span class="ic"><span><svg width="20" height="20" aria-hidden="true"><use href="#folder_open_20"/></svg></span><span><svg width="20" height="20" aria-hidden="true"><use href="#window_console_20"/></svg></span><span><svg width="20" height="20" aria-hidden="true"><use href="#more_horizontal_20"/></svg></span></span></div>
+<div class="lr dg"><span class="r" style="gap:4px"><span class="chv s"></span><span><div class="nm el">LowCode</div><span class="c1 s el">Domain · 1 decision</span></span></span><span class="num">7d</span><span class="num">7d</span><div class="act"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i class="on"></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i class="on"></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><span class="ic"><span><svg width="20" height="20" aria-hidden="true"><use href="#folder_open_20"/></svg></span><span><svg width="20" height="20" aria-hidden="true"><use href="#window_console_20"/></svg></span><span><svg width="20" height="20" aria-hidden="true"><use href="#more_horizontal_20"/></svg></span></span></div>
+<div class="lr dg"><span class="r" style="gap:4px"><span class="chv s"></span><span><div class="nm el">1234</div><span class="is"><span class="err"><svg width="16" height="16" aria-hidden="true"><use href="#link_dismiss_20"/></svg></span><span class="el">Shared folder link broken</span></span></span></span><span class="num">0d</span><span class="num">7d</span><div class="act"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i class="on"></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i class="on"></i></div><span class="ic"><span><svg width="20" height="20" aria-hidden="true"><use href="#folder_open_20"/></svg></span><span><svg width="20" height="20" aria-hidden="true"><use href="#window_console_20"/></svg></span><span><svg width="20" height="20" aria-hidden="true"><use href="#more_horizontal_20"/></svg></span></span></div>
+<div class="lr dg"><span class="r" style="gap:4px"><span class="chv s"></span><span><div class="nm el">2026_TEST</div><span class="is"><span class="warn"><svg width="16" height="16" aria-hidden="true"><use href="#branch_16"/></svg></span>1 uncommitted</span></span></span><span class="num">2d</span><span class="num">7d</span><div class="act"><i></i><i></i><i class="on"></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i class="on"></i><i></i><i></i><i></i><i></i><i class="on"></i><i></i><i></i><i></i></div><span class="ic"><span><svg width="20" height="20" aria-hidden="true"><use href="#folder_open_20"/></svg></span><span><svg width="20" height="20" aria-hidden="true"><use href="#window_console_20"/></svg></span><span><svg width="20" height="20" aria-hidden="true"><use href="#more_horizontal_20"/></svg></span></span></div>
+<div class="lr dg"><span class="r" style="gap:4px"><span class="chv s"></span><span><div class="nm el">ERPReplace</div><span class="c1 s el">1 decision</span></span></span><span class="num"><span class="r" style="justify-content:flex-end;gap:4px"><span class="warn"><svg width="16" height="16" aria-hidden="true"><use href="#warning_20"/></svg></span>17d</span></span><span class="num">7d</span><div class="act"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i class="on"></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i class="on"></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><span class="ic"><span><svg width="20" height="20" aria-hidden="true"><use href="#folder_open_20"/></svg></span><span><svg width="20" height="20" aria-hidden="true"><use href="#window_console_20"/></svg></span><span><svg width="20" height="20" aria-hidden="true"><use href="#more_horizontal_20"/></svg></span></span></div>
+<div class="lr dg"><span class="r" style="gap:4px"><span class="chv s"></span><span><div class="nm el">MiniProject</div><span class="c1 s el">Mini · 1 decision</span></span></span><span class="num">7d</span><span class="num">7d</span><div class="act"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i class="on"></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i class="on"></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><span class="ic"><span><svg width="20" height="20" aria-hidden="true"><use href="#folder_open_20"/></svg></span><span><svg width="20" height="20" aria-hidden="true"><use href="#window_console_20"/></svg></span><span><svg width="20" height="20" aria-hidden="true"><use href="#more_horizontal_20"/></svg></span></span></div>
+<div class="lr dg"><span class="r" style="gap:4px"><span class="chv s"></span><span><div class="nm el">ProjectA</div><span class="c1 s el">1 decision</span></span></span><span class="num">0d</span><span class="num">7d</span><div class="act"><i></i><i></i><i class="on"></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i class="on"></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i class="on"></i></div><span class="ic"><span><svg width="20" height="20" aria-hidden="true"><use href="#folder_open_20"/></svg></span><span><svg width="20" height="20" aria-hidden="true"><use href="#window_console_20"/></svg></span><span><svg width="20" height="20" aria-hidden="true"><use href="#more_horizontal_20"/></svg></span></span></div>
+<div class="lr dg"><span class="r" style="gap:4px"><span class="chv s"></span><span><div class="nm el">ProjectB</div><span class="c1 s el">1 decision</span></span></span><span class="num">0d</span><span class="num">0d</span><div class="act"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i class="on"></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i class="on"></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i class="on"></i></div><span class="ic"><span><svg width="20" height="20" aria-hidden="true"><use href="#folder_open_20"/></svg></span><span><svg width="20" height="20" aria-hidden="true"><use href="#window_console_20"/></svg></span><span><svg width="20" height="20" aria-hidden="true"><use href="#more_horizontal_20"/></svg></span></span></div></div></div>
+<div class="panel today"><div class="th r"><span class="h2 g">Today</span><span class="b t sm">All projects<svg width="16" height="16" aria-hidden="true"><use href="#chevron_down_16"/></svg></span><span class="b i "><svg width="20" height="20" aria-hidden="true"><use href="#add_20"/></svg></span><span class="b i t"><svg width="20" height="20" aria-hidden="true"><use href="#more_horizontal_20"/></svg></span></div>
+<div class="note r"><span class="lnk"><svg width="20" height="20" aria-hidden="true"><use href="#sparkle_20"/></svg></span><span class="g el">2 focus updates to review</span><span class="lnk">Review</span></div>
+<div class="gh"><span class="err"><svg width="16" height="16" aria-hidden="true"><use href="#warning_20"/></svg></span><span style="color:var(--color-text)">Overdue</span></div>
+<div class="tr"><span class="ck"><svg width="20" height="20" aria-hidden="true"><use href="#circle_20"/></svg></span><span class="g"><div class="el">Send the estimate draft to the team</div><div class="c1 s el">ProjectA</div></span><span class="c1 s tn" style="padding-right:8px">2d late</span></div>
+<div class="gh">Today</div>
+<div class="tr hov"><span class="ck"><svg width="20" height="20" aria-hidden="true"><use href="#circle_20"/></svg></span><span class="g"><div class="el">Update current_focus.md for Q2 planning kickoff</div><div class="c1 s el">_INHOUSE · preparation</div></span><span class="ic"><span><svg width="20" height="20" aria-hidden="true"><use href="#alert_snooze_20"/></svg></span><span><svg width="20" height="20" aria-hidden="true"><use href="#open_20"/></svg></span></span></div>
+<div class="tr"><span class="ck"><svg width="20" height="20" aria-hidden="true"><use href="#circle_20"/></svg></span><span class="g"><div class="el">Reply to the review comments</div><div class="c1 s el">ERPReplace</div></span></div>
+<div class="gh">Next 2 days</div>
+<div class="tr"><span class="ck"><svg width="20" height="20" aria-hidden="true"><use href="#circle_20"/></svg></span><span class="g"><div class="el">Internal application for using Claude Code</div><div class="c1 s el">_INHOUSE</div></span><span class="c1 s tn" style="padding-right:8px">1d</span></div>
+<div class="tr"><span class="ck"><svg width="20" height="20" aria-hidden="true"><use href="#circle_20"/></svg></span><span class="g"><div class="el">Read source code</div><div class="c1 s el">GenAI</div></span><span class="c1 s tn" style="padding-right:8px">2d</span></div>
+<div class="gh">Later</div>
+<div class="tr"><span class="ck"><svg width="20" height="20" aria-hidden="true"><use href="#circle_20"/></svg></span><span class="g"><div class="el">Review PR: migrate auth middleware to JWT</div><div class="c1 s el">ProjectB</div></span><span class="c1 s tn" style="padding-right:8px">4d</span></div>
+<div class="tr"><span class="ck"><svg width="20" height="20" aria-hidden="true"><use href="#circle_20"/></svg></span><span class="g"><div class="el">Coordination for the use of OpenClaw</div><div class="c1 s el">GenAI</div></span><span class="c1 s tn" style="padding-right:8px">6d</span></div>
+<div class="tr"><span class="ck"><svg width="20" height="20" aria-hidden="true"><use href="#circle_20"/></svg></span><span class="g"><div class="el">Collect screen samples</div><div class="c1 s el">LowCode · kickoff</div></span><span class="c1 s tn" style="padding-right:8px">6d</span></div>
+<div class="tr"><span class="ck"><svg width="20" height="20" aria-hidden="true"><use href="#circle_20"/></svg></span><span class="g"><div class="el">Write the test plan</div><div class="c1 s el">2026_TEST</div></span><span class="c1 s tn" style="padding-right:8px">7d</span></div>
+<div class="tr"><span class="ck"><svg width="20" height="20" aria-hidden="true"><use href="#circle_20"/></svg></span><span class="g"><div class="el">Clean up old branches</div><div class="c1 s el">ERPReplace</div></span><span class="c1 s tn" style="padding-right:8px">9d</span></div></div></div></div></div>
+</div>
+<h2>Dashboard：今から変わる所</h2>
+<ul class="txt"><li>今日のタスクを右に縦長で出し、2行目にプロジェクト名を足す。</li><li>プロジェクトは1行ずつの一覧。正常の印は出さず、リンク切れと未コミットだけを言葉で出す。</li><li>完了は確認なしで行い、「Undo」で戻せるようにする。</li><li>AIの提案と無連絡の警告は、右の欄の一番上に1行でまとめる。</li></ul>
+<p class="sub">対象：DashboardPage.xaml</p>
+</section>
+
+<!-- ==================== Editor ==================== -->
+<section data-s="editor">
+<div class="stage" role="group" aria-label="Editorの案">
+<div class="win p">
+<div class="title r"><span class="dia">◆</span>Curia<span class="g"></span><svg width="16" height="16" aria-hidden="true"><use href="#maximize_16"/></svg><span style="width:32px"></span><svg width="16" height="16" aria-hidden="true"><use href="#dismiss_16"/></svg></div>
+<div class="nav"><div class="ni r"><svg width="20" height="20" aria-hidden="true"><use href="#navigation_24"/></svg></div>
+<div class="ni r"><svg width="20" height="20" aria-hidden="true"><use href="#home_24"/></svg>Dashboard</div>
+<div class="ni r on"><svg width="20" height="20" aria-hidden="true"><use href="#document_edit_24"/></svg>Editor</div>
+<div class="ni r"><svg width="20" height="20" aria-hidden="true"><use href="#calendar_week_numbers_24"/></svg>Schedule</div>
+<div class="ni r"><svg width="20" height="20" aria-hidden="true"><use href="#timeline_24"/></svg>Timeline</div>
+<div class="ni r"><svg width="20" height="20" aria-hidden="true"><use href="#book_database_24"/></svg>Wiki</div>
+<div class="sep"></div>
+<div class="ni r"><svg width="20" height="20" aria-hidden="true"><use href="#branch_fork_24"/></svg>Git Repos</div>
+<div class="ni r"><svg width="20" height="20" aria-hidden="true"><use href="#arrow_sync_24"/></svg>Asana Sync</div>
+<div class="sep"></div>
+<div class="ni r"><svg width="20" height="20" aria-hidden="true"><use href="#bot_sparkle_24"/></svg>Agent Hub</div>
+<div class="ni r"><svg width="20" height="20" aria-hidden="true"><use href="#chat_24"/></svg>Agent Chat</div>
+<div class="foot"><div class="ni r"><svg width="20" height="20" aria-hidden="true"><use href="#wrench_24"/></svg>Setup</div>
+<div class="ni r"><svg width="20" height="20" aria-hidden="true"><use href="#settings_24"/></svg>Settings</div></div></div>
+<div class="main hasfoot"><div class="tb r"><span class="inp r" style="width:200px"><span class="g el">GenAI</span><svg width="16" height="16" aria-hidden="true"><use href="#chevron_down_16"/></svg></span><span class="g el"><b>current_focus.md</b><span class="s"> · Unsaved</span></span><div class="sg"><span class="on">Edit</span><span>Diff</span></div><span class="b">Update focus</span><span class="b fill">Save</span><span class="b i t"><svg width="20" height="20" aria-hidden="true"><use href="#more_horizontal_20"/></svg></span></div>
+<div class="cols" style="grid-template:minmax(0,1fr)/240px minmax(0,1fr)"><div class="panel pad8"><div class="hd2">Files</div><div class="tn2 r" style="padding-left:8px"><span class="s"><svg width="16" height="16" aria-hidden="true"><use href="#chevron_down_16"/></svg></span><svg width="16" height="16" aria-hidden="true"><use href="#folder_24"/></svg><span class="el">_ai-context</span></div>
+<div class="tn2 r on" style="padding-left:28px"><span style="width:16px"></span><svg width="16" height="16" aria-hidden="true"><use href="#document_20"/></svg><span class="el">current_focus.md</span></div>
+<div class="tn2 r" style="padding-left:28px"><span style="width:16px"></span><svg width="16" height="16" aria-hidden="true"><use href="#document_20"/></svg><span class="el">project_summary.md</span></div>
+<div class="tn2 r" style="padding-left:28px"><span style="width:16px"></span><svg width="16" height="16" aria-hidden="true"><use href="#document_20"/></svg><span class="el">open_issues.md</span></div>
+<div class="tn2 r" style="padding-left:28px"><span class="s"><svg width="16" height="16" aria-hidden="true"><use href="#chevron_right_16"/></svg></span><svg width="16" height="16" aria-hidden="true"><use href="#folder_24"/></svg><span class="el">decision_log</span></div>
+<div class="tn2 r" style="padding-left:28px"><span class="s"><svg width="16" height="16" aria-hidden="true"><use href="#chevron_right_16"/></svg></span><svg width="16" height="16" aria-hidden="true"><use href="#folder_24"/></svg><span class="el">focus_history</span></div>
+<div class="tn2 r" style="padding-left:8px"><span class="s"><svg width="16" height="16" aria-hidden="true"><use href="#chevron_right_16"/></svg></span><svg width="16" height="16" aria-hidden="true"><use href="#folder_24"/></svg><span class="el">obsidian_notes</span></div>
+<div class="tn2 r" style="padding-left:8px"><span style="width:16px"></span><svg width="16" height="16" aria-hidden="true"><use href="#document_20"/></svg><span class="el">tasks.md</span></div></div>
+<div class="panel edp"><div class="find r"><span class="inp r"><span class="el">review</span></span><span class="g"></span><span class="b i t"><svg width="20" height="20" aria-hidden="true"><use href="#chevron_up_16"/></svg></span><span class="b i t"><svg width="20" height="20" aria-hidden="true"><use href="#chevron_down_16"/></svg></span><span class="b i t"><svg width="20" height="20" aria-hidden="true"><use href="#dismiss_16"/></svg></span></div><div class="code"><div class="cl"><span class="ln">1</span><span><b class="lnk"># Focus</b></span></div>
+<div class="cl"><span class="ln">2</span><span>&nbsp;</span></div>
+<div class="cl"><span class="ln">3</span><span><b class="lnk">## Now</b></span></div>
+<div class="cl"><span class="ln">4</span><span>- Finish the Q2 planning kickoff deck</span></div>
+<div class="cl"><span class="ln">5</span><span>- Review the prompt changes with the team</span></div>
+<div class="cl"><span class="ln">6</span><span>&nbsp;</span></div>
+<div class="cl"><span class="ln">7</span><span><b class="lnk">## Next</b></span></div>
+<div class="cl"><span class="ln">8</span><span>- [ ] Read the OpenClaw source code</span></div>
+<div class="cl"><span class="ln">9</span><span>- [ ] Decide the logging format</span></div>
+<div class="cl"><span class="ln">10</span><span>&nbsp;</span></div>
+<div class="cl"><span class="ln">11</span><span><b class="lnk">## Notes</b></span></div>
+<div class="cl"><span class="ln">12</span><span>Waiting for the vendor reply about the test server.</span></div></div></div></div></div><div class="strip r"><span>GenAI</span><span>current_focus.md</span><span>UTF-8</span><span>Modified</span></div></div>
+</div>
+<h2>Editor：今から変わる所</h2>
+<ul class="txt"><li>6つ並ぶアイコンだけのボタンを、「Update focus」「Save」と「…」に整理する。</li><li>差分の表示は、色の変わるボタンから「Edit / Diff」の切り替えにする。</li><li>ファイル名の横に「Unsaved」を出す。</li><li>下の帯はこの画面だけに残す。</li></ul>
+<p class="sub">対象：EditorPage.xaml</p>
+</section>
+
+<!-- ==================== Schedule ==================== -->
+<section data-s="schedule">
+<div class="stage" role="group" aria-label="Scheduleの案">
+<div class="win p">
+<div class="title r"><span class="dia">◆</span>Curia<span class="g"></span><svg width="16" height="16" aria-hidden="true"><use href="#maximize_16"/></svg><span style="width:32px"></span><svg width="16" height="16" aria-hidden="true"><use href="#dismiss_16"/></svg></div>
+<div class="nav"><div class="ni r"><svg width="20" height="20" aria-hidden="true"><use href="#navigation_24"/></svg></div>
+<div class="ni r"><svg width="20" height="20" aria-hidden="true"><use href="#home_24"/></svg>Dashboard</div>
+<div class="ni r"><svg width="20" height="20" aria-hidden="true"><use href="#document_edit_24"/></svg>Editor</div>
+<div class="ni r on"><svg width="20" height="20" aria-hidden="true"><use href="#calendar_week_numbers_24"/></svg>Schedule</div>
+<div class="ni r"><svg width="20" height="20" aria-hidden="true"><use href="#timeline_24"/></svg>Timeline</div>
+<div class="ni r"><svg width="20" height="20" aria-hidden="true"><use href="#book_database_24"/></svg>Wiki</div>
+<div class="sep"></div>
+<div class="ni r"><svg width="20" height="20" aria-hidden="true"><use href="#branch_fork_24"/></svg>Git Repos</div>
+<div class="ni r"><svg width="20" height="20" aria-hidden="true"><use href="#arrow_sync_24"/></svg>Asana Sync</div>
+<div class="sep"></div>
+<div class="ni r"><svg width="20" height="20" aria-hidden="true"><use href="#bot_sparkle_24"/></svg>Agent Hub</div>
+<div class="ni r"><svg width="20" height="20" aria-hidden="true"><use href="#chat_24"/></svg>Agent Chat</div>
+<div class="foot"><div class="ni r"><svg width="20" height="20" aria-hidden="true"><use href="#wrench_24"/></svg>Setup</div>
+<div class="ni r"><svg width="20" height="20" aria-hidden="true"><use href="#settings_24"/></svg>Settings</div></div></div>
+<div class="main"><div class="tb r"><span class="g h1 el">Dec 14 – 20, 2026</span><span class="s">6 scheduled</span><span class="b">Today</span><span class="b i "><svg width="20" height="20" aria-hidden="true"><use href="#chevron_left_20"/></svg></span><span class="b i "><svg width="20" height="20" aria-hidden="true"><use href="#chevron_right_20"/></svg></span></div>
+<div class="cols" style="grid-template:minmax(0,1fr)/240px minmax(0,1fr)"><div class="panel pad8" style="overflow:hidden"><div class="hd2">Unscheduled tasks</div><div class="gh" style="padding:8px">_INHOUSE</div><div class="tk r"><span class="s"><svg width="16" height="16" aria-hidden="true"><use href="#re_order_dots_vertical_16"/></svg></span><span class="g el">Internal application for using Claude Code</span><span class="c1 s">1d</span></div><div class="tk r"><span class="s"><svg width="16" height="16" aria-hidden="true"><use href="#re_order_dots_vertical_16"/></svg></span><span class="g el">Update current_focus.md</span><span class="c1 s">Today</span></div>
+<div class="gh" style="padding:8px">GenAI</div><div class="tk r"><span class="s"><svg width="16" height="16" aria-hidden="true"><use href="#re_order_dots_vertical_16"/></svg></span><span class="g el">Read source code</span><span class="c1 s">2d</span></div><div class="tk r"><span class="s"><svg width="16" height="16" aria-hidden="true"><use href="#re_order_dots_vertical_16"/></svg></span><span class="g el">Coordination for the use of OpenClaw</span><span class="c1 s">6d</span></div>
+<div class="gh" style="padding:8px">ProjectB</div><div class="tk r"><span class="s"><svg width="16" height="16" aria-hidden="true"><use href="#re_order_dots_vertical_16"/></svg></span><span class="g el">Review PR: migrate auth middleware</span><span class="c1 s">4d</span></div><div class="c1 s wr" style="padding:12px 8px">Drag a task to the calendar, or select a time range and pick one.</div></div>
+<div class="panel cal"><div class="dh"><span></span><span class="">Mon 14</span><span class="">Tue 15</span><span class="now">Wed 16</span><span class="">Thu 17</span><span class="">Fri 18</span><span class="">Sat 19</span><span class="">Sun 20</span></div>
+<div class="ad"><span class="c1 s">All day</span><div class="blk k-teal" style="position:static;grid-column:3/span 2"><div class="el c1">LowCode · Field survey</div></div></div>
+<div class="gridb"><div class="lines"><div><span class="c1 s">8:00</span></div><div><span class="c1 s">9:00</span></div><div><span class="c1 s">10:00</span></div><div><span class="c1 s">11:00</span></div><div><span class="c1 s">12:00</span></div><div><span class="c1 s">13:00</span></div><div><span class="c1 s">14:00</span></div><div><span class="c1 s">15:00</span></div><div><span class="c1 s">16:00</span></div><div><span class="c1 s">17:00</span></div><div><span class="c1 s">18:00</span></div><div><span class="c1 s">19:00</span></div><div><span class="c1 s">20:00</span></div></div><div class="blk k-purple" style="left:calc(48px + 0*(100% - 48px)/7 + 4px);width:calc((100% - 48px)/7 - 8px);top:72px;height:68px"><div class="el c1" style="font-weight:600">Read source code</div><div class="c1 el">9:30</div></div><div class="blk k-indigo" style="left:calc(48px + 1*(100% - 48px)/7 + 4px);width:calc((100% - 48px)/7 - 8px);top:240px;height:92px"><div class="el c1" style="font-weight:600">Review PR</div><div class="c1 el">13:00</div></div><div class="blk  out" style="left:calc(48px + 2*(100% - 48px)/7 + 4px);width:calc((100% - 48px)/7 - 8px);top:48px;height:44px"><div class="el c1" style="font-weight:600">Weekly meeting</div><div class="c1 el">9:00</div></div><div class="blk k-pink" style="left:calc(48px + 2*(100% - 48px)/7 + 4px);width:calc((100% - 48px)/7 - 8px);top:120px;height:92px"><div class="el c1" style="font-weight:600">Planning deck</div><div class="c1 el">10:30</div></div><div class="blk  out" style="left:calc(48px + 3*(100% - 48px)/7 + 4px);width:calc((100% - 48px)/7 - 8px);top:336px;height:44px"><div class="el c1" style="font-weight:600">Vendor call</div><div class="c1 el">15:00</div></div><div class="blk k-teal" style="left:calc(48px + 4*(100% - 48px)/7 + 4px);width:calc((100% - 48px)/7 - 8px);top:96px;height:68px"><div class="el c1" style="font-weight:600">Test plan</div><div class="c1 el">10:00</div></div><div class="nowl" style="top:302.40000000000003px"></div></div></div></div></div></div>
+</div>
+<h2>Schedule：今から変わる所</h2>
+<ul class="txt"><li>予定の面を、濃い塗りに白い文字から、薄い色の面に本文の色の文字へ変える。今のオレンジや水色の上の白い文字は読みにくいため。</li><li>Outlookなど読むだけの予定は、塗らずに輪郭だけにする。</li><li>「< Prev」「Next >」は矢印のボタンにする。</li></ul>
+<p class="sub">対象：WeeklySchedulePage.xaml、WeekGridControl.xaml.cs</p>
+</section>
+
+<!-- ==================== Timeline ==================== -->
+<section data-s="timeline">
+<div class="stage" role="group" aria-label="Timelineの案">
+<div class="win p">
+<div class="title r"><span class="dia">◆</span>Curia<span class="g"></span><svg width="16" height="16" aria-hidden="true"><use href="#maximize_16"/></svg><span style="width:32px"></span><svg width="16" height="16" aria-hidden="true"><use href="#dismiss_16"/></svg></div>
+<div class="nav"><div class="ni r"><svg width="20" height="20" aria-hidden="true"><use href="#navigation_24"/></svg></div>
+<div class="ni r"><svg width="20" height="20" aria-hidden="true"><use href="#home_24"/></svg>Dashboard</div>
+<div class="ni r"><svg width="20" height="20" aria-hidden="true"><use href="#document_edit_24"/></svg>Editor</div>
+<div class="ni r"><svg width="20" height="20" aria-hidden="true"><use href="#calendar_week_numbers_24"/></svg>Schedule</div>
+<div class="ni r on"><svg width="20" height="20" aria-hidden="true"><use href="#timeline_24"/></svg>Timeline</div>
+<div class="ni r"><svg width="20" height="20" aria-hidden="true"><use href="#book_database_24"/></svg>Wiki</div>
+<div class="sep"></div>
+<div class="ni r"><svg width="20" height="20" aria-hidden="true"><use href="#branch_fork_24"/></svg>Git Repos</div>
+<div class="ni r"><svg width="20" height="20" aria-hidden="true"><use href="#arrow_sync_24"/></svg>Asana Sync</div>
+<div class="sep"></div>
+<div class="ni r"><svg width="20" height="20" aria-hidden="true"><use href="#bot_sparkle_24"/></svg>Agent Hub</div>
+<div class="ni r"><svg width="20" height="20" aria-hidden="true"><use href="#chat_24"/></svg>Agent Chat</div>
+<div class="foot"><div class="ni r"><svg width="20" height="20" aria-hidden="true"><use href="#wrench_24"/></svg>Setup</div>
+<div class="ni r"><svg width="20" height="20" aria-hidden="true"><use href="#settings_24"/></svg>Settings</div></div></div>
+<div class="main"><div class="tb r"><span class="g h1 el">Timeline</span><span class="inp r" style="width:200px"><span class="g el">All projects</span><svg width="16" height="16" aria-hidden="true"><use href="#chevron_down_16"/></svg></span><div class="sg"><span class="on">30 days</span><span>90 days</span><span>All</span></div><span class="b i t"><svg width="20" height="20" aria-hidden="true"><use href="#more_horizontal_20"/></svg></span></div>
+<div class="col"><div class="hd r"><div class="sg"><span class="on">Entries</span><span>Graph</span></div><span class="srch inp r"><svg width="16" height="16" aria-hidden="true"><use href="#search_20"/></svg><span class="s">Search entries</span></span><span class="g"></span><span class="chip on"><svg width="16" height="16" aria-hidden="true"><use href="#checkmark_16"/></svg>Focus</span><span class="chip on"><svg width="16" height="16" aria-hidden="true"><use href="#checkmark_16"/></svg>Decision</span><span class="chip on"><svg width="16" height="16" aria-hidden="true"><use href="#checkmark_16"/></svg>Work</span><span class="chip on"><svg width="16" height="16" aria-hidden="true"><use href="#checkmark_16"/></svg>Pomodoro</span></div>
+<div class="panel lst2"><div class="gh" style="padding:12px 16px 4px">Dec 16, Wed</div><div class="lr tlg"><span class="r" style="gap:8px"><span class="s"><svg width="20" height="20" aria-hidden="true"><use href="#target_arrow_20"/></svg></span>Focus</span><span class="el">GenAI</span><span class="el">Updated current focus: planning kickoff</span><span class="s"><svg width="16" height="16" aria-hidden="true"><use href="#chevron_right_16"/></svg></span></div>
+<div class="lr tlg"><span class="r" style="gap:8px"><span class="s"><svg width="20" height="20" aria-hidden="true"><use href="#gavel_20"/></svg></span>Decision</span><span class="el">ProjectB</span><span class="el">Use JWT for the auth middleware</span><span class="s"><svg width="16" height="16" aria-hidden="true"><use href="#chevron_right_16"/></svg></span></div>
+<div class="lr tlg"><span class="r" style="gap:8px"><span class="s"><svg width="20" height="20" aria-hidden="true"><use href="#folder_20"/></svg></span>Work</span><span class="el">_INHOUSE</span><span class="el">20261216_portal-mock</span><span class="s"><svg width="16" height="16" aria-hidden="true"><use href="#chevron_right_16"/></svg></span></div>
+<div class="gh" style="padding:12px 16px 4px">Dec 15, Tue</div><div class="lr tlg"><span class="r" style="gap:8px"><span class="s"><svg width="20" height="20" aria-hidden="true"><use href="#timer_20"/></svg></span>Pomodoro</span><span class="el">GenAI</span><span class="el">Read source code, 25 min</span><span class="s"><svg width="16" height="16" aria-hidden="true"><use href="#chevron_right_16"/></svg></span></div>
+<div class="lr tlg"><span class="r" style="gap:8px"><span class="s"><svg width="20" height="20" aria-hidden="true"><use href="#target_arrow_20"/></svg></span>Focus</span><span class="el">LowCode</span><span class="el">Collect screen samples first</span><span class="s"><svg width="16" height="16" aria-hidden="true"><use href="#chevron_right_16"/></svg></span></div>
+<div class="lr tlg"><span class="r" style="gap:8px"><span class="s"><svg width="20" height="20" aria-hidden="true"><use href="#folder_20"/></svg></span>Work</span><span class="el">ProjectA</span><span class="el">20261215_estimate</span><span class="s"><svg width="16" height="16" aria-hidden="true"><use href="#chevron_right_16"/></svg></span></div>
+<div class="gh" style="padding:12px 16px 4px">Dec 14, Mon</div><div class="lr tlg"><span class="r" style="gap:8px"><span class="s"><svg width="20" height="20" aria-hidden="true"><use href="#gavel_20"/></svg></span>Decision</span><span class="el">_INHOUSE</span><span class="el">Keep the weekly report in Markdown</span><span class="s"><svg width="16" height="16" aria-hidden="true"><use href="#chevron_right_16"/></svg></span></div>
+<div class="lr tlg"><span class="r" style="gap:8px"><span class="s"><svg width="20" height="20" aria-hidden="true"><use href="#target_arrow_20"/></svg></span>Focus</span><span class="el">2026_TEST</span><span class="el">Start with the import test</span><span class="s"><svg width="16" height="16" aria-hidden="true"><use href="#chevron_right_16"/></svg></span></div>
+<div class="lr tlg"><span class="r" style="gap:8px"><span class="s"><svg width="20" height="20" aria-hidden="true"><use href="#folder_20"/></svg></span>Work</span><span class="el">ERPReplace</span><span class="el">20261214_mapping</span><span class="s"><svg width="16" height="16" aria-hidden="true"><use href="#chevron_right_16"/></svg></span></div>
+<div class="lr tlg"><span class="r" style="gap:8px"><span class="s"><svg width="20" height="20" aria-hidden="true"><use href="#timer_20"/></svg></span>Pomodoro</span><span class="el">_INHOUSE</span><span class="el">Planning deck, 50 min</span><span class="s"><svg width="16" height="16" aria-hidden="true"><use href="#chevron_right_16"/></svg></span></div></div><div class="c1 s" style="padding-top:8px">10 entries in 3 days</div></div></div></div>
+</div>
+<h2>Timeline：今から変わる所</h2>
+<ul class="txt"><li>記録を日付ごとにまとめ、種類をアイコンと言葉で出す。</li><li>4つとも塗りだった絞り込みのボタンを、チェックの付く形にする。</li><li>期間は選択欄から3つの切り替えにする。</li></ul>
+<p class="sub">対象：TimelinePage.xaml</p>
+</section>
+
+<!-- ==================== Timeline：Graph ==================== -->
+<section data-s="timeline-graph">
+<div class="stage" role="group" aria-label="Timeline：Graphの案">
+<div class="win p">
+<div class="title r"><span class="dia">◆</span>Curia<span class="g"></span><svg width="16" height="16" aria-hidden="true"><use href="#maximize_16"/></svg><span style="width:32px"></span><svg width="16" height="16" aria-hidden="true"><use href="#dismiss_16"/></svg></div>
+<div class="nav"><div class="ni r"><svg width="20" height="20" aria-hidden="true"><use href="#navigation_24"/></svg></div>
+<div class="ni r"><svg width="20" height="20" aria-hidden="true"><use href="#home_24"/></svg>Dashboard</div>
+<div class="ni r"><svg width="20" height="20" aria-hidden="true"><use href="#document_edit_24"/></svg>Editor</div>
+<div class="ni r"><svg width="20" height="20" aria-hidden="true"><use href="#calendar_week_numbers_24"/></svg>Schedule</div>
+<div class="ni r on"><svg width="20" height="20" aria-hidden="true"><use href="#timeline_24"/></svg>Timeline</div>
+<div class="ni r"><svg width="20" height="20" aria-hidden="true"><use href="#book_database_24"/></svg>Wiki</div>
+<div class="sep"></div>
+<div class="ni r"><svg width="20" height="20" aria-hidden="true"><use href="#branch_fork_24"/></svg>Git Repos</div>
+<div class="ni r"><svg width="20" height="20" aria-hidden="true"><use href="#arrow_sync_24"/></svg>Asana Sync</div>
+<div class="sep"></div>
+<div class="ni r"><svg width="20" height="20" aria-hidden="true"><use href="#bot_sparkle_24"/></svg>Agent Hub</div>
+<div class="ni r"><svg width="20" height="20" aria-hidden="true"><use href="#chat_24"/></svg>Agent Chat</div>
+<div class="foot"><div class="ni r"><svg width="20" height="20" aria-hidden="true"><use href="#wrench_24"/></svg>Setup</div>
+<div class="ni r"><svg width="20" height="20" aria-hidden="true"><use href="#settings_24"/></svg>Settings</div></div></div>
+<div class="main"><div class="tb r"><span class="g h1 el">Timeline</span><span class="inp r" style="width:200px"><span class="g el">All projects</span><svg width="16" height="16" aria-hidden="true"><use href="#chevron_down_16"/></svg></span><div class="sg"><span class="on">30 days</span><span>90 days</span><span>All</span></div><span class="b i t"><svg width="20" height="20" aria-hidden="true"><use href="#more_horizontal_20"/></svg></span></div>
+<div class="col"><div class="hd r"><div class="sg"><span>Entries</span><span class="on">Graph</span></div><span class="g"></span><span class="s">Scope</span><span class="inp r" style="width:160px"><span class="g el">Portfolio</span><svg width="16" height="16" aria-hidden="true"><use href="#chevron_down_16"/></svg></span></div>
+<div class="panel" style="padding:16px"><div class="hm c1 s"><span>Project</span><span>12/1</span><span></span><span></span><span></span><span></span><span>12/6</span><span></span><span></span><span></span><span></span><span>12/11</span><span></span><span></span><span></span><span></span><span>12/16</span><span></span><span></span><span></span><span></span><span>12/21</span><span></span><span></span><span></span><span></span><span>12/26</span><span></span><span></span><span></span><span></span></div><div class="hm"><span class="el" style="font-size:14px">_INHOUSE</span><i class="d">D</i><i></i><i></i><i class="f">F</i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i class="d">D</i><i></i><i></i><i></i><i></i><i class="w">W</i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+<div class="hm"><span class="el" style="font-size:14px">GenAI</span><i></i><i></i><i></i><i></i><i class="f">F</i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i class="d">D</i><i></i><i></i><i></i><i></i><i class="f">F</i><i></i><i class="d">D</i><i></i><i></i><i></i><i></i><i></i><i class="f">F</i><i></i><i></i><i></i><i></i></div>
+<div class="hm"><span class="el" style="font-size:14px">LowCode</span><i></i><i></i><i></i><i class="f">F</i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i class="w">W</i><i></i><i class="w">W</i><i></i><i class="f">F</i><i class="w">W</i><i></i><i class="f">F</i></div>
+<div class="hm"><span class="el" style="font-size:14px">1234</span><i></i><i class="f">F</i><i></i><i></i><i class="f">F</i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i class="d">D</i><i></i><i class="w">W</i><i class="d">D</i><i></i><i class="f">F</i><i></i><i></i><i></i><i class="f">F</i><i></i><i class="f">F</i><i></i><i></i><i class="w">W</i><i></i><i class="d">D</i><i></i></div>
+<div class="hm"><span class="el" style="font-size:14px">2026_TEST</span><i></i><i></i><i class="d">D</i><i></i><i class="f">F</i><i></i><i></i><i></i><i></i><i class="f">F</i><i class="f">F</i><i></i><i class="d">D</i><i></i><i></i><i></i><i></i><i class="d">D</i><i class="w">W</i><i></i><i class="f">F</i><i></i><i></i><i class="d">D</i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+<div class="hm"><span class="el" style="font-size:14px">ERPReplace</span><i></i><i></i><i></i><i></i><i class="f">F</i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i class="f">F</i><i></i><i></i><i></i><i></i><i></i><i></i><i class="f">F</i><i></i><i class="f">F</i><i></i><i></i><i></i><i></i><i></i><i class="f">F</i></div>
+<div class="hm"><span class="el" style="font-size:14px">MiniProject</span><i></i><i class="f">F</i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i class="d">D</i><i></i><i></i><i class="f">F</i><i></i><i></i><i class="f">F</i><i></i><i></i><i class="w">W</i><i></i><i></i><i></i><i></i><i></i><i></i><i class="d">D</i><i></i><i></i><i></i><i></i></div>
+<div class="hm"><span class="el" style="font-size:14px">ProjectA</span><i class="d">D</i><i class="f">F</i><i class="w">W</i><i class="w">W</i><i class="w">W</i><i class="d">D</i><i></i><i></i><i class="f">F</i><i class="f">F</i><i class="f">F</i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i class="w">W</i><i class="f">F</i><i></i><i></i><i class="f">F</i><i></i><i></i><i class="w">W</i><i class="f">F</i><i></i></div>
+<div class="hm"><span class="el" style="font-size:14px">ProjectB</span><i class="f">F</i><i class="w">W</i><i></i><i></i><i></i><i></i><i></i><i class="w">W</i><i></i><i></i><i class="d">D</i><i class="d">D</i><i></i><i class="w">W</i><i class="f">F</i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+<div class="r c1" style="gap:16px;margin-top:16px"><span class="r lg"><i class="f">F</i>Focus</span><span class="r lg"><i class="d">D</i>Decision</span><span class="r lg"><i class="w">W</i>Work</span><span class="s">Select a cell to open that day</span></div></div></div></div></div>
+</div>
+<h2>Timeline：Graph：今から変わる所</h2>
+<ul class="txt"><li>色だけで分けていた種類を、F・D・Wの文字でも分かるようにする。</li><li>8だった日付の文字を12にし、5日おきに出す。</li></ul>
+<p class="sub">対象：TimelinePage.xaml、Converters.cs（HeatmapTypedCellConverter）</p>
+</section>
+
+<!-- ==================== Wiki：一覧 ==================== -->
+<section data-s="wiki">
+<div class="stage" role="group" aria-label="Wiki：一覧の案">
+<div class="win p">
+<div class="title r"><span class="dia">◆</span>Curia<span class="g"></span><svg width="16" height="16" aria-hidden="true"><use href="#maximize_16"/></svg><span style="width:32px"></span><svg width="16" height="16" aria-hidden="true"><use href="#dismiss_16"/></svg></div>
+<div class="nav"><div class="ni r"><svg width="20" height="20" aria-hidden="true"><use href="#navigation_24"/></svg></div>
+<div class="ni r"><svg width="20" height="20" aria-hidden="true"><use href="#home_24"/></svg>Dashboard</div>
+<div class="ni r"><svg width="20" height="20" aria-hidden="true"><use href="#document_edit_24"/></svg>Editor</div>
+<div class="ni r"><svg width="20" height="20" aria-hidden="true"><use href="#calendar_week_numbers_24"/></svg>Schedule</div>
+<div class="ni r"><svg width="20" height="20" aria-hidden="true"><use href="#timeline_24"/></svg>Timeline</div>
+<div class="ni r on"><svg width="20" height="20" aria-hidden="true"><use href="#book_database_24"/></svg>Wiki</div>
+<div class="sep"></div>
+<div class="ni r"><svg width="20" height="20" aria-hidden="true"><use href="#branch_fork_24"/></svg>Git Repos</div>
+<div class="ni r"><svg width="20" height="20" aria-hidden="true"><use href="#arrow_sync_24"/></svg>Asana Sync</div>
+<div class="sep"></div>
+<div class="ni r"><svg width="20" height="20" aria-hidden="true"><use href="#bot_sparkle_24"/></svg>Agent Hub</div>
+<div class="ni r"><svg width="20" height="20" aria-hidden="true"><use href="#chat_24"/></svg>Agent Chat</div>
+<div class="foot"><div class="ni r"><svg width="20" height="20" aria-hidden="true"><use href="#wrench_24"/></svg>Setup</div>
+<div class="ni r"><svg width="20" height="20" aria-hidden="true"><use href="#settings_24"/></svg>Settings</div></div></div>
+<div class="main"><div class="tb r"><span class="g h1 el">Wiki</span><span class="b i "><svg width="20" height="20" aria-hidden="true"><use href="#arrow_clockwise_20"/></svg></span><span class="b fill">New domain</span></div>
+<div class="panel lst" style="align-self:start;width:100%"><div class="lh wlg"><span>Domain</span><span>Project</span><span class="num">Pages</span><span>Updated</span><span></span></div><div class="lr wlg" style="height:48px"><span class="nm">ERP</span><span>GenAI</span><span class="num">42</span><span>Dec 15, 2026</span><span class="s"><svg width="16" height="16" aria-hidden="true"><use href="#chevron_right_16"/></svg></span></div>
+<div class="lr wlg" style="height:48px"><span class="nm">Agents</span><span>GenAI</span><span class="num">18</span><span>Dec 12, 2026</span><span class="s"><svg width="16" height="16" aria-hidden="true"><use href="#chevron_right_16"/></svg></span></div>
+<div class="lr wlg" style="height:48px"><span class="nm">Infra</span><span>_INHOUSE</span><span class="num">27</span><span>Dec 9, 2026</span><span class="s"><svg width="16" height="16" aria-hidden="true"><use href="#chevron_right_16"/></svg></span></div>
+<div class="lr wlg" style="height:48px"><span class="nm">Web</span><span>LowCode</span><span class="num">9</span><span>Nov 30, 2026</span><span class="s"><svg width="16" height="16" aria-hidden="true"><use href="#chevron_right_16"/></svg></span></div>
+<div class="lr wlg" style="height:48px"><span class="nm">Testing</span><span>2026_TEST</span><span class="num">6</span><span>Nov 21, 2026</span><span class="s"><svg width="16" height="16" aria-hidden="true"><use href="#chevron_right_16"/></svg></span></div></div></div></div>
+</div>
+<h2>Wiki：一覧：今から変わる所</h2>
+<ul class="txt"><li>カードを一覧にして、ページ数と更新日を縦に見比べられるようにする。</li></ul>
+<p class="sub">対象：WikiPage.xaml</p>
+</section>
+
+<!-- ==================== Wiki：Pages ==================== -->
+<section data-s="wiki-pages">
+<div class="stage" role="group" aria-label="Wiki：Pagesの案">
+<div class="win p">
+<div class="title r"><span class="dia">◆</span>Curia<span class="g"></span><svg width="16" height="16" aria-hidden="true"><use href="#maximize_16"/></svg><span style="width:32px"></span><svg width="16" height="16" aria-hidden="true"><use href="#dismiss_16"/></svg></div>
+<div class="nav"><div class="ni r"><svg width="20" height="20" aria-hidden="true"><use href="#navigation_24"/></svg></div>
+<div class="ni r"><svg width="20" height="20" aria-hidden="true"><use href="#home_24"/></svg>Dashboard</div>
+<div class="ni r"><svg width="20" height="20" aria-hidden="true"><use href="#document_edit_24"/></svg>Editor</div>
+<div class="ni r"><svg width="20" height="20" aria-hidden="true"><use href="#calendar_week_numbers_24"/></svg>Schedule</div>
+<div class="ni r"><svg width="20" height="20" aria-hidden="true"><use href="#timeline_24"/></svg>Timeline</div>
+<div class="ni r on"><svg width="20" height="20" aria-hidden="true"><use href="#book_database_24"/></svg>Wiki</div>
+<div class="sep"></div>
+<div class="ni r"><svg width="20" height="20" aria-hidden="true"><use href="#branch_fork_24"/></svg>Git Repos</div>
+<div class="ni r"><svg width="20" height="20" aria-hidden="true"><use href="#arrow_sync_24"/></svg>Asana Sync</div>
+<div class="sep"></div>
+<div class="ni r"><svg width="20" height="20" aria-hidden="true"><use href="#bot_sparkle_24"/></svg>Agent Hub</div>
+<div class="ni r"><svg width="20" height="20" aria-hidden="true"><use href="#chat_24"/></svg>Agent Chat</div>
+<div class="foot"><div class="ni r"><svg width="20" height="20" aria-hidden="true"><use href="#wrench_24"/></svg>Setup</div>
+<div class="ni r"><svg width="20" height="20" aria-hidden="true"><use href="#settings_24"/></svg>Settings</div></div></div>
+<div class="main"><div class="tb r"><span class="g r" style="gap:12px"><span class="h1">Wiki</span><span class="inp r" style="width:200px"><span class="g el">GenAI / ERP</span><svg width="16" height="16" aria-hidden="true"><use href="#chevron_down_16"/></svg></span></span><span class="b fill">Import source</span><span class="b i "><svg width="20" height="20" aria-hidden="true"><use href="#folder_open_20"/></svg></span><span class="b i "><svg width="20" height="20" aria-hidden="true"><use href="#window_console_20"/></svg></span><span class="b i t"><svg width="20" height="20" aria-hidden="true"><use href="#more_horizontal_20"/></svg></span></div>
+<div class="hd r"><div class="sg"><span class="on">Pages</span><span>Query</span><span>Lint</span><span>Prompts</span></div></div><div class="cols" style="grid-template:minmax(0,1fr)/240px minmax(0,1fr)"><div class="panel pad8"><span class="inp r" style="gap:8px;margin-bottom:8px"><svg width="16" height="16" aria-hidden="true"><use href="#search_20"/></svg><span class="s">Search pages</span></span><div class="tn2 r" style="padding-left:8px"><span class="s"><svg width="16" height="16" aria-hidden="true"><use href="#chevron_down_16"/></svg></span><svg width="16" height="16" aria-hidden="true"><use href="#folder_24"/></svg><span class="el">Concepts</span></div>
+<div class="tn2 r on" style="padding-left:28px"><span style="width:16px"></span><svg width="16" height="16" aria-hidden="true"><use href="#document_20"/></svg><span class="el">Journal entry mapping</span></div>
+<div class="tn2 r" style="padding-left:28px"><span style="width:16px"></span><svg width="16" height="16" aria-hidden="true"><use href="#document_20"/></svg><span class="el">Closing process</span></div>
+<div class="tn2 r" style="padding-left:28px"><span style="width:16px"></span><svg width="16" height="16" aria-hidden="true"><use href="#document_20"/></svg><span class="el">Tax codes</span></div>
+<div class="tn2 r" style="padding-left:8px"><span class="s"><svg width="16" height="16" aria-hidden="true"><use href="#chevron_right_16"/></svg></span><svg width="16" height="16" aria-hidden="true"><use href="#folder_24"/></svg><span class="el">Sources</span></div>
+<div class="tn2 r" style="padding-left:8px"><span class="s"><svg width="16" height="16" aria-hidden="true"><use href="#chevron_right_16"/></svg></span><svg width="16" height="16" aria-hidden="true"><use href="#folder_24"/></svg><span class="el">Entities</span></div>
+<div class="tn2 r" style="padding-left:8px"><span class="s"><svg width="16" height="16" aria-hidden="true"><use href="#chevron_right_16"/></svg></span><svg width="16" height="16" aria-hidden="true"><use href="#folder_24"/></svg><span class="el">Analysis</span></div></div>
+<div class="panel art"><div class="r" style="gap:8px"><span class="g c1 s el">concepts/journal-entry-mapping.md</span><div class="sg"><span class="on">Read</span><span>Edit</span></div></div><div class="rd"><div class="h1" style="margin:16px 0 8px">Journal entry mapping</div><p>How source documents become journal entries, and which rules decide the account.</p><div class="h2" style="margin:24px 0 8px">Rules</div><p>1. The supplier decides the default account.<br>2. A department rule wins over the supplier rule.<br>3. Anything left goes to a suspense account for review.</p><div class="h2" style="margin:24px 0 8px">Related</div><p><span class="lnk" style="text-decoration:underline">Closing process</span>, <span class="lnk" style="text-decoration:underline">Tax codes</span></p></div></div></div></div></div>
+</div>
+<h2>Wiki：Pages：今から変わる所</h2>
+<ul class="txt"><li>「+ Import Source」を右下の小さなボタンから右上の主のボタンへ移す。</li><li>目とえんぴつのアイコンを「Read / Edit」の切り替えにする。</li><li>読む面は幅を672までに抑える。</li></ul>
+<p class="sub">対象：WikiPage.xaml</p>
+</section>
+
+<!-- ==================== Wiki：Query ==================== -->
+<section data-s="wiki-query">
+<div class="stage" role="group" aria-label="Wiki：Queryの案">
+<div class="win p">
+<div class="title r"><span class="dia">◆</span>Curia<span class="g"></span><svg width="16" height="16" aria-hidden="true"><use href="#maximize_16"/></svg><span style="width:32px"></span><svg width="16" height="16" aria-hidden="true"><use href="#dismiss_16"/></svg></div>
+<div class="nav"><div class="ni r"><svg width="20" height="20" aria-hidden="true"><use href="#navigation_24"/></svg></div>
+<div class="ni r"><svg width="20" height="20" aria-hidden="true"><use href="#home_24"/></svg>Dashboard</div>
+<div class="ni r"><svg width="20" height="20" aria-hidden="true"><use href="#document_edit_24"/></svg>Editor</div>
+<div class="ni r"><svg width="20" height="20" aria-hidden="true"><use href="#calendar_week_numbers_24"/></svg>Schedule</div>
+<div class="ni r"><svg width="20" height="20" aria-hidden="true"><use href="#timeline_24"/></svg>Timeline</div>
+<div class="ni r on"><svg width="20" height="20" aria-hidden="true"><use href="#book_database_24"/></svg>Wiki</div>
+<div class="sep"></div>
+<div class="ni r"><svg width="20" height="20" aria-hidden="true"><use href="#branch_fork_24"/></svg>Git Repos</div>
+<div class="ni r"><svg width="20" height="20" aria-hidden="true"><use href="#arrow_sync_24"/></svg>Asana Sync</div>
+<div class="sep"></div>
+<div class="ni r"><svg width="20" height="20" aria-hidden="true"><use href="#bot_sparkle_24"/></svg>Agent Hub</div>
+<div class="ni r"><svg width="20" height="20" aria-hidden="true"><use href="#chat_24"/></svg>Agent Chat</div>
+<div class="foot"><div class="ni r"><svg width="20" height="20" aria-hidden="true"><use href="#wrench_24"/></svg>Setup</div>
+<div class="ni r"><svg width="20" height="20" aria-hidden="true"><use href="#settings_24"/></svg>Settings</div></div></div>
+<div class="main"><div class="tb r"><span class="g r" style="gap:12px"><span class="h1">Wiki</span><span class="inp r" style="width:200px"><span class="g el">GenAI / ERP</span><svg width="16" height="16" aria-hidden="true"><use href="#chevron_down_16"/></svg></span></span><span class="b i "><svg width="20" height="20" aria-hidden="true"><use href="#folder_open_20"/></svg></span><span class="b i "><svg width="20" height="20" aria-hidden="true"><use href="#window_console_20"/></svg></span><span class="b i t"><svg width="20" height="20" aria-hidden="true"><use href="#more_horizontal_20"/></svg></span></div>
+<div class="hd r"><div class="sg"><span>Pages</span><span class="on">Query</span><span>Lint</span><span>Prompts</span></div></div><div class="cols" style="grid-template:minmax(0,1fr)/minmax(0,1fr) 280px"><div class="col"><div class="panel art g"><div class="r" style="gap:8px"><span class="h2 g">When does a suspense account clear?</span><span class="b">Save as page</span></div><div class="r c1 s" style="gap:4px;margin:4px 0 12px"><svg width="16" height="16" aria-hidden="true"><use href="#sparkle_20"/></svg>AI-generated from 2 pages</div><div class="rd"><p>It clears when the reviewer sets an account on the entry. Entries still open at month end stay in suspense and appear in the closing checklist.</p><p>The department rule is checked again after each change, so a later rule can clear older entries too.</p></div><div class="r" style="gap:8px;margin-top:16px"><span class="s">References</span><span class="chip"><svg width="16" height="16" aria-hidden="true"><use href="#document_20"/></svg>Journal entry mapping</span><span class="chip"><svg width="16" height="16" aria-hidden="true"><use href="#document_20"/></svg>Closing process</span></div></div><div class="r" style="gap:8px;margin-top:16px;align-items:flex-end"><div class="inp ar g s" style="height:64px">Ask the wiki</div><span class="b fill">Ask</span></div></div>
+<div class="panel pad8"><div class="hd2 r"><span class="g">History</span><span class="b i t"><svg width="20" height="20" aria-hidden="true"><use href="#chat_add_20"/></svg></span></div><div class="hi on"><div class="el">When does a suspense account clear?</div><div class="c1 s">Today, 14:30</div></div><div class="hi"><div class="el">Which rule wins for tax codes?</div><div class="c1 s">Dec 15</div></div><div class="hi"><div class="el">List open questions about closing</div><div class="c1 s">Dec 12</div></div><div style="padding:8px"><span class="b">Load more</span></div></div></div></div></div>
+</div>
+<h2>Wiki：Query：今から変わる所</h2>
+<ul class="txt"><li>質問の欄を下に固定し、答えを広く取る。</li><li>答えに「AI-generated」と参照したページを付ける。</li></ul>
+<p class="sub">対象：WikiPage.xaml</p>
+</section>
+
+<!-- ==================== Wiki：Lint ==================== -->
+<section data-s="wiki-lint">
+<div class="stage" role="group" aria-label="Wiki：Lintの案">
+<div class="win p">
+<div class="title r"><span class="dia">◆</span>Curia<span class="g"></span><svg width="16" height="16" aria-hidden="true"><use href="#maximize_16"/></svg><span style="width:32px"></span><svg width="16" height="16" aria-hidden="true"><use href="#dismiss_16"/></svg></div>
+<div class="nav"><div class="ni r"><svg width="20" height="20" aria-hidden="true"><use href="#navigation_24"/></svg></div>
+<div class="ni r"><svg width="20" height="20" aria-hidden="true"><use href="#home_24"/></svg>Dashboard</div>
+<div class="ni r"><svg width="20" height="20" aria-hidden="true"><use href="#document_edit_24"/></svg>Editor</div>
+<div class="ni r"><svg width="20" height="20" aria-hidden="true"><use href="#calendar_week_numbers_24"/></svg>Schedule</div>
+<div class="ni r"><svg width="20" height="20" aria-hidden="true"><use href="#timeline_24"/></svg>Timeline</div>
+<div class="ni r on"><svg width="20" height="20" aria-hidden="true"><use href="#book_database_24"/></svg>Wiki</div>
+<div class="sep"></div>
+<div class="ni r"><svg width="20" height="20" aria-hidden="true"><use href="#branch_fork_24"/></svg>Git Repos</div>
+<div class="ni r"><svg width="20" height="20" aria-hidden="true"><use href="#arrow_sync_24"/></svg>Asana Sync</div>
+<div class="sep"></div>
+<div class="ni r"><svg width="20" height="20" aria-hidden="true"><use href="#bot_sparkle_24"/></svg>Agent Hub</div>
+<div class="ni r"><svg width="20" height="20" aria-hidden="true"><use href="#chat_24"/></svg>Agent Chat</div>
+<div class="foot"><div class="ni r"><svg width="20" height="20" aria-hidden="true"><use href="#wrench_24"/></svg>Setup</div>
+<div class="ni r"><svg width="20" height="20" aria-hidden="true"><use href="#settings_24"/></svg>Settings</div></div></div>
+<div class="main"><div class="tb r"><span class="g r" style="gap:12px"><span class="h1">Wiki</span><span class="inp r" style="width:200px"><span class="g el">GenAI / ERP</span><svg width="16" height="16" aria-hidden="true"><use href="#chevron_down_16"/></svg></span></span><span class="b fill">Run lint</span><span class="b i "><svg width="20" height="20" aria-hidden="true"><use href="#folder_open_20"/></svg></span><span class="b i "><svg width="20" height="20" aria-hidden="true"><use href="#window_console_20"/></svg></span><span class="b i t"><svg width="20" height="20" aria-hidden="true"><use href="#more_horizontal_20"/></svg></span></div>
+<div class="hd r"><div class="sg"><span>Pages</span><span>Query</span><span class="on">Lint</span><span>Prompts</span></div><span class="s c1">Last run Dec 15, 2026, 18:05</span><span class="g"></span><span class="chip on"><svg width="16" height="16" aria-hidden="true"><use href="#checkmark_16"/></svg>High 1</span><span class="chip on"><svg width="16" height="16" aria-hidden="true"><use href="#checkmark_16"/></svg>Medium 2</span><span class="chip on"><svg width="16" height="16" aria-hidden="true"><use href="#checkmark_16"/></svg>Low 2</span></div><div class="panel lst" style="align-self:start;width:100%"><div class="lh lng"><span>Severity</span><span>Category</span><span>Issue</span></div><div class="lr lng" style="height:40px"><span><span class="bdg er"><span class="err"><svg width="16" height="16" aria-hidden="true"><use href="#error_circle_20"/></svg></span>High</span></span><span>Broken link</span><span class="el">closing-process.md links to a page that no longer exists: accruals.md</span></div>
+<div class="lr lng" style="height:40px"><span><span class="bdg wa"><span class="warn"><svg width="16" height="16" aria-hidden="true"><use href="#warning_20"/></svg></span>Medium</span></span><span>Orphan</span><span class="el">tax-codes.md has no links from other pages</span></div>
+<div class="lr lng" style="height:40px"><span><span class="bdg wa"><span class="warn"><svg width="16" height="16" aria-hidden="true"><use href="#warning_20"/></svg></span>Medium</span></span><span>Stale</span><span class="el">journal-entry-mapping.md is older than its source</span></div>
+<div class="lr lng" style="height:40px"><span><span class="bdg nt"><span class="s"><svg width="16" height="16" aria-hidden="true"><use href="#info_20"/></svg></span>Low</span></span><span>Format</span><span class="el">infra-notes.md has no summary line</span></div>
+<div class="lr lng" style="height:40px"><span><span class="bdg nt"><span class="s"><svg width="16" height="16" aria-hidden="true"><use href="#info_20"/></svg></span>Low</span></span><span>Format</span><span class="el">vendors.md uses two title headings</span></div></div></div></div>
+</div>
+<h2>Wiki：Lint：今から変わる所</h2>
+<ul class="txt"><li>重さを、色だけでなく形の違うアイコンと言葉で出す。</li><li>件数の札を、そのまま絞り込みに使えるようにする（新しい動き）。</li></ul>
+<p class="sub">対象：WikiPage.xaml</p>
+</section>
+
+<!-- ==================== Wiki：Prompts ==================== -->
+<section data-s="wiki-prompts">
+<div class="stage" role="group" aria-label="Wiki：Promptsの案">
+<div class="win p">
+<div class="title r"><span class="dia">◆</span>Curia<span class="g"></span><svg width="16" height="16" aria-hidden="true"><use href="#maximize_16"/></svg><span style="width:32px"></span><svg width="16" height="16" aria-hidden="true"><use href="#dismiss_16"/></svg></div>
+<div class="nav"><div class="ni r"><svg width="20" height="20" aria-hidden="true"><use href="#navigation_24"/></svg></div>
+<div class="ni r"><svg width="20" height="20" aria-hidden="true"><use href="#home_24"/></svg>Dashboard</div>
+<div class="ni r"><svg width="20" height="20" aria-hidden="true"><use href="#document_edit_24"/></svg>Editor</div>
+<div class="ni r"><svg width="20" height="20" aria-hidden="true"><use href="#calendar_week_numbers_24"/></svg>Schedule</div>
+<div class="ni r"><svg width="20" height="20" aria-hidden="true"><use href="#timeline_24"/></svg>Timeline</div>
+<div class="ni r on"><svg width="20" height="20" aria-hidden="true"><use href="#book_database_24"/></svg>Wiki</div>
+<div class="sep"></div>
+<div class="ni r"><svg width="20" height="20" aria-hidden="true"><use href="#branch_fork_24"/></svg>Git Repos</div>
+<div class="ni r"><svg width="20" height="20" aria-hidden="true"><use href="#arrow_sync_24"/></svg>Asana Sync</div>
+<div class="sep"></div>
+<div class="ni r"><svg width="20" height="20" aria-hidden="true"><use href="#bot_sparkle_24"/></svg>Agent Hub</div>
+<div class="ni r"><svg width="20" height="20" aria-hidden="true"><use href="#chat_24"/></svg>Agent Chat</div>
+<div class="foot"><div class="ni r"><svg width="20" height="20" aria-hidden="true"><use href="#wrench_24"/></svg>Setup</div>
+<div class="ni r"><svg width="20" height="20" aria-hidden="true"><use href="#settings_24"/></svg>Settings</div></div></div>
+<div class="main"><div class="tb r"><span class="g r" style="gap:12px"><span class="h1">Wiki</span><span class="inp r" style="width:200px"><span class="g el">GenAI / ERP</span><svg width="16" height="16" aria-hidden="true"><use href="#chevron_down_16"/></svg></span></span><span class="b i "><svg width="20" height="20" aria-hidden="true"><use href="#folder_open_20"/></svg></span><span class="b i "><svg width="20" height="20" aria-hidden="true"><use href="#window_console_20"/></svg></span><span class="b i t"><svg width="20" height="20" aria-hidden="true"><use href="#more_horizontal_20"/></svg></span></div>
+<div class="hd r"><div class="sg"><span>Pages</span><span>Query</span><span>Lint</span><span class="on">Prompts</span></div></div><div class="cols" style="grid-template:minmax(0,1fr)/200px minmax(0,1fr)"><div class="pad0"><div class="ni r">Wiki schema</div><div class="ni r on">Import</div><div class="ni r">Query</div><div class="ni r">Lint</div><div class="ni r">Categories</div></div><div class="panel form"><div class="h2">Import prompts</div><div class="fld"><div class="lb">System prefix</div><div class="inp ar" style="height:72px">Write pages in Japanese.</div></div><div class="fld"><div class="lb r" style="gap:4px"><svg width="16" height="16" aria-hidden="true"><use href="#lock_closed_16"/></svg>Default system prompt (read-only)</div><div class="inp ar ro" style="height:120px">You turn a source document into wiki pages. Keep facts, link related pages, and list the source.</div></div><div class="fld"><div class="lb">System suffix</div><div class="inp ar" style="height:72px"></div></div><div class="ft r"><span class="g"></span><span class="b">Reset to defaults</span><span class="b fill">Save prompts</span></div></div></div></div></div>
+</div>
+<h2>Wiki：Prompts：今から変わる所</h2>
+<ul class="txt"><li>縦に長い折りたたみを、左の5つの項目に分ける。</li><li>変えられない文は、読み取り専用の見た目にする。</li></ul>
+<p class="sub">対象：WikiPage.xaml</p>
+</section>
+
+<!-- ==================== Git Repos ==================== -->
+<section data-s="git">
+<div class="stage" role="group" aria-label="Git Reposの案">
+<div class="win p">
+<div class="title r"><span class="dia">◆</span>Curia<span class="g"></span><svg width="16" height="16" aria-hidden="true"><use href="#maximize_16"/></svg><span style="width:32px"></span><svg width="16" height="16" aria-hidden="true"><use href="#dismiss_16"/></svg></div>
+<div class="nav"><div class="ni r"><svg width="20" height="20" aria-hidden="true"><use href="#navigation_24"/></svg></div>
+<div class="ni r"><svg width="20" height="20" aria-hidden="true"><use href="#home_24"/></svg>Dashboard</div>
+<div class="ni r"><svg width="20" height="20" aria-hidden="true"><use href="#document_edit_24"/></svg>Editor</div>
+<div class="ni r"><svg width="20" height="20" aria-hidden="true"><use href="#calendar_week_numbers_24"/></svg>Schedule</div>
+<div class="ni r"><svg width="20" height="20" aria-hidden="true"><use href="#timeline_24"/></svg>Timeline</div>
+<div class="ni r"><svg width="20" height="20" aria-hidden="true"><use href="#book_database_24"/></svg>Wiki</div>
+<div class="sep"></div>
+<div class="ni r on"><svg width="20" height="20" aria-hidden="true"><use href="#branch_fork_24"/></svg>Git Repos</div>
+<div class="ni r"><svg width="20" height="20" aria-hidden="true"><use href="#arrow_sync_24"/></svg>Asana Sync</div>
+<div class="sep"></div>
+<div class="ni r"><svg width="20" height="20" aria-hidden="true"><use href="#bot_sparkle_24"/></svg>Agent Hub</div>
+<div class="ni r"><svg width="20" height="20" aria-hidden="true"><use href="#chat_24"/></svg>Agent Chat</div>
+<div class="foot"><div class="ni r"><svg width="20" height="20" aria-hidden="true"><use href="#wrench_24"/></svg>Setup</div>
+<div class="ni r"><svg width="20" height="20" aria-hidden="true"><use href="#settings_24"/></svg>Settings</div></div></div>
+<div class="main"><div class="tb r"><span class="g h1 el">Git Repos</span><span class="inp r" style="width:200px"><span class="g el">All projects</span><svg width="16" height="16" aria-hidden="true"><use href="#chevron_down_16"/></svg></span><span class="b">Copy clone script</span><span class="b fill">Scan</span><span class="b i t"><svg width="20" height="20" aria-hidden="true"><use href="#more_horizontal_20"/></svg></span></div>
+<div class="panel lst" style="align-self:start;width:100%"><div class="lh gtg"><span>Repository</span><span>Remote</span><span>Branch</span><span>Last commit</span><span></span></div><div class="lr gtg" style="height:48px"><span><div class="nm el">portal-mock</div><div class="c1 s el">_INHOUSE</div></span><span class="el">github.com/example/portal-mock</span><span class="el">main</span><span class="tn">2026/12/16</span><span class="ic"><span><svg width="20" height="20" aria-hidden="true"><use href="#folder_open_20"/></svg></span><span><svg width="20" height="20" aria-hidden="true"><use href="#window_console_20"/></svg></span><span><svg width="20" height="20" aria-hidden="true"><use href="#history_20"/></svg></span></span></div>
+<div class="lr gtg sel" style="height:48px"><span><div class="nm el">agent-samples</div><div class="c1 s el">GenAI</div></span><span class="el">github.com/example/agent-samples</span><span class="el">feature/tools</span><span class="tn">2026/12/15</span><span class="ic"><span><svg width="20" height="20" aria-hidden="true"><use href="#folder_open_20"/></svg></span><span><svg width="20" height="20" aria-hidden="true"><use href="#window_console_20"/></svg></span><span><svg width="20" height="20" aria-hidden="true"><use href="#history_20"/></svg></span></span></div>
+<div class="lr gtg" style="height:48px"><span><div class="nm el">openclaw-study</div><div class="c1 s el">GenAI</div></span><span class="el">github.com/example/openclaw-study</span><span class="el">main</span><span class="tn">2026/12/11</span><span class="ic"><span><svg width="20" height="20" aria-hidden="true"><use href="#folder_open_20"/></svg></span><span><svg width="20" height="20" aria-hidden="true"><use href="#window_console_20"/></svg></span><span><svg width="20" height="20" aria-hidden="true"><use href="#history_20"/></svg></span></span></div>
+<div class="lr gtg" style="height:48px"><span><div class="nm el">form-builder</div><div class="c1 s el">LowCode</div></span><span class="el">github.com/example/form-builder</span><span class="el">develop</span><span class="tn">2026/12/02</span><span class="ic"><span><svg width="20" height="20" aria-hidden="true"><use href="#folder_open_20"/></svg></span><span><svg width="20" height="20" aria-hidden="true"><use href="#window_console_20"/></svg></span><span><svg width="20" height="20" aria-hidden="true"><use href="#history_20"/></svg></span></span></div>
+<div class="lr gtg" style="height:48px"><span><div class="nm el">mapping-tool</div><div class="c1 s el">ERPReplace</div></span><span class="el">github.com/example/mapping-tool</span><span class="el">main</span><span class="tn">2026/11/28</span><span class="ic"><span><svg width="20" height="20" aria-hidden="true"><use href="#folder_open_20"/></svg></span><span><svg width="20" height="20" aria-hidden="true"><use href="#window_console_20"/></svg></span><span><svg width="20" height="20" aria-hidden="true"><use href="#history_20"/></svg></span></span></div>
+<div class="lr gtg" style="height:48px"><span><div class="nm el">auth-service</div><div class="c1 s el">ProjectB</div></span><span class="el">github.com/example/auth-service</span><span class="el">jwt-migration</span><span class="tn">2026/11/20</span><span class="ic"><span><svg width="20" height="20" aria-hidden="true"><use href="#folder_open_20"/></svg></span><span><svg width="20" height="20" aria-hidden="true"><use href="#window_console_20"/></svg></span><span><svg width="20" height="20" aria-hidden="true"><use href="#history_20"/></svg></span></span></div></div><div class="c1 s" style="padding-top:8px">6 repositories</div></div></div>
+</div>
+<h2>Git Repos：今から変わる所</h2>
+<ul class="txt"><li>240の幅を取っていた「Open」「Terminal」「Log」をアイコンにし、リモートの住所が見える幅を広げる。</li><li>塗りのボタンは「Scan」だけ。クラウドへの保存と読み込みは「…」へ。</li></ul>
+<p class="sub">対象：GitReposPage.xaml</p>
+</section>
+
+<!-- ==================== Asana Sync ==================== -->
+<section data-s="asana">
+<div class="stage" role="group" aria-label="Asana Syncの案">
+<div class="win p">
+<div class="title r"><span class="dia">◆</span>Curia<span class="g"></span><svg width="16" height="16" aria-hidden="true"><use href="#maximize_16"/></svg><span style="width:32px"></span><svg width="16" height="16" aria-hidden="true"><use href="#dismiss_16"/></svg></div>
+<div class="nav"><div class="ni r"><svg width="20" height="20" aria-hidden="true"><use href="#navigation_24"/></svg></div>
+<div class="ni r"><svg width="20" height="20" aria-hidden="true"><use href="#home_24"/></svg>Dashboard</div>
+<div class="ni r"><svg width="20" height="20" aria-hidden="true"><use href="#document_edit_24"/></svg>Editor</div>
+<div class="ni r"><svg width="20" height="20" aria-hidden="true"><use href="#calendar_week_numbers_24"/></svg>Schedule</div>
+<div class="ni r"><svg width="20" height="20" aria-hidden="true"><use href="#timeline_24"/></svg>Timeline</div>
+<div class="ni r"><svg width="20" height="20" aria-hidden="true"><use href="#book_database_24"/></svg>Wiki</div>
+<div class="sep"></div>
+<div class="ni r"><svg width="20" height="20" aria-hidden="true"><use href="#branch_fork_24"/></svg>Git Repos</div>
+<div class="ni r on"><svg width="20" height="20" aria-hidden="true"><use href="#arrow_sync_24"/></svg>Asana Sync</div>
+<div class="sep"></div>
+<div class="ni r"><svg width="20" height="20" aria-hidden="true"><use href="#bot_sparkle_24"/></svg>Agent Hub</div>
+<div class="ni r"><svg width="20" height="20" aria-hidden="true"><use href="#chat_24"/></svg>Agent Chat</div>
+<div class="foot"><div class="ni r"><svg width="20" height="20" aria-hidden="true"><use href="#wrench_24"/></svg>Setup</div>
+<div class="ni r"><svg width="20" height="20" aria-hidden="true"><use href="#settings_24"/></svg>Settings</div></div></div>
+<div class="main"><div class="tb r"><span class="g h1 el">Asana Sync</span><span class="s">Last sync 14:20</span><span class="b fill">Sync now</span><span class="b i t"><svg width="20" height="20" aria-hidden="true"><use href="#more_horizontal_20"/></svg></span></div>
+<div class="cols c2"><div class="col"><div class="panel" style="padding:4px 16px;margin-bottom:16px;flex:none"><div class="set r"><span class="g"><div>Auto sync</div></span><i class="sw2 on"></i></div><div class="set r"><span class="g"><div>Interval (minutes)</div></span><span class="inp r" style="width:80px"><span class="el">60</span></span></div><div class="set r"><span class="g"><div>Skip hidden projects</div></span><i class="sw2 on"></i></div><div class="ft r" style="padding:12px 0"><span class="b">Save schedule</span></div></div><div class="panel g" style="overflow:hidden"><div class="r" style="padding:12px 12px 4px 16px"><span class="h2 g">Log</span><span class="b t">Clear</span></div><div class="code log"><div>14:20:01  Sync started</div><div>14:20:02  _INHOUSE: 12 tasks</div><div>14:20:04  GenAI: 8 tasks</div><div>14:20:05  LowCode: 3 tasks</div><div>14:20:06  ProjectB: 5 tasks</div><div>14:20:06  Skipped 10 hidden projects</div><div>14:20:07  Finished, 28 tasks written</div></div></div></div>
+<div class="panel form"><div class="h2">Project settings</div><div class="fld"><div class="lb">Project</div><span class="inp r"><span class="g el">GenAI</span><svg width="16" height="16" aria-hidden="true"><use href="#chevron_down_16"/></svg></span></div><div class="fld"><div class="lb">Asana project GIDs</div><div class="inp ar" style="height:56px">1200000000000001</div><div class="c1 s hp">One per line</div></div><div class="fld"><div class="lb">Workstream map</div><div class="inp ar" style="height:56px">1200000000000002=agents</div><div class="c1 s hp">gid=workstream-id, one per line</div></div><div class="fld"><div class="lb">Workstream field</div><span class="inp r"><span class="el">Workstream</span></span></div><div class="fld"><div class="lb">Project aliases</div><div class="inp ar" style="height:40px">GAI</div><div class="c1 s hp">One per line</div></div><div class="set r" style="padding:8px 0;border:0"><span class="g">Team View</span><i class="sw2"></i></div><div class="ft r"><span class="g c1 s">asana_config.json</span><span class="b">Save settings</span></div></div></div></div></div>
+</div>
+<h2>Asana Sync：今から変わる所</h2>
+<ul class="txt"><li>280の細い列に詰まっていた設定を、360の欄と縦並びの入力にする。</li><li>今は背景の色が効いていない入力欄が6つあるので、直す。</li></ul>
+<p class="sub">対象：AsanaSyncPage.xaml</p>
+</section>
+
+<!-- ==================== Agent Hub ==================== -->
+<section data-s="agent-hub">
+<div class="stage" role="group" aria-label="Agent Hubの案">
+<div class="win p">
+<div class="title r"><span class="dia">◆</span>Curia<span class="g"></span><svg width="16" height="16" aria-hidden="true"><use href="#maximize_16"/></svg><span style="width:32px"></span><svg width="16" height="16" aria-hidden="true"><use href="#dismiss_16"/></svg></div>
+<div class="nav"><div class="ni r"><svg width="20" height="20" aria-hidden="true"><use href="#navigation_24"/></svg></div>
+<div class="ni r"><svg width="20" height="20" aria-hidden="true"><use href="#home_24"/></svg>Dashboard</div>
+<div class="ni r"><svg width="20" height="20" aria-hidden="true"><use href="#document_edit_24"/></svg>Editor</div>
+<div class="ni r"><svg width="20" height="20" aria-hidden="true"><use href="#calendar_week_numbers_24"/></svg>Schedule</div>
+<div class="ni r"><svg width="20" height="20" aria-hidden="true"><use href="#timeline_24"/></svg>Timeline</div>
+<div class="ni r"><svg width="20" height="20" aria-hidden="true"><use href="#book_database_24"/></svg>Wiki</div>
+<div class="sep"></div>
+<div class="ni r"><svg width="20" height="20" aria-hidden="true"><use href="#branch_fork_24"/></svg>Git Repos</div>
+<div class="ni r"><svg width="20" height="20" aria-hidden="true"><use href="#arrow_sync_24"/></svg>Asana Sync</div>
+<div class="sep"></div>
+<div class="ni r on"><svg width="20" height="20" aria-hidden="true"><use href="#bot_sparkle_24"/></svg>Agent Hub</div>
+<div class="ni r"><svg width="20" height="20" aria-hidden="true"><use href="#chat_24"/></svg>Agent Chat</div>
+<div class="foot"><div class="ni r"><svg width="20" height="20" aria-hidden="true"><use href="#wrench_24"/></svg>Setup</div>
+<div class="ni r"><svg width="20" height="20" aria-hidden="true"><use href="#settings_24"/></svg>Settings</div></div></div>
+<div class="main"><div class="tb r"><span class="g h1 el">Agent Hub</span><span class="b">Import<svg width="16" height="16" aria-hidden="true"><use href="#chevron_down_16"/></svg></span><span class="b">Export library</span><span class="b">Build with AI</span><span class="b fill">New agent</span><span class="b i t"><svg width="20" height="20" aria-hidden="true"><use href="#arrow_clockwise_20"/></svg></span></div>
+<div class="cols" style="grid-template:minmax(0,1fr)/280px minmax(0,1fr)"><div class="col"><div class="hd r"><div class="sg"><span class="on">Agents 3</span><span>Rules 1</span><span>Skills 2</span></div></div><div class="panel pad8" style="margin-bottom:16px"><div class="hi on"><div class="el nm">code-reviewer</div><div class="c1 s el">Reviews a diff for bugs</div></div><div class="hi"><div class="el nm">doc-writer</div><div class="c1 s el">Drafts manuals from notes</div></div><div class="hi"><div class="el nm">test-planner</div><div class="c1 s el">Lists test cases</div></div></div><div class="panel g" style="padding:12px 16px;overflow:hidden"><div class="r"><span class="h2 g">code-reviewer</span><span class="b i t"><svg width="20" height="20" aria-hidden="true"><use href="#edit_20"/></svg></span><span class="b i t"><svg width="20" height="20" aria-hidden="true"><use href="#delete_20"/></svg></span></div><div class="code log" style="padding:8px 0"><div>---</div><div>name: code-reviewer</div><div>description: Reviews a diff</div><div>---</div><div>&nbsp;</div><div>You review code changes.</div><div>Report bugs first.</div></div></div></div>
+<div class="col"><div class="hd r"><div class="sg"><span class="on">Project</span><span>Global</span><span>Folder</span></div><span class="inp r" style="width:160px"><span class="g el">GenAI</span><svg width="16" height="16" aria-hidden="true"><use href="#chevron_down_16"/></svg></span><span class="s">in</span><span class="inp r" style="width:168px"><span class="g el">development/source</span><svg width="16" height="16" aria-hidden="true"><use href="#chevron_down_16"/></svg></span></div><div class="panel lst" style="padding-top:8px">
+<div class="lh hbg"><span>Name</span><span class="cc">Claude</span><span class="cc">Codex</span><span class="cc">Copilot</span><span class="cc">Gemini</span><span class="cc">All</span></div><div class="gh" style="padding:12px 16px 4px">Agents</div><div class="lr hbg" style="height:40px"><span class="el">code-reviewer</span><span class="cc"><i class="cb on"><svg width="16" height="16" aria-hidden="true"><use href="#checkmark_16"/></svg></i></span><span class="cc"><i class="cb on"><svg width="16" height="16" aria-hidden="true"><use href="#checkmark_16"/></svg></i></span><span class="cc"><i class="cb on"><svg width="16" height="16" aria-hidden="true"><use href="#checkmark_16"/></svg></i></span><span class="cc"><i class="cb"></i></span><span class="cc"><i class="cb on"><svg width="16" height="16" aria-hidden="true"><use href="#subtract_16"/></svg></i></span></div>
+<div class="lr hbg" style="height:40px"><span class="el">doc-writer</span><span class="cc"><i class="cb on"><svg width="16" height="16" aria-hidden="true"><use href="#checkmark_16"/></svg></i></span><span class="cc"><i class="cb"></i></span><span class="cc"><i class="cb on"><svg width="16" height="16" aria-hidden="true"><use href="#checkmark_16"/></svg></i></span><span class="cc"><i class="cb"></i></span><span class="cc"><i class="cb on"><svg width="16" height="16" aria-hidden="true"><use href="#subtract_16"/></svg></i></span></div>
+<div class="lr hbg" style="height:40px"><span class="el">test-planner</span><span class="cc"><i class="cb"></i></span><span class="cc"><i class="cb"></i></span><span class="cc"><i class="cb"></i></span><span class="cc"><i class="cb"></i></span><span class="cc"><i class="cb"></i></span></div><div class="gh" style="padding:12px 16px 4px">Context rules</div><div class="lr hbg" style="height:40px"><span class="el">coding-rules</span><span class="cc"><i class="cb on"><svg width="16" height="16" aria-hidden="true"><use href="#checkmark_16"/></svg></i></span><span class="cc"><i class="cb on"><svg width="16" height="16" aria-hidden="true"><use href="#checkmark_16"/></svg></i></span><span class="cc"><i class="cb on"><svg width="16" height="16" aria-hidden="true"><use href="#checkmark_16"/></svg></i></span><span class="cc"><i class="cb"></i></span><span class="cc"><i class="cb on"><svg width="16" height="16" aria-hidden="true"><use href="#subtract_16"/></svg></i></span></div><div class="gh" style="padding:12px 16px 4px">Skills</div><div class="lr hbg" style="height:40px"><span class="el">project-context</span><span class="cc"><i class="cb on"><svg width="16" height="16" aria-hidden="true"><use href="#checkmark_16"/></svg></i></span><span class="cc"><i class="cb on"><svg width="16" height="16" aria-hidden="true"><use href="#checkmark_16"/></svg></i></span><span class="cc"><i class="cb on"><svg width="16" height="16" aria-hidden="true"><use href="#checkmark_16"/></svg></i></span><span class="cc"><i class="cb on"><svg width="16" height="16" aria-hidden="true"><use href="#checkmark_16"/></svg></i></span><span class="cc"><i class="cb on"><svg width="16" height="16" aria-hidden="true"><use href="#checkmark_16"/></svg></i></span></div>
+<div class="lr hbg" style="height:40px"><span class="el">commit</span><span class="cc"><i class="cb on"><svg width="16" height="16" aria-hidden="true"><use href="#checkmark_16"/></svg></i></span><span class="cc"><i class="cb on"><svg width="16" height="16" aria-hidden="true"><use href="#checkmark_16"/></svg></i></span><span class="cc"><i class="cb"></i></span><span class="cc"><i class="cb"></i></span><span class="cc"><i class="cb on"><svg width="16" height="16" aria-hidden="true"><use href="#subtract_16"/></svg></i></span></div></div><div class="r" style="padding-top:16px;gap:8px"><span class="g c1 s">Checking a box installs it in GenAI right away.</span><span class="b">Copy to all projects…</span></div></div></div></div></div>
+</div>
+<h2>Agent Hub：今から変わる所</h2>
+<ul class="txt"><li>「Cl」「Cx」「Cp」「Gm」を、Claude、Codex、Copilot、Geminiと書く。</li><li>下に並ぶ名前のない4つのボタンに名前を付け、読み込みと書き出しを上に移す。</li><li>「すべてのプロジェクトへ」は、今は確認なしで、チェックのない物を外すことまで行う。確認を付ける。</li></ul>
+<p class="sub">対象：AgentHubPage.xaml、AgentHubViewModel.cs 772行</p>
+</section>
+
+<!-- ==================== Agent Chat ==================== -->
+<section data-s="agent-chat">
+<div class="stage" role="group" aria-label="Agent Chatの案">
+<div class="win p">
+<div class="title r"><span class="dia">◆</span>Curia<span class="g"></span><svg width="16" height="16" aria-hidden="true"><use href="#maximize_16"/></svg><span style="width:32px"></span><svg width="16" height="16" aria-hidden="true"><use href="#dismiss_16"/></svg></div>
+<div class="nav"><div class="ni r"><svg width="20" height="20" aria-hidden="true"><use href="#navigation_24"/></svg></div>
+<div class="ni r"><svg width="20" height="20" aria-hidden="true"><use href="#home_24"/></svg>Dashboard</div>
+<div class="ni r"><svg width="20" height="20" aria-hidden="true"><use href="#document_edit_24"/></svg>Editor</div>
+<div class="ni r"><svg width="20" height="20" aria-hidden="true"><use href="#calendar_week_numbers_24"/></svg>Schedule</div>
+<div class="ni r"><svg width="20" height="20" aria-hidden="true"><use href="#timeline_24"/></svg>Timeline</div>
+<div class="ni r"><svg width="20" height="20" aria-hidden="true"><use href="#book_database_24"/></svg>Wiki</div>
+<div class="sep"></div>
+<div class="ni r"><svg width="20" height="20" aria-hidden="true"><use href="#branch_fork_24"/></svg>Git Repos</div>
+<div class="ni r"><svg width="20" height="20" aria-hidden="true"><use href="#arrow_sync_24"/></svg>Asana Sync</div>
+<div class="sep"></div>
+<div class="ni r"><svg width="20" height="20" aria-hidden="true"><use href="#bot_sparkle_24"/></svg>Agent Hub</div>
+<div class="ni r on"><svg width="20" height="20" aria-hidden="true"><use href="#chat_24"/></svg>Agent Chat</div>
+<div class="foot"><div class="ni r"><svg width="20" height="20" aria-hidden="true"><use href="#wrench_24"/></svg>Setup</div>
+<div class="ni r"><svg width="20" height="20" aria-hidden="true"><use href="#settings_24"/></svg>Settings</div></div></div>
+<div class="main"><div class="tb r"><span class="g h1 el">Agent Chat</span><span class="b">Tools</span><span class="b">History</span><span class="b">New chat</span></div>
+<div class="col"><div class="g" style="overflow:hidden"><div class="rd ch"><div class="me">What should I finish before Friday?</div>
+<div class="ai"><div class="c1 s r" style="gap:4px;margin-bottom:4px"><svg width="16" height="16" aria-hidden="true"><use href="#sparkle_20"/></svg>Agent</div><p>Two tasks are due before Friday: the review for ERPReplace, and the source code reading for GenAI. The estimate draft for ProjectA is already 2 days late.</p></div>
+<div class="tool r"><svg width="16" height="16" aria-hidden="true"><use href="#wrench_24"/></svg><span class="g">Read today’s tasks</span><span class="s">10 tasks</span><svg width="16" height="16" aria-hidden="true"><use href="#chevron_right_16"/></svg></div>
+<div class="me">Mark the estimate draft as done.</div>
+<div class="panel apr"><div class="h2">Complete this task in Asana?</div><div class="s" style="margin:4px 0 12px">Send the estimate draft to the team · ProjectA</div><div class="r tool" style="margin:0 0 12px"><span class="g">Details</span><svg width="16" height="16" aria-hidden="true"><use href="#chevron_right_16"/></svg></div><span class="ck2 r"><i class="cb"></i>Approve this tool automatically in this chat</span><div class="ft r" style="padding-top:12px"><span class="g"></span><span class="b">Approve</span><span class="b">Reject</span></div></div></div></div>
+<div class="rd" style="width:100%;margin:12px auto 0"><div class="r" style="gap:8px;margin-bottom:8px"><span class="chip"><svg width="16" height="16" aria-hidden="true"><use href="#weather_sunny_24"/></svg>Morning preparation</span></div><div class="r" style="gap:8px;align-items:flex-end"><div class="inp ar g s" style="height:64px">Message (Ctrl+Enter to send)</div><span class="b fill">Send</span></div></div></div></div></div>
+</div>
+<h2>Agent Chat：今から変わる所</h2>
+<ul class="txt"><li>承認の札に、何をするかを題名で書く。「Approve」と「Reject」は同じ強さにする。</li><li>道具の呼び出しは1行に畳む。</li><li>会話の削除に確認を付ける。</li></ul>
+<p class="sub">対象：AgentChatPage.xaml</p>
+</section>
+
+<!-- ==================== Setup：New project ==================== -->
+<section data-s="setup">
+<div class="stage" role="group" aria-label="Setup：New projectの案">
+<div class="win p">
+<div class="title r"><span class="dia">◆</span>Curia<span class="g"></span><svg width="16" height="16" aria-hidden="true"><use href="#maximize_16"/></svg><span style="width:32px"></span><svg width="16" height="16" aria-hidden="true"><use href="#dismiss_16"/></svg></div>
+<div class="nav"><div class="ni r"><svg width="20" height="20" aria-hidden="true"><use href="#navigation_24"/></svg></div>
+<div class="ni r"><svg width="20" height="20" aria-hidden="true"><use href="#home_24"/></svg>Dashboard</div>
+<div class="ni r"><svg width="20" height="20" aria-hidden="true"><use href="#document_edit_24"/></svg>Editor</div>
+<div class="ni r"><svg width="20" height="20" aria-hidden="true"><use href="#calendar_week_numbers_24"/></svg>Schedule</div>
+<div class="ni r"><svg width="20" height="20" aria-hidden="true"><use href="#timeline_24"/></svg>Timeline</div>
+<div class="ni r"><svg width="20" height="20" aria-hidden="true"><use href="#book_database_24"/></svg>Wiki</div>
+<div class="sep"></div>
+<div class="ni r"><svg width="20" height="20" aria-hidden="true"><use href="#branch_fork_24"/></svg>Git Repos</div>
+<div class="ni r"><svg width="20" height="20" aria-hidden="true"><use href="#arrow_sync_24"/></svg>Asana Sync</div>
+<div class="sep"></div>
+<div class="ni r"><svg width="20" height="20" aria-hidden="true"><use href="#bot_sparkle_24"/></svg>Agent Hub</div>
+<div class="ni r"><svg width="20" height="20" aria-hidden="true"><use href="#chat_24"/></svg>Agent Chat</div>
+<div class="foot"><div class="ni r on"><svg width="20" height="20" aria-hidden="true"><use href="#wrench_24"/></svg>Setup</div>
+<div class="ni r"><svg width="20" height="20" aria-hidden="true"><use href="#settings_24"/></svg>Settings</div></div></div>
+<div class="main"><div class="tb r"><span class="g h1 el">Setup</span></div>
+<div class="hd r"><div class="sg"><span class="on">New project</span><span>Check</span><span>Archive</span><span>Convert tier</span><span>Workstreams</span></div></div><div class="cols c2"><div class="panel form"><div class="h2">Create or update a project</div><div class="fld"><div class="lb">Project name (required)</div><span class="inp r" style="width:360px"><span class="g el">ProjectC</span><svg width="16" height="16" aria-hidden="true"><use href="#chevron_down_16"/></svg></span><div class="c1 s hp">Pick an existing project to fill in the rest.</div></div><div class="r" style="margin-top:8px"><span class="b">Detect from Box</span></div><div class="r" style="gap:16px;align-items:flex-start"><div class="fld"><div class="lb">Tier</div><span class="inp r" style="width:160px"><span class="g el">full (standard)</span><svg width="16" height="16" aria-hidden="true"><use href="#chevron_down_16"/></svg></span></div><div class="fld"><div class="lb">Category</div><span class="inp r" style="width:200px"><span class="g el">project (time-bound)</span><svg width="16" height="16" aria-hidden="true"><use href="#chevron_down_16"/></svg></span></div></div><div class="fld"><div class="lb">External shared paths</div><div class="inp ar" style="height:72px"><span class="s">C:\Path\To\External\Shared</span></div><div class="c1 s hp">One path per line</div></div><div style="margin-top:24px;display:grid;gap:8px"><span class="ck2 r"><i class="cb on"><svg width="16" height="16" aria-hidden="true"><use href="#checkmark_16"/></svg></i>Set up AI context too</span><span class="ck2 r"><i class="cb"></i>Overwrite existing skills</span><span class="ck2 r"><i class="cb"></i>Delete all skills first, then install</span></div><div class="ft r"><span class="g"></span><span class="b fill">Set up project</span></div></div>
+<div class="panel" style="overflow:hidden"><div class="r" style="padding:12px 12px 4px 16px"><span class="h2 g">Output</span><span class="b t">Clear</span></div><div class="code log"><div>[INFO] Checking ProjectC</div><div>[INFO] Local folder: ready</div><div>[INFO] Shared link: ready</div><div>[INFO] Finished</div></div></div></div></div></div>
+</div>
+<h2>Setup：New project：今から変わる所</h2>
+<ul class="txt"><li>左に入力、右に出力を並べ、実行の結果が見えるようにする。</li></ul>
+<p class="sub">対象：SetupPage.xaml</p>
+</section>
+
+<!-- ==================== Setup：Archive ==================== -->
+<section data-s="setup-archive">
+<div class="stage" role="group" aria-label="Setup：Archiveの案">
+<div class="win p">
+<div class="title r"><span class="dia">◆</span>Curia<span class="g"></span><svg width="16" height="16" aria-hidden="true"><use href="#maximize_16"/></svg><span style="width:32px"></span><svg width="16" height="16" aria-hidden="true"><use href="#dismiss_16"/></svg></div>
+<div class="nav"><div class="ni r"><svg width="20" height="20" aria-hidden="true"><use href="#navigation_24"/></svg></div>
+<div class="ni r"><svg width="20" height="20" aria-hidden="true"><use href="#home_24"/></svg>Dashboard</div>
+<div class="ni r"><svg width="20" height="20" aria-hidden="true"><use href="#document_edit_24"/></svg>Editor</div>
+<div class="ni r"><svg width="20" height="20" aria-hidden="true"><use href="#calendar_week_numbers_24"/></svg>Schedule</div>
+<div class="ni r"><svg width="20" height="20" aria-hidden="true"><use href="#timeline_24"/></svg>Timeline</div>
+<div class="ni r"><svg width="20" height="20" aria-hidden="true"><use href="#book_database_24"/></svg>Wiki</div>
+<div class="sep"></div>
+<div class="ni r"><svg width="20" height="20" aria-hidden="true"><use href="#branch_fork_24"/></svg>Git Repos</div>
+<div class="ni r"><svg width="20" height="20" aria-hidden="true"><use href="#arrow_sync_24"/></svg>Asana Sync</div>
+<div class="sep"></div>
+<div class="ni r"><svg width="20" height="20" aria-hidden="true"><use href="#bot_sparkle_24"/></svg>Agent Hub</div>
+<div class="ni r"><svg width="20" height="20" aria-hidden="true"><use href="#chat_24"/></svg>Agent Chat</div>
+<div class="foot"><div class="ni r on"><svg width="20" height="20" aria-hidden="true"><use href="#wrench_24"/></svg>Setup</div>
+<div class="ni r"><svg width="20" height="20" aria-hidden="true"><use href="#settings_24"/></svg>Settings</div></div></div>
+<div class="main"><div class="tb r"><span class="g h1 el">Setup</span></div>
+<div class="hd r"><div class="sg"><span>New project</span><span>Check</span><span class="on">Archive</span><span>Convert tier</span><span>Workstreams</span></div></div><div class="cols c2"><div class="panel form"><div class="h2">Archive a project</div><p class="s wr" style="margin:4px 0 0">Preview shows what would move. Archiving moves the folder to _archive.</p><div class="fld"><div class="lb">Project</div><span class="inp r" style="width:360px"><span class="g el">ProjectA</span><svg width="16" height="16" aria-hidden="true"><use href="#chevron_down_16"/></svg></span></div><div class="ft r"><span class="g"></span><span class="b">Archive project…</span><span class="b fill">Preview</span></div></div>
+<div class="panel" style="overflow:hidden"><div class="r" style="padding:12px 12px 4px 16px"><span class="h2 g">Output</span><span class="b t">Clear</span></div><div class="code log"><div>[DRY RUN] Move ProjectA</div><div>[DRY RUN] to _archive/ProjectA</div><div>[DRY RUN] No changes made</div></div></div></div></div></div>
+</div>
+<h2>Setup：Archive：今から変わる所</h2>
+<ul class="txt"><li>「Dry Run」のチェックを外すと本番になる作りをやめ、「Preview」と「Archive project…」の2つのボタンに分ける。本番には確認を付ける。Convert tierも同じ形にする。</li></ul>
+<p class="sub">対象：SetupPage.xaml、SetupViewModel.cs 280行</p>
+</section>
+
+<!-- ==================== Settings：Hotkeys ==================== -->
+<section data-s="settings">
+<div class="stage" role="group" aria-label="Settings：Hotkeysの案">
+<div class="win p">
+<div class="title r"><span class="dia">◆</span>Curia<span class="g"></span><svg width="16" height="16" aria-hidden="true"><use href="#maximize_16"/></svg><span style="width:32px"></span><svg width="16" height="16" aria-hidden="true"><use href="#dismiss_16"/></svg></div>
+<div class="nav"><div class="ni r"><svg width="20" height="20" aria-hidden="true"><use href="#navigation_24"/></svg></div>
+<div class="ni r"><svg width="20" height="20" aria-hidden="true"><use href="#home_24"/></svg>Dashboard</div>
+<div class="ni r"><svg width="20" height="20" aria-hidden="true"><use href="#document_edit_24"/></svg>Editor</div>
+<div class="ni r"><svg width="20" height="20" aria-hidden="true"><use href="#calendar_week_numbers_24"/></svg>Schedule</div>
+<div class="ni r"><svg width="20" height="20" aria-hidden="true"><use href="#timeline_24"/></svg>Timeline</div>
+<div class="ni r"><svg width="20" height="20" aria-hidden="true"><use href="#book_database_24"/></svg>Wiki</div>
+<div class="sep"></div>
+<div class="ni r"><svg width="20" height="20" aria-hidden="true"><use href="#branch_fork_24"/></svg>Git Repos</div>
+<div class="ni r"><svg width="20" height="20" aria-hidden="true"><use href="#arrow_sync_24"/></svg>Asana Sync</div>
+<div class="sep"></div>
+<div class="ni r"><svg width="20" height="20" aria-hidden="true"><use href="#bot_sparkle_24"/></svg>Agent Hub</div>
+<div class="ni r"><svg width="20" height="20" aria-hidden="true"><use href="#chat_24"/></svg>Agent Chat</div>
+<div class="foot"><div class="ni r"><svg width="20" height="20" aria-hidden="true"><use href="#wrench_24"/></svg>Setup</div>
+<div class="ni r on"><svg width="20" height="20" aria-hidden="true"><use href="#settings_24"/></svg>Settings</div></div></div>
+<div class="main"><div class="tb r"><span class="g h1 el">Settings</span></div>
+<div class="cols" style="grid-template:minmax(0,1fr)/200px minmax(0,1fr)"><div class="pad0"><div class="ni r">General</div><div class="ni r on">Hotkeys</div><div class="ni r">Workspace</div><div class="ni r">Editor and Wiki</div><div class="ni r">Dashboard</div><div class="ni r">Asana</div><div class="ni r">AI</div><div class="ni r">Calendar</div><div class="ni r">About</div></div><div class="col" style="max-width:640px"><div class="hd2" style="padding:0 0 8px">Hotkeys</div><div class="panel" style="padding:4px 16px;margin-bottom:24px;flex:none"><div class="set r"><span class="g"><div>Show or hide Curia</div></span><span class="inp r" style="width:160px"><span class="el">Ctrl + Shift + P</span></span><span class="b">Apply</span></div><div class="set r"><span class="g"><div>Quick capture</div></span><span class="inp r" style="width:160px"><span class="el">Ctrl + Shift + C</span></span><span class="b">Apply</span></div><div class="set r"><span class="g"><div>Command palette</div></span><span class="inp r" style="width:160px"><span class="el">Ctrl + Shift + K</span></span><span class="b">Apply</span></div></div><div class="hd2" style="padding:0 0 8px">Quick capture</div><div class="panel" style="padding:4px 16px;margin-bottom:24px;flex:none"><div class="set r"><span class="g"><div>Append new tasks to tasks.md</div><div class="c1 s wr">Asana Sync remains the source of truth.</div></span><i class="sw2"></i></div></div></div></div></div></div>
+</div>
+<h2>Settings：Hotkeys：今から変わる所</h2>
+<ul class="txt"><li>縦に1枚だった設定を、左の9つの項目に分ける。</li><li>ショートカットは3つを同じ形で並べる。欄を押してキーを押すと入る形にする（新しい動き）。</li></ul>
+<p class="sub">対象：SettingsPage.xaml</p>
+</section>
+
+<!-- ==================== Settings：AI ==================== -->
+<section data-s="settings-ai">
+<div class="stage" role="group" aria-label="Settings：AIの案">
+<div class="win p">
+<div class="title r"><span class="dia">◆</span>Curia<span class="g"></span><svg width="16" height="16" aria-hidden="true"><use href="#maximize_16"/></svg><span style="width:32px"></span><svg width="16" height="16" aria-hidden="true"><use href="#dismiss_16"/></svg></div>
+<div class="nav"><div class="ni r"><svg width="20" height="20" aria-hidden="true"><use href="#navigation_24"/></svg></div>
+<div class="ni r"><svg width="20" height="20" aria-hidden="true"><use href="#home_24"/></svg>Dashboard</div>
+<div class="ni r"><svg width="20" height="20" aria-hidden="true"><use href="#document_edit_24"/></svg>Editor</div>
+<div class="ni r"><svg width="20" height="20" aria-hidden="true"><use href="#calendar_week_numbers_24"/></svg>Schedule</div>
+<div class="ni r"><svg width="20" height="20" aria-hidden="true"><use href="#timeline_24"/></svg>Timeline</div>
+<div class="ni r"><svg width="20" height="20" aria-hidden="true"><use href="#book_database_24"/></svg>Wiki</div>
+<div class="sep"></div>
+<div class="ni r"><svg width="20" height="20" aria-hidden="true"><use href="#branch_fork_24"/></svg>Git Repos</div>
+<div class="ni r"><svg width="20" height="20" aria-hidden="true"><use href="#arrow_sync_24"/></svg>Asana Sync</div>
+<div class="sep"></div>
+<div class="ni r"><svg width="20" height="20" aria-hidden="true"><use href="#bot_sparkle_24"/></svg>Agent Hub</div>
+<div class="ni r"><svg width="20" height="20" aria-hidden="true"><use href="#chat_24"/></svg>Agent Chat</div>
+<div class="foot"><div class="ni r"><svg width="20" height="20" aria-hidden="true"><use href="#wrench_24"/></svg>Setup</div>
+<div class="ni r on"><svg width="20" height="20" aria-hidden="true"><use href="#settings_24"/></svg>Settings</div></div></div>
+<div class="main"><div class="tb r"><span class="g h1 el">Settings</span></div>
+<div class="cols" style="grid-template:minmax(0,1fr)/200px minmax(0,1fr)"><div class="pad0"><div class="ni r">General</div><div class="ni r">Hotkeys</div><div class="ni r">Workspace</div><div class="ni r">Editor and Wiki</div><div class="ni r">Dashboard</div><div class="ni r">Asana</div><div class="ni r on">AI</div><div class="ni r">Calendar</div><div class="ni r">About</div></div><div class="col" style="max-width:640px"><div class="hd2" style="padding:0 0 8px">Connection</div><div class="panel" style="padding:4px 16px;margin-bottom:24px;flex:none"><div style="padding-bottom:16px"><div class="fld"><div class="lb">Provider</div><span class="inp r" style="width:360px"><span class="g el">Azure OpenAI (Microsoft Foundry)</span><svg width="16" height="16" aria-hidden="true"><use href="#chevron_down_16"/></svg></span></div><div class="fld"><div class="lb">API key</div><span class="inp r" style="width:360px"><span class="el">••••••••••••</span></span></div><div class="r" style="gap:16px;align-items:flex-start"><div class="fld"><div class="lb">Model</div><span class="inp r" style="width:240px"><span class="el">model-name</span></span></div><div class="fld"><div class="lb">Language</div><span class="inp r" style="width:160px"><span class="el">Japanese</span></span></div></div><div class="fld"><div class="lb">Endpoint URL</div><span class="inp r" style="width:480px"><span class="el">https://example.openai.azure.com</span></span></div><div class="r" style="gap:4px;margin-top:16px"><span class="s"><svg width="16" height="16" aria-hidden="true"><use href="#chevron_right_16"/></svg></span>Advanced: API version, parameters, user profile</div><div class="ft r"><span class="bdg ok"><span class="okc"><svg width="16" height="16" aria-hidden="true"><use href="#checkmark_circle_20"/></svg></span>Connected</span><span class="g"></span><span class="b">Test agent</span><span class="b">Test connection</span><span class="b fill">Save connection</span></div></div></div><div class="hd2" style="padding:0 0 8px">Features</div><div class="panel" style="padding:4px 16px;margin-bottom:24px;flex:none"><div class="set r"><span class="g"><div>AI features</div><div class="c1 s wr">Turn on after the connection test passes.</div></span><i class="sw2 on"></i></div><div class="set r"><span class="g"><div>Silence alert</div><div class="c1 s wr">Finds neglected projects once a day.</div></span><i class="sw2 on"></i></div><div class="set r"><span class="g"><div>Auto-update focus</div><div class="c1 s wr">Drafts focus updates from recent activity.</div></span><i class="sw2 on"></i></div><div class="set r"><span class="g"><div>Proposal inbox</div><div class="c1 s wr">Prepares focus updates in the background.</div></span><i class="sw2"></i></div></div></div></div></div></div>
+</div>
+<h2>Settings：AI：今から変わる所</h2>
+<ul class="txt"><li>よく触らない3項目は「Advanced」に畳む。</li><li>接続の結果を、札と言葉で出す。</li></ul>
+<p class="sub">対象：SettingsPage.xaml</p>
+</section>
+
+<!-- ==================== 小窓 ==================== -->
+<section data-s="dialogs"><h2>小窓の8つの形</h2><p class="lead">コードで1つずつ組まれている約40個の小窓を、共通の枠と8つの形にまとめます。Windowsに合わせて、実行を左、やめるを右端に置きます。</p>
+<div class="shape" data-shape="confirm"><h3>A. 確認</h3><p class="sub" style="margin:0">消す、一括で変えるとき。最初のフォーカスはCancel、Enterでは実行しない。</p>
+<div class="free"><div class="dl p float" style="width:400px"><div class="dt r"><span class="g h2 wr">Delete “code-reviewer”?</span></div><div class="db"><p class="wr">It is removed from the library. This can’t be undone.</p></div><div class="df r"><span class="g"></span><span class="b danger">Delete agent</span><span class="b">Cancel</span></div></div></div></div>
+<div class="shape" data-shape="form"><h3>B. 短い入力</h3><p class="sub" style="margin:0">4項目までの入力。期限の変更、パスの指定、名前の入力も同じ形。</p>
+<div class="free"><div class="dl p float" style="width:400px"><div class="dt r"><span class="g h2 wr">Add task</span><span class="b i t"><svg width="20" height="20" aria-hidden="true"><use href="#dismiss_16"/></svg></span></div><div class="db"><div class="fld"><div class="lb">Task name (required)</div><span class="inp r"><span class="el">Prepare the kickoff agenda</span></span></div><div class="fld"><div class="lb">Project</div><span class="inp r"><span class="g el">GenAI</span><svg width="16" height="16" aria-hidden="true"><use href="#chevron_down_16"/></svg></span></div><div class="fld"><div class="lb">Workstream</div><span class="inp r"><span class="g el">None</span><svg width="16" height="16" aria-hidden="true"><use href="#chevron_down_16"/></svg></span></div><div class="fld"><div class="lb">Due date</div><div class="r" style="gap:16px"><span class="inp r" style="width:120px"><span class="el">2026/12/18</span></span><span class="ck2 r"><i class="cb"></i>Set time</span></div></div></div><div class="df r"><span class="g"></span><span class="b fill">Create task</span><span class="b">Cancel</span></div></div></div></div>
+<div class="shape" data-shape="pick"><h3>C. 選ぶ</h3><p class="sub" style="margin:0">一覧から選ぶ。複数選べるときは左がチェックになり、ボタンに件数を出す。</p>
+<div class="free"><div class="dl p float" style="width:400px"><div class="dt r"><span class="g h2 wr">Pin a work folder</span><span class="b i t"><svg width="20" height="20" aria-hidden="true"><use href="#dismiss_16"/></svg></span></div><div class="db"><div class="panel in"><div class="hi r on"><span class="g el">20261216_portal-mock</span><span class="c1 s">Today</span></div><div class="hi r"><span class="g el">20261211_openclaw</span><span class="c1 s">5 days ago</span></div><div class="hi r"><span class="g el">20261202_forms</span><span class="c1 s">Dec 2</span></div></div></div><div class="df r"><span class="b t">Enter a path…</span><span class="g"></span><span class="b fill">Pin folder</span><span class="b">Cancel</span></div></div></div></div>
+<div class="shape" data-shape="review"><h3>D. 差分の確認</h3><p class="sub" style="margin:0">AIの提案を直す、受け入れる、断る。AI生成と書き、受け入れと断るを同じ強さにする。</p>
+<div class="free"><div class="dl p float" style="width:600px"><div class="dt r"><span class="g h2 wr">Focus update for GenAI</span><span class="b i t"><svg width="20" height="20" aria-hidden="true"><use href="#dismiss_16"/></svg></span></div><div class="db"><div class="r c1 s" style="gap:4px;margin-bottom:8px"><svg width="16" height="16" aria-hidden="true"><use href="#sparkle_20"/></svg>AI-generated from 6 recent activities</div><div class="diff code"><div class="del">− - Finish the Q2 planning kickoff deck</div><div class="add">+ - Share the Q2 planning kickoff deck with the team</div><div>&nbsp;&nbsp;- Review the prompt changes with the team</div><div class="add">+ - Read the OpenClaw source code (due in 2 days)</div></div><div class="r" style="gap:8px;margin-top:12px"><span class="inp g s">Ask for a change, for example “make it shorter”</span><span class="b">Refine</span></div></div><div class="df r"><span class="b t">View debug</span><span class="g"></span><span class="b">Apply</span><span class="b">Reject</span><span class="b">Decide later</span></div></div></div></div>
+<div class="shape" data-shape="result"><h3>E. 結果を読む</h3><p class="sub" style="margin:0">What’s next、今日の計画、要約、決定の記録、コミットの記録。</p>
+<div class="free"><div class="dl p float" style="width:600px"><div class="dt r"><span class="g h2 wr">What’s next</span><span class="b i t"><svg width="20" height="20" aria-hidden="true"><use href="#dismiss_16"/></svg></span></div><div class="db"><div class="r c1 s" style="gap:4px;margin-bottom:8px"><svg width="16" height="16" aria-hidden="true"><use href="#sparkle_20"/></svg>AI-generated</div><div class="rs r"><span class="s tn">1</span><span class="g"><div class="nm">Send the estimate draft<span class="s" style="font-weight:400"> · ProjectA</span></div><div class="s wr">It is 2 days late and blocks the team review.</div></span><span class="b">Open</span></div><div class="rs r"><span class="s tn">2</span><span class="g"><div class="nm">Reply to the review comments<span class="s" style="font-weight:400"> · ERPReplace</span></div><div class="s wr">Due today, and the focus file is 17 days old.</div></span><span class="b">Open</span></div><div class="rs r"><span class="s tn">3</span><span class="g"><div class="nm">Read source code<span class="s" style="font-weight:400"> · GenAI</span></div><div class="s wr">Due in 2 days. A clear morning tomorrow fits.</div></span><span class="b">Open</span></div></div><div class="df r"><span class="g"></span><span class="b">Copy</span><span class="b">Close</span></div></div></div></div>
+<div class="shape" data-shape="load"><h3>F. 待っている間</h3><p class="sub" style="margin:0">3秒を超えるAIの処理。今していることを書き、止められるようにする。</p>
+<div class="free"><div class="dl p float" style="width:400px"><div class="dt r"><span class="g h2 wr">Planning your day</span></div><div class="db"><div class="r" style="gap:12px"><i class="spin"></i><span class="g wr">Reading tasks and calendar</span></div></div><div class="df r"><span class="g"></span><span class="b">Cancel</span></div></div></div></div>
+<div class="shape" data-shape="capture"><h3>G. 呼び出す小窓</h3><p class="sub" style="margin:0">Quick Captureとコマンドパレット。どちらも上の1行に書いてEnter。</p>
+<div class="free"><div class="dl p float" style="width:600px"><div class="r" style="gap:8px;padding:12px 16px;border-bottom:1px solid var(--color-border)"><span class="s"><svg width="20" height="20" aria-hidden="true"><use href="#search_20"/></svg></span><span class="g" style="font-size:17px;line-height:24px">wiki</span><span class="c1 s">Esc to close</span></div><div style="padding:8px"><div class="hi r on"><span class="g">Open Wiki</span><span class="c1 s">Ctrl+5</span></div><div class="hi r"><span class="g">Open Wiki: GenAI / ERP</span><span class="c1 s"></span></div><div class="hi r"><span class="g">Import a wiki source</span><span class="c1 s"></span></div></div></div></div></div>
+<div class="shape" data-shape="timer"><h3>H. タイマーの小窓</h3><p class="sub" style="margin:0">作業中に浮かせる小さな窓と、終わったときの記録。</p>
+<div class="free"><div class="r" style="gap:16px;align-items:flex-start;flex-wrap:wrap"><div class="dl p float r" style="padding:8px 8px 8px 16px;gap:12px"><span class="h2 tn">18:42</span><span class="s el" style="max-width:160px">Read source code</span><span class="b i t"><svg width="20" height="20" aria-hidden="true"><use href="#pause_20"/></svg></span><span class="b i t"><svg width="20" height="20" aria-hidden="true"><use href="#stop_16"/></svg></span></div><div class="dl p float" style="width:400px"><div class="dt r"><span class="g h2 wr">Session finished</span><span class="b i t"><svg width="20" height="20" aria-hidden="true"><use href="#dismiss_16"/></svg></span></div><div class="db"><div class="fld"><div class="lb">What did you finish?</div><div class="inp ar" style="height:56px">Read the tool module</div></div></div><div class="df r"><span class="g"></span><span class="b fill">Save note</span><span class="b">Skip</span></div></div></div></div></div>
+</section>
+<!-- ==================== 部品 ==================== -->
+<section data-s="parts"><h2>部品と状態</h2><div class="free"><div class="p partb"><div class="pt"><div class="c1 s" style="margin-bottom:8px">ボタン：主、副、文字だけ、削除、アイコン</div><div class="r" style="gap:8px;flex-wrap:wrap"><span class="b fill">Save</span><span class="b">Copy</span><span class="b t">Clear</span><span class="b del">Delete</span><span class="b i "><svg width="20" height="20" aria-hidden="true"><use href="#folder_open_20"/></svg></span></div></div>
+<div class="pt"><div class="c1 s" style="margin-bottom:8px">状態：ホバー、押下、フォーカス、無効</div><div class="r" style="gap:8px;flex-wrap:wrap"><span class="b hv">Copy</span><span class="b pr">Copy</span><span class="b fo">Copy</span><span class="b di">Copy</span></div></div>
+<div class="pt"><div class="c1 s" style="margin-bottom:8px">入力：通常、エラー、読み取り専用</div><div class="r" style="gap:8px;flex-wrap:wrap"><div style="width:200px"><div class="fld"><div class="lb">Workstream ID (required)</div><span class="inp r"><span class="el">my-stream</span></span></div></div><div style="width:240px"><div class="fld"><div class="lb">Workstream ID (required)</div><span class="inp r" style="border-color:var(--color-error)">My Stream</span><div class="c1 r hp" style="gap:4px;color:var(--color-text)"><span class="err"><svg width="16" height="16" aria-hidden="true"><use href="#error_circle_20"/></svg></span>Use lowercase letters and hyphens.</div></div></div><div style="width:200px"><div class="fld"><div class="lb">Workstream ID</div><span class="inp r ro">my-stream</span></div></div></div></div>
+<div class="pt"><div class="c1 s" style="margin-bottom:8px">選ぶ：チェック、一部だけ、スイッチ、切り替え、絞り込み</div><div class="r" style="gap:8px;flex-wrap:wrap"><span class="ck2 r"><i class="cb on"><svg width="16" height="16" aria-hidden="true"><use href="#checkmark_16"/></svg></i>Set time</span><span class="ck2 r"><i class="cb on"><svg width="16" height="16" aria-hidden="true"><use href="#subtract_16"/></svg></i>All</span><i class="sw2 on"></i><i class="sw2"></i><div class="sg"><span class="on">Edit</span><span>Diff</span></div><span class="chip on"><svg width="16" height="16" aria-hidden="true"><use href="#checkmark_16"/></svg>Focus</span><span class="chip">Work</span></div></div>
+<div class="pt"><div class="c1 s" style="margin-bottom:8px">状態の札</div><div class="r" style="gap:8px;flex-wrap:wrap"><span class="bdg ok"><span class="okc"><svg width="16" height="16" aria-hidden="true"><use href="#checkmark_circle_20"/></svg></span>Connected</span><span class="bdg in"><span class="lnk"><svg width="16" height="16" aria-hidden="true"><use href="#arrow_sync_20"/></svg></span>Syncing</span><span class="bdg wa"><span class="warn"><svg width="16" height="16" aria-hidden="true"><use href="#warning_20"/></svg></span>Medium</span><span class="bdg er"><span class="err"><svg width="16" height="16" aria-hidden="true"><use href="#error_circle_20"/></svg></span>High</span><span class="bdg nt"><span class="s"><svg width="16" height="16" aria-hidden="true"><use href="#info_20"/></svg></span>Low</span></div></div>
+<div class="pt"><div class="c1 s" style="margin-bottom:8px">知らせ：成功、元に戻す、失敗</div><div class="r" style="gap:8px;flex-wrap:wrap"><div class="toast"><span class="okc"><svg width="20" height="20" aria-hidden="true"><use href="#checkmark_circle_20"/></svg></span><span class="g wr">“Read source code” is done</span><span class="b">Undo</span><span class="b i t"><svg width="20" height="20" aria-hidden="true"><use href="#dismiss_16"/></svg></span></div><div class="toast"><span class="err"><svg width="20" height="20" aria-hidden="true"><use href="#error_circle_20"/></svg></span><span class="g wr">Asana didn’t accept the change. The task is still open.</span><span class="b">Try again</span><span class="b i t"><svg width="20" height="20" aria-hidden="true"><use href="#dismiss_16"/></svg></span></div></div></div>
+<div class="pt"><div class="c1 s" style="margin-bottom:8px">一覧の行を開いた所（ワークストリーム）</div><div class="r" style="gap:8px;flex-wrap:wrap"><div class="panel lst" style="width:510px"><div class="lr dg"><span class="r" style="gap:4px"><span class="chv s"><svg width="16" height="16" aria-hidden="true"><use href="#chevron_down_16"/></svg></span><span><div class="nm el">GenAI</div><span class="c1 s el">Domain · 2 decisions</span></span></span><span class="num">7d</span><span class="num">7d</span><div class="act"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i class="on"></i><i class="on"></i><i></i><i></i><i></i><i></i><i></i><i class="on"></i><i></i><i></i><i></i><i></i><i></i><i class="on"></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><span class="ic"><span><svg width="20" height="20" aria-hidden="true"><use href="#folder_open_20"/></svg></span><span><svg width="20" height="20" aria-hidden="true"><use href="#window_console_20"/></svg></span><span><svg width="20" height="20" aria-hidden="true"><use href="#more_horizontal_20"/></svg></span></span></div><div class="lr dg" style="height:40px"><span class="el" style="padding-left:20px">agents</span><span class="num">3d</span><span></span><span class="c1 s">2 decisions</span><span class="ic"><span><svg width="20" height="20" aria-hidden="true"><use href="#folder_open_20"/></svg></span><span><svg width="20" height="20" aria-hidden="true"><use href="#pin_24"/></svg></span><span><svg width="20" height="20" aria-hidden="true"><use href="#more_horizontal_20"/></svg></span></span></div><div class="lr" style="height:32px;padding-left:40px;display:flex;align-items:center"><span class="lnk c1">Show closed workstreams</span></div></div></div></div></div></div></section>
+<h2>見るときの注意</h2>
+<ul class="txt">
+<li>12月12日の版（e944a78）のXAMLとC#に出てくる項目で描いた模型です。アプリは動かしておらず、この模型の表示も画面では確かめられていません。</li>
+<li>プロジェクト名、タスク、日付、番号は見本の内容です。</li>
+<li>「新しい動き」と書いたもの以外は、今ある操作の置き場所と見た目だけを変えます。</li>
+<li>書体は見る端末で変わります。Windowsでは Segoe UI と Yu Gothic UI です。</li>
+</ul>
+</main>
+<script>{
+const $=i=>document.getElementById(i),secs=[...document.querySelectorAll('[data-s]')];
+const fit=()=>{const real=$('z2').checked;document.body.classList.toggle('real',real);document.querySelectorAll('.stage').forEach(e=>{const w=e.firstElementChild;if(!e.clientWidth)return;if(real){e.style.height='';w.style.transform=''}else{const k=Math.min(1,e.clientWidth/1150);e.scrollLeft=0;e.style.height=850*k+'px';w.style.transform='scale('+k+')'}})};
+const show=id=>{if(!secs.some(s=>s.dataset.s===id))id=secs[0].dataset.s;secs.forEach(s=>{s.hidden=s.dataset.s!==id});$('scr').value=id;fit();if($('z2').checked){const e=document.querySelector('[data-s="'+id+'"] .stage');if(e)e.scrollLeft=208}};
+$('scr').onchange=()=>{history.replaceState(null,'','#'+$('scr').value);show($('scr').value)};
+document.querySelectorAll('[name=size]').forEach(e=>{e.checked=e.defaultChecked;e.onchange=()=>show($('scr').value)});
+document.querySelectorAll('[name=sch]').forEach(e=>{e.checked=e.defaultChecked;e.onchange=()=>document.body.classList.toggle('light',$('m2').checked)});
+addEventListener('hashchange',()=>show(location.hash.slice(1)));addEventListener('resize',fit);
+show(location.hash.slice(1));
+}</script>
+</body></html>

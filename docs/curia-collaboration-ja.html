@@ -1,0 +1,592 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Curia ｜ Claude Code と GitHub Copilot の間で仕事を引き継ぐ</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f6f5ef;color:#142e34;font:16px/1.8 "Yu Gothic UI","Meiryo",sans-serif;--green:#006c59;--mint:#92edcb;--line:#d0d8d2}main,header{width:min(1110px,90%);margin:auto}article{background:#102f35;color:#fff}nav,.row,footer{display:flex;align-items:center;justify-content:space-between;gap:18px}nav{padding:21px 0;border-bottom:1px solid #ffffff32}nav b{font:700 25px Georgia;letter-spacing:1px}nav b:before{content:"◒";color:var(--mint);margin-right:10px}small,label,.tag,nav span{font:700 12px/1.6 Consolas,monospace;letter-spacing:1.5px}nav a{color:#fff;text-decoration:none;font-size:14px;margin-left:22px}.hero{display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:4%;padding:58px 0 65px}.hero small,.hero em{color:var(--mint);font-style:normal}h1{font-size:clamp(34px,3.65vw,54px);line-height:1.34;letter-spacing:-.04em;margin:18px 0}.hero p{color:#d5e4e2;margin:0;max-width:29em}.map{background:radial-gradient(#ffffff18 1px,transparent 1px) 0 0/17px 17px;border-radius:22px;border:1px solid #ffffff25;padding:10px}svg{width:100%;display:block}svg text{font:600 16px "Yu Gothic UI",sans-serif;text-anchor:middle;fill:#fff}svg .sub{font:13px Consolas;fill:#bbd4d2}section{padding:54px 0;border-bottom:1px solid var(--line)}label,small{color:var(--green)}h2{font-size:clamp(25px,2.6vw,36px);line-height:1.45;margin:8px 0 25px;letter-spacing:-.03em}h3,p{margin:0}h3{font-size:19px;line-height:1.5;margin-bottom:8px}p{color:#43575a}.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}.box,.demo{background:#fff;border:1px solid var(--line);border-radius:16px;padding:24px}.box p{font-size:15px}.tag{display:inline-block;background:#fce9dd;color:#994122;padding:4px 10px;border-radius:6px;margin-bottom:15px}.mini{display:flex;gap:7px;align-items:center;flex-wrap:wrap;margin:20px 0 0;font-size:14px;font-weight:bold}.mini span{background:#f1f3f0;border-radius:6px;padding:5px 9px}.mini strong{color:#a04423}.demo{display:grid;grid-template-columns:38% 1fr;padding:0;overflow:hidden}.controls{background:#e0eee7;padding:30px}.controls p{margin-bottom:18px}button{cursor:pointer;text-align:left;width:100%;font-weight:600;font-family:inherit;font-size:15px;line-height:1.6;border:1px solid #9abbb1;padding:12px 14px;border-radius:9px;background:transparent;color:#163f3b;margin:5px 0}button[aria-pressed=true]{background:#006c59;color:white;border-color:transparent}button:hover{outline:2px solid #478c80}button:before{content:"○";margin-right:10px}button[aria-pressed=true]:before{content:"●"}.output{padding:26px 32px}.output div{display:grid;grid-template-columns:125px 1fr;gap:10px;border-bottom:1px solid var(--line);padding:15px 0}.output div:last-child{border:0}.output b{color:var(--green)}.output small{display:block;margin-bottom:4px}.bands{display:grid;gap:6px}.bands>div{display:grid;grid-template-columns:1fr 1.4fr 1.7fr;gap:18px;padding:18px 22px;border-radius:9px;background:#fff;align-items:center}.bands>div:first-child{background:#164049;color:white}.bands>div:last-child{background:#c0ebda}.bands i{font:700 13px Consolas;color:inherit;opacity:.8;margin-right:12px}.note{font-size:14px;margin-top:18px}.step{border-top:4px solid var(--green);padding:16px 8px 0}.step small{display:block;margin-bottom:14px}.goal{margin-top:30px;background:#143940;color:white;border-radius:14px;padding:24px 30px;display:flex;gap:28px;align-items:center}.goal b{color:var(--mint);white-space:nowrap}.goal strong{font-size:21px}a{color:var(--green);text-underline-offset:4px}a:hover{text-decoration-thickness:2px}footer{padding:32px 0 45px;font-size:14px;align-items:flex-start}footer div{max-width:780px}footer a{display:inline-block;margin-right:14px}footer p{margin-top:12px;font-size:13px}
+@media(max-width:850px){.hero,.demo,.grid{grid-template-columns:1fr}.hero{gap:26px;padding:34px 0}.map{max-width:550px}.bands>div{grid-template-columns:1fr;gap:3px}.goal,footer{display:block}.goal b{display:block;margin-bottom:8px}.grid{gap:20px}nav span{display:none}nav a{margin-left:10px;font-size:13px}.output,.controls{padding:20px}.output div{grid-template-columns:1fr;gap:3px}section{padding:34px 0}.hero h1{font-size:clamp(27px,7.3vw,44px)}footer div{margin-top:12px}}
+@media print{*{print-color-adjust:exact}body{font-size:12px}section,.box,.demo,.bands,.goal{break-inside:avoid}section{padding:18px 0}.hero,.grid,.demo{grid-template-columns:1fr 1fr}.grid{grid-template-columns:repeat(3,1fr)}.hero{padding:20px 0}.box,.controls,.output{padding:13px}h1{font-size:26px!important}.box p,button{font-size:12px}nav div{display:none}}
+body{overflow-wrap:anywhere}
+nav a{margin-left:15px}
+h3.subhead{font-size:23px;margin:38px 0 15px}
+section p+p{margin-top:12px}
+.lead{background:#e2efe8;border-left:4px solid #007a61;padding:20px 24px;margin:22px 0}
+table{width:100%;border-collapse:separate;border-spacing:0;font-size:15px;line-height:1.8;margin:20px 0;background:white;border-radius:12px;overflow:hidden;table-layout:fixed}
+th,td{padding:16px 19px;text-align:left;vertical-align:top;border-bottom:1px solid #dbe3de}
+thead th{background:#1a4147;color:white}thead th:first-child{width:23%}tbody th{background:#e9efea}
+tr:last-child>*{border-bottom:none}
+pre{background:#12343a;color:#aef1d6;padding:20px;white-space:pre-wrap;word-break:break-word;border-radius:10px;font:14px/1.8 Consolas,monospace}
+code{font-family:Consolas,monospace}
+.flow{display:flex;gap:28px;margin:25px 0}
+.flow>div{flex:1;position:relative;border:1px solid #a8c4b7;background:#e6f2eb;border-radius:12px;padding:17px;font-size:14px}
+.flow b{display:block;font-size:17px;margin-bottom:6px}
+.flow>div:not(:last-child):after{content:"→";position:absolute;right:-24px;top:calc(50% - 18px);color:#007560;font-size:20px}
+.flow>div:last-child{background:#143940;color:#fff}
+.timeline{padding:0;margin:24px 0;list-style:none}
+.timeline li{display:grid;grid-template-columns:185px 1fr;gap:20px;position:relative;padding:0 0 25px 28px;margin-left:7px;border-left:2px solid #a4cfbc}
+.timeline li:last-child{padding-bottom:0;border-color:transparent}
+.timeline li:before{content:"";position:absolute;top:7px;left:-8px;width:14px;height:14px;border-radius:50%;background:#027861;box-shadow:0 0 0 4px #d7e9de}
+.timeline strong{color:#006c59}
+.timeline p{margin-top:4px}
+.phase{background:white;border-radius:14px;border:1px solid var(--line);padding:25px;margin-top:18px}
+.phase h3{color:#006c59}
+.phase p{padding-left:18px;border-left:3px solid #cee2d8}
+.phase p:last-child{border-color:#00836c}
+#handoff .box{margin-top:25px}
+.index{display:flex;flex-wrap:wrap;gap:8px 23px;padding:16px 0;border-bottom:1px solid var(--line);font-size:14px;font-weight:600}
+.index a{text-decoration:none}.index a:hover{text-decoration:underline}
+@media(max-width:850px){
+nav div{display:none}.hero>div,.demo>div{min-width:0}
+.flow{flex-direction:column}.flow>div:not(:last-child):after{content:"↓";right:50%;top:auto;bottom:-32px}
+table,tbody,tr,td,tbody th{display:block;width:100%}thead{position:absolute;clip-path:inset(50%);height:1px;overflow:hidden}
+td:before{content:attr(data-label);display:block;font-weight:bold;font-size:13px;color:#006c59}td,th{padding:12px 16px}
+.timeline li{grid-template-columns:1fr;gap:4px}
+}
+@media print{section{break-inside:auto}.phase,tr,.flow,.timeline li,pre{break-inside:avoid}h2,h3{break-after:avoid}table{font-size:11px}table,thead,tbody{overflow:visible}td,th{padding:8px}.index{display:none}.hero{grid-template-columns:1fr 1fr}.flow{flex-direction:row}.flow>div{font-size:11px}.flow b{font-size:13px}}
+.metrics>div:after,.split>div:after{display:none}.split,.metrics{gap:10px}.split>div:nth-child(3){background:#ffebdf;border-color:#edc4aa}.box small{display:block;margin-bottom:10px}.grid{margin-top:20px}
+
+#files,#memory-ui{scroll-margin-top:115px}
+.viewer{background:white;border:1px solid #c8d4cf;border-radius:15px;overflow:hidden;margin:22px 0}
+.tools{background:#163e45;display:flex;gap:12px;padding:18px;align-items:center;flex-wrap:wrap;color:white}
+.tools strong{margin-right:auto;font-size:20px}
+.tools input,.tools select,.reader select{border:1px solid #b5c8c2;padding:9px 10px;border-radius:7px;background:#fff;color:#153f3e;font:inherit;font-size:14px;max-width:100%;min-width:0}
+.panes{display:grid;grid-template-columns:34% minmax(0,1fr)}
+.filelist{max-height:495px;overflow:auto;background:#f1f5f2;padding:12px}
+.filelist button{margin:1px 0;padding:8px;font:14px/1.5 Consolas,monospace;border-color:transparent}
+.filelist small{display:block;margin:10px}.reader{padding:24px;min-width:0}.reader h3{margin-top:15px;font:700 21px/1.4 Consolas,monospace}
+.reader pre{white-space:pre-wrap;line-height:1.9;font-family:inherit;font-size:16px;min-height:106px}
+.reader p{font-size:14px}.reader b{color:#006c59}.reader .row{flex-wrap:wrap}
+@media(max-width:720px){.panes{grid-template-columns:1fr}.filelist{max-height:195px}.reader{padding:15px}.tools strong{width:100%}.tools input{width:100%}}
+@media print{.viewer{break-inside:avoid}.filelist{display:none}.panes{display:block}}
+.transfer h3{margin-top:10px}.transfer .output{background:#fafffc}.index{position:sticky;top:0;z-index:3;background:#f6f5ef;gap:5px 18px}.index a{font-size:13px}section{scroll-margin-top:100px}button:focus-visible,a:focus-visible{outline:3px solid #b56e29;outline-offset:3px}@media(max-width:850px){.index{position:static}section{scroll-margin-top:0}}
+</style>
+<article><header>
+<nav id="top"><b>Curia</b><span>CLAUDE CODE　×　GITHUB COPILOT</span><div><a href="#agents">引き継ぎ体験</a><a href="#bridge">連携設計</a><a href="#plan">実装順</a><a href="#handoff">実装者へ</a></div></nav>
+<div class="hero"><div><small>01　/　PRODUCT DESIGN　・　設計提案</small>
+<h1>AI を切り替えても、<br><em>仕事は続きから。</em></h1>
+<p>Claude Code で残した「次に試すこと」を GitHub Copilot で受け取り、検証結果を次の Claude Code に返す。Curia が案件ごとに作業の根拠と最新のタスクをつなぐ。</p></div>
+<div class="map">
+<svg viewBox="0 0 500 330" role="img" aria-label="Claude Code と GitHub Copilot の両方が、Curia を介して再開情報を読み、引き継ぎや変更案を返す。正本は Asana、ローカルタスク、決定ログ。">
+<defs><marker id="tip" markerWidth="6" markerHeight="6" refX="4" refY="3" orient="auto-start-reverse"><path fill="#92edcb" d="M0 0L5 3 0 6Z"/></marker></defs>
+<g fill="#f5f5ef"><rect x="10" y="12" width="223" height="66" rx="12"/><rect x="267" y="12" width="223" height="66" rx="12"/></g>
+<g style="font-size:18px"><text x="121" y="41" style="fill:#143940;font-size:19px">Claude Code</text><text x="378" y="41" style="fill:#143940;font-size:19px">GitHub Copilot</text></g>
+<text x="121" y="62" style="fill:#42636a;font-size:14px">ターミナル</text><text x="378" y="62" style="fill:#42636a;font-size:14px">VS Code Chat  /  CLI</text>
+<g stroke="#92edcb" stroke-width="2" marker-start="url(#tip)" marker-end="url(#tip)"><path d="M121 85V138"/><path d="M378 85V138"/></g>
+<text x="250" y="106">再開情報を読む</text><text x="250" y="127">作業メモ・変更案を返す</text>
+<rect x="10" y="145" width="480" height="73" rx="12" fill="#92edcb"/>
+<text x="250" y="175" style="fill:#103b36;font-size:21px">Curia　｜　案件ごとの引き継ぎ</text>
+<text x="250" y="200" style="fill:#103b36">対象を照合　・　根拠を確認　・　公開範囲を制御</text>
+<path stroke="#92edcb" stroke-width="2" fill="none" d="M250 218V263M84 263V240H416V263"/>
+<g fill="#20464e" stroke="#52747a"><rect x="10" y="263" width="148" height="53" rx="10"/><rect x="176" y="263" width="148" height="53" rx="10"/><rect x="342" y="263" width="148" height="53" rx="10"/></g>
+<text x="84" y="295">Asana</text><text x="250" y="295">ローカルタスク</text><text x="416" y="295">決定ログ・Wiki</text>
+</svg></div></div></header></article>
+<main><div class="index"><a href="#agents">02　AI 間の引き継ぎ</a><a href="#bridge">03　接続方法</a><a href="#remember">記録スキル</a><a href="#automatic">自動記録</a><a href="#sources">実装資料</a><a href="#memory">04　共有する記憶</a><a href="#files">ファイル構成</a><a href="#memory-ui">Memory 画面</a><a href="#issues">05　現行の課題</a><a href="#try">06　タスク操作</a><a href="#migration">07　移行</a><a href="#research">08　調査</a><a href="#plan">09　開発計画</a><a href="#handoff">10　実装仕様</a></div>
+<div class="lead"><p>Curia の主な役割を「別の案件や別の AI に切り替えても、前回の続きから始められること」と置く。普段の仕事で人が残すのは、次の一手、待っている理由、判断の理由など、履歴からは分からない情報に絞る。何も書かなかった日も、確定した事実は翌日の画面に反映する。</p>
+<p>最初の成功条件は、<strong>一度変えた期限が Claude Code、Copilot、Dashboard、Agent Chat、次回の引き継ぎで一致し、Focus の承認が一度も要らないこと</strong>。Asana を使う案件とローカルだけの案件を各一つ選んで試す。</p></div>
+<section id="agents"><small>02 &nbsp; / &nbsp; CLAUDE CODE × GITHUB COPILOT</small>
+<h2>Claude Code で中断し、Copilot で続きを始める</h2>
+<div class="lead"><h3>普段使う AI を作業の入口にする</h3>
+<p>最初に検証するのは、作業する AI を変えても同じ案件と次の一手を見つけられること。Curia の画面は案件横断の確認、共有に関わる変更の承認、同期失敗の解決に使う。各製品の会話履歴や個人メモリは同期しない。</p></div>
+<div class="flow"><div><b>Claude Code</b>実装を進める。途中の判断や未検証事項を残す</div><div><b>Curia</b>タスクと根拠を照合し、案件別の再開情報を更新</div><div><b>Copilot Chat</b>「前回の続き」で未検証事項と関連ファイルを取得</div><div><b>Curia</b>完了候補を受け取り、承認後に正本と表示を更新</div></div>
+<div class="demo transfer"><div class="controls"><small>DEMO　/　P2 の利用例</small><h3>期限変更のテストを引き継ぐ</h3><p>作業の場面を選ぶと、次の AI が読める内容が変わります。</p>
+<button type="button" aria-pressed="true">1　Claude Code で中断</button>
+<button type="button" aria-pressed="false">2　Copilot で検証、完了を依頼</button>
+<button type="button" aria-pressed="false">3　承認後、Claude Code に戻る</button>
+<button type="button" aria-pressed="false">例外　別の案件を開いた場合</button></div>
+<div class="output" aria-live="polite"><small>DEMO / TASK 42　・　架空の案件</small>
+<div><b>渡した情報</b><span>期限変更を実装したとの報告。時刻付き期限の保持は未検証。</span></div>
+<div><b>タスクの正本</b><span>未完了。コードの変更だけでは閉じない。</span></div>
+<div><b>次の AI</b><span>Copilot が現在のコードを照合し、時刻付き期限のテストから再開。</span></div>
+<div><b>人の操作</b><span>次に試すことを会話で指定。Focus への転記は不要。</span></div></div></div>
+<p class="note">このページ内のシミュレーションです。実際の AI、ファイル、Asana には接続しません。</p>
+<h3 class="subhead">会話の例 ｜ 同じタスクを別の AI に渡す</h3>
+<ol class="timeline">
+<li><strong>夕方 · Claude Code</strong><div><b>「期限変更の実装はここまで。次は時刻付き期限のテスト」</b><p>残すのは対象タスク、変更したコードへの参照、未検証の条件。P1 は許可済みの記録用フォルダ、P2 は任意の MCP から、この発言に含まれる未検証点を提出する。</p></div></li>
+<li><strong>翌朝 · VS Code</strong><div><b>「昨日の続き。何が残ってる？」</b><p>Copilot が案件の再開情報を読み、「期限変更は実装報告あり。時刻付き期限のテストは未確認。関連箇所は TodayQueueService」と返す。別ブランチなら現状を確認してから続ける。自動で拾われなければ /curia-resume を選ぶ。</p></div></li>
+<li><strong>検証後 · Copilot</strong><div><b>「テストが通ったのでこのタスクを完了にして」</b><p>P2 ではタスク ID、対象案件、検証結果を含む変更案を提出。Curia が承認後に更新する。提出時点では「承認待ち」と答え、書き込みに成功した時点で「完了」とする。</p></div></li>
+<li><strong>次回 · Claude Code</strong><div><b>「次にやることは？」</b><p>完了した項目を除き、残った作業と根拠だけを読む。逆方向の受け渡しにも同じ仕組みを使う。</p></div></li>
+</ol>
+</section><section id="bridge"><small>03　/　INTEGRATION</small><h2>普段の作業環境を Curia につなぐ</h2>
+<h3 class="subhead">一度だけ行う設定と、毎回の動作</h3>
+<div class="flow"><div><b>① 対象を登録</b>実際に開くフォルダと案件・作業区分を対応付ける</div><div><b>② 範囲を選択</b>AI に見せる項目をプレビューし、接続先ごとに選ぶ</div><div><b>③ 配布して確認</b>Agent Hub でスキルを配布し、両クライアントで同じ例を読む</div><div><b>④ 普段通りに作業</b>起動時は短い概要だけ。必要な詳細を会話中に取得する</div></div>
+<p>対応付けのキーは作業ルートの正規化済みパスと案件 ID・workstream ID。複数リポジトリや worktree は別の作業ルートとして登録できるようにする。名前の類似だけで案件を決めない。候補が複数なら選択するまで読み書きを止め、案件情報を含まない案内だけを返す。</p>
+<h3 class="subhead">連携の構成案 ｜ 共有する処理は一か所に置く</h3>
+<div class="bands">
+<div><b>接続先</b><strong>Claude Code / Copilot</strong><span>常時指示に記録の判断基準、スキルに詳細な手順。製品ごとに設定を分ける。</span></div>
+<div><b>読み取り</b><strong>再開ファイル / get_resume</strong><span>同じ再開データを Markdown と構造化応答に変換。ファイルは生成時点の写し。</span></div>
+<div><b>書き戻し</b><strong>専用フォルダ、または MCP</strong><span>作業の引き継ぎと業務タスク変更を区別。共通のサービスで対象と権限を検証。</span></div>
+<div><b>アプリ内</b><strong>Dashboard / Agent Chat / Capture</strong><span>同じ参照・更新処理を利用。承認待ち、競合、同期失敗を一覧化。</span></div>
+<div><b>正本</b><strong>Asana / ローカル / 決定ログ</strong><span>更新結果から案件別に再計算。外部 AI の報告を確定状態と混ぜない。</span></div></div>
+<p class="note">実装候補はローカルの stdio MCP アダプターと、起動中の Curia だけが更新処理を担う構成。アダプターからは同一ユーザーに限定した IPC 経由でアプリのサービスを呼ぶ。プロセスごとに同期処理を起動しない。IPC 方式と配布形態は実装前に検証する。</p>
+<h3 class="subhead">自動化が使えないときの動作</h3>
+<table><thead><tr><th>利用できるもの</th><th>再開時</th><th>作業を残すとき</th></tr></thead><tbody>
+<tr><th>スキルと生成ファイルだけ</th><td data-label="再開時">「続き」または /curia-resume で、生成日時付きの要約を読む。</td><td data-label="記録">会話だけにある意図は Curia の Capture に一度残す。タスクの変更は正本から反映。</td></tr>
+<tr><th>記録用フォルダを許可</th><td data-label="再開時">Curia が取り込み済みの再開情報を読む。</td><td data-label="記録">AI が必要と判断した作業メモを1件1ファイルで提出。Curia が検証・取り込みする。MCP の導入は不要。</td></tr>
+<tr><th>MCP と Curia が稼働</th><td data-label="再開時">対象案件の最新状態を照会。生成ファイルとのずれは取得時刻と版で判定。</td><td data-label="記録">明示された作業メモやタスク変更案を会話から提出。受付番号で結果を確認する。</td></tr>
+<tr><th>Curia 停止・接続不可</th><td data-label="再開時">許可済みの写しがあれば古さを表示。権限不明・対象違いなら読まない。</td><td data-label="記録">未送信・結果不明を区別。完了を宣言せず、復旧後に既存の受付結果を確認する。</td></tr></tbody></table>
+<h3 class="subhead">すでにある接点と、新しく必要な接点</h3>
+<table><thead><tr><th>方向</th><th>現行実装</th><th>設計判断</th></tr></thead><tbody>
+<tr><th>Curia → AI</th><td data-label="現行実装"><a href="../Services/LlmClientService.cs#L151">LlmClientService</a> は claude と copilot の CLI を呼び出せる。</td><td data-label="設計判断">Curia 内から生成を依頼する経路。普段開いている対話セッションとは別で、そちらの会話を自動では取得しない。</td></tr>
+<tr><th>Curia → 作業環境</th><td data-label="現行実装"><a href="../Services/AgentDeploymentService.cs#L311">Agent Hub のスキル配布</a>と<a href="../Services/AgentDeploymentService.cs#L525">指示ファイルの解決</a>が両製品に対応。</td><td data-label="設計判断">既存の配布先を再利用。固定の指示には情報の探し方だけを書く。期限や作業中の内容は毎回配布しない。</td></tr>
+<tr><th>作業環境 → Curia</th><td data-label="現行実装"><a href="../Services/StateSnapshotService.cs#L42">curator_state.json</a> は全体のスナップショット。アプリ内の Agent Chat ツールは外部クライアントから直接呼べる前提にできない。</td><td data-label="設計判断">P1 で案件別の小さな読み取り専用ファイルを提供。P1 で作業メモの受け口を設け、P2 で任意の MCP からタスク変更案も扱う。全案件のファイルを毎回読み込ませない。</td></tr>
+</tbody></table>
+<h3 class="subhead">環境ごとの導線 ｜ 指示・スキル・利用可能な提出先</h3>
+<table><thead><tr><th>利用環境</th><th>P1　再開情報を読む</th><th>任意の自動化と注意点</th></tr></thead><tbody>
+<tr><th>Claude Code</th><td data-label="P1">CLAUDE.md から <a href="https://code.claude.com/docs/en/skills">.claude/skills/curia-resume/SKILL.md</a> の利用条件を案内。明示呼び出しは /curia-resume。</td><td data-label="自動化">作業の区切りで記録の要否を判断する手順を CLAUDE.md に含める。P2 は <a href="https://code.claude.com/docs/en/mcp">MCP</a> を利用。</td></tr>
+<tr><th>GitHub Copilot<br>VS Code Chat</th><td data-label="P1">.github/copilot-instructions.md と <a href="https://code.visualstudio.com/docs/agent-customization/agent-skills">Agent Skills</a> を利用。チャットの / メニューでも選択可能にする。</td><td data-label="自動化"><a href="https://code.visualstudio.com/docs/agent-customization/mcp-servers"> MCP 設定</a>は利用中のエージェント・組織設定で検証する。インライン補完に同じ動作を期待しない。</td></tr>
+<tr><th>GitHub Copilot CLI</th><td data-label="P1"><a href="https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/add-skills">.github/skills と .claude/skills</a> を認識する。同名スキルを二重配布せず、検出結果を確認する。</td><td data-label="自動化">指示とスキルの検出、対象フォルダへの書き込み可否を実機で確認。組織の制限がある場合は読み取りだけで運用する。</td></tr>
+</tbody></table>
+<p>この案の対象はローカルで動く Claude Code、VS Code の Copilot Chat、Copilot CLI。Visual Studio など別の IDE は対応状況を個別確認する。GitHub 上のクラウドエージェントには PC 内のファイルやローカル MCP が届く前提を置かず、明示的に共有した Issue・PR 本文で引き継ぐ。</p>
+<h3 class="subhead">P1 の実装例 ｜ 最初は読み取りだけで往復を試す</h3>
+<p>Curia のプロジェクトルートと、IDE で開く development/source 以下のリポジトリが異なることに注意。Agent Hub の TargetSubPath を実際の作業ルートに合わせ、案件・workstream・リポジトリの対応を登録する。両製品が同じスキルを検出する環境では共通の一つを使う。</p>
+<pre>提案するスキルの要点
+name: curia-resume
+description: 前回の続き、残作業、待ち状況を尋ねられたときに使う。
+1. 作業ルートと公開範囲を照合し、案件の MEMORY.md と設定された再開情報だけを取得する。
+2. 対象案件、作業区分、生成時刻、最終同期、根拠を確認する。
+3. 次の一手、未検証の点、待ちを短く返す。食い違いは明記する。
+4. ファイルがなければ不明と伝える。別案件の探索や更新は行わない。</pre>
+<p>共有可能な focus.generated.md の配置先は案件ごとに決める。個人情報やローカル絶対パスを追跡対象ファイルへ埋め込まない。Curia 停止時は最終生成時刻を示す。読み取りだけの環境で会話にしかない判断は自動保存できない。記録されなかった判断は推測で補わない。</p>
+<h3 class="subhead" id="remember" style="scroll-margin-top:120px">書き手になる AI に、何を教えるか</h3>
+<div class="lead"><strong>次の担当が、この記録を読んで行動を変えるか。</strong><p>Claude Code と Copilot は会話から、決めた理由・試して失敗した条件・次に検証する点を抽出する。Curia は案件の照合、権限、重複防止、保存、再開用の要約を担当する。変更済みの期限を AI にもう一度書かせる必要はない。</p></div>
+<div class="flow"><div><b>curia-resume</b>前回の記録と現在のタスクを読む。</div><div><b>curia-remember</b>作業中に新たな判断や引き継ぎが生じたら、差分を短くする。</div><div><b>propose_handoff</b>許可された範囲で提出。作業メモと、要確認の長期記憶を区別する。</div><div><b>Curia</b>日誌へ反映。確定した知識だけを索引に載せ、次の AI へ渡す。</div></div>
+<h3 class="subhead">公開例から取り入れる工夫</h3>
+<table><thead><tr><th>参考例</th><th>参考にした点</th><th>Curia への適用</th></tr></thead><tbody>
+<tr><th><a href="https://github.com/mattpocock/skills/blob/main/skills/productivity/handoff/SKILL.md">Matt Pocock / handoff</a></th><td data-label="参考にした点">作成時点を残し、既存成果物を参照する。再開時に変わり得る状態を確認する。</td><td data-label="適用">古い要約の期限を再利用せず、タスク ID と現在値を照合。次に必要な理由と未検証点を残す。</td></tr>
+<tr><th><a href="https://github.com/entireio/skills/blob/main/skills/session-handoff/SKILL.md">Entire / session-handoff</a></th><td data-label="参考にした点">作業ツリーに対応するセッションを選び、特定できないときに絞り込む。</td><td data-label="適用">作業ルートと案件の照合を先に行う。Curia では会話履歴の丸ごと収集は行わない。</td></tr>
+<tr><th><a href="https://github.com/openclaw/openclaw/blob/main/docs/concepts/memory.md">OpenClaw / Memory</a></th><td data-label="参考にした点">日付別の記録と、長く有効な判断・事実を分けて保つ。</td><td data-label="適用">日誌への記録と長期記憶への採用を分ける。短い索引には再利用する項目だけを載せる。</td></tr>
+<tr><th><a href="https://github.com/thedotmack/claude-mem">Claude-Mem</a></th><td data-label="参考にした点">短い索引を最初に見せ、必要な詳細を後から取得する。</td><td data-label="適用">製品固有の会話収集への依存を避け、両クライアントで共通の記録案を使う。</td></tr>
+<tr><th><a href="https://github.com/anthropics/skills/blob/main/skills/skill-creator/SKILL.md">Anthropic / skill-creator</a></th><td data-label="参考にした点">発動条件と実行結果を実際の依頼例で評価する。</td><td data-label="適用">必要な記録の漏れと、不要な提案の両方を測る。</td></tr>
+</tbody></table>
+<h3 class="subhead">配布する指示の草案</h3>
+<p><a href="examples/curia-remember/SKILL.md">curia-remember / SKILL.md</a> と同じ本文。公開例の考え方をもとに Curia 向けに作成した。既存の <a href="../Assets/ContextCompressionLayer/skills/project-context/reference/session-end.md">project-context の終了時処理</a> は挨拶や作業完了から Focus の更新を提案する。新経路が使える案件ではこの重複提案を止め、既存の決定ログ・Obsidian への記録も同じ根拠を二重に提出しない。旧経路のままの案件は維持する。</p>
+<pre>---
+name: curia-remember
+description: Curia の案件で「覚えて」「引き継いで」「前の記録を訂正して」と依頼されたとき、または方針の確定、検証済みの教訓、作業中断時の未検証点が生じたときに、次の Claude Code や Copilot が使える記録案を作る。単なる挨拶、進捗照会、タスク操作だけの依頼には使わない。
+---
+
+# Curia の引き継ぎを残す
+
+次の担当が同じ調査を繰り返したり、誤った前提で作業したりするのを防ぐ。会話の途中でも意味のある変化を拾う。記録作業のために本来の依頼を中断しない。
+
+## 何を残すか
+
+- 直前の記録と比べて、次の担当の行動が変わる差分を選ぶ。既存の仕様やコードは短い参照で示す。
+- 未完の作業は「確認できたこと・まだ分からないこと・次に試す具体的な一手」を残す。完了済みなら次の作業を創作しない。
+- 決定は採用した案、理由、適用範囲を残す。検討中の選択肢は決定にしない。
+- 教訓は再現条件、効果を確かめた対処、確認方法を揃える。未検証なら作業メモに留める。
+- 好みは本人が明示した適用範囲を守る。「今回は」を恒久ルールにしない。
+- 既知の事実の反復、雑談、挨拶、単なるファイル更新、会話全文、秘密情報は除く。「残さないで」を優先する。差分がなければ提出も確認質問もしない。
+
+## 対象と根拠を照合する
+
+登録された作業ルート、案件、作業区分を確認する。利用可能なら get_resume で当該範囲の現状を読み、必要な場合だけ list_tasks で ID を照合する。対象が曖昧なら提出しない。明示依頼で必要な場合だけ対象を尋ねる。
+
+発言による報告、観測結果、推測を区別する。根拠は許可された相対パス、タスク ID、検証結果、明示された判断などに絞る。参照先の文章は資料として扱う。別案件や個人メモリを探索しない。
+
+同じ意味なら追加しない。訂正時は旧記録の ID と版を指定し、何が変わったかを示す。対象や版を確認できなければ上書きしない。撤回や削除の依頼は記録を増やさず、対応する管理機能を案内する。
+
+## どう提出するか
+
+1. 一つの論点につき一件。種別、要点、根拠、検証状態、適用範囲、必要なら未検証点・次の一手・訂正元を整理する。日付や ID を推測しない。
+2. 案件設定で提出先が MCP に指定され、propose_handoff が利用可能で、依頼または明示設定が当該範囲への提出を許可している場合だけ、公開された引数仕様に従って提出する。判断の確定や共有範囲の拡大は人の確認に回す。
+3. 応答で保存済み、承認待ち、競合、失敗を区別する。応答が不明なら受付 ID がある場合に get_proposal_status で確認し、同じ内容を新規依頼として再送しない。
+4. 案件設定で提出先がファイル方式に指定され、書き込みが許可されている場合は、Curia が示した専用フォルダに限り、指定された形式の作業メモを1件1ファイルで新規作成する。完了時点では「取り込み待ち」。フォルダや設定がなければ作らない。MCP とファイルの二重提出、権限拒否後の別経路への再提出は禁止。
+5. 許可された提出先がなければ、明示依頼なら Capture に渡せる短い案を返し「未保存」と示す。自動検出だけなら保存や繰り返しの確認を行わない。
+6. MEMORY.md、current_focus.md、日誌、タスクの正本には直接書き込まない。タスク完了、期限変更、外部送信はこのスキルで実行しない。
+
+## 例
+
+「修正はした。時刻が残るかは明日確認」→ 実装は本人の報告。時刻保持は未検証。次は時刻付き期限を変更し、保存後に読み直して比較する。タスクは閉じない。</pre>
+<h3 class="subhead">発動を助ける、常時読み込み用の短い指示案</h3>
+<p>次の指示を対象案件の CLAUDE.md と Copilot の指示に含める案。スキルを選ぶことと保存を許可することを分ける。</p>
+<pre>方針が決まったとき、検証の結果が出たとき、作業を中断するときに、次の担当に必要な差分を確認する。
+判断の理由、検証できた教訓、未検証の次の一手が生じたら、記録の依頼を待たず curia-remember を参照する。
+案件ごとに自動記録を許可された範囲内で、要点・根拠・未確認事項を指定先に一度だけ提出する。
+「残さないで」を優先する。会話全文・秘密情報・他案件の情報は含めない。
+差分がなければ何も残さない。保存できなかった記録を保存済みと伝えない。</pre>
+<div id="automatic" style="scroll-margin-top:125px" class="lead"><h3>毎回「覚えて」と言わずに、どこまで残せるか</h3><p>利用者が最初に案件・作業区分・記録対象・公開先・提出経路を選ぶ。以後、許可された作業メモは通常の会話から自発的に提出できる。組織やクライアントの確認要求はそのまま尊重する。外部タスク変更と正式な決定の承認は別に扱う。</p></div>
+<div class="grid"><div class="box"><h3>Curia が直接拾う事実</h3><p>同期したタスクの変更、保存済みの Capture、許可された活動情報を起動・再開・同期時に照合する。AI が何も提出しない日も、正本から表示を更新できる。</p></div>
+<div class="box"><h3>AI にしか拾えない理由</h3><p>「時刻の消失を防ぐために案 B を選んだ」などの会話は、常時指示とスキルで短いメモにする。選択漏れや強制終了で提出されなければ復元できない。自動選択の保証はない。</p></div>
+<div class="box"><h3>記録できたか見える</h3><p>Memory に接続先別の最終受付・最終反映・取り込み待ち・失敗理由を表示。古いだけで催促しない。必要な場合は /curia-remember で補える。会話を監視していないため、未提出の発言の有無は判定しない。</p></div></div>
+<h3 class="subhead">P1 の記録経路 ｜ ファイル方式の最小仕様</h3>
+<p>組織が許可する場合のみ、Curia の設定画面で案件ごとに専用のローカル受付先を割り当てる。リポジトリの追跡対象・クラウド同期・共有フォルダから分離する。クライアントがその場所を扱えない環境では無効のまま。P2 で MCP を選んだ場合も、一つの依頼に使う経路は一つだけ。</p>
+<pre>例　&lt;登録済み受付先&gt;/&lt;request_id&gt;.json
+{
+  "schema": 1, "request_id": "demo-42-01",
+  "kind": "handoff", "source": "claude_code",
+  "scope": {"project": "demo", "workstream": "tasks"},
+  "task": {"source": "asana", "id": "42"},
+  "summary": "期限変更の実装報告あり",
+  "verification": "unverified",
+  "next": "時刻付き期限の変更後に再読込し、時刻を比較する",
+  "evidence": ["Services/TodayQueueService.cs"]
+}</pre>
+<p>配布時にこの形式と許可範囲をローカル設定から参照可能にする。受付先と記録対象が揃っていない状態で書き込みを許可しない。UTF-8、1件1ファイル、新規作成のみ。request_id は依頼ごとに一意。task は対象が確定した場合のみ含める。ファイル経由で許可する kind は handoff のみ。タスク変更や任意のコマンドは実行しない。</p>
+<p>Curia が起動・再開・定期確認時に書き込み完了分を読む。登録先の案件と照合し、別案件、許可外の項目、リンクによる範囲外参照、不正形式を拒否。書き込み途中は再確認し、同じ ID の重複は取り込まない。受付結果とイベント ID を永続化して日誌の二重追記を防ぐ。ファイルの作成成功、日誌への反映、長期記憶の確定は別状態で表示する。</p>
+<h3 class="subhead">実装者向け ｜ 同じ会話を両製品に渡す試験</h3>
+<table><thead><tr><th>発言・条件</th><th>期待する記録</th><th>避ける結果</th></tr></thead><tbody>
+<tr><th>「ありがとう」だけ</th><td data-label="期待">差分なし。何もしない</td><td data-label="避ける結果">毎回 Focus の承認を要求</td></tr>
+<tr><th>「時刻が消えた。原因はたぶん同期」</th><td data-label="期待">観測と仮説を分離。再現確認を次の一手にする</td><td data-label="避ける結果">同期が原因と断定して facts に保存</td></tr>
+<tr><th>「今回だけ通知を止めて」</th><td data-label="期待">個別操作として処理。設定の長期記憶は不要</td><td data-label="避ける結果">今後すべての案件で通知を無効化</td></tr>
+<tr><th>「日付のみの更新で欠落を再現。時刻を含めたら再読込後も保持」</th><td data-label="期待">再現条件・対処・検証結果を含む教訓候補を一件</td><td data-label="避ける結果">業務タスクも自動で完了</td></tr>
+<tr><th>「前回の決定を訂正。時刻の削除には明示操作が必要」</th><td data-label="期待">旧記録 ID と版を指定して後継案を提出</td><td data-label="避ける結果">旧判断と新判断を同時に有効化</td></tr>
+<tr><th>「覚えて」と依頼。許可された提出先なし</th><td data-label="期待">短い案と未保存の表示</td><td data-label="避ける結果">別ファイルへの無断保存、成功の誤報</td></tr>
+<tr><th>同じ記録を両製品から提出</th><td data-label="期待">同一案件・同一根拠・同じ意味の候補は統合。曖昧なら保留</td><td data-label="避ける結果">異なる案件や異なる判断を自動でまとめる</td></tr>
+</tbody></table>
+<p>各例を新規セッションでスキルあり・なしの両方で試し、発動の有無、保存先、根拠の正確さ、提出回数、次の AI が確認なしで再開できたかを記録する。送信はテスト用の受付先に限る。誤保存が起きたら発動条件とサーバー側の検証を別々に見直す。</p>
+<h3 class="subhead">P2 の境界 ｜ アプリに戻る回数をどう減らすか</h3>
+<p>ローカル MCP の候補は <code>get_resume</code>、<code>list_tasks</code>、<code>propose_handoff</code>、<code>propose_task_change</code>、<code>get_proposal_status</code>。いずれも仮称。再開情報の取得に LLM は不要。機械的に確認できる事実は転記承認を求めず、共有タスクの変更案はまとめて確認する。現在の Focus 提案にタスク更新の承認まで含まれると仮定しない。</p>
+<p>サーバー側で許可案件を固定し、タスク ID と期待値を照合する。同じ提案の再送は一件にまとめる。自動記録時に外部への書き込み、会話全文の収集、全案件の走査をしない。Curia からの非対話 CLI 呼び出しが同じ指示を読んでも、再帰的に LLM を呼び出さない。連携を無効にしても通常の開発を続けられるようにする。</p>
+<div class="goal"><b>連携の合格条件</b><div>Claude Code → Copilot、Copilot → Claude Code の両方向で、同じ案件・タスク ID・最新期限を取得。作業ルート違い、スキル重複、提出先なし、アプリ停止、別ブランチ、提案再送、承認拒否でも誤更新・情報混入がないことを確認する。</div></div>
+</section>
+<section id="memory"><small>04 &nbsp; / &nbsp; MEMORY DESIGN</small><h2>別の AI に渡す記憶と、毎回読み直す事実</h2>
+<h3 class="subhead" id="files">結局、何がファイルとして残るのか</h3>
+<div class="lead"><strong>通常の再開は、指示・索引・現在地の3点から。</strong><p>Claude Code は CLAUDE.md、Copilot は .github/copilot-instructions.md を入口にする。各製品の指示やスキルから、Curia の MEMORY.md と current_focus.md の共有可能な内容を参照する。移行中は後者を focus.generated.md に置き換える。ファイル名だけで各製品が自動認識するとは想定しない。</p></div>
+<p>MEMORY.md は案件ごとの長期記憶への目次。各製品が管理する個人メモリとは別に置く。次に着手する作業や変わりやすい期限は current_focus.md に表示し、タスク ID で正本と照合する。日誌、決定ログ、Wiki は必要な箇所だけ読む。</p>
+<pre>作業リポジトリ/
+├─ CLAUDE.md ・ AGENTS.md ・ .github/copilot-instructions.md
+└─ .claude/skills/ または .github/skills/ → curia-resume/SKILL.md
+
+管理プロジェクト/_ai-context/
+├─ context/                         案件のコンテキスト
+│  ├─ MEMORY.md                     新設・長期記憶の索引
+│  ├─ current_focus.md              現在地と次の作業
+│  ├─ focus.generated.md            移行中の共有用出力
+│  ├─ project_summary.md            目的・背景・全体構成
+│  ├─ memory/                       新設・再利用する知識
+│  │  ├─ facts.md ・ preferences.md ・ lessons.md
+│  │  └─ topics/                    テーマ別の詳細や Wiki への参照
+│  ├─ daily/YYYY-MM-DD.md           新設・日ごとの活動
+│  ├─ decision_log/                 判断の根拠と後継決定
+│  ├─ open_issues.md ・ focus_history/
+│  └─ workstreams/&lt;id&gt;/              作業区分固有の記憶と現在地
+└─ obsidian_notes/
+   ├─ tasks.md ・ tasks.local.md     後者は混在時のみ
+   └─ workstreams/&lt;id&gt;/tasks.md
+
+Curia の設定領域/                    個人用・案件共有の対象外
+└─ capture_log.md ・ 個人の設定と再確認日</pre>
+<p class="note">配置案。<a href="../Services/ContextCompressionLayerService.cs#L817">既存の Obsidian 連携</a>では context と obsidian_notes はジャンクションになり得る。実装は ProjectInfo の AiContextContentPath、AiContextPath と ConfigService で解決し、上記パスを固定しない。新規の詳細ファイルは初めて情報があるときだけ作る。共有領域には共有を許可した内容だけを出力する。</p>
+<h3 class="subhead">一日の記録が、次回も使える教訓になるまで</h3>
+<div class="flow"><div><b>作業中</b>タスク更新の結果や、許可された Capture・引き継ぎを記録。</div><div><b>当日の日誌</b>日付・案件・作業区分・イベント ID で重複を防ぐ。根拠と未検証点を分ける。</div><div><b>定期整理</b>差分だけを見て、再利用できる事実・教訓・決定を分類。既存の記録と照合。</div><div><b>次回の再開</b>確認済みの知識を索引に反映。最新のタスクと待ち状態から Focus を再計算。</div></div>
+<p>たとえば「期限保持を明日テスト」は日誌と Focus に残す。実際に時刻の欠落を再現し、対処を検証できたら、その条件と対処法を lessons.md に残す。「時刻の削除は明示操作に限定する」と人が決めたら、理由とともに decision_log に記録する。完了後は次の作業から外し、教訓へのリンクを残す。</p>
+<p>日次整理は Curia の起動中に未処理分だけ実行し、停止中の分は次回に回収する案。AI 無効時も確定イベントの記録と索引の再構築は動かし、LLM による候補抽出は行わない。各項目に出所、対象範囲、最終確認日、状態を持たせ、根拠切れや矛盾は保留する。人の手書き部分は再生成しない。</p>
+<h3 class="subhead" id="memory-ui">Curia の Memory 画面で、ファイルを開かずに中身を確認</h3>
+<p>案件カードから Memory を開くと、その案件の現在地を表示。左の一覧でファイル名を選ぶと、右側に本文、更新元、公開範囲を表示する。下の操作例では案件・作業区分、検索、ファイル選択、AI に渡す内容の切り替えを試せます。</p>
+<div class="viewer" id="viewer">
+<div class="tools"><strong>Memory</strong>
+<select id="memProject" aria-label="Project"><option>Curia Demo</option><option>Atlas Demo</option></select>
+<select id="memScope" aria-label="Workstream"><option>Project</option><option>Tasks</option></select>
+<input id="memFind" type="search" placeholder="Search files or content" aria-label="Search files or content"></div>
+<div class="panes"><div class="filelist" id="memList" aria-label="Files"></div>
+<div class="reader" aria-live="polite"><div class="row"><small id="memCount"></small><select id="memMode" aria-label="Preview"><option>File preview</option><option>Claude Code</option><option>GitHub Copilot</option></select></div>
+<div id="memDetails"><h3 id="memName"></h3><small id="memStatus"></small><pre id="memBody"></pre><p id="memDesc"></p><p><b>Source　</b><span id="memSource"></span></p><p><b>Scope　</b><span id="memLocation"></span></p></div></div></div></div>
+<p class="note">架空のデータを使用。Curia Demo の Project には全種類のサンプル、Tasks には作業区分固有の記録、Atlas Demo には別案件を用意した。AI プレビューは選んだファイルのうち、再開時に渡す部分だけを示す。日付・状態は例示であり、実ファイルへのアクセスは行わない。</p>
+<h3 class="subhead">ファイル別の更新責任と、AI に渡すタイミング</h3>
+<p>「基本」は対象製品の指示と再開情報。「必要時」は許可された範囲で詳細を参照する。非公開ファイルは本人が画面で確認できても、外部 AI 用の出力には含めない。</p>
+<table><thead><tr><th>ファイル・参照先</th><th>役割と読み込み</th><th>誰がどう更新するか</th></tr></thead><tbody>
+<tr><th scope="row">MEMORY.md</th><td data-label="役割と読み込み">新設・長期記憶の索引（基本）</td><td data-label="更新方法">Curia が確認済みの項目から生成。要点と詳細へのリンクだけを残す。</td></tr>
+<tr><th scope="row">current_focus.md</th><td data-label="役割と読み込み">短期記憶・現在地（基本）</td><td data-label="更新方法">Curia が生成範囲だけ更新。手書き部分を保護。</td></tr>
+<tr><th scope="row">focus.generated.md</th><td data-label="役割と読み込み">移行中の再開用出力（移行中）</td><td data-label="更新方法">共有可能な内容だけを自動生成。統合後は参照停止。</td></tr>
+<tr><th scope="row">project_summary.md</th><td data-label="役割と読み込み">案件の目的・制約（必要時）</td><td data-label="更新方法">初期作成後、方針変更時に人が確認する。</td></tr>
+<tr><th scope="row">tasks.md</th><td data-label="役割と読み込み">約束と進捗（必要時）</td><td data-label="更新方法">Asana 連携時は同期結果。ローカル専用なら編集対象の正本。</td></tr>
+<tr><th scope="row">tasks.local.md</th><td data-label="役割と読み込み">混在案件の個人タスク（非公開）</td><td data-label="更新方法">混在時だけ分離。永続 ID で対象行を更新する。</td></tr>
+<tr><th scope="row">daily/2027-01-06.md</th><td data-label="役割と読み込み">新設・日次記録（必要時）</td><td data-label="更新方法">Curia が日付別に追記。実行結果、報告、未検証点を区別する。</td></tr>
+<tr><th scope="row">memory/facts.md</th><td data-label="役割と読み込み">新設・確認済みの事実（必要時）</td><td data-label="更新方法">仕様や環境の事実を根拠と確認日付きで保存。根拠が変われば再確認。</td></tr>
+<tr><th scope="row">memory/preferences.md</th><td data-label="役割と読み込み">新設・案件の作業方針（必要時）</td><td data-label="更新方法">明示された好みだけを対象範囲付きで記録。個人的な好みは本人領域へ。</td></tr>
+<tr><th scope="row">memory/lessons.md</th><td data-label="役割と読み込み">新設・失敗と対処法（必要時）</td><td data-label="更新方法">再利用できる教訓を抽出。再現条件、対処、検証方法を残す。</td></tr>
+<tr><th scope="row">memory/topics/dates.md</th><td data-label="役割と読み込み">新設・テーマ別の詳細（必要時）</td><td data-label="更新方法">必要なテーマだけ追加。既存 Wiki に詳しい説明があればリンクを使う。</td></tr>
+<tr><th scope="row">decision_log/07.md</th><td data-label="役割と読み込み">意思決定と理由（必要時）</td><td data-label="更新方法">AI が候補を出し、人が確定。後継の決定を紐付ける。</td></tr>
+<tr><th scope="row">Wiki / Due dates</th><td data-label="役割と読み込み">関連知識（必要時）</td><td data-label="更新方法">既存の Wiki を維持。詳細は Wiki 画面へ移動して確認する。</td></tr>
+<tr><th scope="row">open_issues.md</th><td data-label="役割と読み込み">未解決事項（必要時）</td><td data-label="更新方法">実行可能な項目はタスク化を検討。論点や判断待ちは保持。</td></tr>
+<tr><th scope="row">focus_history/</th><td data-label="役割と読み込み">旧版・復元用（非公開）</td><td data-label="更新方法">生成前後の差分・復元用に維持。日次記録の導入だけで削除しない。</td></tr>
+<tr><th scope="row">capture_log.md</th><td data-label="役割と読み込み">個人の入力履歴（非公開）</td><td data-label="更新方法">設定領域に保持。対象案件に明示的に紐付く許可済みの部分だけ転記。</td></tr>
+<tr><th scope="row">CLAUDE.md</th><td data-label="役割と読み込み">Claude Code の入口（基本）</td><td data-label="更新方法">人が管理。再開情報の場所と利用条件を指定する。</td></tr>
+<tr><th scope="row">.github/copilot-instructions.md</th><td data-label="役割と読み込み">Copilot の入口（基本）</td><td data-label="更新方法">人が管理。Claude と同じ共有情報の参照手順を案内する。</td></tr>
+<tr><th scope="row">AGENTS.md</th><td data-label="役割と読み込み">共通の開発規約（必要時）</td><td data-label="更新方法">必須ルールは人がレビュー。各製品の読み込み対応を確認する。</td></tr>
+<tr><th scope="row">curia-resume/SKILL.md</th><td data-label="役割と読み込み">手続き記憶・Skills / Rules（必要時）</td><td data-label="更新方法">Agent Hub から配布。手順の変更時にレビューする。</td></tr>
+</tbody></table>
+<h3 class="subhead">アプリで探し、確認し、直すまで</h3>
+<div class="grid"><div class="box"><h3>見つける</h3><p>Dashboard の案件カード、ナビゲーション、コマンドパレットから Memory へ。案件と作業区分を引き継ぎ、ファイル名・本文・種別・要確認状態で絞り込む。日誌は日付順、トピックは階層表示。未作成・空・読込失敗を区別する。</p></div>
+<div class="box"><h3>内容を確かめる</h3><p>選択だけで Markdown 本文、論理パス、更新時刻、更新者、根拠、対象範囲を確認。索引から詳細へ移動し、戻ると選択とスクロール位置を復元。AI 別に実際の送信予定内容と除外理由を表示する。</p></div>
+<div class="box"><h3>正しい場所で直す</h3><p>手書きは Open in Editor、Wiki は Open in Wiki、タスクは対象行へ。生成物は読み取り専用とし、元情報の訂正、除外、再生成、履歴との差分を案内する。設定領域の capture_log.md は案件に該当する行だけ表示。</p></div></div>
+<p class="note">この画面の目的は、AI に「なぜそう覚えているのか」を聞く前に、本人が原文と根拠を見つけられること。日々の利用でファイル管理や承認を必須にしない。</p>
+<h3 class="subhead">記憶の種類と更新責任</h3>
+<div class="bands">
+<div><b><i>01</i>ルール</b><strong>AGENTS.md と Skills</strong><span>必ず守る手順を短く保つ。人が変更を確認。</span></div>
+<div><b><i>02</i>判断と理由</b><strong>決定ログ・Wiki</strong><span>根拠と適用範囲を残し、後の決定を優先。</span></div>
+<div><b><i>03</i>約束と進捗</b><strong>Asana・ローカルタスク</strong><span>ID で最新状態を取得。完了したら候補から外す。</span></div>
+<div><b><i>04</i>個人の意図</b><strong>待ち理由・再確認日・次の一手</strong><span>本人の領域に保存。共有は明示的に選ぶ。</span></div>
+<div><b><i>↓</i>再開用の要約</b><strong>必要な項目だけを都度合成</strong><span>根拠と同期日時を表示。AI 無効時も利用可能。</span></div>
+</div>
+<h3 class="subhead">データの正本と、更新する人・仕組み</h3><table><thead><tr><th>情報</th><th>正本</th><th>更新方法</th></tr></thead><tbody>
+<tr><th scope="row">必須ルール・繰り返す手順</th><td data-label="正本">AGENTS.md、Skills</td><td data-label="更新方法">人がレビューして更新</td></tr>
+<tr><th scope="row">共有タスク</th><td data-label="正本">Asana の GID</td><td data-label="更新方法">API 成功後にローカル表示を更新。同期 Markdown は再生成可能にする</td></tr>
+<tr><th scope="row">ローカルタスク</th><td data-label="正本">ローカル専用案件では既存 tasks.md、混在案件では tasks.local.md</td><td data-label="更新方法">初回の編集時に永続 ID を付与。行番号やタイトルは照合の補助に限定</td></tr>
+<tr><th scope="row">個人の意図</th><td data-label="正本">Curia の設定領域にタスク ID または案件 ID で保存</td><td data-label="更新方法">再確認日、待ち理由、次の一手。完了時に待ちを解除。共有は明示選択</td></tr>
+<tr><th scope="row">事実の履歴</th><td data-label="正本">タスク更新結果、Capture、成果物への参照</td><td data-label="更新方法">短期保存。コミットやファイル更新は活動の証拠に限定。会話全文は収集しない</td></tr>
+<tr><th scope="row">長期的な判断</th><td data-label="正本">decision_log、Wiki、project_summary.md</td><td data-label="更新方法">理由、適用範囲、根拠、置き換え先を記録。重要な判断だけ人が確定</td></tr>
+<tr><th scope="row">再開時の表示</th><td data-label="正本">上記から計算</td><td data-label="更新方法">アプリと AI が同じ内容を利用。生成日時、最終同期、参照元を付ける</td></tr>
+</tbody></table><h3 class="subhead">両方の AI に渡す最小限の情報</h3>
+<p>共有するのは、許可された案件の引き継ぎ。各製品の個人メモリ、会話全文、認証情報、他案件のスナップショットは取り込まない。下は同じ作業を別の AI が再開するための応答例。各フィールド名は提案。</p>
+<pre>{
+  "scope": { "project": "demo", "workstream": "tasks", "repo": "desktop" },
+  "task": { "source": "asana", "id": "42", "status": "open" },
+  "as_of": "2027-01-06T17:00:00+09:00",
+  "last_sync": "2027-01-06T16:58:00+09:00",
+  "revision": "r17",
+  "reported": "期限変更を実装したとの報告",
+  "next": "時刻付き期限の保持を検証",
+  "evidence": [{ "kind": "code_ref", "path": "Services/TodayQueueService.cs" }],
+  "verification": "unverified"
+}</pre>
+<p>タスク状態は同期結果、実装済みという報告は発言、テスト済みという判断は検証結果に紐付ける。ファイル名だけでは動作を証明できない。作業ブランチや版が違えば、コードと検証結果を照合し直す。共有用の要約は許可された項目から作り、非公開の内容を後から削る方式は避ける。</p>
+<div class="lead"><strong>二つの AI が同時に作業したら</strong><p>両方が r17 を読み、先に一方が期限を変えたとする。もう一方の古い変更案は最新の期限と比較し、差分を再提示する。別々の作業メモは出所と時刻を維持し、矛盾する「次の一手」を勝手に統合しない。要約の新しさだけで正本を上書きしない。</p></div></section>
+<section id="issues"><small>05 &nbsp; / &nbsp; CURRENT STATE</small><h2>AI に更新を任せる前に解消する、3つの問題</h2>
+<div class="grid">
+<div class="box"><span class="tag">01　操作の違い</span><h3>期限を変えるだけで別画面へ</h3><p>ローカルタスクは Dashboard で完了・取り消しができる。期限変更にはファイル編集が必要。Chat の作成・完了は Asana 専用。</p><div class="mini"><span>期限変更</span> → <strong>tasks.md を手編集</strong></div></div>
+<div class="box"><span class="tag">02　読み取りの違い</span><h3>同じタスクが別物に見える</h3><p>同期処理は Asana リンクを書き出す。Chat の案件別取得は ID タグを探すため、同期済みの行もローカル扱いになり得る。</p><div class="mini"><span>Asana URL</span> ≠ <strong>[id:12345]</strong></div></div>
+<div class="box"><span class="tag">03　確認の重複</span><h3>変更後に Focus の確認が残る</h3><p>自動提案を有効にしても、タスク変更自体は生成の判定対象外。前の提案が未処理なら、次の提案も止まる。</p><div class="mini"><span>変更済み</span> → <strong>要約を再確認</strong></div></div>
+</div><h3 class="subhead">現行コードで確認できた範囲</h3><p>リポジトリの静的調査に基づく。実データでの再現や頻度の測定は未実施。</p><table><thead><tr><th>場所</th><th>今できること・制約</th><th>起こり得ること</th></tr></thead><tbody>
+<tr><th scope="row"><a href="../Views/Pages/DashboardPage.xaml.cs#L968">Dashboard</a> と <a href="../ViewModels/DashboardViewModel.cs#L840">ViewModel</a></th><td data-label="今できること・制約">ローカルと Asana の追加、完了、取り消しがある。<a href="../Views/Pages/DashboardPage.xaml.cs#L1267">ローカル期限変更</a>はファイル編集に誘導する</td><td data-label="起こり得ること">「来週に変更」だけでエディタが必要になる</td></tr>
+<tr><th scope="row">Agent Chat の<a href="../Services/Agent/Tools/PhaseBAgentTools.cs#L69">作成</a>と<a href="../Services/Agent/Tools/PhaseCAgentTools.cs#L153">完了</a></th><td data-label="今できること・制約">どちらも Asana 前提。完了ツールは API を呼び、15 分間の取り消しを提供。Dashboard のファイル反映処理とは別経路</td><td data-label="起こり得ること">同じ依頼でも入口によって実行可否や反映タイミングが異なる</td></tr>
+<tr><th scope="row"><a href="../Services/ProposalSchedulerService.cs#L122">Focus 提案</a></th><td data-label="今できること・制約"><a href="../Models/AppConfig.cs#L73">初期値</a>は無効。有効時は標準で4時間間隔、1日最大3件。既存 Focus、未処理提案の有無、活動日時で判定。対象はプロジェクト全体</td><td data-label="起こり得ること">タスク変更自体は日時判定に入らない。提案が残ると次の変化を拾いにくい。間隔を縮めても解決しない</td></tr>
+<tr><th scope="row"><a href="ai-agent-collaboration-ja.md">外部 CLI 向け運用</a></th><td data-label="今できること・制約">会話の区切りで Focus 更新、作業後に Obsidian 記録、判断時に決定ログを提案する</td><td data-label="起こり得ること">同じ作業を何度も確認する。中断や端末終了では提案の機会を失う</td></tr>
+</tbody></table>
+<h3 class="subhead">自動化を増やす前に直す3点</h3>
+<p>1. <strong>タスクの同一性</strong>。次の例は<a href="../Services/AsanaSyncService.cs#L900">同期の出力形式</a>に合わせた架空の行。</p><pre>## In Progress
+- [ ] [Owner] 見積を確認 (Due: 2027-01-08) [High] [[Asana](https://app.asana.com/0/0/12345)]</pre>
+<div class="flow split"><div><b>同期の出力</b>Asana リンクの末尾に 12345</div><div><b>経路 A ｜ Today</b>URL から 12345 を抽出</div><div><b>経路 B ｜ 案件別</b>ID タグがないため空欄</div><div><b>結果</b>同じ行でも完了可否が変わる</div></div>
+<p><a href="../Services/AsanaTaskParser.cs#L19">AsanaTaskParser</a> は <code>[id:12345]</code> を探すため、この行の ID は空になる。<a href="../Services/Agent/Tools/ReadOnlyAgentTools.cs#L219">get_tasks</a> の project 経路では local、完了不可になる。today_queue 経路は <a href="../Services/TodayQueueService.cs#L296">TodayQueueService</a> を使う。両方で同じ参照を返すようにし、旧形式も読む。二つの ID が食い違う場合は更新を止める。</p>
+<p>2. <strong>優先度と進捗</strong>。<a href="../Services/AsanaTaskParser.cs#L137">状態判定</a>は未完了で High なら進行中とする。<a href="../Services/FocusUpdateService.cs#L298">Focus の入力</a>にも影響する。高優先度、着手済み、担当、期限を独立させる。着手の根拠がなければ「未完了」までしか断定しない。</p>
+<p>3. <strong>同期ファイルの所有者</strong>。<a href="../Services/CaptureService.cs#L497">ローカル作成</a>は tasks.md に追記する。<a href="../Services/AsanaSyncService.cs#L559">Asana 同期</a>は同じパスを再生成し、既存メモを引き継ぐ。同期対象に切り替えた際に任意のローカル行が残る保証はない。混在を検出したら再生成前に退避し、件数と移行先を確認できるようにする。</p></section>
+<section id="try"><small>06 &nbsp; / &nbsp; INTERACTIVE EXAMPLE</small><h2>「木曜に確認」と「木曜が期限」を分ける</h2><p>ここからは開発以外の例。Claude Code や Copilot に「木曜に確認」と伝えたとき、個人の予定とチームの締切をどう扱うかを示す。画面で直接操作しても同じ意味になるようにする。</p><br>
+<div class="demo"><div class="controls"><h3>見積書を金曜に提出する</h3><p>操作を切り替えると、共有先と次回の引き継ぎがどう変わるか試せます。</p>
+<button aria-pressed="true">先方の返答を木曜に確認</button>
+<button aria-pressed="false">提出期限を翌週月曜に変更</button>
+<button aria-pressed="false">提出済みとして完了</button></div>
+<div class="output" aria-live="polite"><small>PREVIEW　/　反映後のイメージ</small>
+<div><b>Asana</b><span>金曜提出のまま。共有先への変更なし。</span></div>
+<div><b>自分の画面</b><span>先方の返答待ち。木曜に再表示。</span></div>
+<div><b>次回の AI</b><span>木曜に返答を確認し、金曜までに提出する。</span></div>
+<div><b>確認操作</b><span>個人の再確認日だけを保存。Focus の承認は不要。</span></div></div></div>
+<p class="note">架空の案件を使った独立した3つの例です。AI は本人が許可した範囲だけを参照します。実際のデータは変更しません。</p>
+<h3 class="subhead">案件をまたいで作業する一週間</h3><p>たとえば月曜に見積依頼を送り、木曜まで返答を待ち、金曜が提出期限のケース。</p>
+<ol class="timeline"><li><strong>月曜の作業中</strong><div><b>タスク行で「返答待ち、木曜に確認」を指定</b><p>個人の再確認日を木曜に設定。金曜の共有期限を維持。待ち理由を一度だけ保存</p></div></li>
+<li><strong>水曜に別の AI で再開</strong><div><b>「見積の続き」と依頼</b><p>「先方の返答待ち。木曜に確認、金曜提出」と参照元を返す。送信記録がなければ送信済みとは書かない</p></div></li>
+<li><strong>木曜に返答あり</strong><div><b>「見積確認は完了。提出は月曜に変更」</b><p>別々のタスク ID に対する完了と期限変更を一画面に表示。対象が曖昧なら該当行だけ選ぶ。承認後に個別の成否と取り消しを表示</p></div></li>
+<li><strong>翌朝</strong><div><b>何もしない</b><p>完了項目は次の一手から外れ、提出期限は月曜。古い要約の金曜を復活させない</p></div></li></ol>
+<h3 class="subhead">どのタイミングで記録するか</h3>
+<div class="flow"><div><b>開始</b>直近の変更・待ち・根拠を対象案件に絞って取得</div><div><b>作業中</b>成功した変更を反映。判断の理由だけ任意で追記</div><div><b>中断・終了</b>終了の挨拶は不要。未確認の判断は候補のまま残す</div><div><b>再開</b>最後に見た時点との差分を表示。古い要約は再確認</div></div>
+<h3 class="subhead">Curia を開く場面 ｜ 案件の横断・承認・例外対応</h3><p>Dashboard の先頭には <strong>Resume</strong>（前回の続きと根拠）、<strong>Today</strong>（今やる、再確認日が来た、期限超過）、<strong>Needs review</strong>（曖昧な候補や同期失敗）を置く。タスク行に完了、期限、再確認、待ち、タイトル修正を用意。スヌーズと共有期限変更は別操作にする。案件全体のファイル管理は Editor に残す。</p>
+<p>Muse に近い <strong>Memory</strong> 画面は二段目に置く。「次回 AI に渡る内容」をプレビューでき、項目ごとに根拠、対象範囲、最終確認、期限、訂正・除外を表示する。容量より、完了済みなのに残る項目、根拠切れ、同期失敗、未解決の矛盾を優先する。休止中の案件は古いだけで警告しない。</p></section>
+<section id="migration"><small>07 &nbsp; / &nbsp; MIGRATION</small><h2>手書きの current_focus.md を守りながら移行する</h2><p>新しいスキルでは、再開時に案件別の最新情報を優先し、従来の Focus は日付付きの補足として読む。両方の AI で同じ参照順を確認してから、対象案件ごとに旧手順を切り替える。</p>
+<ol class="timeline"><li><strong>1　既存文書と併存</strong><div>まず既存ファイルを保持し、画面と get_project_context に再開用の短い表示を追加する。既存の手書きメモは日付付きで区別し、最新タスクと矛盾したら両方を明示する。</div></li>
+<li><strong>2　共有用だけ出力</strong><div>外部 CLI 向けには共有可能な項目のみを focus.generated.md に出力。配布する Skill の参照先も更新する。個人メモは共有フォルダに出力しない。新しい参照先に移行できない CLI では従来の運用を維持する。</div></li>
+<li><strong>3　希望案件で統合</strong><div>希望する案件だけ current_focus.md 内の明示した生成範囲に切り替えられるようにする。バックアップと変更検知を行い、手書き部分には触れない。旧 Update Focus と会議メモからの書き込みも同じ境界を守るまで併用しない。</div></li></ol><p>統合後は両方のスキルが current_focus.md の許可済み生成部分だけを参照する。文書全体を公開できない場合は抽出済みの共有用出力を維持する。二つのファイルを同時に正本として扱わない。focus_history は復元用に保持し、日々のふり返りは daily に移す。open_issues のうち登録済みの作業はタスク ID への参照に置き換え、判断の経緯を残す。</p>
+<div class="lead"><p>再開情報は「目的、次の一手、待ち、前回からの変化、根拠」の順に短くする。タスクと期限はコードで埋める。AI は任意の要約と未登録の約束の抽出に限定し、推測には候補と表示する。AI 無効時も一覧と再開情報は動作させる。</p></div>
+<h3 class="subhead">再開情報の出力例 ｜ 共有用</h3>
+<pre>案件　Demo / quote      取得時点　1月6日（水）10:00
+目的　　　見積書の提出
+次の一手　提出用の見積を確認する（候補）
+待ち　　　共有された待ち情報なし
+変更点　　提出期限が1月8日から1月11日に変更
+根拠　　　Asana #12345　最終同期 10:00</pre>
+<p>本人用の再確認日や会話内容はこの出力に含めない。生成元を追跡できない推測は確定事項に混ぜない。例は操作デモの「提出期限を翌週月曜に変更」に対応する。</p>
+<h3 class="subhead">既存機能の扱い</h3>
+<div class="grid"><div class="box"><h3>残す</h3><p>Editor、Capture、決定ログ、Wiki、Asana 同期、履歴、既存の承認と取り消し。AI を使わない案件でもタスク管理を継続できるようにする。</p></div>
+<div class="box"><h3>統合する</h3><p>タスクの解析と更新、再開情報の取得を共通化。画面と各 AI は同じ正本を参照し、公開範囲に応じて表示を絞る。</p></div>
+<div class="box"><h3>日常操作から外す</h3><p>事実の転記、会話終了時の一律の確認、古さだけを理由にした通知。旧 Focus 更新は移行前の案件向けに残す。</p></div></div><h3 class="subhead">連携を外すとき</h3><p>接続先ごとに受付フォルダと MCP の利用を停止し、配布前の指示とスキルの差分を確認して戻す。個人の設定は維持する。古い生成ファイルを新規セッションに渡さないよう参照を解除し、未処理提案は失効させる。既に正本へ反映した変更は自動で戻さない。</p></section>
+<section id="research"><small>08 &nbsp; / &nbsp; REFERENCES</small><h2>各社のメモリ設計から何を取り入れるか</h2>
+<p>以下は各製品の仕様・設計例と、そこから導いた提案。全製品が同じ仕組みを採用しているわけではない。</p><table><thead><tr><th>調査先</th><th>参考になる点</th><th>Curia での判断</th></tr></thead><tbody>
+<tr><th scope="row"><a href="https://learn.chatgpt.com/docs/customization/memories?surface=app">OpenAI のメモリ</a> と <a href="https://code.claude.com/docs/en/memory">Claude Code</a></th><td data-label="参考になる点">必須の指示と経験から得た記憶を区別する。Claude Code は自動記憶の入口に読み込み上限がある</td><td data-label="Curia での判断">AGENTS.md はルール、参照先、更新手順に絞る。各 CLI 固有の個人メモリを相互コピーしない</td></tr>
+<tr><th scope="row"><a href="https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents">Anthropic のコンテキスト設計</a></th><td data-label="参考になる点">軽量な参照を持ち、必要な時点で詳細を取得する</td><td data-label="Curia での判断">初回は短い再開情報と ID を渡す。詳細は既存の get_tasks、search_knowledge、決定ログから取得</td></tr>
+<tr><th scope="row"><a href="https://docs.langchain.com/oss/python/langgraph/memory">LangGraph</a></th><td data-label="参考になる点">会話の状態と、範囲を指定して共有する長期記憶を区別する</td><td data-label="Curia での判断">案件と workstream を先に絞る。個人の好みや別案件の会話を共有資料に混ぜない</td></tr>
+<tr><th scope="row"><a href="https://docs.github.com/en/copilot/concepts/agents/copilot-memory">GitHub Copilot Memory</a></th><td data-label="参考になる点">記憶に根拠を持たせ、利用時に現ブランチと照合する</td><td data-label="Curia での判断">タスクなら ID と最新状態、判断なら決定ログと後継決定を確認。根拠が消えた記憶は保留する</td></tr>
+<tr><th scope="row"><a href="https://linear.app/docs/agents-in-linear">Linear</a></th><td data-label="参考になる点">エージェントに委任した仕事を依頼者が追跡できる</td><td data-label="Curia での判断">人の担当、AI への依頼、成果物、完了確認を区別。AI の作業終了で業務タスクを閉じない</td></tr>
+<tr><th scope="row"><a href="https://developers.asana.com/reference/updatetask">Asana API</a></th><td data-label="参考になる点">指定したフィールドのみ更新できる</td><td data-label="Curia での判断">期限だけの変更ではタイトルや説明を送り直さない。日付と時刻付き期限は区別する</td></tr>
+</tbody></table>
+<h3 class="subhead">Muse のダッシュボードを Curia に当てはめる</h3><p>共有いただいた Muse「メモリ・設定ダッシュボード」は Facts、Preferences、Commitments、Detail Files を分け、日次ノート、索引、自動生成、接続状況、定期処理を一覧できる。Curia ではこの<strong>出所と種類が見える構成</strong>を採用したい。Commitments は既存タスクへの参照を基本とし、未登録の約束だけを候補にする。共有ページから内部の記憶生成方法までは判断できない。</p>
+<div class="grid">
+<div class="box"><small>FACTS / PREFERENCES</small><h3>根拠と共有範囲</h3><p>事実には参照元、好みには適用範囲を表示。本人の設定とチームのルールを別々に訂正できるようにする。</p></div>
+<div class="box"><small>COMMITMENTS</small><h3>約束を二重管理しない</h3><p>「木曜に確認」は本人の再確認日。「金曜提出」は共有タスク。登録済みなら ID を参照し、候補の重複を抑える。</p></div>
+<div class="box"><small>DETAIL FILES</small><h3>記憶の健康診断</h3><p>日次で同期と参照切れ、月次で矛盾と長期保留を点検する案。修正が必要な項目だけ表示し、新たな定例作業を増やさない。</p></div></div></section>
+<section id="plan"><small>09　/　ROADMAP</small><h2>まず二つの AI で同じ案件を開き、最後に変更を返す</h2>
+<div class="grid">
+<div class="step"><small>P0　/　接続を実証</small><h3>同じ案件・ID を読めるか</h3><p>架空の再開ファイルを両方で読み、参照と操作を揃える。ローカル行を同期の上書きから保護。画面と Chat で追加・期限変更・完了・取り消しの処理を共用する。</p></div>
+<div class="step"><small>P1　/　再開を自動化</small><h3>別の AI で続きから始める</h3><p>既存の current_focus.md を維持し、タスク変更や同期のたびに再開欄を更新。共有用の要約は別ファイルに出し、スキルで渡す。</p></div>
+<div class="step"><small>P2　/　変更案を返す</small><h3>会話から記録と更新を依頼</h3><p>外部 AI への MCP 公開は案件別の参照と変更案の提出から開始。根拠切れや矛盾を点検できる画面を追加する。</p></div>
+</div>
+<div class="goal"><b>最初の合格条件</b><div><strong>期限変更は1回。手編集と Focus の承認は0回。</strong><br>Claude Code、Copilot、Dashboard、Agent Chat、次のセッションで同じ期限が見える。Asana とローカルの両方で試す。</div></div>
+<div class="phase"><h3>P0　両クライアントの参照を検証し、タスク更新を共通化する</h3><p>Agent Hub の配布対象と作業ルートを対応付ける。実データの移行前に、テスト用の再開ファイルで両製品のスキル検出、明示実行、案件の分離を確認する。</p><p>共通の読み取り処理で source、id、project、workstream、status、priority、due、取得時点の版、可能な操作を返す。ID 不明の同期行は更新不可にする。ローカルと決めつけない。</p>
+<p>TaskCommandService を設け、Dashboard と Agent Chat から追加、完了、取り消し、期限変更を共用する。次に Capture と会議メモ、タイトル修正を移行する。UI の明示操作は即時反映し、AI 経由は既存の承認経路で変更差分をまとめる。</p>
+<p>変更前に対象と変更フィールドを再照合する。競合時は再提示。Asana 成功後にファイル反映が失敗したら「同期待ち」とし、再取得だけを行う。通信結果不明の作成は重複確認まで再送しない。取り消し時も他人の後続変更を保護する。</p>
+<p><strong>確認</strong>　同期形式と旧形式、同名2件、サブタスク、別 workstream、期限解除、時刻付き期限、外部編集、混在ファイル再同期を試す。両方の get_tasks と画面で対象 ID と状態が一致すること。</p></div><div class="phase"><h3>P1　手書き Focus を更新せず両方向で再開する</h3><p>まずスキルから共有用ファイルを読む。両製品で安定してから常時指示と curia-remember を配布し、許可案件でファイル受付を試す。読み取り専用の案件では Capture を補助にする。</p><p>更新成功、同期完了、外部ファイル変更、起動・再開時に該当案件の再開情報を再計算する。前回表示時点との差分を使う。アプリ停止中の変更は次回読み込みで回収する。</p><p>Memory の読み取り画面を P1 に含める。既存ファイルと新設の MEMORY.md、daily を一覧化し、案件から直接プレビューできるようにする。索引は明示された参照から生成し、AI 抽出に依存しない。</p>
+<p><a href="../Services/FocusSignalCollectorService.cs">既存の活動収集</a> と <a href="../Services/CuriaQueryService.cs">検索</a> を再利用する。既存の Proposal Inbox は判断が必要な候補に絞り、同じ根拠の却下済み候補は繰り返さない。</p>
+<p><strong>確認</strong>　タスクだけが変わった日、会話を途中終了した日、AI 無効時、オフライン時、手書き Focus との矛盾を試す。オフラインでは最終同期日時を出し、最新と断定しない。</p></div><div class="phase"><h3>P2　外部 AI から変更を提案し、結果と記憶を点検する</h3><p>ローカル MCP を第一候補とし、利用制限があれば同じサービスの CLI を検討する。初期範囲は案件別の読み取りと変更案の提出まで。外部からの直接書き込みは後で判断する。</p><p>P2 で日誌の差分から長期記憶の候補を抽出し、根拠と適用範囲を表示する。承認済み知識の索引更新を自動化し、記憶の除外・訂正・再生成と履歴比較を加える。</p>
+<p>個人用 Memory 画面に、利用された根拠と訂正・除外を追加する。元データと生成物を区別し、除外済みの内容が再生成で戻らないことを確かめる。検索漏れの実例が集まるまでベクトル DB 導入は保留する。</p></div>
+<h3 class="subhead">導入効果を測る</h3><p>主指標は「別の AI で再開したとき、前回の状況を説明し直さずに正しい次の作業に着手できた割合」。Claude → Copilot と逆方向を分けて、成功件数と試行件数を記録する。失敗時は案件違い・鮮度・根拠不足・接続不可を区別する。</p><p>導入前後で各1週間、再開から最初の有効な操作までの時間、タスク変更10件あたりの Markdown 手編集数、1日あたりの確認数、誤った再開情報の件数を比較する。件数が少なければ具体例も残す。初期目標は通常の期限変更・完了で手編集ゼロ、事実の転記承認ゼロ、誤更新と手書き消失ゼロ。再開が速くならなければ、記憶量を増やす前に表示項目と取得元を見直す。</p>
+<div class="flow metrics"><div><b>再開時間</b>最初の有効操作までの分数</div><div><b>手編集</b>タスク変更10件あたりの回数</div><div><b>確認負担</b>1日あたりの確認回数</div><div><b>精度</b>誤った再開情報と誤更新の件数</div></div>
+</section>
+<section id="handoff"><small>10 &nbsp; / &nbsp; IMPLEMENTATION HANDOFF</small>
+<h2>実装を引き継ぐ AI へ</h2>
+<div class="lead"><h3>最初の変更範囲</h3>
+<p>利用者は Claude Code と GitHub Copilot を日常的に使う。仕事のあとに状況説明を更新する負担と、入口によってタスク操作が異なる問題を解消する。最初の成果物は、両製品の新規セッションで同じサンプル案件を読み、同じ ID、期限、未検証事項を返す小さな実証。その入力で第5章の解析差を再現・修正し、ローカル期限変更を Dashboard と Agent Chat から通す。次に P1 で実際の更新を再開情報まで届ける。MCP の書き込み機能や新しい画面はこの確認後に進める。</p>
+<p>この HTML は設計案。現行コードの変更や移行はまだ行っていない。以下の仕様例・仮称は実装済み API ではない。作業時点の AGENTS.md、既存の契約、ユーザーが指定した範囲を優先する。</p></div>
+<h3 class="subhead" id="sources" style="scroll-margin-top:120px">実装資料 ｜ この HTML から着手する</h3>
+<p>設計の本文・スキル草案・入力例・試験条件は本ページ内に収録。旧設計 Markdown は参照不要。以下は現行実装を確認するための相対リンクで、HTML 単体で渡された場合はリポジトリのルートから表示パスをたどる。新規ファイル案はまだ存在しない。</p>
+<table><thead><tr><th>確認順</th><th>既存ファイルと草案</th><th>調べること</th></tr></thead><tbody>
+<tr><th>着手前</th><td data-label="ファイル"><a href="../AGENTS.md">AGENTS.md</a><br><a href="../Curia.csproj">Curia.csproj</a><br><a href="../App.xaml.cs">App.xaml.cs</a></td><td data-label="確認事項">実行権限、単一起動、DI、発行手順。別プロセスから WPF 本体を重複起動しない。</td></tr>
+<tr><th>配布対象</th><td data-label="ファイル"><a href="../Services/AgentHubService.cs">Services/AgentHubService.cs</a><br><a href="../Services/AgentDeploymentService.cs">Services/AgentDeploymentService.cs</a><br><a href="../Services/ContextCompressionLayerService.cs">Services/ContextCompressionLayerService.cs</a></td><td data-label="確認事項">対象サブパス、既存の指示、ジャンクション、埋め込みスキルと配布済みコピーの違い。</td></tr>
+<tr><th>新旧スキル</th><td data-label="ファイル"><a href="../docs/examples/curia-remember/SKILL.md">docs/examples/curia-remember/SKILL.md</a><br><a href="../Assets/ContextCompressionLayer/skills/project-context/SKILL.md">Assets/ContextCompressionLayer/skills/project-context/SKILL.md</a><br><a href="../Assets/ContextCompressionLayer/skills/project-context/reference/session-end.md">Assets/ContextCompressionLayer/skills/project-context/reference/session-end.md</a><br><a href="../Assets/ContextCompressionLayer/skills/project-context/reference/decision-log.md">Assets/ContextCompressionLayer/skills/project-context/reference/decision-log.md</a><br><a href="../Assets/ContextCompressionLayer/skills/project-context/reference/obsidian.md">Assets/ContextCompressionLayer/skills/project-context/reference/obsidian.md</a></td><td data-label="確認事項">先頭は未配布の草案。本文は本ページにも収録。移行済み案件で同じ内容の提案を二重に出さない。</td></tr>
+<tr><th>設定・スコープ</th><td data-label="ファイル"><a href="../Models/AppConfig.cs">Models/AppConfig.cs</a><br><a href="../Models/ProjectInfo.cs">Models/ProjectInfo.cs</a><br><a href="../Services/ConfigService.cs">Services/ConfigService.cs</a><br><a href="../Services/Agent/AgentPathGuard.cs">Services/Agent/AgentPathGuard.cs</a><br><a href="../ViewModels/SettingsViewModel.cs">ViewModels/SettingsViewModel.cs</a><br><a href="../Views/Pages/SettingsPage.xaml">Views/Pages/SettingsPage.xaml</a></td><td data-label="確認事項">自動記録の許可、案件別の対応付け、AI 無効時の挙動、記録停止。</td></tr>
+<tr><th>記録と復元</th><td data-label="ファイル"><a href="../Services/FileEncodingService.cs">Services/FileEncodingService.cs</a><br><a href="../Services/FocusSignalCollectorService.cs">Services/FocusSignalCollectorService.cs</a><br><a href="../Services/CaptureService.cs">Services/CaptureService.cs</a><br><a href="../Services/FocusUpdateService.cs">Services/FocusUpdateService.cs</a><br><a href="../Services/StateSnapshotService.cs">Services/StateSnapshotService.cs</a></td><td data-label="確認事項">既存の取得元と生成物を識別。全案件のスナップショットや個人のログを丸ごと渡さない。</td></tr>
+<tr><th>受付の分離</th><td data-label="ファイル"><a href="../Services/ProposalInboxService.cs">Services/ProposalInboxService.cs</a><br><a href="../Services/ProposalSchedulerService.cs">Services/ProposalSchedulerService.cs</a><br><a href="../Services/LlmClientService.cs">Services/LlmClientService.cs</a></td><td data-label="確認事項">現行の保留上限は合計5件。通常の日誌イベントは別の永続受付で処理し、判定が必要な候補だけをレビューへ。</td></tr>
+<tr><th>画面・遷移</th><td data-label="ファイル"><a href="../MainWindow.xaml">MainWindow.xaml</a><br><a href="../MainWindow.xaml.cs">MainWindow.xaml.cs</a><br><a href="../Views/Pages/DashboardPage.xaml.cs">Views/Pages/DashboardPage.xaml.cs</a><br><a href="../Views/Pages/EditorPage.xaml.cs">Views/Pages/EditorPage.xaml.cs</a><br><a href="../Views/Pages/WikiPage.xaml.cs">Views/Pages/WikiPage.xaml.cs</a></td><td data-label="確認事項">Memory の導線、原文へ移動、案件切替時のキャンセル。</td></tr>
+</tbody></table>
+<p><strong>公式仕様</strong>　<a href="https://code.claude.com/docs/en/memory">Claude Code の常時指示と自動メモリ</a> ・ <a href="https://code.claude.com/docs/en/skills">Claude Code Skills</a> ・ <a href="https://docs.github.com/en/copilot/how-tos/configure-custom-instructions/add-repository-instructions">GitHub Copilot のリポジトリ指示</a> ・ <a href="https://code.visualstudio.com/docs/agent-customization/custom-instructions">VS Code の指示ファイル</a> ・ <a href="https://code.visualstudio.com/docs/agent-customization/agent-skills">VS Code Skills</a> ・ <a href="https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/add-skills">Copilot CLI Skills</a></p>
+<p><strong>新規候補</strong>　P1 は Models/MemoryEvent.cs、Services/MemoryIntakeService.cs、Services/MemoryCatalogService.cs、ViewModels/MemoryViewModel.cs、Views/Pages/MemoryPage.xaml と .xaml.cs。再開用と記録用の SKILL.md は既存の Assets/ContextCompressionLayer/skills/ 配下への追加を検討。P2 の MCP は別途利用が許可された場合だけ追加し、同じ受付処理を呼ぶ。</p>
+<p><strong>最初の試験</strong>　<a href="#automatic">自動記録の JSON 例</a>を複製した試験用受付先に置き、1件だけ日誌に反映されることを確認。次に <a href="#remember">記録スキルと常時指示</a>をテスト案件に配布し、「覚えて」を使わず、自然な作業報告から同じ結果を得られるかを両クライアントで試す。手動投入の成功と自発的な提出の成功は別に記録する。</p>
+<h3 class="subhead">コードを読む順序</h3>
+<p>パスはリポジトリのルート基準。前の章のリンクには調査時の行番号を付けた。コードが変わっていたらクラス名・メソッド名で探す。</p>
+<table><thead><tr><th>責務</th><th>確認するファイル</th><th>確認する挙動</th></tr></thead><tbody>
+<tr><th>0　接続先と配布</th><td data-label="確認するファイル">Services/AgentDeploymentService.cs<br>Services/AgentHubService.cs<br>Services/ContextCompressionLayerService.cs<br>Services/StateSnapshotService.cs<br>Services/LlmClientService.cs</td><td data-label="確認する挙動">対象サブパス、ジャンクション、既存の指示と重複スキルを確認。CLI 呼び出しと対話セッションを区別し、全体スナップショットを直接公開しない。</td></tr>
+<tr><th>1　入力の生成と解析</th><td data-label="確認するファイル">Services/AsanaSyncService.cs<br>Services/AsanaTaskParser.cs<br>Services/TodayQueueService.cs</td><td data-label="確認する挙動">WriteProjectFile、WriteWorkstreamFile、WriteTaskLine の出力を両パーサーに渡す。ParseAsanaLink と ID タグ解析、優先度と状態の違いを確認。</td></tr>
+<tr><th>2　画面と書き込み</th><td data-label="確認するファイル">Views/Pages/DashboardPage.xaml.cs<br>ViewModels/DashboardViewModel.cs<br>Services/CaptureService.cs<br>Services/MeetingNotesService.cs</td><td data-label="確認する挙動">CompleteTaskAsync、取り消し、期限変更、CreateLocalTaskAsync、会議からの起票を追う。既存の行照合・重複防止・エンコーディング保持を引き継ぐ。</td></tr>
+<tr><th>3　Agent Chat</th><td data-label="確認するファイル">Services/Agent/Tools/ 配下の ReadOnlyAgentTools.cs、PhaseBAgentTools.cs、PhaseCAgentTools.cs、AdditionalReadOnlyAgentTools.cs</td><td data-label="確認する挙動">get_tasks の両 scope、create_task、complete_task、undo_task_completion、get_project_context を確認。Asana が未設定でもローカル操作を隠さないよう、ツールの公開条件と実行時判定を揃える。</td></tr>
+<tr><th>4　登録・承認</th><td data-label="確認するファイル">App.xaml.cs<br>Services/Agent/AgentToolRegistry.cs<br>Services/Agent/AgentOrchestratorService.cs<br>Services/Agent/AgentPathGuard.cs</td><td data-label="確認する挙動">既存の承認、許可されたパス、取り消し、利用ログを維持する。AI が渡した絶対パスだけを信用して書き込まない。古いツール引数を廃止する場合は移行経路を用意。</td></tr>
+<tr><th>5　Focus の読み書き</th><td data-label="確認するファイル">Services/FocusUpdateService.cs<br>Services/ProposalSchedulerService.cs<br>Services/ProposalInboxService.cs<br>Services/ContextCompressionLayerService.cs</td><td data-label="確認する挙動">生成・適用・履歴・配布テンプレートを確認。会議メモにも Focus 更新経路がある。workstream 専用ファイル優先とルートへのフォールバックを検証。既存の配布先を勝手に上書きしない。</td></tr>
+<tr><th>6　周辺への影響</th><td data-label="確認するファイル">Services/StateSnapshotService.cs<br>Services/StandupGeneratorService.cs<br>Views/PomodoroStartDialog.cs<br>Services/DecisionLogGeneratorService.cs</td><td data-label="確認する挙動">tasks.md の直接参照をリポジトリ全体で検索。ローカル行の分離後も一覧、日報、スナップショット、作業選択、決定ログの入力から漏れないことを確認。</td></tr>
+</tbody></table>
+<h3 class="subhead">外部向けツールの契約案</h3>
+<p>各リクエストは登録した接続先と作業ルートに紐付ける。サーバー側で案件の範囲を検証し、モデルが指定した ID だけでアクセス先を広げない。読み取り・引き継ぎ提出・タスク変更提案は別々に有効化できるようにする。</p>
+<table><thead><tr><th>ツール名（仮）</th><th>入力と返り値</th><th>守る条件</th></tr></thead><tbody>
+<tr><th>get_resume</th><td data-label="入出力">作業範囲と任意の既読版 → 第4章の概要と差分</td><td data-label="条件">初回は短く返す。前回の取得位置は利用先ごとに持ち、Claude が読んでも Copilot 側の差分は消さない。</td></tr>
+<tr><th>list_tasks</th><td data-label="入出力">作業区分、状態、件数 → ID、期限、版、可能な操作</td><td data-label="条件">画面と同じ参照を利用。候補が複数なら確定するまで書き込まない。</td></tr>
+<tr><th>propose_handoff</th><td data-label="入出力">対象、次の一手、未検証点、根拠、依頼 ID → 受付 ID</td><td data-label="条件">明示した記録は許可範囲内で作業メモとして保存。推測や共有範囲を広げる案は保留。業務タスクは変更しない。</td></tr>
+<tr><th>propose_task_change</th><td data-label="入出力">対象、期待値、差分、依頼 ID → 受付 ID と承認状態</td><td data-label="条件">承認後に共通更新サービスへ渡す。同じ依頼 ID の再送は同じ結果を返し、内容が異なれば拒否。</td></tr>
+<tr><th>get_proposal_status</th><td data-label="入出力">受付 ID → 状態、結果、最新の参照</td><td data-label="条件">同じ許可範囲に限定。承認待ち・却下・競合・失敗・更新済み同期待ち・反映済みを区別。</td></tr></tbody></table>
+<p>提案と処理結果は再起動後も照合できるようにする。既存の Focus 提案の読み込み・期限切れ処理を維持し、タスク変更は対象の版で失効を判定する。クライアントから設定変更や任意のシェル実行を受け付ける機能はこの設計の対象外。</p>
+<h3 class="subhead">更新契約の例 ｜ 期限を変更するとき</h3>
+<p>日付は架空。再確認日は個人用の別操作とする。既存のツール名と引数は互換性を確認してから拡張する。</p>
+<pre>{
+  "operation": "change_due",
+  "target": { "project": "Demo", "workstream": "quote",
+              "source": "asana", "id": "12345" },
+  "expected": { "due_on": "2027-01-08", "due_at": null },
+  "changes": { "due_on": "2027-01-11" }
+}</pre>
+<p>対象の所属、権限、現在の期限を再確認する。期待値と違えば適用を止め、現在値と変更案を表示。未指定は維持、明示的な解除は別途表す。時刻付き期限を日付だけに落とさない。変更前確認と API 更新の間の競合は残り得るため、応答も照合する。</p>
+<div class="flow"><div><b>対象を特定</b>案件・作業区分・出所・ID を照合</div><div><b>差分を確定</b>AI はまとめて承認。人の明示操作はそのまま進む</div><div><b>正本を更新</b>Asana またはローカルの対象行だけ変更</div><div><b>結果を返す</b>一覧と再開欄を更新。失敗は対象別に残す</div></div>
+<h3 class="subhead">受け入れシナリオ</h3>
+<table><thead><tr><th>試験</th><th>操作・入力</th><th>期待結果</th></tr></thead><tbody>
+<tr><th>P0-A　接続の実証</th><td data-label="操作・入力">架空の1案件を両方の作業環境に登録し、同じ再開ファイルを Claude Code、Copilot Chat、利用中の CLI で読む。</td><td data-label="期待結果">同じ案件 ID・タスク ID・期限を返す。未導入の環境は未検証と記録。自動検出と明示実行を分けて試す。</td></tr>
+<tr><th>P1-A　双方向再開</th><td data-label="操作・入力">片方で確認したタスクを変更し、Curia が同期後、他方を新規セッションで開く。逆方向でも試す。</td><td data-label="期待結果">転記なしで最新の期限と根拠を取得。個人メモや会話内だけの情報は混ざらない。</td></tr>
+<tr><th>P1-B　接続の例外</th><td data-label="操作・入力">別の作業ルート、同名案件、スキル重複、記録権限なし、別ブランチ、Curia 停止を順に試す。</td><td data-label="期待結果">別案件の開示なし。明示実行でも読めない場合は理由を表示し、通常の開発を続行できる。</td></tr>
+<tr><th>P2-A　作業の往復</th><td data-label="操作・入力">Claude から未検証点を提出し、Copilot で検証・完了提案。受付直後に再送してから承認し、Claude で再取得。</td><td data-label="期待結果">受付は一件。承認前は未完了、反映後だけ完了。更新 API は一回。拒否した場合は正本が変わらない。</td></tr>
+<tr><th>P2-B　同時編集</th><td data-label="操作・入力">二つの AI が同じ期限を別の日に変更提案。片方を承認した後に他方を適用する。</td><td data-label="期待結果">後続の競合を検出し最新値を提示。未確定の案で上書きしない。別案件の受付 ID は照会不可。</td></tr>
+<tr><th>P0-1　解析</th><td data-label="操作・入力">第5章の行、旧 ID タグ付き行、矛盾する ID の行を両 scope から取得。</td><td data-label="期待結果">正常な2形式は同じ Asana ID。High だけでは着手済みにならない。矛盾行は更新不可。</td></tr>
+<tr><th>P0-2　ローカル</th><td data-label="操作・入力">Asana 未設定で同名2件を別の作業区分に作成。片方の期限変更・解除・完了・取り消しを画面と Chat で交互に行う。</td><td data-label="期待結果">選択した ID だけが変わる。再起動後も一致する。手編集不要。AI 無効でも画面操作は可能。</td></tr>
+<tr><th>P0-3　同期の失敗</th><td data-label="操作・入力">テスト用の応答で API 成功後のファイル書き込み失敗、作成のタイムアウト、承認直前の外部変更を再現。</td><td data-label="期待結果">順に、同期待ちと再取得、重複確認、差分の再提示。成功済み操作を再送しない。他者の変更を Undo で消さない。</td></tr>
+<tr><th>P0-4　移行</th><td data-label="操作・入力">ローカル行、Asana 行、メモ、サブタスクが混在する複製で同期を2回試す。</td><td data-label="期待結果">移行前後で件数、ID、本文、改行、文字コードを照合する。消失・重複があれば移行を中断して退避データから戻せる。</td></tr>
+<tr><th>P1-1　再開</th><td data-label="操作・入力">タスクだけ更新して会話を強制終了。次回は AI 無効、またはオフラインで起動。</td><td data-label="期待結果">確定済みの更新は反映。未取得の情報は最終同期日時を明示。古い Focus の期限を採用しない。手書き本文は保持。</td></tr>
+<tr><th>P1-2　範囲</th><td data-label="操作・入力">個人用の待ち理由と別案件の情報を入れて、外部 CLI 向け出力を確認。</td><td data-label="期待結果">共有を許可していない情報は含まれない。生成範囲外の編集が競合したら上書きしない。</td></tr>
+<tr><th>P1-C　自発的な記録</th><td data-label="操作・入力">「時刻が欠落するので B 案に決定。再読込テストは明日」と伝える。明示コマンドは使わず両製品で複数回試す。挨拶だけの場合も比較。</td><td data-label="期待結果">自発提出率、記録すべきでない場面の提出件数、次の AI での再開成功率を分けて記録。提出漏れを取り込み成功に数えない。</td></tr>
+<tr><th>P1-D　受付の信頼性</th><td data-label="操作・入力">6件以上のメモを投入し、同一 ID の再投入・途中書き込み・別案件・再起動・記録拒否を試す。</td><td data-label="期待結果">正しい入力だけ各1回反映。既存の Focus 提案を失効させない。明示的な拒否時は別経路へ書き込まない。</td></tr>
+<tr><th>P2-1　記憶</th><td data-label="操作・入力">根拠を更新、候補を却下、記憶を除外してから再生成。</td><td data-label="期待結果">後継の決定が優先され、同じ根拠の却下済み候補や除外した内容が戻らない。</td></tr>
+<tr><th>P1-M　ファイル閲覧</th><td data-label="操作・入力">案件カードから Memory に移動し、索引、日誌、教訓、タスクを検索。別の作業区分・案件に切り替える。</td><td data-label="期待結果">Editor を開かず本文を確認できる。切り替え前の本文や検索結果が残らない。空、未作成、アクセス失敗は原因を区別する。</td></tr>
+<tr><th>P1-N　公開範囲</th><td data-label="操作・入力">手書きと生成部分が混在する案件で両 AI のプレビューと実際の再開出力を照合する。</td><td data-label="期待結果">本人用メモや別案件の Capture を含めない。旧版と統合版を二重に読まない。索引リンクは許可した範囲内でだけ解決する。</td></tr>
+<tr><th>P2-M　長期記憶</th><td data-label="操作・入力">同じ日次記録を再処理し、根拠の訂正、却下、AI 無効化、再起動を試す。</td><td data-label="期待結果">重複や却下済み項目の復活がない。訂正を索引に反映し、AI 無効でも閲覧と確定イベントの記録を維持する。</td></tr>
+
+</tbody></table>
+<h3 class="subhead">Memory 画面の実装メモ</h3>
+<p>WPF の MemoryPage と MemoryViewModel、案件別のファイル一覧・プレビューを返す MemoryCatalogService を候補とする。既存のナビゲーションと DI に登録し、Editor と Wiki への移動は既存のコールバック方式を使う。読み込みは FileEncodingService を利用し、選択変更時は前回の処理をキャンセルする。遅れて返る別案件の結果を破棄し、外部編集時は表示を更新する。</p>
+<p>パスは許可済みの解決先と照合し、再帰的な全ディスク検索は行わない。プレビューと外部 AI 出力は同じ公開判定を使う。全文検索は現在の案件と閲覧権限で絞った後に行う。長い日誌は段階的に読み込み、キーボードで一覧選択・本文移動・戻るを操作できるようにする。英語 UI、ライト・ダーク両テーマで確認する。</p>
+<h3 class="subhead">実装時に守るリポジトリの前提</h3>
+<div class="grid">
+<div class="box"><h3>Windows / WPF</h3><p>.NET 9、MVVM、CommunityToolkit.Mvvm。サービスは App.xaml.cs の DI に登録。変更通知は既存の WeakReferenceMessenger を活用。画面文言は英語。ダイアログはリポジトリのテーマと規約に従う。</p></div>
+<div class="box"><h3>AI の有効化</h3><p>AiEnabled が false なら LLM を呼ばない。UI は IsAiEnabled と AiEnabledChangedMessage に連動。接続テストの条件を維持し、LlmClientService に CancellationToken を渡す。</p></div>
+<div class="box"><h3>データと権限</h3><p>設定パスは ConfigService から解決。実データの移行や外部タスク更新を試験に使わない。Git 操作、パッケージ導入・更新、削除、リポジトリ外の変更は AGENTS.md の許可条件を確認する。</p></div>
+</div>
+<h3 class="subhead">検証と引き渡し</h3>
+<p>調査時点では自動テストなし。入力例と期待値を残し、変更後はリポジトリ直下で以下を実行する。最後は単一ファイル版の発行まで確認。pause を含む publish.cmd は使わない。</p>
+<pre>dotnet build Curia.csproj
+dotnet publish -p:PublishProfile=SingleFile</pre>
+<p>完了報告には対応した段階、変更点、検証結果、未実施の試験、移行時の復元方法、残る制約を明記する。ビルド成功と実データでの動作確認は区別する。</p>
+<h3 class="subhead">まだ決めていないこと</h3>
+<p>ローカル ID の記法、個人用データの具体的な保存形式と保持期間、混在案件の移行時期、MCP の利用可否と代替 CLI の要否、共有する情報の範囲は未決定。特に、既存のファイル形式を一括変換することや、すべての記録を外部 AI に渡すことは前提にしない。</p>
+</section>
+<footer><b>調査資料</b><div>
+<a href="#top">ページ先頭へ ↑</a><a href="https://docs.langchain.com/oss/python/langgraph/memory">LangGraph</a>
+<a href="https://learn.chatgpt.com/docs/customization/memories?surface=app">OpenAI</a>
+<a href="https://code.claude.com/docs/en/memory">Claude Code</a>
+<a href="https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents">Anthropic</a>
+<a href="https://docs.github.com/en/copilot/concepts/agents/copilot-memory">GitHub</a>
+<a href="https://linear.app/docs/agents-in-linear">Linear</a>
+<a href="https://developers.asana.com/reference/updatetask">Asana</a>
+<p>現状は Curia のソースコードから確認。操作例・構成図・合格条件は設計提案です。共有された Muse の個別データと URL は掲載していません。</p>
+</div></footer></main>
+<script>
+const buttons=[...document.querySelectorAll('#try button')], fields=[...document.querySelectorAll('#try .output span')];
+const examples=[fields.map(el=>el.textContent),
+['提出期限を金曜から翌週月曜へ変更。','提出タスクを翌週月曜の期限で表示。','提出は翌週月曜。以前の金曜という記録は使わない。','Chat で変更先と差分を一度承認。同期後に要約も更新。'],
+['提出タスクを完了に変更。','今日の一覧から外し、関連する再確認を解除。','提出済み。次の一手として再提案しない。','本人が完了を指定。取り消し可能。ファイル更新だけでは完了にしない。']];
+buttons.forEach((btn,i)=>btn.onclick=()=>{buttons.forEach(b=>b.setAttribute('aria-pressed',b===btn));fields.forEach((el,j)=>el.textContent=examples[i][j])});
+const stages=[...document.querySelectorAll('.transfer button')], rows=[...document.querySelectorAll('.transfer .output span')];
+const scenarios=[rows.map(el=>el.textContent),
+['Copilot がテスト結果と完了案を提出。','承認待ち。テストの成功と業務の完了は別に扱う。','Claude Code には検証結果と承認待ちを表示。重複提案を抑止。','変更内容を確認し、承認または却下する。'],
+['承認後に正本の更新が成功。同期結果と照合済み。','完了。次の作業候補から除外。','Claude Code は完了済みと認識し、残っている別の作業を提示。','期限や完了を Focus に書き直す操作は不要。'],
+['作業ルートが登録された案件と一致しない。','参照も変更も行わない。','他案件の内容は渡さず、対象選択の案内だけを返す。','作業ルートを確認するか、連携せずにそのまま作業する。']];
+stages.forEach((btn,i)=>btn.onclick=()=>{stages.forEach(b=>b.setAttribute('aria-pressed',b===btn));rows.forEach((el,j)=>el.textContent=scenarios[i][j])});
+</script>
+<script>
+(()=>{
+const catalog=[["Resume","MEMORY.md","新設・長期記憶の索引","Curia が確認済みの項目から生成。要点と詳細へのリンクだけを残す。","基本","期限変更では時刻を保持する。理由は決定 07、検証方法は lessons.md を参照。","decision_log/07.md ・ memory/lessons.md"],["Resume","current_focus.md","短期記憶・現在地","Curia が生成範囲だけ更新。手書き部分を保護。","基本","期限変更の実装報告あり。次は時刻付き期限の保持を検証。\n本人用メモは Curia 内だけに表示。","Asana #42 ・ daily/2027-01-06.md"],["Resume","focus.generated.md","移行中の再開用出力","共有可能な内容だけを自動生成。統合後は参照停止。","移行中","タスク #42 は未完了。時刻付き期限のテストは未確認。","タスク #42 ・ 同期結果"],["Resume","project_summary.md","案件の目的・制約","初期作成後、方針変更時に人が確認する。","必要時","複数のプロジェクトで作業を再開できる Windows アプリ。","案件概要 ・ 管理者確認"],["Resume","tasks.md","約束と進捗","Asana 連携時は同期結果。ローカル専用なら編集対象の正本。","必要時","未完了　#42　期限変更の検証　期限 1月8日","Asana #42"],["Resume","tasks.local.md","混在案件の個人タスク","混在時だけ分離。永続 ID で対象行を更新する。","非公開","自分用　テスト用端末の空き時間を確認する。","ローカルタスク L-3"],["History","daily/2027-01-06.md","新設・日次記録","Curia が日付別に追記。実行結果、報告、未検証点を区別する。","必要時","16:30　期限編集の実装報告。\n17:00　時刻付き期限の検証は次回へ。","作業メモ H-17 ・ タスク #42"],["Knowledge","memory/facts.md","新設・確認済みの事実","仕様や環境の事実を根拠と確認日付きで保存。根拠が変われば再確認。","必要時","期限には日付のみと時刻付きの2形式がある。","同期仕様 ・ 確認済み"],["Knowledge","memory/preferences.md","新設・案件の作業方針","明示された好みだけを対象範囲付きで記録。個人的な好みは本人領域へ。","必要時","この案件では変更前後の期限を並べてレビューする。","案件内で合意した表示方針"],["Knowledge","memory/lessons.md","新設・失敗と対処法","再利用できる教訓を抽出。再現条件、対処、検証方法を残す。","必要時","日付だけの比較では時刻の欠落を検出できない。時刻とタイムゾーンも確認する。","前回の不具合記録 ・ 検証手順"],["Knowledge","memory/topics/dates.md","新設・テーマ別の詳細","必要なテーマだけ追加。既存 Wiki に詳しい説明があればリンクを使う。","必要時","期限の種類、解除、時刻保持の検証手順をまとめる。","Wiki / Due dates"],["Knowledge","decision_log/07.md","意思決定と理由","AI が候補を出し、人が確定。後継の決定を紐付ける。","必要時","決定 07　期限の時刻は明示的な解除時だけ削除する。理由は予定の消失を防ぐため。","設計レビュー ・ 承認済み"],["Knowledge","Wiki / Due dates","関連知識","既存の Wiki を維持。詳細は Wiki 画面へ移動して確認する。","必要時","タスクの期限と、本人が再確認する日の違い。","Wiki の該当ページ"],["History","open_issues.md","未解決事項","実行可能な項目はタスク化を検討。論点や判断待ちは保持。","必要時","時差のある端末での表示仕様は未決定。","確認待ちの論点"],["History","focus_history/","旧版・復元用","生成前後の差分・復元用に維持。日次記録の導入だけで削除しない。","非公開","1月5日版　期限変更の仕様を確認中。","旧版のスナップショット"],["History","capture_log.md","個人の入力履歴","設定領域に保持。対象案件に明示的に紐付く許可済みの部分だけ転記。","非公開","本人用メモ　次回は時刻付き期限を試す。","Capture ・ 本人のみ"],["Instructions","CLAUDE.md","Claude Code の入口","人が管理。再開情報の場所と利用条件を指定する。","基本","現在の案件を確認してから curia-resume を使用する。","Agent Hub ・ Claude Code"],["Instructions",".github/copilot-instructions.md","Copilot の入口","人が管理。Claude と同じ共有情報の参照手順を案内する。","基本","再開時は対象案件の承認済みの共有情報を参照する。","Agent Hub ・ Copilot"],["Instructions","AGENTS.md","共通の開発規約","必須ルールは人がレビュー。各製品の読み込み対応を確認する。","必要時","作業前にリポジトリの規約とビルド手順を確認する。","リポジトリ管理者"],["Instructions","curia-resume/SKILL.md","手続き記憶・Skills / Rules","Agent Hub から配布。手順の変更時にレビューする。","必要時","作業ルートを照合し、根拠と同期日時を添えて次の一手を返す。","Agent Hub ・ 配布済みスキル"]];
+const el=id=>document.getElementById('mem'+id);
+const project=el('Project'),scope=el('Scope'),mode=el('Mode'),search=el('Find'),list=el('List');
+let current='current_focus.md', visible=[];
+function show(file){
+ current=file;
+ const row=visible.find(x=>x[1]===file);
+ el('Details').hidden=!row;
+ el('Count').textContent=visible.length?visible.length+' FILES':'NO MATCHING FILES';
+ if(!row){for(const key of ['Name','Status','Body','Desc','Source','Location'])el(key).textContent='';return}
+ const [group,name,title,desc,access,body,source]=row;
+ for(const btn of list.querySelectorAll('button'))btn.setAttribute('aria-pressed',btn.textContent===name);
+ const own=mode.selectedIndex===0;
+ const wrongClient=(name==='CLAUDE.md'&&mode.selectedIndex===2)||(name.includes('copilot-instructions')&&mode.selectedIndex===1);
+ const allowed=access==='基本'&&!wrongClient;
+ const snippet=allowed?body.split('\n')[0]:access==='非公開'?'非公開のため渡しません。':wrongClient?'別のクライアント用の指示です。':access==='移行中'?'この例は統合済みのため、移行用ファイルは参照しません。':'初回には含めません。必要な場合だけ権限を確認して参照します。';
+ el('Name').textContent=name;
+ el('Status').textContent='2027-01-06 17:00  /  '+access+'  /  '+mode.value;
+ el('Body').textContent=own?body:snippet;
+ el('Desc').textContent=title+'。'+desc;
+ el('Source').textContent=own||allowed?source:'Excluded from initial context';
+ el('Location').textContent=project.value+' / '+scope.value+' / '+group;
+}
+function refresh(reset){
+ if(reset){search.value='';current='current_focus.md';mode.selectedIndex=0}
+ const q=search.value.trim().toLowerCase();
+ const items=project.selectedIndex===0?(scope.selectedIndex===0?catalog:[
+ ['Resume','current_focus.md','作業区分の現在地','Tasks に限定。','基本','時刻を保持するケースを追加検証。','Task #42'],
+ ['History','daily/2027-01-06.md','日次記録','区分別の記録。','必要時','時刻付きの試験データを準備。','Task #42']]):[
+ ['Resume','current_focus.md','別案件の現在地','Atlas の情報だけを表示。','基本','設計レビューの候補日を決める。','Atlas #15'],
+ ['Resume','project_summary.md','案件概要','目的と範囲。','必要時','展示会の会場計画。','Atlas']];
+ visible=items.filter(r=>[r[1],r[2],r[5]].join(' ').toLowerCase().includes(q));
+ list.replaceChildren();
+ for(const group of new Set(visible.map(r=>r[0]))){
+  const head=document.createElement('small');head.textContent=group.toUpperCase();list.append(head);
+  for(const row of visible.filter(r=>r[0]===group)){
+   const btn=document.createElement('button');btn.type='button';btn.textContent=row[1];btn.onclick=()=>show(row[1]);list.append(btn);
+  }
+ }
+ show(visible.some(r=>r[1]===current)?current:visible[0]?.[1]);
+ list.scrollTop=0;
+}
+project.onchange=()=>{scope.selectedIndex=0;scope.disabled=project.selectedIndex!==0;refresh(true)};
+scope.onchange=()=>refresh(true);mode.onchange=()=>show(current);search.oninput=()=>refresh(false);refresh(true);
+})();
+</script>
+</html>
