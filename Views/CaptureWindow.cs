@@ -638,7 +638,7 @@ public class CaptureWindow : AppDialog
         ShowError("");
 
         _classification.Summary = taskName;
-        _classification.ProjectName = selectedProject.Name;
+        _classification.ProjectName = selectedProject.DisplayName;
         _classification.DueOn = _localDuePicker.SelectedDate?.ToString("yyyy-MM-dd") ?? "";
 
         _cts = new CancellationTokenSource();

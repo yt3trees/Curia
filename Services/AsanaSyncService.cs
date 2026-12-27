@@ -25,6 +25,7 @@ public class AsanaSyncService
     private static readonly Regex ProjectTagSuffixRx = new(@"\s*(?:\[Domain\]|\[Mini\])+$", RegexOptions.Compiled | RegexOptions.IgnoreCase);
     private static readonly Regex WorkstreamIdRx = new(@"^[a-z0-9][a-z0-9-]*$", RegexOptions.Compiled);
 
+    public event Action? Synced;
     public AsanaSyncService(ConfigService configService)
     {
         _configService = configService;
@@ -184,9 +185,8 @@ public class AsanaSyncService
             var outputPath = Path.Combine(obsidianPath, "tasks.md");
             var hasTasks = projData.Sections.Count > 0 || projData.PersonalTasks.Count > 0;
             var hasConfig = proj.HasAsanaConfigFile;
-            var fileExists = File.Exists(outputPath);
 
-            if (!(hasTasks || hasConfig || fileExists))
+            if (!(hasTasks || hasConfig))
                 continue;
 
             var split = SplitWorkstreamTasks(projData);
@@ -215,6 +215,7 @@ public class AsanaSyncService
         WriteGlobalSummary(outputFile, summaryData, unmatchedPersonal, userGid);
         Log($"  Output: {outputFile}");
         Log("");
+        Synced?.Invoke();
         Log($"Sync complete! ({allProjectData.Count} projects processed)");
     }
 
@@ -337,7 +338,7 @@ public class AsanaSyncService
         {
             ["project"] = projectGid,
             ["opt_fields"] =
-                "name,completed,completed_at,due_on,assignee,assignee.name,assignee.gid," +
+                "name,completed,completed_at,due_on,due_at,assignee,assignee.name,assignee.gid," +
                 "notes,gid,projects,projects.name,followers,followers.gid,followers.name," +
                 "custom_fields,custom_fields.name,custom_fields.text_value,custom_fields.enum_value,custom_fields.number_value," +
                 "num_subtasks",
@@ -354,7 +355,7 @@ public class AsanaSyncService
     {
         var query = new Dictionary<string, string>
         {
-            ["opt_fields"] = "name,completed,due_on,assignee,assignee.name,assignee.gid,gid"
+            ["opt_fields"] = "name,completed,due_on,due_at,assignee,assignee.name,assignee.gid,gid"
         };
         return await FetchPagedTasksAsync($"https://app.asana.com/api/1.0/tasks/{taskGid}/subtasks", query, token, log, ct);
     }
@@ -398,39 +399,26 @@ public class AsanaSyncService
                         break;
                     }
 
-                    log($"  WARNING: Asana API request failed ({(int)resp.StatusCode})");
-                    return all;
+                    throw new HttpRequestException($"Asana returned {(int)resp.StatusCode}.");
                 }
-                catch (Exception ex)
+                catch (Exception ex) when (attempt < 2 && !ct.IsCancellationRequested)
                 {
-                    if (attempt == 2)
-                    {
-                        log($"  WARNING: Asana API request failed: {ex.Message}");
-                        return all;
-                    }
+                    log($"Retrying incomplete Asana read ({ex.GetType().Name}).");
                 }
             }
 
             if (!success || string.IsNullOrWhiteSpace(raw))
-                return all;
+                throw new IOException("Incomplete Asana response. Previous task files were kept.");
 
             using var doc = JsonDocument.Parse(raw);
-            if (doc.RootElement.TryGetProperty("data", out var data) &&
-                data.ValueKind == JsonValueKind.Array)
+            if (!doc.RootElement.TryGetProperty("data", out var data) || data.ValueKind != JsonValueKind.Array)
+                throw new InvalidDataException("Missing task data. Previous task files were kept.");
+            foreach (var item in data.EnumerateArray())
             {
-                foreach (var item in data.EnumerateArray())
-                {
-                    try
-                    {
-                        var task = JsonSerializer.Deserialize<AsanaTask>(item.GetRawText(), JsonOptions);
-                        if (task != null && !string.IsNullOrWhiteSpace(task.Gid))
-                            all.Add(task);
-                    }
-                    catch
-                    {
-                        // Ignore a malformed task entry and continue.
-                    }
-                }
+                var task = item.Deserialize<AsanaTask>(JsonOptions);
+                if (task == null || string.IsNullOrWhiteSpace(task.Gid))
+                    throw new InvalidDataException("Missing Asana task ID. Previous task files were kept.");
+                all.Add(task);
             }
 
             offset = null;
@@ -497,8 +485,7 @@ public class AsanaSyncService
             return memos;
 
         string[] lines;
-        try { lines = File.ReadAllLines(filePath, Encoding.UTF8); }
-        catch { return memos; }
+        lines = Regex.Split(Curia.Helpers.EncodingDetector.ReadFile(filePath).content, @"\r\n|\r|\n");
 
         string? currentGid = null;
         var current = new StringBuilder();
@@ -514,6 +501,7 @@ public class AsanaSyncService
 
         foreach (var line in lines)
         {
+            if (line == "<!-- Curia: preserved local content -->") { Flush(); break; }
             var start = MemoStartRx.Match(line);
             if (start.Success)
             {
@@ -557,6 +545,65 @@ public class AsanaSyncService
         return seen.Values.ToList();
     }
 
+    private static void WriteSnapshot(string path, Action<StreamWriter, Dictionary<string, string>> render)
+    {
+        lock (TaskRow.Gate)
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            bool exists = File.Exists(path);
+            var (original, encoding) = exists ? Curia.Helpers.EncodingDetector.ReadFile(path) : ("", "UTF8");
+            var nl = original.Contains("\r\n") || !exists ? "\r\n" : "\n";
+            var memos = LoadExistingMemos(path);
+            using var bytes = new MemoryStream();
+            using (var writer = new StreamWriter(bytes, new UTF8Encoding(false), leaveOpen: true))
+                render(writer, memos);
+            var output = Encoding.UTF8.GetString(bytes.ToArray()).ReplaceLineEndings(nl);
+            if (!exists)
+            {
+                using var stream = new FileStream(path, FileMode.CreateNew);
+                stream.Write(Encoding.UTF8.GetBytes(output));
+                return;
+            }
+
+            // Local tasks and handwritten children survive every regeneration. Never infer
+            // that a malformed synchronized row is a new local task.
+            const string marker = "<!-- Curia: preserved local content -->";
+            var split = original.IndexOf(marker, StringComparison.Ordinal);
+            var prefix = split < 0 ? original : original[..split];
+            var retained = split < 0 ? "" : original[(split + marker.Length)..];
+            if (!prefix.StartsWith("# Asana Tasks: ", StringComparison.Ordinal))
+            {
+                if (Regex.Split(prefix, @"\r\n|\n|\r").Any(l => TaskLineRx.IsMatch(l) && TaskRow.Parse(l).Source == "asana"))
+                    throw new IOException("Unrecognized mixed task document. Review before syncing: " + path);
+                retained = nl + prefix + retained;
+            }
+            else
+            {
+                var local = new StringBuilder();
+                bool keep = false;
+                foreach (var line in Regex.Split(prefix, @"\r\n|\n|\r"))
+                {
+                    if (HeadingRx.IsMatch(line) || MemoStartRx.IsMatch(line)) keep = false;
+                    if (TaskLineRx.IsMatch(line))
+                    {
+                        var row = TaskRow.Parse(line);
+                        if (!line.StartsWith(' ') || row.Source != "local") keep = row.Source != "asana";
+                        else if (!keep) throw new IOException("Review mixed subtask before syncing: " + path);
+                    }
+                    if (keep && !string.IsNullOrWhiteSpace(line)) local.Append(line).Append(nl);
+                }
+                if (local.Length > 0) retained = nl + "## In Progress (local)" + nl + local + retained;
+            }
+            foreach (var (gid, memo) in memos)
+                if (!string.IsNullOrWhiteSpace(memo) && !output.Contains($"<!-- Memo area for {gid} -->"))
+                    output += nl + $"    - <!-- Memo area for {gid} -->" + nl + memo.ReplaceLineEndings(nl);
+            if (!string.IsNullOrWhiteSpace(retained)) output += nl + marker + retained;
+            var backup = path + ".before-curia-sync.bak";
+            if (!File.Exists(backup)) File.Copy(path, backup);
+            TaskRow.Replace(path, original, output, encoding);
+        }
+    }
+
     private static void WriteProjectFile(
         string outputPath,
         string projectName,
@@ -564,65 +611,63 @@ public class AsanaSyncService
         List<AsanaTask> personalTasks,
         string userGid)
     {
-        var memos = LoadExistingMemos(outputPath);
-        Directory.CreateDirectory(Path.GetDirectoryName(outputPath)!);
+        WriteSnapshot(outputPath, (w, memos) =>
+        {
+            w.WriteLine($"# Asana Tasks: {projectName}");
+            w.WriteLine($"Last Sync: {DateTime.Now:yyyy-MM-dd HH:mm:ss}");
+            w.WriteLine();
+            w.WriteLine("> このファイルは C# 実装により自動生成されます。");
+            w.WriteLine("> 'Memo area' 以下の記述は保持されます。");
+            w.WriteLine();
 
-        using var w = new StreamWriter(outputPath, false, new UTF8Encoding(false));
-        w.WriteLine($"# Asana Tasks: {projectName}");
-        w.WriteLine($"Last Sync: {DateTime.Now:yyyy-MM-dd HH:mm:ss}");
-        w.WriteLine();
-        w.WriteLine("> このファイルは C# 実装により自動生成されます。");
-        w.WriteLine("> 'Memo area' 以下の記述は保持されます。");
-        w.WriteLine();
+            foreach (var sec in sections)
+                WriteProjectSection(w, sec.ProjectName, sec.ProjectGid, sec.Tasks, userGid, memos);
 
-        foreach (var sec in sections)
-            WriteProjectSection(w, sec.ProjectName, sec.ProjectGid, sec.Tasks, userGid, memos);
-
-        if (personalTasks.Count > 0)
-            WriteProjectSection(w, "From personal tasks", null, personalTasks, userGid, memos);
+            if (personalTasks.Count > 0)
+                WriteProjectSection(w, "From personal tasks", null, personalTasks, userGid, memos);
+        });
     }
 
     private static void WritePersonalFile(string outputPath, List<AsanaTask> tasks, string userGid)
     {
-        var memos = LoadExistingMemos(outputPath);
-        Directory.CreateDirectory(Path.GetDirectoryName(outputPath)!);
-
-        using var w = new StreamWriter(outputPath, false, new UTF8Encoding(false));
-        w.WriteLine("# Asana Tasks: Personal / Uncategorized");
-        w.WriteLine($"Last Sync: {DateTime.Now:yyyy-MM-dd HH:mm:ss}");
-        w.WriteLine();
-        w.WriteLine("> このファイルは C# 実装により自動生成されます。");
-        w.WriteLine("> 'Memo area' 以下の記述は保持されます。");
-        w.WriteLine();
-
-        tasks = DeduplicateTasks(tasks);
-        var inProgress = tasks.Where(t => !t.Completed).OrderBy(t => TaskSortKey(t, userGid)).ToList();
-        var completed = tasks.Where(t => t.Completed).ToList();
-
-        w.WriteLine("## In Progress");
-        w.WriteLine();
-        if (inProgress.Count > 0)
+        WriteSnapshot(outputPath, (w, memos) =>
         {
-            foreach (var task in inProgress)
-                WriteTaskLine(w, task, ClassifyTaskRole(task, userGid), memos, userGid);
-        }
-        else
-        {
-            w.WriteLine("(no tasks)");
+            w.WriteLine("# Asana Tasks: Personal / Uncategorized");
+            w.WriteLine($"Last Sync: {DateTime.Now:yyyy-MM-dd HH:mm:ss}");
             w.WriteLine();
-        }
+            w.WriteLine("> このファイルは C# 実装により自動生成されます。");
+            w.WriteLine("> 'Memo area' 以下の記述は保持されます。");
+            w.WriteLine();
 
-        w.WriteLine("## Completed (recent)");
-        w.WriteLine();
-        if (completed.Count > 0)
-        {
-            foreach (var task in completed)
-                WriteTaskLine(w, task, ClassifyTaskRole(task, userGid), memos, userGid);
-        }
-        else
-        {
-            w.WriteLine("(no tasks)");
-        }
+            tasks = DeduplicateTasks(tasks);
+            var inProgress = tasks.Where(t => !t.Completed).OrderBy(t => TaskSortKey(t, userGid)).ToList();
+            var completed = tasks.Where(t => t.Completed).ToList();
+
+            w.WriteLine("## In Progress");
+            w.WriteLine();
+            if (inProgress.Count > 0)
+            {
+                foreach (var task in inProgress)
+                    WriteTaskLine(w, task, ClassifyTaskRole(task, userGid), memos, userGid);
+            }
+            else
+            {
+                w.WriteLine("(no tasks)");
+                w.WriteLine();
+            }
+
+            w.WriteLine("## Completed (recent)");
+            w.WriteLine();
+            if (completed.Count > 0)
+            {
+                foreach (var task in completed)
+                    WriteTaskLine(w, task, ClassifyTaskRole(task, userGid), memos, userGid);
+            }
+            else
+            {
+                w.WriteLine("(no tasks)");
+            }
+        });
     }
 
     private static void WriteWorkstreamFile(
@@ -632,45 +677,44 @@ public class AsanaSyncService
         List<AsanaTask> tasks,
         string userGid)
     {
-        var memos = LoadExistingMemos(outputPath);
-        Directory.CreateDirectory(Path.GetDirectoryName(outputPath)!);
-
-        using var w = new StreamWriter(outputPath, false, new UTF8Encoding(false));
-        w.WriteLine($"# Asana Tasks: {projectName} / {workstreamId}");
-        w.WriteLine($"Last Sync: {DateTime.Now:yyyy-MM-dd HH:mm:ss}");
-        w.WriteLine();
-        w.WriteLine("> This file is auto-generated by Asana Sync.");
-        w.WriteLine("> Memo areas are preserved.");
-        w.WriteLine();
-
-        tasks = DeduplicateTasks(tasks);
-        var inProgress = tasks.Where(t => !t.Completed).OrderBy(t => TaskSortKey(t, userGid)).ToList();
-        var completed = tasks.Where(t => t.Completed).ToList();
-
-        w.WriteLine("## In Progress");
-        w.WriteLine();
-        if (inProgress.Count > 0)
+        WriteSnapshot(outputPath, (w, memos) =>
         {
-            foreach (var task in inProgress)
-                WriteTaskLine(w, task, ClassifyTaskRole(task, userGid), memos, userGid);
-        }
-        else
-        {
-            w.WriteLine("(no tasks)");
+            w.WriteLine($"# Asana Tasks: {projectName} / {workstreamId}");
+            w.WriteLine($"Last Sync: {DateTime.Now:yyyy-MM-dd HH:mm:ss}");
             w.WriteLine();
-        }
+            w.WriteLine("> This file is auto-generated by Asana Sync.");
+            w.WriteLine("> Memo areas are preserved.");
+            w.WriteLine();
 
-        w.WriteLine("## Completed (recent)");
-        w.WriteLine();
-        if (completed.Count > 0)
-        {
-            foreach (var task in completed)
-                WriteTaskLine(w, task, ClassifyTaskRole(task, userGid), memos, userGid);
-        }
-        else
-        {
-            w.WriteLine("(no tasks)");
-        }
+            tasks = DeduplicateTasks(tasks);
+            var inProgress = tasks.Where(t => !t.Completed).OrderBy(t => TaskSortKey(t, userGid)).ToList();
+            var completed = tasks.Where(t => t.Completed).ToList();
+
+            w.WriteLine("## In Progress");
+            w.WriteLine();
+            if (inProgress.Count > 0)
+            {
+                foreach (var task in inProgress)
+                    WriteTaskLine(w, task, ClassifyTaskRole(task, userGid), memos, userGid);
+            }
+            else
+            {
+                w.WriteLine("(no tasks)");
+                w.WriteLine();
+            }
+
+            w.WriteLine("## Completed (recent)");
+            w.WriteLine();
+            if (completed.Count > 0)
+            {
+                foreach (var task in completed)
+                    WriteTaskLine(w, task, ClassifyTaskRole(task, userGid), memos, userGid);
+            }
+            else
+            {
+                w.WriteLine("(no tasks)");
+            }
+        });
     }
 
     private static SplitResult SplitWorkstreamTasks(ProjectData projData)
@@ -741,7 +785,7 @@ public class AsanaSyncService
         return null;
     }
 
-    private static string? NormalizeWorkstreamId(string? raw)
+    internal static string? NormalizeWorkstreamId(string? raw)
     {
         if (string.IsNullOrWhiteSpace(raw)) return null;
         var s = raw.Trim().ToLowerInvariant().Replace('_', '-').Replace(' ', '-');
@@ -886,6 +930,7 @@ public class AsanaSyncService
         var gid = task.Gid;
         var check = task.Completed ? "x" : " ";
         var due = string.IsNullOrWhiteSpace(task.DueOn) ? "" : $" (Due: {task.DueOn})";
+        if (!string.IsNullOrEmpty(task.DueAt)) due += $" <!-- due_at:{task.DueAt} -->";
         var roleTag = string.IsNullOrWhiteSpace(role) ? "" : $"[{role}] ";
         var anken = GetCustomFieldValue(task, "Project");
         var ankenTag = string.IsNullOrWhiteSpace(anken) ? "" : $"[{anken}] ";
@@ -917,6 +962,7 @@ public class AsanaSyncService
             {
                 var subCheck = sub.Completed ? "x" : " ";
                 var subDue = string.IsNullOrWhiteSpace(sub.DueOn) ? "" : $" (Due: {sub.DueOn})";
+                if (!string.IsNullOrEmpty(sub.DueAt)) subDue += $" <!-- due_at:{sub.DueAt} -->";
                 var subRole = string.IsNullOrWhiteSpace(userGid) ? "" : ClassifyTaskRole(sub, userGid);
                 var subRoleTag = string.IsNullOrWhiteSpace(subRole) ? "" : $"[{subRole}] ";
                 w.WriteLine($"    - [{subCheck}] {subRoleTag}{sub.Name}{subDue} [[Asana](https://app.asana.com/0/0/{sub.Gid})]");
@@ -965,6 +1011,8 @@ public class AsanaSyncService
         [JsonPropertyName("completed_at")]
         public string? CompletedAt { get; set; }  // "2026-03-20T12:00:00.000Z" or null
 
+        [JsonPropertyName("due_at")]
+        public string? DueAt { get; set; }
         [JsonPropertyName("due_on")]
         public string? DueOn { get; set; }
 
@@ -1200,7 +1248,7 @@ public class AsanaSyncService
         {
             ["project"] = projectGid,
             ["opt_fields"] =
-                "name,completed,due_on,assignee,assignee.name,assignee.gid,gid," +
+                "name,completed,due_on,due_at,assignee,assignee.name,assignee.gid,gid," +
                 "projects,projects.name,followers,followers.gid",
             ["completed_since"] = "now"
         };

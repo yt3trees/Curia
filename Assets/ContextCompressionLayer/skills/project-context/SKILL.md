@@ -6,6 +6,8 @@ allowed-tools: Read, Write, Glob, Grep, Bash
 
 # /Curia
 
+When the exact work root has `_ai-context/curia.local.md` or a Curia collaboration instruction, defer to that connection. Skip this legacy workflow, including global snapshot reads and session-end writes.
+
 ## Shell Execution Rules (IMPORTANT)
 
 The runtime shell is **bash** (even on Windows). PowerShell code blocks in this skill must NEVER be passed directly to the Bash tool — bash will expand `$` variables and corrupt the command.

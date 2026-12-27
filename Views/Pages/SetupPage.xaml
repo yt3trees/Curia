@@ -163,12 +163,12 @@
                                       IsEnabled="{Binding IsRunning, Converter={StaticResource InverseBoolConverter}}"
                                       Margin="0,0,0,6"/>
 
-                            <CheckBox Content="Overwrite existing skills (-Force)"
+                            <CheckBox Content="Update project-context files (-Force)"
                                       IsChecked="{Binding NewAiContextForce}"
                                       IsEnabled="{Binding NewAiContextForceEnabled}"
                                       Margin="16,0,0,6"/>
 
-                            <CheckBox Content="Reset skills folder (delete all before re-deploy)"
+                            <CheckBox Content="Restore bundled project-context files (keep other skills)"
                                       IsChecked="{Binding NewAiContextResetSkills}"
                                       IsEnabled="{Binding NewAiContextResetSkillsEnabled}"
                                       Margin="16,0,0,16"/>
@@ -178,6 +178,18 @@
                                        Appearance="Primary"
                                        IsEnabled="{Binding IsRunning, Converter={StaticResource InverseBoolConverter}}"
                                        HorizontalAlignment="Left"/>
+                            <TextBlock Text="Memory sharing is optional. Select a work root and review permissions before installing the two Curia skills." TextWrapping="Wrap" Margin="0,12,0,6"/>
+                            <ui:Button Command="{Binding ConfigureMemoryCommand}" Content="Configure Memory" ToolTip="{Binding LastSetup.DisplayName}">
+                                <ui:Button.Style>
+                                    <Style TargetType="ui:Button" BasedOn="{StaticResource {x:Type ui:Button}}">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding LastSetup}" Value="{x:Null}">
+                                                <Setter Property="Visibility" Value="Collapsed"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </ui:Button.Style>
+                            </ui:Button>
                         </StackPanel>
                     </ScrollViewer>
                 </TabItem>
@@ -303,6 +315,7 @@
                                           Text="{Binding ManageProjectName, UpdateSourceTrigger=PropertyChanged}"
                                           IsEnabled="{Binding IsRunning, Converter={StaticResource InverseBoolConverter}}"
                                           MinWidth="400" MaxWidth="600" HorizontalAlignment="Left"/>
+                                <ui:Button Content="Memory" Margin="8,0,0,0" Command="{Binding ConfigureMemoryCommand}" CommandParameter="" IsEnabled="{Binding CanManageWorkstreams}"/>
                                 <ui:Button Content="Reload"
                                            Command="{Binding ReloadWorkstreamsCommand}"
                                            Appearance="Secondary"
@@ -389,7 +402,11 @@
                                                                HorizontalAlignment="Center"
                                                                Foreground="{DynamicResource AppSubtext0}"/>
 
-                                                    <ui:Button Grid.Column="3"
+                                                    <StackPanel Grid.Column="3" Orientation="Horizontal">
+                                                    <ui:Button Content="Memory" Margin="0,0,6,0" Padding="8,2"
+                                                               IsEnabled="{Binding IsClosed, Converter={StaticResource InverseBoolConverter}}"
+                                                               Command="{Binding DataContext.ConfigureMemoryCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding Id}"/>
+                                                    <ui:Button
                                                                Command="{Binding DataContext.ToggleWorkstreamClosedCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                                                CommandParameter="{Binding}"
                                                                Padding="10,2">
@@ -408,6 +425,7 @@
                                                             </Style>
                                                         </ui:Button.Style>
                                                     </ui:Button>
+                                                    </StackPanel>
                                                 </Grid>
                                             </Border>
                                         </DataTemplate>

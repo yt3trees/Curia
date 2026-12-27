@@ -106,7 +106,7 @@ public class GetProjectTasksTool : ICuriaAgentTool
         var workstream = AgentToolArguments.String(arguments, "workstream");
         var status = AgentToolArguments.String(arguments, "status").ToLowerInvariant();
         var paths = new List<(string label, string path)>();
-        if (workstream.Length == 0) paths.Add(("root", Path.Combine(project.AiContextPath, "obsidian_notes", "tasks.md")));
+        if (workstream.Length == 0) paths.Add(("", Path.Combine(project.AiContextPath, "obsidian_notes", "tasks.md")));
         foreach (var ws in project.Workstreams.Where(w => !w.IsClosed && (workstream.Length == 0 || w.Id.Equals(workstream, StringComparison.OrdinalIgnoreCase))))
             paths.Add((ws.Id, Path.Combine(project.AiContextPath, "obsidian_notes", "workstreams", ws.Id, "tasks.md")));
         if (workstream.Length > 0 && paths.Count == 0)
@@ -218,9 +218,10 @@ public class GetTasksTool : ICuriaAgentTool
             if (bucket.Length > 0) tasks = tasks.Where(task => task.DueBucket == bucket).ToList();
             var references = tasks.Select(task => new AgentTaskReference
             {
-                TaskId = task.AsanaTaskGid ?? task.SnoozeKey, Source = task.IsLocalOnly ? "local" : "asana",
-                Project = task.ProjectDisplayName, Workstream = task.WorkstreamLabel, Status = "outstanding",
-                Title = task.Title, ParentTitle = task.ParentTitle, Due = task.DueDate?.ToString("yyyy-MM-dd"),
+                TaskId = task.Row.Id, Source = task.Row.Source, Version = task.Row.Version,
+                Priority = task.Row.Priority, DueAt = task.Row.DueAt,
+                Project = task.ProjectDisplayName, Workstream = task.WorkstreamId ?? "", Status = "not_started",
+                Title = task.Title, ParentTitle = task.ParentTitle, Due = task.Row.Due,
                 DueBucket = task.DueBucket, CanComplete = task.CanComplete
             });
             return AgentToolArguments.JsonResult(references, $"{tasks.Count} task references found");
@@ -232,7 +233,7 @@ public class GetTasksTool : ICuriaAgentTool
         var requestedWorkstream = AgentToolArguments.String(arguments, "workstream");
         var requestedStatus = AgentToolArguments.String(arguments, "status").ToLowerInvariant();
         var paths = new List<(string Workstream, string Path)>();
-        if (requestedWorkstream.Length == 0) paths.Add(("root", Path.Combine(project.AiContextPath, "obsidian_notes", "tasks.md")));
+        if (requestedWorkstream.Length == 0) paths.Add(("", Path.Combine(project.AiContextPath, "obsidian_notes", "tasks.md")));
         paths.AddRange(project.Workstreams.Where(item => !item.IsClosed && (requestedWorkstream.Length == 0 || item.Id.Equals(requestedWorkstream, StringComparison.OrdinalIgnoreCase)))
             .Select(item => (item.Id, Path.Combine(project.AiContextPath, "obsidian_notes", "workstreams", item.Id, "tasks.md"))));
         var results = new List<AgentTaskReference>();
@@ -245,9 +246,10 @@ public class GetTasksTool : ICuriaAgentTool
                 if (requestedStatus.Length > 0 && requestedStatus != status) return;
                 results.AddRange(tasks.Select(task => new AgentTaskReference
                 {
-                    TaskId = task.Id ?? "", Source = string.IsNullOrWhiteSpace(task.Id) ? "local" : "asana", Project = project.DisplayName,
+                    TaskId = task.Id ?? "", Source = TaskRow.Parse(task.RawLine).Source, Project = project.DisplayName,
+                    Version = TaskRow.Parse(task.RawLine).Version, Priority = task.Priority, DueAt = TaskRow.Parse(task.RawLine).DueAt,
                     Workstream = workstream, Status = status, Title = task.Title, ParentTitle = task.ParentTitle,
-                    Due = task.DueDate, CanComplete = !string.IsNullOrWhiteSpace(task.Id)
+                    Due = task.DueDate, CanComplete = status == "not_started" && !string.IsNullOrWhiteSpace(task.Id) && !task.RawLine.Contains("[Other]")
                 }));
             }
         }

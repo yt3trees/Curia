@@ -90,6 +90,7 @@
                 </MenuItem.Style>
             </MenuItem>
             <Separator Visibility="{Binding Data.IsAiEnabled, Source={StaticResource PageProxy}, Converter={StaticResource BooleanToVisibilityConverter}}" />
+            <MenuItem Header="Memory" Click="OnMemoryClick" />
             <MenuItem Header="Decisions" Click="OnProjectDecisionLogClick" />
             <MenuItem Header="Uncommitted changes" Click="OnUncommittedBadgeClick"
                       Visibility="{Binding HasUncommittedChanges, Converter={StaticResource BooleanToVisibilityConverter}}" />
@@ -139,6 +140,8 @@
             <MenuItem Header="Mark as done" Click="OnTodayQueueDoneClick"
                       Visibility="{Binding CanComplete, Converter={StaticResource BooleanToVisibilityConverter}}" />
             <MenuItem Header="Snooze until tomorrow" Click="OnTodayQueueSnoozeClick" />
+            <MenuItem Header="Check again on (private)..." Click="OnCheckAgainClick"/>
+            <MenuItem Header="Rename task..." Click="OnRenameTaskClick" IsEnabled="{Binding CanComplete}"/>
             <MenuItem Header="Open in Asana" Click="OnTodayQueueOpenAsana"
                       Visibility="{Binding HasAsanaUrl, Converter={StaticResource BooleanToVisibilityConverter}}" />
             <Separator />
@@ -784,6 +787,16 @@
                     <ScrollViewer x:Name="TodayScroll" Grid.Row="1"
                                   VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
                         <StackPanel>
+                            <ItemsControl ItemsSource="{Binding MemoryHighlights}" Margin="16,0,12,0">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <ui:Button Style="{StaticResource TextButton}" Padding="6,4" HorizontalAlignment="Stretch"
+                                                   ToolTip="{Binding Details}" Click="OnMemoryHighlightClick" Tag="{Binding}">
+                                            <TextBlock Text="{Binding Text}" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource AppText}" />
+                                        </ui:Button>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
                             <!-- Filter that would otherwise be hidden in the menu -->
                             <Grid Height="32" Margin="20,0,12,8"
                                   Visibility="{Binding HasWorkstreamFilter, Converter={StaticResource BooleanToVisibilityConverter}}">

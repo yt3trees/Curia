@@ -11,7 +11,6 @@ public class ContextCompressionLayerService
 {
     private const string CclHeader = "## Context Compression Layer";
     private static readonly UTF8Encoding Utf8NoBom = new(false);
-    private static readonly string SkillRoot = Path.Combine(AppContext.BaseDirectory, "Assets", "ContextCompressionLayer", "skills");
     private static readonly Assembly Assembly = typeof(ContextCompressionLayerService).Assembly;
     private static readonly string[] EmbeddedSkillNames = ["project-context"];
     private readonly ConfigService _configService;
@@ -124,7 +123,7 @@ public class ContextCompressionLayerService
         };
         foreach (var mdPath in targets)
         {
-            AppendCclSectionIfNeeded(mdPath, logs);
+            AppendCclSectionIfNeeded(mdPath, projectName, logs);
         }
 
         try
@@ -143,87 +142,11 @@ public class ContextCompressionLayerService
 
     private static void SetupCliSkills(string localProjectRoot, string boxProjectRoot, bool force, bool resetSkills, List<string> logs)
     {
-        var skillFolders = Directory.Exists(SkillRoot)
-            ? Directory.GetDirectories(SkillRoot)
-            : [];
-
-        logs.Add($"[DEBUG] boxProjectRoot={boxProjectRoot}");
-        if (skillFolders.Length > 0)
-        {
-            foreach (var cli in new[] { ".claude", ".codex", ".gemini", ".github" })
-            {
-                var dstSkillsDir = Path.Combine(boxProjectRoot, cli, "skills");
-
-                if (resetSkills && Directory.Exists(dstSkillsDir))
-                {
-                    try
-                    {
-                        Directory.Delete(dstSkillsDir, recursive: true);
-                        logs.Add($"[RESET] {cli}/skills/ (deleted before re-deploy)");
-                    }
-                    catch (Exception ex)
-                    {
-                        Debug.WriteLine($"[SetupCliSkills] Reset delete failed: {ex.Message}");
-                        logs.Add($"[WARN] {cli}/skills/ could not be reset: {ex.Message}");
-                    }
-                }
-
-                EnsureDirectory(dstSkillsDir, logs);
-                foreach (var srcSkillDir in skillFolders)
-                {
-                    var skillName = Path.GetFileName(srcSkillDir);
-                    var dstSkillDir = Path.Combine(dstSkillsDir, skillName);
-                    if (!Directory.Exists(dstSkillDir))
-                    {
-                        CopyDirectory(srcSkillDir, dstSkillDir);
-                        logs.Add($"[CREATE] {cli}/skills/{skillName}");
-                        continue;
-                    }
-
-                    if (force)
-                    {
-                        try
-                        {
-                            Directory.Delete(dstSkillDir, recursive: true);
-                        }
-                        catch (Exception ex)
-                        {
-                            Debug.WriteLine($"[SetupCliSkills] Delete failed, falling back to overwrite: {ex.Message}");
-                        }
-
-                        CopyDirectory(srcSkillDir, dstSkillDir);
-                        logs.Add($"[UPDATE] {cli}/skills/{skillName} (overwritten)");
-                    }
-                    else
-                    {
-                        logs.Add($"[SKIP] {cli}/skills/{skillName} already exists.");
-                    }
-                }
-            }
-
-            return;
-        }
-
-        logs.Add("[INFO] Skills folder on disk was not found or empty. Using embedded skill assets.");
+        force |= resetSkills;
         logs.Add($"[DEBUG] boxProjectRoot={boxProjectRoot}");
         foreach (var cli in new[] { ".claude", ".codex", ".gemini", ".github" })
         {
-            var dstSkillsDir = Path.Combine(boxProjectRoot, cli, "skills");
-
-            if (resetSkills && Directory.Exists(dstSkillsDir))
-            {
-                try
-                {
-                    Directory.Delete(dstSkillsDir, recursive: true);
-                    logs.Add($"[RESET] {cli}/skills/ (deleted before re-deploy)");
-                }
-                catch (Exception ex)
-                {
-                    Debug.WriteLine($"[SetupCliSkills] Reset delete failed: {ex.Message}");
-                    logs.Add($"[WARN] {cli}/skills/ could not be reset: {ex.Message}");
-                }
-            }
-
+            var dstSkillsDir = CollaborationPaths.Child(boxProjectRoot, $"{cli}/skills");
             EnsureDirectory(dstSkillsDir, logs);
             foreach (var skillName in EmbeddedSkillNames)
             {
@@ -234,7 +157,7 @@ public class ContextCompressionLayerService
                     continue;
                 }
 
-                var dstSkillDir = Path.Combine(dstSkillsDir, skillName);
+                var dstSkillDir = CollaborationPaths.Child(dstSkillsDir, skillName);
                 var existedBefore = File.Exists(Path.Combine(dstSkillDir, "SKILL.md"));
 
                 if (existedBefore && !force)
@@ -245,7 +168,8 @@ public class ContextCompressionLayerService
 
                 foreach (var (relativePath, content) in skillFiles)
                 {
-                    var dstFile = Path.Combine(dstSkillDir, relativePath);
+                    var dstFile = CollaborationPaths.Child(dstSkillDir, relativePath);
+                    if (!force && File.Exists(dstFile)) continue;
                     EnsureDirectory(Path.GetDirectoryName(dstFile)!, logs);
                     File.WriteAllText(dstFile, content, Utf8NoBom);
                 }
@@ -306,39 +230,11 @@ public class ContextCompressionLayerService
                         continue;
                     }
 
-                    // ターゲットが違う or 壊れている (文字化けパス含む) → 削除して再作成
-                    logs.Add($"[WARN] {cli} junction has wrong/broken target (actual={actualFull ?? "null"}, expected={expectedFull}). Recreating...");
-                    try { Directory.Delete(localPath); }
-                    catch (Exception ex)
-                    {
-                        Debug.WriteLine($"[SetupCliSkillsJunctions] Delete broken junction failed: {ex}");
-                        logs.Add($"[WARN] {cli} could not delete broken junction; skipped.");
-                        continue;
-                    }
+                    logs.Add($"[WARN] Unexpected junction preserved: {cli}. Check its target manually.");
+                    continue;
                 }
-                else
-                {
-                    if (!force)
-                    {
-                        logs.Add($"[WARN] {cli} exists as a regular directory; skipped junction creation. Use 'Overwrite existing skills' to replace.");
-                        continue;
-                    }
-                    // force=true: 既存の実ディレクトリを Box にマージしてから junction に置き換える
-                    logs.Add($"[INFO] {cli} is a regular directory. Merging to BOX and replacing with junction...");
-                    var boxPath2 = Path.Combine(boxProjectRoot, cli);
-                    try
-                    {
-                        if (Directory.Exists(localPath))
-                            CopyDirectory(localPath, boxPath2); // Box に内容をマージ (上書きはしない)
-                        Directory.Delete(localPath, recursive: true);
-                    }
-                    catch (Exception ex)
-                    {
-                        Debug.WriteLine($"[SetupCliSkillsJunctions] Merge/Delete regular dir failed: {ex}");
-                        logs.Add($"[WARN] {cli} could not replace regular directory; skipped. ({ex.Message})");
-                        continue;
-                    }
-                }
+                logs.Add($"[SKIP] Preserved local {cli}. No files copied to cloud.");
+                continue;
             }
 
             // Box 側が存在しない場合は作成してからジャンクションを張る
@@ -361,7 +257,7 @@ public class ContextCompressionLayerService
         }
     }
 
-    private static void AppendCclSectionIfNeeded(string mdPath, List<string> logs)
+    private static void AppendCclSectionIfNeeded(string mdPath, string projectName, List<string> logs)
     {
         if (!File.Exists(mdPath))
         {
@@ -378,6 +274,11 @@ public class ContextCompressionLayerService
                 return;
             }
 
+            if (content.Trim() != BuildAgentsTemplate(projectName).Trim())
+            {
+                logs.Add($"[SKIP] Custom instructions preserved: {mdPath}. Review Memory setup separately.");
+                return;
+            }
             var appended = content.TrimEnd() + Environment.NewLine + Environment.NewLine + LoadCclSection() + Environment.NewLine;
             File.WriteAllText(mdPath, appended, new UTF8Encoding(false));
             logs.Add($"[UPDATE] Appended CCL section to {mdPath}");
@@ -386,22 +287,6 @@ public class ContextCompressionLayerService
         {
             Debug.WriteLine($"[AppendCclSectionIfNeeded] {ex}");
             logs.Add($"[WARN] Failed to append CCL section: {mdPath}");
-        }
-    }
-
-    private static void CopyDirectory(string sourceDir, string destinationDir)
-    {
-        Directory.CreateDirectory(destinationDir);
-        foreach (var file in Directory.GetFiles(sourceDir))
-        {
-            var destinationFile = Path.Combine(destinationDir, Path.GetFileName(file));
-            File.Copy(file, destinationFile, overwrite: true);
-        }
-
-        foreach (var subDir in Directory.GetDirectories(sourceDir))
-        {
-            var destinationSubDir = Path.Combine(destinationDir, Path.GetFileName(subDir));
-            CopyDirectory(subDir, destinationSubDir);
         }
     }
 
@@ -816,7 +701,7 @@ Last Update: YYYY-MM-DD
 |------------|-------------|---------|
 | `_ai-context/context/` | `[obsidianVaultRoot]/Projects/{{PROJECT_NAME}}/ai-context/` | AI context |
 | `_ai-context/obsidian_notes/` | `[obsidianVaultRoot]/Projects/{{PROJECT_NAME}}/` | Obsidian notes |
-| `shared/` | `[cloudSyncRoot]/Projects/{{PROJECT_NAME}}/` | Shared assets |
+| `shared/` | `[cloudSyncRoot]/{{PROJECT_NAME}}/` | Shared assets |
 
 ## Primary files
 
@@ -825,13 +710,17 @@ Last Update: YYYY-MM-DD
 | `_ai-context/context/project_summary.md` | Project overview and goals | Read first |
 | `_ai-context/context/current_focus.md` | Current focus and near-term tasks | Every session |
 | `_ai-context/context/decision_log/` | Decision records (latest first) | On key decisions |
+| `_ai-context/obsidian_notes/tasks.md` | Tasks (workstreams use `workstreams/<id>/tasks.md`) | Legacy mode |
+| `_ai-context/curia.local.md` | Optional local connection. Generated resume and private memory live separately. | Check first |
 | `_ai-context/context/file_map.md` | This map | When needed |
 """;
 
     private const string CclSectionFallback = """
 ## Context Compression Layer
 
-### Session Start
+If `_ai-context/curia.local.md` exists directly under this work root, read it first. Use only that Curia connection for context and handoffs. Skip legacy session instructions, global snapshots and automatic Focus updates, even if the connection is disabled. Never search other roots.
+
+### Session Start (legacy mode only)
 
 Before responding to the first message, read in order:
 

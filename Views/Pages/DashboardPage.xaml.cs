@@ -346,6 +346,18 @@ public partial class DashboardPage : WpfUserControl, INavigableView<DashboardVie
             ViewModel.OpenDirectory(card);
     }
 
+    private void OnMemoryHighlightClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { Tag: Curia.Services.MemoryHighlight item } && Window.GetWindow(this) is MainWindow window)
+            window.NavigateToMemory(item.Project, item.Stream);
+    }
+
+    private void OnMemoryClick(object sender, RoutedEventArgs e)
+    {
+        if (GetCard(sender) is { } card && Window.GetWindow(this) is MainWindow window)
+            window.NavigateToMemory(card.Info);
+    }
+
     private void OnDirMenuVSCode(object sender, RoutedEventArgs e)
     {
         if (GetCard(sender) is { } card)
@@ -976,6 +988,7 @@ public partial class DashboardPage : WpfUserControl, INavigableView<DashboardVie
         var taskNameBox = DialogParts.Input();
         var notesBox = DialogParts.TextArea(80);
         var projectCombo      = DialogParts.Combo();
+        var streamCombo = DialogParts.Combo();
         var asanaProjectCombo = DialogParts.Combo();
         var sectionCombo      = DialogParts.Combo();
         projectCombo.IsEnabled = asanaProjectCombo.IsEnabled = sectionCombo.IsEnabled = false;
@@ -986,6 +999,7 @@ public partial class DashboardPage : WpfUserControl, INavigableView<DashboardVie
         var nameField = dialog.Add(new DialogField("Task name (required)", taskNameBox));
         dialog.Add(new DialogField("Notes", notesBox));
         var projectField = dialog.Add(new DialogField("Project", projectCombo));
+        dialog.Add(new DialogField("Local workstream", streamCombo));
         if (asanaEnabled)
         {
             dialog.Add(new DialogField("Asana project", asanaProjectCombo));
@@ -997,7 +1011,15 @@ public partial class DashboardPage : WpfUserControl, INavigableView<DashboardVie
         var cancelBtn = dialog.AddCancel();
 
         taskNameBox.TextChanged += (_, _) => nameField.ClearError();
-        projectCombo.SelectionChanged += (_, _) => projectField.ClearError();
+        projectCombo.SelectionChanged += (_, _) =>
+        {
+            projectField.ClearError();
+            streamCombo.Items.Clear();
+            streamCombo.Items.Add("(Project)");
+            if (projectCombo.SelectedItem is ProjectInfo info)
+                foreach (var stream in info.Workstreams.Where(w => !w.IsClosed)) streamCombo.Items.Add(stream.Id);
+            streamCombo.SelectedIndex = 0;
+        };
 
         // ── Project loading ───────────────────────────────────────────────
         List<AsanaProjectMeta> allAsanaProjects = [];
@@ -1052,10 +1074,12 @@ public partial class DashboardPage : WpfUserControl, INavigableView<DashboardVie
                 if (meta != null) metas.Add(meta);
             }
 
+            if (projectCombo.SelectedItem != selectedProject) return;
             asanaProjectCombo.Items.Clear();
             allAsanaProjects = metas;
             foreach (var m in metas)
                 asanaProjectCombo.Items.Add(m);
+            asanaProjectCombo.Items.Add(new AsanaProjectMeta { Name = "(Local only)", Gid = "" });
             asanaProjectCombo.DisplayMemberPath = "Name";
             if (asanaProjectCombo.Items.Count > 0)
                 asanaProjectCombo.SelectedIndex = 0;
@@ -1066,12 +1090,15 @@ public partial class DashboardPage : WpfUserControl, INavigableView<DashboardVie
         asanaProjectCombo.SelectionChanged += async (_, _) =>
         {
             if (asanaProjectCombo.SelectedItem is not AsanaProjectMeta selectedAsanaProject) return;
+            streamCombo.IsEnabled = string.IsNullOrEmpty(selectedAsanaProject.Gid);
+            if (streamCombo.IsEnabled) { sectionCombo.Items.Clear(); sectionCombo.IsEnabled = false; return; }
 
             sectionCombo.IsEnabled = false;
             sectionCombo.Items.Clear();
 
             var sections = await _captureService.FetchSectionsAsync(selectedAsanaProject.Gid);
 
+            if (asanaProjectCombo.SelectedItem != selectedAsanaProject) return;
             sectionCombo.Items.Add(new AsanaSectionMeta { Gid = "", Name = "(None)" });
             foreach (var s in sections)
                 sectionCombo.Items.Add(s);
@@ -1141,9 +1168,10 @@ public partial class DashboardPage : WpfUserControl, INavigableView<DashboardVie
                     var classification = new CaptureClassification
                     {
                         Category    = "task",
-                        ProjectName = localProject!.Name,
+                        ProjectName = localProject!.DisplayName,
                         Summary     = taskName,
-                        // tasks.md の期限は日付だけ。時刻を付けていても日付は残す
+                        WorkstreamHint = streamCombo.SelectedIndex > 0 ? (string)streamCombo.SelectedItem : "",
+                        LocalDueAt = due.ToAsana().DueAt,
                         DueOn       = due.Date?.ToString("yyyy-MM-dd") ?? ""
                     };
                     result = await _captureService.CreateLocalTaskAsync(classification, taskName);
@@ -1259,21 +1287,64 @@ public partial class DashboardPage : WpfUserControl, INavigableView<DashboardVie
         _ = ViewModel.SnoozeTaskAsync(task);
     }
 
+    private void OnCheckAgainClick(object sender, RoutedEventArgs e)
+    {
+        if (GetTask(sender) is not { } task) return;
+        var dialog = new AppDialog("Private check-in", Window.GetWindow(this)) { Subtitle = task.DisplayMainTitle };
+        var picker = new System.Windows.Controls.DatePicker { DisplayDateStart = DateTime.Today.AddDays(1), SelectedDate = DateTime.Today.AddDays(1) };
+        var reason = DialogParts.Input();
+        reason.MaxLength = 300;
+        dialog.Add(new DialogField("Show again on", picker));
+        dialog.Add(new DialogField("Waiting for (optional)", reason));
+        dialog.Add(DialogParts.Text("This hides the task until the selected day. Its deadline stays unchanged."));
+        var save = dialog.AddAction("Save check-in", DialogAction.Primary, isDefault: true);
+        dialog.AddCancel();
+        save.Click += async (_, _) =>
+        {
+            if (picker.SelectedDate is not { } day || day.Date <= DateTime.Today)
+            { dialog.ShowError("Choose a future date."); return; }
+            save.IsEnabled = false;
+            try
+            {
+                await ViewModel.SnoozeTaskAsync(task, day.Date, reason.Text.Trim());
+                if (dialog.IsVisible) dialog.Accept();
+            }
+            catch (Exception ex) { dialog.ShowError(ex.Message); save.IsEnabled = true; }
+        };
+        dialog.ShowDialog();
+    }
+
+    private void OnRenameTaskClick(object sender, RoutedEventArgs e)
+    {
+        if (GetTask(sender) is not { } task) return;
+        var dialog = new AppDialog("Rename task", Window.GetWindow(this)) { Subtitle = task.ProjectDisplayName };
+        var title = DialogParts.Input();
+        title.Text = task.Title;
+        dialog.Add(new DialogField("Task name", title));
+        var save = dialog.AddAction("Rename", DialogAction.Primary, isDefault: true);
+        dialog.AddCancel();
+        save.Click += async (_, _) =>
+        {
+            save.IsEnabled = false;
+            var result = await ViewModel.RenameTaskAsync(task, title.Text.Trim());
+            if (result.Success && dialog.IsVisible) dialog.Accept();
+            else if (!result.Success) dialog.ShowError(result.Message);
+            save.IsEnabled = true;
+        };
+        dialog.ShowDialog();
+    }
+
     private async void OnTodayQueueChangeDueDateClick(object sender, RoutedEventArgs e)
     {
         if (GetTask(sender) is not { } task) return;
-        if (task.IsLocalOnly)
-        {
-            _toastService.ShowError($"“{task.DisplayMainTitle}” is a local task, so its due date can’t be changed here. Edit tasks.md instead.");
-            return;
-        }
+        if (!task.CanComplete) { _toastService.ShowError("Ambiguous task ID. Refresh and check the source."); return; }
         await ShowChangeDueDateDialogAsync(task);
     }
 
     private async Task ShowChangeDueDateDialogAsync(TodayQueueTask task)
     {
         var due = new DueDateInput(initial: task.DueDate,
-            initialHasTime: task.DueDate is { } current && current.TimeOfDay != TimeSpan.Zero);
+            initialHasTime: task.Row.DueAt.Length > 0);
         var dialog = new AppDialog("Change due date", Window.GetWindow(this)) { Subtitle = task.DisplayMainTitle };
         dialog.Add(due.Field);
 

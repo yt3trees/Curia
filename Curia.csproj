@@ -32,6 +32,7 @@
 
   <ItemGroup>
     <!-- Exclude stale nested project artifacts from previous repository layout. -->
+    <Compile Remove="Tests\**\*.cs" />
     <Compile Remove="ProjectCurator.Core\**\*.cs;ProjectCurator.Desktop\**\*.cs" />
     <EmbeddedResource Remove="ProjectCurator.Core\**\*;ProjectCurator.Desktop\**\*" />
     <None Remove="ProjectCurator.Core\**\*;ProjectCurator.Desktop\**\*" />

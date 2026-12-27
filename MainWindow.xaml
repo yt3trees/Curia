@@ -72,6 +72,9 @@
                     <ui:NavigationViewItem Content="Timeline"
                         Icon="{ui:SymbolIcon Symbol=Timeline24}"
                         TargetPageType="{x:Type pages:TimelinePage}" />
+                    <ui:NavigationViewItem Content="Memory"
+                        Icon="{ui:SymbolIcon Symbol=Book24}"
+                        TargetPageType="{x:Type pages:MemoryPage}" />
                     <ui:NavigationViewItem Content="Wiki"
                         Icon="{ui:SymbolIcon Symbol=BookDatabase24}"
                         TargetPageType="{x:Type pages:WikiPage}" />

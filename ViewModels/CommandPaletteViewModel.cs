@@ -145,6 +145,7 @@ public partial class CommandPaletteViewModel : ObservableObject
         AddTabCommand(commands, "Dashboard", typeof(DashboardPage), "Ctrl+1");
         AddTabCommand(commands, "Editor", typeof(EditorPage), "Ctrl+2");
         AddTabCommand(commands, "Timeline", typeof(TimelinePage), "Ctrl+4");
+        AddTabCommand(commands, "Memory", typeof(MemoryPage));
         AddTabCommand(commands, "Wiki", typeof(WikiPage), "Ctrl+5");
         AddTabCommand(commands, "Git Repos", typeof(GitReposPage), "Ctrl+6");
         AddTabCommand(commands, "Asana Sync", typeof(AsanaSyncPage), "Ctrl+7");

@@ -9,6 +9,10 @@
 
 A Windows desktop app for streamlining project management and context switching.
 
+### Continue across Claude Code and GitHub Copilot
+
+Open **Memory → Connection and sharing** for one project or workstream. Choose its local work root, opt into sharing task references, and enable intake and handoff sharing separately. Save, preview the output, then install the skills and instructions. Review existing instructions manually. Allow the client to read only the generated resume and create files in its intake directory. Never commit local paths or memory. See the [setup, migration and recovery guide](docs/collaboration.md).
+
 ```mermaid
 flowchart TD
     User("👤 User")

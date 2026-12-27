@@ -38,6 +38,7 @@ This is the standard project card view with health signals, repository status, a
 - `Today Queue` reads unchecked tasks from `tasks.md` files and shows them by urgency (Overdue, Today, In Nd, No due).
 - In each Today Queue row, you can open the task in Asana, snooze it until tomorrow, or mark it done in Asana.
 - Today Queue also has project/workstream filters, Show All (Top 10 vs up to 100), unsnooze all, manual refresh, and fixed/resizable height mode.
+- When Memory sharing is active, the Dashboard shows a Resume highlight for the latest handoff and any Needs review highlights. Click a highlight to open its Memory scope.
 
 ### AI Features on Dashboard
 
@@ -161,44 +162,52 @@ See [AI Agent Collaboration](ai-agent-collaboration.md#agent-hub-multi-cli-deplo
 
 ## Setup - New Project
 
-Create new projects, check existing structures, archive, and convert tiers from a single page.
+Create or update projects, check existing structures, archive, convert tiers, and open Memory for a project from a single page.
 
 ![](../_assets/Setup-NewProject.png)
 
 New Project tab:
 
-- Project Name: select an existing project to auto-fill Tier/Category, add ExternalSharePath, or run AI Context Setup on it
-- Tier: `full (standard)` or `mini`
-- Category: `project (time-bound)` or `domain`
-- ExternalSharePath (optional): custom path per files for shared data
-- Also run AI Context Setup: when checked, junctions for `_ai-context/context/` and `_ai-context/obsidian_notes/` are created automatically
-- Overwrite existing skills (-Force): re-deploys `.claude/skills/`, `.codex/skills/`, `.gemini/skills/`, and `.github/skills/` even if they already exist
-- Setup Project button creates the folder structure, junctions, and skill files
+- Project Name: create a new project or select an existing project to update. Selecting an existing project auto-fills Tier/Category and lets you add ExternalSharedPaths or run AI Context Setup on it.
+- Detect from BOX: lists BOX-only projects and auto-fills the fields from the selected project
+- Tier: `full (standard)` or `mini (lightweight)`
+- Category: `project (time-bound)` or `domain (ongoing)`
+- ExternalSharedPaths (optional, one path per line): custom paths for shared data
+- Also run AI Context Setup: when checked, creates the `_ai-context/context/` and `_ai-context/obsidian_notes/` junctions and deploys bundled `project-context` files
+- Update project-context files (-Force): refreshes bundled `project-context` skill files under `.claude/skills/`, `.codex/skills/`, `.gemini/skills/`, and `.github/skills/`
+- Restore bundled project-context files (keep other skills): restores bundled `project-context` files without deleting or resetting unrelated or custom skills
+- Existing local CLI folders are preserved. Setup reuses only expected shared junctions and keeps unexpected junctions with a warning.
+- Setup Project creates the base folder structure and junctions. AI Context Setup adds AI context files and bundled skill files.
+- Configure Memory appears after a successful setup and opens Memory for the project. Memory sharing is optional. Review the work root and permissions before installing the two Curia skills.
 - Output area shows the log of operations performed
 
 Check tab:
 
 - Validates an existing project's folder structure, junctions, and skill files
+- When `_ai-context/curia.local.md` exists, also checks the local Curia mapping, `.github/copilot-instructions.md`, and the `curia-resume` / `curia-remember` skills
 - Reports missing or broken items so you can fix them
 
 Archive tab:
 
-- Moves a project to an archive location and cleans up junctions
+- Moves a project to `_archive/` and cleans up junctions when Dry Run is unchecked
+- A real archive also disables Memory connections for every workstream scope of that project. Reconnect from Memory after moving the project.
 
 Convert Tier tab:
 
-- Converts a project between `full` and `mini` tiers, adjusting folder structure accordingly
+- Converts a project between `full` and `mini` tiers and adjusts folder structure when Dry Run is unchecked
+- A real conversion also disables Memory connections for all scopes of that project. Reconnect from Memory after the move.
 
 ## Setup - Workstreams
 
-Manage workstreams within a project: create, rename labels, and close/reopen.
+Manage workstreams within a project: create, rename labels, close/reopen, and open Memory for a workstream.
 
 ![](../_assets/Setup-Workstreams.png)
 
-- Project selector dropdown with Reload button
-- Add Workstream section: enter a Workstream ID (kebab-case), an optional label, and an optional display label, then click Create Workstream
-- Existing Workstreams list shows each workstream's ID, label, and status (Active / Closed)
-- Close button marks a workstream as Closed; Reopen restores it to Active
+- Project selector dropdown with Memory and Reload buttons
+- Add Workstream section: enter a Workstream ID (kebab-case) and an optional Label, then click Create Workstream
+- Existing Workstreams list shows each workstream's ID, editable label, and status (Active / Closed)
+- Each row has a Memory button that is disabled while the workstream is Closed
+- Close marks a workstream as Closed and stops Memory sharing for that workstream. Files stay in place. Reopen restores it to Active, then reconnect from Memory.
 - Save Labels persists any label changes
 - Output area shows the log of operations performed
 

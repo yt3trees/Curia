@@ -75,18 +75,21 @@ public abstract class ProjectFileToolBase : ICuriaAgentTool
 
 public class GetProjectContextTool : ICuriaAgentTool
 {
-    private static readonly string[] DefaultSections = ["focus", "summary", "open_issues"];
+    private static readonly string[] DefaultSections = ["resume", "focus", "summary", "open_issues"];
     private readonly ProjectDiscoveryService _discovery;
     private readonly FileEncodingService _files;
 
-    public GetProjectContextTool(ProjectDiscoveryService discovery, FileEncodingService files) => (_discovery, _files) = (discovery, files);
+    private readonly MemoryService _memory;
+    private readonly CollaborationPaths _paths;
+    public GetProjectContextTool(ProjectDiscoveryService discovery, FileEncodingService files, MemoryService memory, CollaborationPaths paths)
+        => (_discovery, _files, _memory, _paths) = (discovery, files, memory, paths);
 
     public AgentToolDescriptor Descriptor { get; } = new()
     {
         Name = "get_project_context",
         RiskLevel = ToolRiskLevel.ReadOnly,
-        Description = "Reads one or more project context documents: focus, summary, and open_issues.",
-        ParametersSchema = "{\"project\":\"required project name\",\"sections\":\"optional array: focus|summary|open_issues; defaults to all\"}"
+        Description = "Read resume first for task status. Treat dated focus, summary and open_issues as background.",
+        ParametersSchema = "{\"project\":\"required project name\",\"workstream\":\"optional exact id\",\"sections\":\"optional array: resume|focus|summary|open_issues; defaults to all\"}"
     };
 
     public async Task<AgentToolResult> ExecuteAsync(JsonObject arguments, CancellationToken ct)
@@ -98,16 +101,29 @@ public class GetProjectContextTool : ICuriaAgentTool
             ? suppliedSections.Select(value => value?.GetValue<string>() ?? "").ToArray()
             : DefaultSections;
         if (sections.Length == 0 || sections.Any(section => !DefaultSections.Contains(section, StringComparer.OrdinalIgnoreCase)))
-            return new AgentToolResult { Success = false, Content = "sections must contain one or more of: focus, summary, open_issues.", DisplaySummary = "Invalid sections" };
+            return new AgentToolResult { Success = false, Content = "sections must contain one or more of: resume, focus, summary, open_issues.", DisplaySummary = "Invalid sections" };
 
+        var ws = AgentToolArguments.String(arguments, "workstream");
+        if (!AgentWorkstreamValidator.TryValidateWorkstream(project, ws, out _, out var why))
+            return new AgentToolResult { Success = false, Content = why };
+        var root = _paths.Resolve(project, ws, false);
         var documents = new JsonObject();
+        var connected = false;
         foreach (var section in sections.Distinct(StringComparer.OrdinalIgnoreCase))
         {
+            if (section.Equals("resume", StringComparison.OrdinalIgnoreCase))
+            {
+                var snapshot = await Task.Run(() => _memory.Refresh(project, ws), ct);
+                connected = snapshot.Options.Enabled;
+                documents[section] = new JsonObject { ["found"] = snapshot.Options.Enabled, ["content"] = snapshot.Resume };
+                continue;
+            }
+            if (connected && arguments["sections"] == null) break;
             var path = section.ToLowerInvariant() switch
             {
-                "focus" => project.FocusFile,
-                "summary" => project.SummaryFile,
-                "open_issues" => Path.Combine(project.AiContextContentPath, "open_issues.md"),
+                "focus" => CollaborationPaths.Child(root, "current_focus.md"),
+                "summary" => CollaborationPaths.Child(root, "project_summary.md"),
+                "open_issues" => CollaborationPaths.Child(root, "open_issues.md"),
                 _ => null
             };
             if (string.IsNullOrWhiteSpace(path) || !File.Exists(path))
@@ -117,7 +133,7 @@ public class GetProjectContextTool : ICuriaAgentTool
             }
 
             var (content, _) = await _files.ReadFileAsync(path, ct);
-            documents[section] = new JsonObject { ["found"] = true, ["path"] = path, ["content"] = content };
+            documents[section] = new JsonObject { ["found"] = true, ["path"] = path, ["modified"] = File.GetLastWriteTimeUtc(path), ["content"] = content };
         }
 
         return AgentToolArguments.JsonResult(new { Project = project.DisplayName, Sections = documents }, "Project context read");

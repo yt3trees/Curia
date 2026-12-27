@@ -200,6 +200,14 @@ public class ProjectDiscoveryService
             CheckFile(result, "file_map.md", Path.Combine(project.AiContextContentPath, "file_map.md"), false);
             CheckFile(result, "CLAUDE.md", Path.Combine(project.Path, "CLAUDE.md"), false);
             CheckFile(result, "AGENTS.md", Path.Combine(project.Path, "AGENTS.md"), false);
+            var mapping = Path.Combine(project.AiContextPath, "curia.local.md");
+            if (File.Exists(mapping))
+            {
+                CheckFile(result, "Curia local mapping", mapping, true);
+                CheckFile(result, "Copilot instructions", Path.Combine(project.Path, ".github", "copilot-instructions.md"), false);
+                foreach (var name in new[] { "curia-resume", "curia-remember" })
+                    CheckFile(result, name, Path.Combine(project.Path, ".claude", "skills", name, "SKILL.md"), false);
+            }
             return result;
         });
     }
@@ -286,7 +294,7 @@ public class ProjectDiscoveryService
                 RemoveJunctionInternal(Path.Combine(srcLocal, "shared"));
                 RemoveJunctionInternal(Path.Combine(srcLocal, "_ai-context", "obsidian_notes"));
                 RemoveJunctionInternal(Path.Combine(srcLocal, "_ai-context", "context"));
-                foreach (var cli in new[] { ".claude", ".codex", ".gemini" })
+                foreach (var cli in new[] { ".claude", ".codex", ".gemini", ".github" })
                     RemoveJunctionInternal(Path.Combine(srcLocal, cli));
 
                 MoveFolderInternal(srcBox, dstBox, result.Logs);
@@ -298,7 +306,7 @@ public class ProjectDiscoveryService
                 CreateJunctionInternal(Path.Combine(dstLocal, "shared"), dstBox);
                 CreateJunctionInternal(Path.Combine(dstLocal, "_ai-context", "obsidian_notes"), dstObsidian);
                 CreateJunctionInternal(Path.Combine(dstLocal, "_ai-context", "context"), Path.Combine(dstObsidian, "ai-context"));
-                foreach (var cli in new[] { ".claude", ".codex", ".gemini" })
+                foreach (var cli in new[] { ".claude", ".codex", ".gemini", ".github" })
                     CreateJunctionInternal(Path.Combine(dstLocal, cli), Path.Combine(dstBox, cli));
                 
                 result.Logs.Add($"Converted to {toTier}.");
@@ -487,13 +495,16 @@ public class ProjectDiscoveryService
             logs.Add($"  Exists: {boxClaude}");
         }
 
-        // Local: AGENTS.md (BOX からコピー)
-        File.Copy(boxAgents, localAgents, overwrite: true);
-        logs.Add("  Copied: AGENTS.md -> Local Project Root");
-
-        // Local: CLAUDE.md (@AGENTS.md reference)
-        File.WriteAllText(localClaude, "@AGENTS.md", new System.Text.UTF8Encoding(false));
-        logs.Add("  Created: CLAUDE.md -> Local Project Root (@AGENTS.md reference)");
+        foreach (var (source, target) in new[] { (boxAgents, localAgents), (boxClaude, localClaude) })
+        {
+            if (File.Exists(target)) logs.Add($"  Preserved: {target}");
+            else
+            {
+                if (source == boxAgents) File.Copy(source, target, overwrite: false);
+                else File.WriteAllText(target, "@AGENTS.md", new System.Text.UTF8Encoding(false));
+                logs.Add($"  Created: {target}");
+            }
+        }
     }
 
     private static void CreateForCodexMarker(string boxShared, List<string> logs)
@@ -582,6 +593,8 @@ public class ProjectDiscoveryService
         | `project_summary.md` | Project overview and goals |
         | `current_focus.md` | Current focus and near-term tasks |
         | `open_issues.md` | Open issues, trade-offs, and risks |
+        | `_ai-context/obsidian_notes/tasks.md` | Tasks, or workstreams/<id>/tasks.md under obsidian_notes |
+        | `_ai-context/curia.local.md` | Optional local connection. Read first when present. |
         | `file_map.md` | This map |
 
         ## Notes

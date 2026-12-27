@@ -35,12 +35,19 @@ public class CaptureService
     private readonly Dictionary<string, (List<AsanaSectionMeta> sections, DateTime at)> _sectionCache = [];
     private const int MetaCacheTtlMin = 10;
 
+    private readonly HttpClient _creationClient;
+    private readonly TaskCommandService _commands;
+    private readonly CollaborationPaths _paths;
+    private readonly SemaphoreSlim _creationGate = new(1);
     public CaptureService(
         LlmClientService llm,
         ConfigService configService,
         FileEncodingService encoding,
-        ProjectDiscoveryService discovery)
+        ProjectDiscoveryService discovery, TaskCommandService commands, CollaborationPaths paths, HttpClient? creationClient = null)
     {
+        _commands = commands;
+        _creationClient = creationClient ?? Http;
+        _paths = paths;
         _llm = llm;
         _configService = configService;
         _encoding = encoding;
@@ -147,6 +154,17 @@ public class CaptureService
         string idempotencyKey,
         CancellationToken ct = default)
     {
+        await _creationGate.WaitAsync(ct);
+        try
+        {
+            var key = TaskRow.Hash(JsonSerializer.Serialize(new { preview.ProjectGid, preview.SectionGid, preview.TaskName, preview.Notes, preview.DueOn, preview.DueAt }));
+            return await SubmitAsync(preview, key, ct);
+        }
+        finally { _creationGate.Release(); }
+    }
+
+    private async Task<CaptureRouteResult> SubmitAsync(AsanaTaskCreatePreview preview, string idempotencyKey, CancellationToken ct)
+    {
         // 重複起票ガード
         if (_recentCreations.TryGetValue(idempotencyKey, out var existing) &&
             (DateTime.Now - existing.at).TotalSeconds < DuplicateWindowSec)
@@ -200,14 +218,26 @@ public class CaptureService
         req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
         req.Content = new StringContent(payload, Encoding.UTF8, "application/json");
 
+        var receipts = Path.Combine(_configService.ConfigDir, "task-receipts");
+        Directory.CreateDirectory(receipts);
+        var receipt = Path.Combine(receipts, idempotencyKey + ".json");
+        if (File.Exists(receipt))
+        {
+            var previous = File.ReadAllText(receipt);
+            if (previous == "pending")
+                return new() { Message = "Previous creation outcome unknown. Verify in Asana before clearing receipt " + idempotencyKey };
+            if (previous != "rejected" && (DateTime.UtcNow - File.GetLastWriteTimeUtc(receipt)).TotalSeconds < DuplicateWindowSec)
+                return new() { Success = true, AsanaTaskGid = previous, Message = "Already created: " + previous };
+        }
+        File.WriteAllText(receipt, "pending");
         HttpResponseMessage resp;
         try
         {
-            resp = await Http.SendAsync(req, ct);
+            resp = await _creationClient.SendAsync(req, ct);
         }
         catch (Exception ex)
         {
-            return new CaptureRouteResult { Success = false, Message = $"Network error: {ex.Message}" };
+            return new CaptureRouteResult { Success = false, Message = $"Creation outcome unknown. Check Asana before retrying. {ex.Message}" };
         }
 
         var body = await resp.Content.ReadAsStringAsync(ct);
@@ -215,6 +245,7 @@ public class CaptureService
         if (!resp.IsSuccessStatusCode)
         {
             var status = (int)resp.StatusCode;
+            if (status is 400 or 401 or 403 or 404 or 422) File.WriteAllText(receipt, "rejected");
             var hint = status == 403 ? "Permission denied on this project."
                 : status == 400 ? "Bad request - check project/section GIDs."
                 : $"HTTP {status}";
@@ -237,6 +268,9 @@ public class CaptureService
             gid = "";
         }
 
+        if (string.IsNullOrWhiteSpace(gid)) return new() { Message = "No confirmation ID. Verify creation in Asana." };
+        File.WriteAllText(receipt, gid);
+        _commands.Notify();
         // 起票済みキャッシュ
         if (!string.IsNullOrWhiteSpace(gid))
             _recentCreations[idempotencyKey] = (gid, DateTime.Now);
@@ -502,20 +536,46 @@ public class CaptureService
         CancellationToken ct = default)
     {
         var projects = await _discovery.GetProjectInfoListAsync(ct: ct);
-        var project = projects.FirstOrDefault(p =>
-            string.Equals(p.Name, classification.ProjectName, StringComparison.OrdinalIgnoreCase));
+        var matches = projects.Where(p => p.Name == classification.ProjectName || p.DisplayName == classification.ProjectName).ToList();
+        if (matches.Count != 1) return new() { Message = "Missing or ambiguous project." };
+        var title = classification.Summary.Trim();
+        var due = classification.DueOn ?? "";
+        if (title.Length == 0 || title.Any(char.IsControl) || TaskRow.Parse(title).Source != "local" ||
+            TaskRow.Clean(title) != title || title.Contains("<!--") || due != "" && !DateOnly.TryParseExact(due, "yyyy-MM-dd", out _))
+            return new() { Message = "Invalid task title or deadline." };
+        var tasksPath = _paths.Tasks(matches[0], classification.WorkstreamHint ?? "");
+        var taskLine = $"- [ ] {title}" + (due == "" ? "" : $" (Due: {due})") + $" <!-- local:{Guid.NewGuid():N} -->";
+        if (classification.LocalDueAt != "")
+        {
+            if (!DateTimeOffset.TryParse(classification.LocalDueAt, out _) || classification.LocalDueAt.Any(char.IsControl))
+                return new() { Message = "Invalid local time." };
+            taskLine += $" <!-- due_at:{classification.LocalDueAt} -->";
+        }
+        lock (TaskRow.Gate)
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(tasksPath)!);
+            var exists = File.Exists(tasksPath);
+            var (content, encoding) = exists ? _encoding.ReadFile(tasksPath) : ("## In Progress\n\n## Completed\n", "UTF8");
+            var nl = content.Contains("\r\n") ? "\r\n" : "\n";
+            var heading = Regex.Match(content, @"(?m)^#{2,3} In Progress[^\r\n]*");
+            var updated = heading.Success ? content.Insert(heading.Index + heading.Length, nl + taskLine)
+                : content + nl + "## In Progress" + nl + taskLine + nl;
+            if (exists) TaskRow.Replace(tasksPath, content, updated, encoding);
+            else
+            {
+                using var stream = new FileStream(tasksPath, FileMode.CreateNew);
+                using var writer = new StreamWriter(stream);
+                writer.Write(updated);
+            }
+        }
+        _commands.Notify();
 
-        if (project == null)
-            return new CaptureRouteResult { Success = false, Message = "Project not found." };
-
-        var taskLine = BuildTaskLine(classification);
-        var tasksPath = ResolveTasksPath(project, classification);
-
-        EnsureTaskFileExists(tasksPath);
-        AppendToInProgressSection(tasksPath, taskLine);
-
-        await AppendToCaptureLogInternalAsync(
-            $"[task][local] [{classification.ProjectName}] {classification.Summary}\n{originalInput}", ct);
+        try
+        {
+            await AppendToCaptureLogInternalAsync(
+                $"[task][local] [{classification.ProjectName}] {classification.Summary}\n{originalInput}", ct);
+        }
+        catch (Exception ex) { System.Diagnostics.Debug.WriteLine(ex.Message); }
 
         return new CaptureRouteResult
         {
@@ -523,73 +583,6 @@ public class CaptureService
             Message = $"Local task added to {Path.GetFileName(tasksPath)}",
             TargetFilePath = tasksPath
         };
-    }
-
-    private static string BuildTaskLine(CaptureClassification classification)
-    {
-        var line = $"- [ ] {classification.Summary}";
-        if (!string.IsNullOrWhiteSpace(classification.DueOn))
-            line += $" (Due: {classification.DueOn})";
-        return line;
-    }
-
-    private string ResolveTasksPath(ProjectInfo project, CaptureClassification classification)
-    {
-        var obsidianNotes = Path.Combine(project.AiContextPath, "obsidian_notes");
-
-        if (!string.IsNullOrWhiteSpace(classification.WorkstreamHint))
-        {
-            var wsPath = Path.Combine(obsidianNotes, "workstreams",
-                classification.WorkstreamHint, "tasks.md");
-            if (File.Exists(wsPath) || Directory.Exists(Path.GetDirectoryName(wsPath)!))
-                return wsPath;
-        }
-
-        return Path.Combine(obsidianNotes, "tasks.md");
-    }
-
-    private void EnsureTaskFileExists(string tasksPath)
-    {
-        if (File.Exists(tasksPath)) return;
-
-        Directory.CreateDirectory(Path.GetDirectoryName(tasksPath)!);
-        var template = "## In Progress\n\n## Completed\n";
-        _encoding.WriteFile(tasksPath, template, "utf-8");
-    }
-
-    private void AppendToInProgressSection(string tasksPath, string taskLine)
-    {
-        var (content, encoding) = _encoding.ReadFile(tasksPath);
-        var lines = content.Split('\n').ToList();
-
-        int insertIdx = -1;
-        for (int i = 0; i < lines.Count; i++)
-        {
-            if (Regex.IsMatch(lines[i], @"^\s*#{2,3}\s*In\s+Progress\b"))
-            {
-                insertIdx = i + 1;
-                while (insertIdx < lines.Count
-                    && !Regex.IsMatch(lines[insertIdx], @"^\s*#{2,3}\s")
-                    && !string.IsNullOrWhiteSpace(lines[insertIdx]))
-                {
-                    insertIdx++;
-                }
-                break;
-            }
-        }
-
-        if (insertIdx < 0)
-        {
-            lines.Add("");
-            lines.Add("## In Progress");
-            lines.Add(taskLine);
-        }
-        else
-        {
-            lines.Insert(insertIdx, taskLine);
-        }
-
-        _encoding.WriteFile(tasksPath, string.Join('\n', lines), encoding);
     }
 
     // ─────────────────────────────────────────────────────────

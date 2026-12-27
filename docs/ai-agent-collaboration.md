@@ -19,9 +19,11 @@ Claude Code or Codex CLI automatically reads the `AGENTS.md` and skill definitio
 - Obsidian Knowledge Layer notes
 - Active Asana tasks (if synced)
 
+When `_ai-context/curia.local.md` exists directly under a work root, agents follow it for Curia resume and automatic handoffs instead of legacy session-end instructions.
+
 ## What the Agent Does Autonomously
 
-The `/project-curator` skill enables the agent to act without explicit commands:
+The `/project-context` skill enables the agent to act without explicit commands:
 
 | Behavior | Trigger |
 |---|---|
@@ -29,7 +31,7 @@ The `/project-curator` skill enables the agent to act without explicit commands:
 | Session End | Wrap-up phrases detected -> proposes `current_focus.md` update |
 | Obsidian Knowledge | After notable work -> proposes writing session summaries or technical notes to the Obsidian vault |
 | Update Focus from Asana | Explicit: "update focus from Asana" -> syncs Asana task status into `current_focus.md` |
-| Cross-project access | Invoke `/project-curator` -> query status, today's tasks, and file paths across all projects |
+| Cross-project access | Invoke `/project-context` -> query status, today's tasks, and file paths across all projects |
 
 All proposals require user confirmation before writing. The agent never modifies existing human-written content.
 
@@ -90,11 +92,17 @@ https://github.com/user-attachments/assets/d97fde00-32ae-4220-90e0-9a25c34de40a
 
 ## Skill Deployment
 
-Curia automatically deploys the `/project-curator` skill when creating or checking a project from the Setup page:
+Curia deploys bundled skills during project setup and Memory connection setup.
 
-- `.claude/skills/project-curator/` for Claude Code
-- `.codex/skills/project-curator/` for Codex CLI
-- `.gemini/skills/project-curator/` for Gemini CLI
-- `.github/skills/project-curator/` for GitHub Copilot
+- Setup with Also run AI Context Setup deploys the bundled `project-context` skill files under `.claude/skills/project-context/`, `.codex/skills/project-context/`, `.gemini/skills/project-context/`, and `.github/skills/project-context/`.
+- Update project-context files (-Force) refreshes bundled `project-context` files. Restore bundled project-context files (keep other skills) restores the bundled `project-context` files and preserves unrelated or custom skills. Neither option resets other skills.
+- Setup preserves an existing local CLI folder. For shared CLI folders it reuses only the expected junction target and keeps unexpected junctions with a warning.
+- After a successful setup, Configure Memory appears and opens Memory for the project. Memory sharing is optional. Review the work root and permissions before installing the two Curia skills.
+- Memory's Install skills and instructions creates missing `.claude/skills/curia-resume/` and `.claude/skills/curia-remember/` files, plus missing instructions in `CLAUDE.md` and `.github/copilot-instructions.md`.
+- Existing files are never overwritten. Compare Setup → Project instructions and merge them manually after review.
+- For an expected shared `.claude` or `.github` junction at the project root, install writes to the verified shared target. An unexpected junction or a duplicate Curia skill under `.github` or `.agents` stops installation.
+- In a shared or managed work root, the full connection instructions are written to `_ai-context/curia.local.md` directly under that work root, and `CLAUDE.md` and `.github/copilot-instructions.md` receive a short pointer. Agents read this mapping only when it is present directly under the current work root and never search other folders.
 
-Skills are sourced from the app's embedded assets and kept in sync with the shared folder via junctions. Use the `Overwrite existing skills` option in Setup to force re-deploy.
+## Scoped memory and resume
+
+See [Memory setup and migration](collaboration.md) for connection settings, one scope per work root, optional MCP intake, and recovery. Avoid duplicate legacy session-end instructions in a connected scope.

@@ -28,6 +28,9 @@ public class CaptureClassification
     [JsonPropertyName("due_on")]
     public string DueOn { get; set; } = "";   // "YYYY-MM-DD" or ""
 
+    [JsonIgnore]
+    public string LocalDueAt { get; set; } = "";
+
     [JsonPropertyName("confidence")]
     public double Confidence { get; set; } = 0.5;
 

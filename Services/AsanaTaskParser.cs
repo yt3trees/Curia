@@ -15,10 +15,6 @@ public class AsanaTaskParser
         RegexOptions.Compiled);
 
     private static readonly Regex CollabTagRegex  = new(@"\[Collab\]",               RegexOptions.Compiled);
-    private static readonly Regex PriorityRegex   = new(@"\[(?<prio>High|Medium|Low)\]", RegexOptions.Compiled);
-    private static readonly Regex AsanaIdRegex    = new(@"\[id:(?<id>[^\]]+)\]",    RegexOptions.Compiled);
-    private static readonly Regex DueDateRegex    = new(@"\(Due:\s*(?<date>\d{4}-\d{2}-\d{2})\)", RegexOptions.Compiled);
-
     private const int MaxDescriptionLines = 3;
     // "    > テキスト" または "    >" (空行) の blockquote 行
     private static readonly Regex DescLineRegex = new(@"^    > ?", RegexOptions.Compiled);
@@ -72,20 +68,11 @@ public class AsanaTaskParser
                 ? AsanaTaskAssigneeType.Collaborator
                 : AsanaTaskAssigneeType.Owner;
 
-            var priority = PriorityRegex.Match(titleRaw).Groups["prio"].Value;
-            var id       = AsanaIdRegex.Match(titleRaw).Groups["id"].Value;
-            var dueDate  = DueDateRegex.Match(titleRaw).Groups["date"].Value;
-
-            // タイトルのタグを除いた表示名
-            var cleanTitle = titleRaw
-                .Replace("[Collab]", "")
-                .Replace("[Owner]", "")
-                .Replace($"[{priority}]", "")
-                .Replace($"[id:{id}]", "")
-                .Replace($"(Due: {dueDate})", "")
-                .Replace($"(Due:{dueDate})", "")
-                .Trim();
-
+            var row = TaskRow.Parse(line);
+            var priority = row.Priority;
+            var id = row.Id;
+            var dueDate = row.Due;
+            var cleanTitle = TaskRow.Clean(titleRaw).Replace("[Collab]", "").Replace("[Owner]", "").Trim();
             var resolvedTitle = string.IsNullOrWhiteSpace(cleanTitle) ? titleRaw : cleanTitle;
 
             // トップレベルタスクなら親タスクとして記録
@@ -130,7 +117,7 @@ public class AsanaTaskParser
         if (!File.Exists(filePath))
             throw new FileNotFoundException($"tasks.md not found: {filePath}");
 
-        var content = File.ReadAllText(filePath, System.Text.Encoding.UTF8);
+        var content = Curia.Helpers.EncodingDetector.ReadFile(filePath).content;
         return Parse(content, filePath);
     }
 
@@ -144,14 +131,6 @@ public class AsanaTaskParser
         // 進行中
         if (checkStr == "🔄")
             return AsanaTaskStatus.InProgress;
-
-        // "[ ]" の場合は優先度で判定
-        if (checkStr == "[ ]")
-        {
-            var prio = PriorityRegex.Match(title).Groups["prio"].Value;
-            if (prio is "High")
-                return AsanaTaskStatus.InProgress;
-        }
 
         return AsanaTaskStatus.NotStarted;
     }

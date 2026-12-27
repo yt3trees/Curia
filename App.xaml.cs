@@ -23,6 +23,12 @@ public partial class App : WpfApplication
 
     protected override void OnStartup(System.Windows.StartupEventArgs e)
     {
+        if (e.Args is ["--curia-mcp", var connection])
+        {
+            MemoryService.Serve(new ConfigService(), connection);
+            Shutdown();
+            return;
+        }
         base.OnStartup(e);
 
         // アクセントカラーを color.accentFill (#2F6BD8) に統一し、PC ごとのシステム設定に左右されないようにする
@@ -58,6 +64,9 @@ public partial class App : WpfApplication
         mainWindow.Left = -32000;
         mainWindow.Top = -32000;
         mainWindow.Show();
+        var memory = _serviceProvider.GetRequiredService<MemoryService>();
+        memory.Start();
+        mainWindow.Activated += (_, _) => memory.Wake();
 
         // スケジューラ類・起動後メンテナンスは初回描画後に開始し、起動直後の IO/CPU 競合を抑える
         Dispatcher.BeginInvoke(
@@ -113,6 +122,9 @@ public partial class App : WpfApplication
         services.AddSingleton<ContextCompressionLayerService>();
         services.AddSingleton<FileEncodingService>();
         services.AddSingleton<TodayQueueService>();
+        services.AddSingleton<CollaborationPaths>();
+        services.AddSingleton<TaskCommandService>();
+        services.AddSingleton<ICuriaAgentTool, ChangeTaskDueTool>();
         services.AddSingleton<StandupGeneratorService>();
         services.AddSingleton<AsanaSyncService>();
         services.AddSingleton<TeamTaskParser>();
@@ -211,6 +223,10 @@ public partial class App : WpfApplication
         services.AddSingleton<SettingsPage>();
         services.AddSingleton<AgentHubPage>();
         services.AddSingleton<WikiPage>();
+        services.AddSingleton<MemoryService>();
+        services.AddSingleton<MemoryCatalogService>();
+        services.AddSingleton<MemoryPage>();
+        services.AddSingleton<MemoryViewModel>();
         services.AddSingleton<WeeklySchedulePage>();
         services.AddSingleton<AgentChatPage>();
 

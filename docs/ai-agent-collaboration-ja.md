@@ -19,9 +19,11 @@ Claude Code や Codex CLI は上位ディレクトリの `AGENTS.md` とスキ�
 - Obsidian Knowledge Layer のノート
 - Asana タスク(同期済みの場合)
 
+作業ルート直下に `_ai-context/curia.local.md` がある場合、エージェントは Curia の再開と自動引き継ぎのためにそれを参照し、旧来のセッション終了処理を使いません。
+
 ## エージェントの自律的な動作
 
-`/project-curator` スキルにより、明示的なコマンドなしで以下が自動的に行われます:
+`/project-context` スキルにより、明示的なコマンドなしで以下が自動的に行われます:
 
 | 動作 | トリガー |
 |---|---|
@@ -29,7 +31,7 @@ Claude Code や Codex CLI は上位ディレクトリの `AGENTS.md` とスキ�
 | セッション終了 | 「ありがとう」等の区切りを検知 -> `current_focus.md` 更新を提案 |
 | Obsidian ナレッジ | 作業完了後 -> セッション要約・技術メモの Obsidian への記録を提案 |
 | Asana フォーカス更新 | 明示的な指示 (「update focus from Asana」) -> Asana タスク状況を `current_focus.md` に反映 |
-| プロジェクト横断アクセス | `/project-curator` 呼び出し -> 全プロジェクトのステータス・タスク・パスを横断参照 |
+| プロジェクト横断アクセス | `/project-context` 呼び出し -> 全プロジェクトのステータス・タスク・パスを横断参照 |
 
 すべての提案はユーザーの承認後に書き込まれます。既存の人間が書いた内容は変更しません。
 
@@ -90,11 +92,17 @@ https://github.com/user-attachments/assets/d97fde00-32ae-4220-90e0-9a25c34de40a
 
 ## スキルの配置
 
-Curia は Setup ページでプロジェクト作成・チェック時に `/project-curator` スキルを自動配置します:
+Curia はプロジェクト設定と Memory 接続設定で同梱スキルを配置します。
 
-- `.claude/skills/project-curator/` (Claude Code 用)
-- `.codex/skills/project-curator/` (Codex CLI 用)
-- `.gemini/skills/project-curator/` (Gemini CLI 用)
-- `.github/skills/project-curator/` (GitHub Copilot 用)
+- Setup の Also run AI Context Setup をチェックすると、同梱の `project-context` スキルを `.claude/skills/project-context/`、`.codex/skills/project-context/`、`.gemini/skills/project-context/`、`.github/skills/project-context/` に配置します。
+- Update project-context files (-Force) は同梱の `project-context` ファイルを更新します。Restore bundled project-context files (keep other skills) は同梱の `project-context` ファイルだけを復元し、無関係なスキルやカスタムスキルを保持します。どちらも他のスキルをリセットしません。
+- Setup は既存のローカル CLI フォルダを保持します。共有 CLI フォルダでは想定どおりのジャンクション先だけを再利用し、想定外のジャンクションは警告して保持します。
+- Setup 成功後に Configure Memory が表示され、対象プロジェクトの Memory を開けます。Memory 共有は任意です。2つの Curia スキルを配置する前に Work root と権限を確認します。
+- Memory の Install skills and instructions は不足している `.claude/skills/curia-resume/` と `.claude/skills/curia-remember/`、および `CLAUDE.md` と `.github/copilot-instructions.md` の指示を新規作成します。
+- 既存ファイルは上書きしません。Setup → Project instructions の内容を確認し、手動で統合します。
+- プロジェクト直下の `.claude` または `.github` が想定どおりの共有ジャンクションなら、検証済みの共有先へ書き込みます。想定外のジャンクションや `.github`・`.agents` 配下の重複する Curia スキルがある場合は配置を停止します。
+- 共有または管理された作業ルートでは、接続手順の全文をその作業ルート直下の `_ai-context/curia.local.md` に書き、`CLAUDE.md` と `.github/copilot-instructions.md` には短い案内だけを書きます。エージェントは現在の作業ルート直下にある場合だけこのマッピングを読み、他のフォルダを探しません。
 
-スキルはアプリ内蔵のアセットから配置され、ジャンクション経由で共有フォルダと同期されます。Setup の `Overwrite existing skills` オプションで強制再配置できます。
+## 案件別の記憶と再開
+
+[Memory の導入と移行](collaboration-ja.md) を参照してください。1つの作業ルートには1つの範囲だけを割り当てます。接続済みの範囲では旧セッション終了処理の二重実行を避けます。

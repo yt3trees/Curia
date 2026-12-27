@@ -141,54 +141,71 @@ public class AppendDecisionLogTool : ICuriaAgentTool
     private static AgentToolResult Failure(string content) => new() { Success = false, Content = content, DisplaySummary = "Decision log unavailable" };
 }
 
-public class CompleteTaskTool : ICuriaAgentTool
+public class CompleteTaskTool(TaskCommandService commands, TaskCompletionUndoStore undo) : ICuriaAgentTool
 {
-    private readonly TodayQueueService _todayQueue;
-    private readonly TaskCompletionUndoStore _undoStore;
-
-    public CompleteTaskTool(TodayQueueService todayQueue, TaskCompletionUndoStore undoStore) => (_todayQueue, _undoStore) = (todayQueue, undoStore);
-
     public AgentToolDescriptor Descriptor { get; } = new()
     {
-        Name = "complete_task",
-        CapabilityRequirements = AgentToolCapability.Asana,
-        RiskLevel = ToolRiskLevel.Write,
-        Description = "Completes an Asana task after approval. Returns an undo token that can be used with undo_task_completion for 15 minutes.",
-        ParametersSchema = "{\"task_gid\":\"required Asana task GID\"}"
+        Name = "complete_task", RiskLevel = ToolRiskLevel.Write,
+        Description = "Complete one task after approval. Copy exact references from get_tasks. Undo expires after 15 minutes.",
+        ParametersSchema = """{"task_id":"required","project":"display name","workstream":"id or empty","version":"required row version"}"""
+    };
+
+    internal static Task<TodayQueueTask?> Resolve(TaskCommandService service, JsonObject args, CancellationToken ct)
+    {
+        string Arg(string key) => AgentToolArguments.String(args, key);
+        var id = Arg("task_id");
+        if (id == "" && Arg("task_gid") != "") return service.FindAsync(Arg("task_gid"), "", "", "", ct);
+        if (Arg("project") == "" || Arg("version") == "") return Task.FromResult<TodayQueueTask?>(null);
+        return service.FindAsync(id, Arg("project"), Arg("workstream"), Arg("version"), ct);
+    }
+
+    public async Task<AgentToolResult> ExecuteAsync(JsonObject arguments, CancellationToken ct)
+    {
+        var task = await Resolve(commands, arguments, ct);
+        if (task == null) return new() { Success = false, Content = "Missing, ambiguous or changed task. Refresh with get_tasks." };
+        var result = await commands.ApplyAsync(task, "complete", ct: ct);
+        var message = result.Message;
+        if (result.Change != null) message += " Undo token: " + undo.Create(new(task, result)).Token;
+        return new() { Success = result.Success, Content = message, DisplaySummary = result.Message };
+    }
+}
+
+public class ChangeTaskDueTool(TaskCommandService commands) : ICuriaAgentTool
+{
+    public AgentToolDescriptor Descriptor { get; } = new()
+    {
+        Name = "change_task_due", RiskLevel = ToolRiskLevel.Write,
+        Description = "Change a task deadline after approval. Never use for a personal reminder or check-in.",
+        ParametersSchema = """{"task_id":"required","project":"display name","workstream":"id or empty","version":"required","due_on":"YYYY-MM-DD","due_at":"ISO timestamp with offset","clear":"boolean. Supply exactly one deadline or explicit clear"}"""
     };
 
     public async Task<AgentToolResult> ExecuteAsync(JsonObject arguments, CancellationToken ct)
     {
-        var taskGid = AgentToolArguments.String(arguments, "task_gid");
-        if (string.IsNullOrWhiteSpace(taskGid)) return Failure("task_gid is required.");
-        var (success, message) = await _todayQueue.SetAsanaTaskCompletedAsync(taskGid, true, ct);
-        if (!success) return Failure(message);
-
-        var (token, expiresAt) = _undoStore.Create(taskGid);
-        return new AgentToolResult
-        {
-            Success = true,
-            Content = $"{message}\nUndo token: {token}\nThis token expires at {expiresAt:t}. Use undo_task_completion with undo_token to restore the task.",
-            DisplaySummary = "Task completed (Undo available)"
-        };
+        var task = await CompleteTaskTool.Resolve(commands, arguments, ct);
+        var due = AgentToolArguments.String(arguments, "due_on");
+        var time = AgentToolArguments.String(arguments, "due_at");
+        var clear = arguments["clear"]?.GetValue<bool>() == true;
+        if (task == null || !arguments.ContainsKey("task_id") || (clear ? 1 : 0) + (due == "" ? 0 : 1) + (time == "" ? 0 : 1) != 1)
+            return new() { Success = false, Content = "Check get_tasks and specify exactly one change." };
+        var result = await commands.ApplyAsync(task, "change_due", due, time, ct: ct);
+        return new() { Success = result.Success, Content = result.Message, DisplaySummary = result.Message };
     }
-
-    private static AgentToolResult Failure(string content) => new() { Success = false, Content = content, DisplaySummary = "Task update failed" };
 }
+
+public record UndoItem(TodayQueueTask Task, TaskResult Result);
 
 public class UndoTaskCompletionTool : ICuriaAgentTool
 {
-    private readonly TodayQueueService _todayQueue;
+    private readonly TaskCommandService _todayQueue;
     private readonly TaskCompletionUndoStore _undoStore;
 
-    public UndoTaskCompletionTool(TodayQueueService todayQueue, TaskCompletionUndoStore undoStore) => (_todayQueue, _undoStore) = (todayQueue, undoStore);
+    public UndoTaskCompletionTool(TaskCommandService todayQueue, TaskCompletionUndoStore undoStore) => (_todayQueue, _undoStore) = (todayQueue, undoStore);
 
     public AgentToolDescriptor Descriptor { get; } = new()
     {
         Name = "undo_task_completion",
-        CapabilityRequirements = AgentToolCapability.Asana,
         RiskLevel = ToolRiskLevel.Write,
-        Description = "Restores an Asana task completed by complete_task, using its unexpired undo token.",
+        Description = "Restores a task completed by complete_task, using its unexpired undo token.",
         ParametersSchema = "{\"undo_token\":\"required token returned by complete_task\"}"
     };
 
@@ -198,7 +215,8 @@ public class UndoTaskCompletionTool : ICuriaAgentTool
         if (!_undoStore.TryStartUndo(token, out var taskGid, out var error)) return Failure(error);
         try
         {
-            var (success, message) = await _todayQueue.SetAsanaTaskCompletedAsync(taskGid, false, ct);
+            var result = await _todayQueue.ApplyAsync(taskGid.Task, "undo", undo: taskGid.Result, ct: ct);
+            var (success, message) = (result.Success, result.Message);
             if (success)
             {
                 _undoStore.Consume(token);
@@ -219,10 +237,10 @@ public class UndoTaskCompletionTool : ICuriaAgentTool
 
 public class TaskCompletionUndoStore
 {
-    private sealed record CompletionUndo(string TaskGid, DateTime ExpiresAt, bool InProgress = false);
+    private sealed record CompletionUndo(UndoItem TaskGid, DateTime ExpiresAt, bool InProgress = false);
     private readonly ConcurrentDictionary<string, CompletionUndo> _records = new(StringComparer.Ordinal);
 
-    public (string Token, DateTime ExpiresAt) Create(string taskGid)
+    public (string Token, DateTime ExpiresAt) Create(UndoItem taskGid)
     {
         var now = DateTime.Now;
         foreach (var expired in _records.Where(pair => pair.Value.ExpiresAt < now))
@@ -234,9 +252,9 @@ public class TaskCompletionUndoStore
         return (token, expiresAt);
     }
 
-    public bool TryStartUndo(string token, out string taskGid, out string error)
+    public bool TryStartUndo(string token, out UndoItem taskGid, out string error)
     {
-        taskGid = "";
+        taskGid = null!;
         error = "";
         if (string.IsNullOrWhiteSpace(token) || !_records.TryGetValue(token, out var record))
         {

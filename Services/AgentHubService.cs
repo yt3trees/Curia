@@ -19,10 +19,27 @@ public class AgentHubService
         Converters = { new JsonStringEnumConverter() }
     };
 
-    private static readonly string[] BuiltInSkillNames = ["project-context"];
+    private static readonly string[] BuiltInSkillNames = ["project-context", "curia-resume", "curia-remember"];
     private static readonly Assembly _assembly = typeof(AgentHubService).Assembly;
 
     private readonly ConfigService _configService;
+
+    internal string CollaborationCliRoot(ProjectInfo project, string root, string cli)
+    {
+        var dir = new DirectoryInfo(Path.Combine(root, cli));
+        if (dir.LinkTarget == null || cli is not (".claude" or ".github") ||
+            !Path.GetFullPath(project.Path).Equals(Path.GetFullPath(root), StringComparison.OrdinalIgnoreCase))
+            return CollaborationPaths.Child(root, cli);
+
+        var cloud = Environment.ExpandEnvironmentVariables(_configService.LoadSettings().CloudSyncRoot);
+        var expected = CollaborationPaths.Child(cloud,
+            (project.Category == "domain" ? "_domains/" : "") +
+            (project.Tier == "mini" ? "_mini/" : "") + project.Name + "/" + cli);
+        if (!Directory.Exists(expected) ||
+            !string.Equals(dir.ResolveLinkTarget(false)?.FullName, expected, StringComparison.OrdinalIgnoreCase))
+            throw new IOException("Unexpected shared CLI junction. Check project setup.");
+        return expected;
+    }
 
     public string AgentHubDir => Path.Combine(ResolveAgentHubConfigDir(), "agent_hub");
     public string AgentsDir => Path.Combine(AgentHubDir, "agents");
@@ -249,15 +266,18 @@ public class AgentHubService
         TryDeleteDirectory(skillDir);
     }
 
-    public void EnsureBuiltInSkills()
+    public void EnsureBuiltInSkills(bool collaborationOnly = false)
     {
         EnsureDir(SkillsDir);
         foreach (var skillName in BuiltInSkillNames)
         {
+            if (collaborationOnly && !skillName.StartsWith("curia-")) continue;
             var skillDir = Path.Combine(SkillsDir, skillName);
             EnsureDir(skillDir);
 
             var skillFiles = ReadEmbeddedSkillFiles(skillName);
+            if (skillName.StartsWith("curia-") && File.Exists(Path.Combine(skillDir, "SKILL.md")))
+                continue; // Never replace an existing local copy without review.
             foreach (var (relativePath, content) in skillFiles)
             {
                 var targetPath = Path.Combine(skillDir,

@@ -22,6 +22,7 @@ public partial class SetupPage : WpfUserControl, INavigableView<SetupViewModel>
                 mw.NavigateToEditorAndOpenFile(project, filePath);
         };
 
+        ViewModel.OpenMemory = (project, ws) => (Window.GetWindow(this) as MainWindow)?.NavigateToMemory(project, ws);
         InitializeComponent();
     }
 

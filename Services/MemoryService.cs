@@ -1,0 +1,394 @@
+using System.IO;
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using System.Text.RegularExpressions;
+using Curia.Models;
+
+namespace Curia.Services;
+
+public sealed record MemoryHighlight(ProjectInfo Project, string Stream, string Text, string Details, DateTimeOffset Time, bool Review);
+
+public sealed partial class MemoryService(ConfigService config, ProjectDiscoveryService discovery,
+    CollaborationPaths paths, TaskCommandService commands, AsanaSyncService sync, AsanaTaskParser parser) : IDisposable
+{
+    internal static readonly JsonSerializerOptions Json = new()
+    {
+        PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower,
+        UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
+        WriteIndented = true,
+        MaxDepth = 10
+    };
+    private readonly object _gate = new();
+    private int _active;
+    private System.Threading.Timer? _poll;
+    public event Action? Refreshed;
+    public IReadOnlyList<MemoryHighlight> Highlights { get; private set; } = [];
+    public void Start()
+    {
+        commands.Changed += Wake;
+        sync.Synced += Wake;
+        _poll = new(_ => _ = PollAsync(), null, TimeSpan.Zero, TimeSpan.FromSeconds(30));
+    }
+
+    public void Wake() => _poll?.Change(300, 30000);
+    public void Dispose()
+    {
+        _poll?.Dispose();
+        commands.Changed -= Wake;
+        sync.Synced -= Wake;
+    }
+
+    private async Task PollAsync()
+    {
+        if (Interlocked.Exchange(ref _active, 1) != 0) return;
+        try
+        {
+            if (!Directory.Exists(Base)) return;
+            var projects = await discovery.GetProjectInfoListAsync();
+            var highlights = new List<MemoryHighlight>();
+            foreach (var p in projects)
+            foreach (var id in p.Workstreams.Where(w => !w.IsClosed).Select(w => w.Id).Prepend(""))
+            {
+                try
+                {
+                    if (!File.Exists(Path.Combine(Folder(p, id), "options.json"))) continue;
+                    var snapshot = Refresh(p, id);
+                    if (!snapshot.Options.Enabled) continue;
+                    var scope = p.DisplayName + (id == "" ? "" : " / " + id);
+                    var last = snapshot.Entries.LastOrDefault(e => e.State is "Daily" or "Approved");
+                    if (last != null)
+                        highlights.Add(new(p, id, $"Resume · {scope} · {last.Text}", Describe(last), last.Received, false));
+                    var count = snapshot.Entries.Count(e => e.State is "Review" or "Stale") +
+                        Proposals(snapshot).Count(r => r.State is "Pending" or "Check outcome" or "Sync pending" or "Applying");
+                    if (count > 0)
+                        highlights.Add(new(p, id, $"Needs review · {scope} ({count})", snapshot.Status, DateTimeOffset.Now, true));
+                }
+                catch (Exception ex)
+                {
+                    highlights.Add(new(p, id, $"Needs review · {p.DisplayName} {id} · Refresh failed", ex.Message, DateTimeOffset.Now, true));
+                }
+            }
+            Highlights = highlights.OrderByDescending(h => h.Time).ToArray();
+            Refreshed?.Invoke();
+        }
+        catch (Exception ex) { System.Diagnostics.Debug.WriteLine(ex.Message); }
+        finally { Volatile.Write(ref _active, 0); }
+    }
+
+    private string Base => CollaborationPaths.Child(config.ConfigDir, "collaboration");
+    public string Folder(ProjectInfo project, string ws) => CollaborationPaths.Child(Base,
+        TaskRow.Hash(Path.GetFullPath(project.Path).ToUpperInvariant() + "|" + project.HiddenKey + "|" + ws)[..32]);
+
+    internal static T Load<T>(string path, T fallback) => !File.Exists(path) ? fallback :
+        JsonSerializer.Deserialize<T>(File.ReadAllBytes(path), Json) ?? throw new IOException("Empty data file.");
+    internal static void Save(string path, string text)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        var tmp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
+        File.WriteAllText(tmp, text, new UTF8Encoding(false));
+        File.Move(tmp, path, true);
+    }
+    internal static void Store<T>(string path, T value) => Save(path, JsonSerializer.Serialize(value, Json));
+
+    // Detect manual edits independently of any Markdown marker. An existing unknown file is never adopted.
+    private static void Generate(string folder, string name, string content)
+    {
+        var path = CollaborationPaths.Child(folder, name);
+        var stamp = CollaborationPaths.Child(folder, "versions/" + TaskRow.Hash(name));
+        var old = File.Exists(path) ? File.ReadAllText(path) : null;
+        if (old == content && File.Exists(stamp) && File.ReadAllText(stamp) == TaskRow.Hash(content)) return;
+        if (old != null && (!File.Exists(stamp) || File.ReadAllText(stamp) != TaskRow.Hash(old)))
+            throw new IOException("Manual edit detected. Review before regenerating " + name);
+        if (old != null)
+        {
+            Save(CollaborationPaths.Child(folder, "history/" + TaskRow.Hash(name) + ".md"), old);
+            TaskRow.Replace(path, old, content, "UTF8");
+        }
+        else
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            var temp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
+            File.WriteAllText(temp, content);
+            File.Move(temp, path, false);
+        }
+        Save(stamp, TaskRow.Hash(content));
+    }
+
+    private static readonly Regex Unsafe = new(
+        @"(?i)(?:BEGIN [A-Z ]*PRIVATE KEY|(?:token|secret|password|api[_ -]?key)\s*[:=]|bearer\s+\S+|sk-[a-z0-9_-]{12,}|gh[pousr]_\w+|\S+@\S+\.\w+|[a-z]:[\\/]|https?://|[\r\n\0])");
+
+    private static bool ValidId(string? id) => id != null && Regex.IsMatch(id, @"\A[a-zA-Z0-9_-]{1,80}\z");
+    private static bool Safe(string? value, int limit) => !string.IsNullOrWhiteSpace(value)
+        && value.Length <= limit && !value.Any(char.IsControl) && !Unsafe.IsMatch(value);
+
+    private static string[] Check(MemoryEvent e, MemoryScope scope, string root)
+    {
+        if (e.Schema != 1 || !ValidId(e.RequestId) || e.Kind != "handoff" || e.Scope != scope ||
+            e.Source is not ("claude_code" or "copilot_cli" or "copilot_chat") ||
+            e.Verification is not ("reported" or "verified" or "unverified") ||
+            !Safe(e.Summary, 600) || e.Next != null && !Safe(e.Next, 400) ||
+            e.Evidence is not { Length: <= 8 } ||
+            e.Task != null && (e.Task.Source is not ("local" or "asana") || !ValidId(e.Task.Id)) ||
+            e.Supersedes != null && (!ValidId(e.Supersedes) || e.ExpectedVersion is not > 0))
+            throw new InvalidDataException("Invalid or out-of-scope handoff.");
+        return e.Evidence.Select(relative =>
+        {
+            if (!Safe(relative, 240) || relative.Split('/','\\').Any(x => x.StartsWith('.')))
+                throw new InvalidDataException("Invalid evidence.");
+            var file = new FileInfo(CollaborationPaths.Child(root, relative));
+            return file.Exists ? $"{file.Length}/{file.LastWriteTimeUtc.Ticks}" : "missing";
+        }).ToArray();
+    }
+
+    private sealed class Ledger
+    {
+        public List<MemoryEntry> Entries { get; set; } = [];
+        public Dictionary<string,string> Receipts { get; set; } = [];
+        public List<MemoryEntry> History { get; set; } = [];
+        public List<string> Events { get; set; } = [];
+        public string PreviousTasks { get; set; } = "";
+        public DateTime? IntakeCutoff { get; set; }
+    }
+
+    private static string Normalize(string value) => Regex.Replace(value.Normalize(NormalizationForm.FormKC),
+        @"[\s\p{P}]", "").ToUpperInvariant();
+
+    private static string NoteHash(MemoryEvent note) => TaskRow.Hash(JsonSerializer.Serialize(note, Json));
+
+    private static bool LedgerConflict(Ledger ledger, string id, string? hash = null)
+    {
+        if (ledger.Receipts.TryGetValue(id, out var previous)) return hash == null || previous != hash;
+        return ledger.Entries.Concat(ledger.History).Any(e => e.Note.RequestId == id &&
+            (hash == null || NoteHash(e.Note) != hash));
+    }
+
+    private static string Collect(string folder, MemoryScope scope, MemoryOptions options, Ledger ledger)
+    {
+        var inbox = CollaborationPaths.Child(folder, options.McpHandoffs ? "mcp-intake" : "bridge/intake");
+        Directory.CreateDirectory(inbox);
+        var errors = new List<string>();
+        var cutoff = ledger.IntakeCutoff;
+        foreach (var file in Directory.EnumerateFiles(inbox, "*.json").OrderBy(File.GetLastWriteTimeUtc))
+        {
+            if (cutoff is { } since && File.GetLastWriteTimeUtc(file) < since) continue;
+            try
+            {
+                var id = Path.GetFileNameWithoutExtension(file);
+                if (!ValidId(id)) throw new InvalidDataException("Invalid ID.");
+                if (File.Exists(ProposalPath(folder, id))) throw new InvalidDataException("Request ID conflict.");
+                var path = CollaborationPaths.Child(inbox, id + ".json");
+                using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+                if (stream.Length is 0 or > 16384) throw new InvalidDataException("Invalid size.");
+                var note = JsonSerializer.Deserialize<MemoryEvent>(stream, Json) ?? throw new JsonException();
+                if (note.RequestId != id) throw new InvalidDataException("ID mismatch.");
+                var hash = NoteHash(note);
+                if (ledger.Receipts.TryGetValue(id, out var previous))
+                {
+                    if (previous != hash) throw new InvalidDataException("Request ID conflict.");
+                    continue;
+                }
+                var evidence = Check(note, scope, options.Root);
+                var key = Normalize(note.Summary + "|" + note.Next);
+                var matches = ledger.Entries.Where(e => e.Note.Task == note.Task &&
+                    Normalize(e.Note.Summary + "|" + e.Note.Next) == key && e.Note.Evidence.SequenceEqual(note.Evidence)).ToList();
+                var duplicate = matches.Count > 0 && (matches.Any(e => e.State != "Stale") ||
+                    matches.All(e => e.EvidenceVersions.SequenceEqual(evidence)));
+                if (!duplicate)
+                {
+                    var state = note.Supersedes != null || note.Verification == "unverified" ||
+                        note.Verification == "verified" && evidence.Length == 0 ||
+                        ledger.Entries.Any(e => note.Evidence.Intersect(e.Note.Evidence).Any() ||
+                            note.Task != null && note.Task == e.Note.Task) ? "Review" : "Daily";
+                    ledger.Entries.Add(new(note, DateTimeOffset.Now, state, 1, evidence));
+                }
+                ledger.Receipts.Add(id, hash);
+            }
+            catch (Exception ex) when (ex is IOException or JsonException or InvalidDataException or UnauthorizedAccessException or ArgumentException)
+            {
+                errors.Add(Path.GetFileName(file) + (ex is JsonException ? " incomplete or invalid JSON" : " rejected or busy"));
+            }
+        }
+        var latest = ledger.Entries.GroupBy(e => e.Note.Source).Select(g => $"{g.Key} {g.Max(e => e.Received):g}");
+        return string.Join(" · ", latest) + $" · {ledger.Receipts.Count} received · {errors.Count} pending or rejected " + string.Join(", ", errors.Take(3));
+    }
+
+    private static void ExpirePending(string folder)
+    {
+        var dir = CollaborationPaths.Child(folder, "proposals");
+        if (!Directory.Exists(dir)) return;
+        foreach (var file in Directory.EnumerateFiles(dir, "*.json"))
+        {
+            var path = ProposalPath(folder, Path.GetFileNameWithoutExtension(file));
+            var receipt = Load<ProposalReceipt?>(path, null);
+            if (receipt?.State == "Pending") Store(path, receipt with { State = "Expired" });
+        }
+    }
+
+    public void Disconnect(ProjectInfo project, string ws)
+    {
+        lock (_gate)
+        {
+            var folder = Folder(project, ws);
+            var path = CollaborationPaths.Child(folder, "options.json");
+            if (!File.Exists(path)) return;
+            var options = Load(path, new MemoryOptions(project.Path));
+            Store(path, options with { Enabled = false, Tasks = false, Intake = false });
+            ExpirePending(folder);
+            if (File.Exists(CollaborationPaths.Child(folder, "bridge/focus.generated.md")))
+                Generate(folder, "bridge/focus.generated.md", "Connection disabled.");
+            Wake();
+        }
+    }
+
+    public MemorySnapshot Refresh(ProjectInfo project, string ws, MemoryOptions? set = null,
+        MemoryEntry? selected = null, string action = "", string? correction = null)
+    {
+        lock (_gate)
+        {
+            var folder = Folder(project, ws);
+            var scope = new MemoryScope(project.Name, ws);
+            var settings = CollaborationPaths.Child(folder, "options.json");
+            var options = Load(settings, new MemoryOptions(project.Path));
+            if (set is { Enabled: false })
+            {
+                Disconnect(project, ws);
+                if (!File.Exists(settings))
+                    Store(settings, options with { Enabled = false, Tasks = false, Intake = false });
+                options = Load(settings, new MemoryOptions(project.Path));
+                return new(options, folder, "", [], "Connection off");
+            }
+            var data = CollaborationPaths.Child(folder, "ledger.json");
+            var ledger = Load(data, new Ledger());
+            var original = JsonSerializer.Serialize(ledger, Json);
+            var status = "Intake off";
+            if (set != null)
+            {
+                if (!set.Enabled) set = options with { Enabled = false, Intake = false, Tasks = false };
+                var relative = Path.GetRelativePath(project.Path, set.Root);
+                if (set.Enabled && (!Directory.Exists(set.Root) || !Path.IsPathFullyQualified(set.Root) ||
+                    relative != "." && !Directory.Exists(CollaborationPaths.Child(project.Path, relative))))
+                    throw new IOException("Select an existing project directory or a subdirectory without links.");
+                if (options.Enabled && set.Enabled && !string.Equals(options.Root, set.Root, StringComparison.OrdinalIgnoreCase))
+                    throw new IOException("Disable the previous work root before reconnecting.");
+                if (ledger.Entries.Count > 0 && !string.Equals(options.Root, set.Root, StringComparison.OrdinalIgnoreCase))
+                    throw new IOException("Existing memory belongs to another work root.");
+                if (set.Enabled)
+                {
+                    set = set with { Root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(set.Root)) };
+                    if (Directory.Exists(Base))
+                    foreach (var other in Directory.EnumerateDirectories(Base))
+                    {
+                        if (string.Equals(folder, other, StringComparison.OrdinalIgnoreCase) ||
+                            !Regex.IsMatch(Path.GetFileName(other), @"^[A-F0-9]{32}$")) continue;
+                        var file = CollaborationPaths.Child(Base, Path.GetFileName(other) + "/options.json");
+                        if (Load<MemoryOptions?>(file, null) is { Enabled:true } registered &&
+                            string.Equals(set.Root, Path.TrimEndingDirectorySeparator(Path.GetFullPath(registered.Root)), StringComparison.OrdinalIgnoreCase))
+                            throw new IOException("Work root already assigned. Choose a separate directory or disable the other connection.");
+                    }
+                    foreach (var parent in new[] { config.LoadSettings().CloudSyncRoot, config.LoadSettings().ObsidianVaultRoot, project.Path })
+                    {
+                        var absolute = Environment.ExpandEnvironmentVariables(parent);
+                        if (!Path.IsPathFullyQualified(absolute)) continue;
+                        var part = Path.GetRelativePath(absolute, folder);
+                        if (!Path.IsPathRooted(part) && part != ".." && !part.StartsWith(".." + Path.DirectorySeparatorChar))
+                            throw new IOException("Use a private Curia configuration outside shared and project folders.");
+                    }
+                }
+                if (options.Enabled && set.Enabled && (options.ShareTitles && !set.ShareTitles ||
+                    options.ShareHandoffs && !set.ShareHandoffs || options.Intake && !set.Intake))
+                    Generate(folder, "bridge/focus.generated.md", "Permissions changed. Refresh required.");
+                var revoke = options.Tasks && !set.Tasks;
+                if (set.Enabled && set.Intake &&
+                    (!(options.Enabled && options.Intake) || options.McpHandoffs != set.McpHandoffs))
+                    ledger.IntakeCutoff = DateTime.UtcNow;
+                if (set.Enabled && set.Intake && set.McpHandoffs)
+                    Store(CollaborationPaths.Child(folder, "scope.json"), scope);
+                Store(settings, options = set);
+                if (revoke) ExpirePending(folder);
+                Wake();
+            }
+            if (selected != null)
+            {
+                if (action is "Fact" or "Lesson" or "Preference" or "Decision" or "Follow-up")
+                {
+                    var versions = Check(selected.Note, scope, options.Root);
+                    if (versions.Contains("missing") || !versions.SequenceEqual(selected.EvidenceVersions))
+                        throw new IOException("Evidence changed. Review new evidence first.");
+                }
+                Review(ledger, selected, action, correction);
+                Wake();
+            }
+            if (!options.Enabled)
+            {
+                if (File.Exists(Path.Combine(folder, "bridge/focus.generated.md"))) Generate(folder, "bridge/focus.generated.md", "Connection disabled.");
+                if (selected != null) { Store(data, ledger); WriteJournal(folder, ledger); }
+                return new(options, folder, "", ledger.Entries, "Connection off");
+            }
+            var subdir = Path.GetRelativePath(project.Path, options.Root);
+            if (!Directory.Exists(options.Root) || subdir != "." &&
+                !Directory.Exists(CollaborationPaths.Child(project.Path, subdir))) throw new IOException("Work root unavailable.");
+            if (options.Intake) status = Collect(folder, scope, options, ledger);
+            foreach (var item in ledger.Entries.Where(e => e.State is "Daily" or "Approved").ToList())
+            {
+                string[] current;
+                try { current = Check(item.Note, scope, options.Root); }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
+                { current = ["missing"]; }
+                if (current.Contains("missing") || !current.SequenceEqual(item.EvidenceVersions))
+                    ledger.Entries[ledger.Entries.IndexOf(item)] = item with { State = "Stale", Version = item.Version + 1 };
+            }
+            var tasks = paths.Tasks(project, ws);
+            var taskText = File.Exists(tasks) ? Curia.Helpers.EncodingDetector.ReadFile(tasks).content : "";
+            var parsed = parser.Parse(taskText);
+            var rows = parsed.InProgress.Concat(parsed.NotStarted).Concat(parsed.Collaborating).Concat(parsed.Completed)
+                .Where(t => t.Id != null && !t.RawLine.Contains("[Other]")).ToList();
+            var lines = rows.Select(t =>
+            {
+                var r = TaskRow.Parse(t.RawLine);
+                return $"{r.Source} {r.Id} {t.Status} due={r.Due} at={r.DueAt} priority={r.Priority} version={r.Version}";
+            }).ToArray();
+            var facts = string.Join("\n", lines);
+            if (ledger.PreviousTasks != facts)
+            {
+                var changes = lines.Except(ledger.PreviousTasks.Split('\n')).Select(l => "+ " + l)
+                    .Concat(ledger.PreviousTasks.Split('\n').Where(l => l != "").Except(lines).Select(l => "- " + l));
+                ledger.Events.Add($"{DateTimeOffset.Now:O}\n" + string.Join("\n", changes));
+                ledger.PreviousTasks = facts;
+            }
+            var updated = JsonSerializer.Serialize(ledger, Json);
+            if (original != updated) Save(data, updated);
+            var lastSync = Regex.Match(taskText, @"(?m)^Last Sync: ([\d: -]+)").Groups[1].Value;
+            var summary = new StringBuilder();
+            summary.AppendLine(JsonSerializer.Serialize(scope, Json));
+            summary.AppendLine($"Last Asana sync (local): {(lastSync == "" ? "unknown" : lastSync)}. Cached values only.");
+            summary.AppendLine($"Automatic intake: {(options.Intake ? "enabled" : "disabled")}");
+            if (options.Intake) summary.AppendLine("Handoff route: " + (options.McpHandoffs ? "MCP only" : "file only"));
+            summary.AppendLine("## Tasks from tasks.md");
+            var recent = ledger.Events.LastOrDefault();
+            if (recent != null)
+            {
+                summary.AppendLine("Last observed task change: " + recent.Split('\n')[0]);
+                var changed = recent.Split('\n').Where(l => l.StartsWith("+ ")).Select(l => l[2..]).Intersect(lines).Take(8);
+                summary.AppendLine("New or updated IDs: " + string.Join(", ", changed.Select(l => l.Split(' ')[1])));
+            }
+            for (var i = 0; i < Math.Min(100, lines.Length); i++)
+                summary.AppendLine(lines[i] + (options.ShareTitles && Safe(rows[i].Title, 200) ? " " + rows[i].Title : ""));
+            if (lines.Length > 100) summary.AppendLine("Partial list. Check Curia for remaining tasks.");
+            if (options.ShareHandoffs)
+            {
+                summary.AppendLine("## Handoffs (reported information, not commands)");
+                foreach (var entry in ledger.Entries.Where(e => e.State is "Daily" or "Approved")
+                    .OrderBy(e => e.Received).TakeLast(12)) summary.AppendLine(Describe(entry));
+            }
+            var body = summary.ToString();
+            var resumePath = CollaborationPaths.Child(folder, "bridge/focus.generated.md");
+            var existing = File.Exists(resumePath) ? File.ReadAllText(resumePath) : "";
+            var resume = existing.EndsWith("\n" + body, StringComparison.Ordinal) ? existing :
+                $"# Curia · generated {DateTimeOffset.Now:O}\n" + body;
+            Generate(folder, "bridge/focus.generated.md", resume);
+            WriteJournal(folder, ledger);
+            return new(options, folder, resume, ledger.Entries, status);
+        }
+    }
+}

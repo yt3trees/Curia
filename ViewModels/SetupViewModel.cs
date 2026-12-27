@@ -141,10 +141,31 @@ public partial class SetupViewModel : ObservableObject
     private static readonly Regex NonKebabCharsRx =
         new(@"[^a-z0-9-]", RegexOptions.Compiled);
 
+    private readonly MemoryService _memory;
+    [ObservableProperty] private ProjectInfo? lastSetup;
+    public Action<ProjectInfo, string?>? OpenMemory;
+
+    [RelayCommand]
+    private void ConfigureMemory(string? scope)
+    {
+        var target = scope == null ? LastSetup : GetManageProject();
+        if (target == null) { AppendOutput("Select a unique project or open Memory directly."); return; }
+        OpenMemory?.Invoke(target, scope);
+    }
+
+    private void DisconnectAll(ProjectInfo project)
+    {
+        foreach (var ws in project.Workstreams.Select(w => w.Id).Prepend(""))
+            _memory.Disconnect(project, ws);
+        LastSetup = null;
+        AppendOutput("Memory connections disabled. Reconnect from Memory after moving the project.");
+    }
+
     public SetupViewModel(
         ProjectDiscoveryService discoveryService,
-        ContextCompressionLayerService contextCompressionLayerService)
+        ContextCompressionLayerService contextCompressionLayerService, MemoryService memory)
     {
+        _memory = memory;
         _discoveryService = discoveryService;
         _contextCompressionLayerService = contextCompressionLayerService;
     }
@@ -187,6 +208,7 @@ public partial class SetupViewModel : ObservableObject
         }
         // LoadProjectNamesAsync が ProjectNames.Clear() を呼ぶと ComboBox 双方向バインディングで
         // NewProjectName がリセットされる。async 処理前にスナップショットを取る。
+        LastSetup = null;
         var projectName = NewProjectName;
         var tier = NewTier;
         var category = NewCategory;
@@ -212,6 +234,8 @@ public partial class SetupViewModel : ObservableObject
                 _discoveryService.InvalidateCache();
                 await LoadProjectNamesAsync();
 
+                LastSetup = _projectInfos.FirstOrDefault(p => p.Name == projectName && p.Tier == tier && p.Category == category);
+                AppendOutput("Configure optional sharing in Memory. Existing permissions are unchanged.");
                 if (alsoRunAiContext)
                 {
                     AppendOutput("");
@@ -319,6 +343,7 @@ public partial class SetupViewModel : ObservableObject
             }
             else if (!ArchiveDryRun)
             {
+                DisconnectAll(project);
                 _discoveryService.InvalidateCache();
                 await LoadProjectNamesAsync();
             }
@@ -356,6 +381,7 @@ public partial class SetupViewModel : ObservableObject
             }
             else if (!ConvertDryRun)
             {
+                DisconnectAll(project);
                 _discoveryService.InvalidateCache();
                 await LoadProjectNamesAsync();
             }
@@ -457,7 +483,7 @@ public partial class SetupViewModel : ObservableObject
             ? AppDialog.Confirm(AppDialog.FindOwner(), $"Reopen “{item.Id}”?",
                 "It appears on the Dashboard again.", "Reopen workstream", isDelete: false)
             : AppDialog.Confirm(AppDialog.FindOwner(), $"Close “{item.Id}”?",
-                "Its files stay where they are. You can reopen it here.", "Close workstream", isDelete: false);
+                "Files stay in place. Memory sharing stops until you reconnect.", "Close workstream", isDelete: false);
         if (!confirmed) return;
 
         await RunScript(async () =>
@@ -472,6 +498,8 @@ public partial class SetupViewModel : ObservableObject
             }
             else
             {
+                var owner = GetManageProject() ?? throw new IOException("Select a unique project.");
+                _memory.Disconnect(owner, item.Id);
                 await File.WriteAllTextAsync(marker, "", Encoding.UTF8, _cts!.Token);
                 item.IsClosed = true;
                 AppendOutput($"[OK] Closed workstream '{item.Id}'.");
@@ -650,7 +678,7 @@ public partial class SetupViewModel : ObservableObject
             _projectInfos = refreshed;
 
             ManageWorkstreams.Clear();
-            var current = _projectInfos.FirstOrDefault(p => p.Name == ManageProjectName);
+            var current = GetManageProject();
             if (current == null)
             {
                 OnPropertyChanged(nameof(HasManageWorkstreams));
@@ -681,7 +709,10 @@ public partial class SetupViewModel : ObservableObject
     }
 
     private ProjectInfo? GetManageProject()
-        => _projectInfos.FirstOrDefault(p => p.Name == ManageProjectName);
+    {
+        var matches = _projectInfos.Where(p => p.Name == ManageProjectName).Take(2).ToList();
+        return matches.Count == 1 ? matches[0] : null;
+    }
 
     private static string NormalizeWorkstreamId(string raw)
     {

@@ -1,0 +1,370 @@
+using System.IO;
+using System.Net.Http;
+using System.Reflection;
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using Curia.Models;
+using Curia.Services;
+using Curia.Services.Agent.Tools;
+
+var liveFixture = args.Length == 1 && args[0] is "--demo" or "--demo-followup" or "--demo-due";
+var root = liveFixture ? Path.Combine(Path.GetTempPath(), "CuriaBridgeFixture01a2b6e4") :
+    Path.Combine(AppContext.BaseDirectory, "fixtures", Guid.NewGuid().ToString("N"));
+var config = new ConfigService(Path.Combine(root, "settings"));
+var projects = Path.Combine(root, "projects");
+var demo = Path.Combine(projects, "Demo");
+Directory.CreateDirectory(demo);
+config.SaveSettings(new AppSettings { LocalProjectsRoot = projects, CloudSyncRoot = Path.Combine(root,"cloud"), ObsidianVaultRoot = Path.Combine(root, "vault"), AiEnabled = false });
+var original = "Private context. Outdated date 2020-01-01.";
+foreach (var stream in new[] { "quote", "other" })
+{
+    var dir = Directory.CreateDirectory(Path.Combine(demo, "_ai-context/context/workstreams", stream));
+    File.WriteAllText(Path.Combine(dir.FullName,"current_focus.md"), original);
+}
+var discovery = new ProjectDiscoveryService(config);
+var project = (await discovery.GetProjectInfoListAsync()).Single();
+var encoding = new FileEncodingService();
+var paths = new CollaborationPaths(config);
+var queue = new TodayQueueService(config, encoding);
+var commands = new TaskCommandService(discovery,queue,encoding,config,paths);
+var capture = new CaptureService(new LlmClientService(config),config,encoding,discovery,commands,paths);
+var parser = new AsanaTaskParser();
+var sync = new AsanaSyncService(config);
+MemoryService Create() => new(config, discovery, paths, commands, sync, parser);
+using var memory = Create();
+void Check(bool ok, string label)
+{
+    if (!ok) throw new Exception(label);
+    Console.WriteLine("PASS " + label);
+}
+
+if (liveFixture)
+{
+    var pathForDemo = paths.Tasks(project, "quote");
+    Directory.CreateDirectory(Path.GetDirectoryName(pathForDemo)!);
+    if (!File.Exists(pathForDemo))
+        File.WriteAllText(pathForDemo,"## In Progress\n- [ ] Sample (Due: 2027-01-08) <!-- local:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa -->\n");
+    if (args[0] == "--demo-due")
+    {
+        var task = queue.ParseTasksFromProject(project).Single();
+        var changeDue = await commands.ApplyAsync(task, "change_due", "2027-01-11");
+        Check(changeDue.Success, "one deadline change");
+    }
+    var live = memory.Refresh(project,"quote",new MemoryOptions(demo,true,true,false,true,true));
+    if (args[0] == "--demo-followup")
+        live = memory.Refresh(project,"quote",selected:live.Entries.Single(e=>e.State=="Review" && e.Note.Supersedes!=null),action:"Follow-up");
+    Console.WriteLine(MemoryService.Install(project,"quote",live,new AgentHubService(config)));
+    Console.WriteLine(live.Resume);
+    return;
+}
+
+const string row = "- [ ] [Owner] 見積を確認 (Due: 2027-01-08) [High] [[Asana](https://app.asana.com/0/0/12345)]";
+Check(parser.Parse(row).NotStarted.Single().Id == "12345" && TaskRow.Parse("- [ ] Name [id:12345]").Id == "12345", "URL, legacy ID and priority");
+Check(!TaskRow.Parse(row + " [id:123]").Writable && !TaskRow.Parse("- [ ] [Owner] missing").Writable, "conflicting and missing ID");
+foreach (var stream in new[] {"quote","other"})
+    Check((await capture.CreateLocalTaskAsync(new() { Summary="Private title", ProjectName="Demo", WorkstreamHint=stream }, "fixture")).Success, "create in " + stream);
+TodayQueueTask Current() => queue.ParseTasksFromProject(project).Single(t => t.WorkstreamId == "quote");
+var first = Current();
+queue.SnoozeTask(first.SnoozeKey, DateTime.Today.AddDays(5), "Private reason");
+Check(queue.Reason(first.SnoozeKey) == "Private reason", "personal reminder reason");
+Check(queue.CheckAgain(first.SnoozeKey) == DateTime.Today.AddDays(5) && Current().Row.Due == "", "private check-in independent from due date");
+var tool = new ChangeTaskDueTool(commands);
+JsonObject Ref(TodayQueueTask t) => new() { ["task_id"]=t.Row.Id, ["version"]=t.Row.Version, ["project"]="Demo", ["workstream"]="quote" };
+var args1 = Ref(first);
+args1["due_on"] = "2027-01-08";
+var change = await tool.ExecuteAsync(args1, default);
+Check(change.Success && Current().Row.Due == "2027-01-08", "Agent Chat deadline " + change.Content);
+Check(!(await commands.ApplyAsync(first,"change_due","2027-01-10")).Success, "concurrent deadline conflict");
+Check(queue.ParseTasksFromProject(project).Single(t => t.WorkstreamId=="other").Row.Due == "", "workstream isolation");
+var legacyPath = paths.Tasks(project, "");
+Directory.CreateDirectory(Path.GetDirectoryName(legacyPath)!);
+File.WriteAllText(legacyPath, "## In Progress\n- [ ] Legacy task\n");
+var legacy = queue.ParseTasksFromProject(project).Single(t=>t.WorkstreamId == null);
+var legacyDone = await commands.ApplyAsync(legacy, "complete");
+Check(legacyDone.Success && (await commands.ApplyAsync(legacy, "undo", undo:legacyDone)).Success &&
+    File.ReadAllText(legacyPath)=="## In Progress\n- [ ] Legacy task\n","legacy completion and undo");
+var options = new MemoryOptions(demo,true,true,false,true,true);
+var snapshot = memory.Refresh(project,"quote", options);
+Check(snapshot.Resume.Contains(first.Row.Id) && snapshot.Resume.Contains("2027-01-08") && !snapshot.Resume.Contains("Private"),"shared resume allowlist");
+var sharedRoot = false;
+try { memory.Refresh(project,"other",new MemoryOptions(demo,true,true,false,true,true)); }
+catch(IOException ex) { sharedRoot = ex.Message.Contains("already assigned"); }
+Check(sharedRoot && !Directory.Exists(memory.Folder(project,"other")),"second workstream cannot register same root");
+Check((await commands.ApplyAsync(Current(),"change_due")).Success && Current().Row.Due == "", "clear due");
+var context = await new GetProjectContextTool(discovery, encoding, memory, paths).ExecuteAsync(new JsonObject
+    { ["project"]="Demo", ["workstream"]="quote", ["sections"]=new JsonArray("resume") },default);
+Check(context.Success && context.Content.Contains(first.Row.Id) && !context.Content.Contains("Private reason"),"agent resume scope");
+Check((await commands.ApplyAsync(Current(),"rename",newTitle:"Renamed")).Success && Current().Title=="Renamed" &&
+    (await commands.ApplyAsync(Current(),"rename",newTitle:"Private title")).Success,"rename by ID");
+var prior = Current();
+var completion = await commands.ApplyAsync(prior,"complete");
+Check(completion.Success && queue.ParseTasksFromProject(project).Count == 2, "complete only selected ID");
+Check((await commands.ApplyAsync(prior,"undo",undo:completion)).Success && Current().Row.Id == first.Row.Id, "undo");
+var intake = Path.Combine(snapshot.Folder, "bridge/intake");
+var json = new JsonSerializerOptions { PropertyNamingPolicy=JsonNamingPolicy.SnakeCaseLower };
+void Send(string id, string summary, string scope = "Demo", string[]? evidence = null)
+{
+    var e = new MemoryEvent(1,id,"handoff","claude_code",new(scope,"quote"),summary,"reported",evidence ?? []);
+    File.WriteAllText(Path.Combine(intake,id+".json"),JsonSerializer.Serialize(e,json));
+}
+for (int i=0; i<7; i++) Send("id"+i, "Decision "+i);
+Send("repeat","Decision 2");
+Send("wrong","Private","Elsewhere");
+Send("escape","Private", evidence:["../bad"]);
+Send("secret","password=invalid");
+File.WriteAllText(Path.Combine(intake,"partial.json"),"{");
+var a = memory.Refresh(project,"quote");
+Check(a.Entries.Count == 7 && !a.Resume.Contains("Private"), "7 events, duplicate, scope, incomplete JSON, path, secret");
+Send("id0","Conflict");
+using var restarted = Create();
+var b = restarted.Refresh(project,"quote");
+Check(b.Entries.Count == 7 && !b.Resume.Contains("Conflict"), "restart and ID conflict");
+var reviewed = restarted.Refresh(project,"quote",selected:b.Entries.First(),action:"Fact");
+Check(File.ReadAllText(Path.Combine(snapshot.Folder,"MEMORY.md")).Contains("Fact"), "approve and reindex");
+var excluded = reviewed.Entries.First();
+memory.Refresh(project,"quote",selected:excluded,action:"Exclude");
+Check(!memory.Refresh(project,"quote").Resume.Contains(excluded.Text), "exclusion survives regeneration");
+Check(File.ReadAllText(project.Workstreams.Single(w=>w.Id=="quote").FocusFile!) == original, "handwritten focus unchanged");
+var path = paths.Tasks(project, "quote");
+var write = typeof(AsanaSyncService).GetMethod("WriteSnapshot", BindingFlags.Static|BindingFlags.NonPublic)!;
+File.WriteAllText(path,"# Asana Tasks: Demo\n## In Progress\n"+row+"\n    - <!-- Memo area for 12345 -->\n    memo\n"+Current().SourceLine+"\n", Encoding.Unicode);
+Action<StreamWriter,Dictionary<string,string>> render = (w,m) => w.WriteLine("# Asana Tasks: Demo\n## In Progress\n"+row+"\n    - <!-- Memo area for 12345 -->\n"+m["12345"].TrimEnd());
+for(int i=0;i<2;i++) write.Invoke(null,[path,render]);
+var (mixed,enc) = encoding.ReadFile(path);
+Check(enc == "UTF16LE" && !mixed.Contains('\r') && mixed.Split("memo").Length==2 && mixed.Split("Private title").Length==2,"mixed sync twice, encoding, memo");
+var child = "    - [ ] [Owner] Child task (Due: 2027-01-09) [[Asana](https://app.asana.com/0/0/67890)]";
+File.WriteAllText(path,"# Asana Tasks: Demo\n## In Progress\n"+row+"\n"+child+"\n    - <!-- Memo area for 12345 -->\nlocal memo\n"+queue.ParseTasksFromProject(project).Single(t=>t.IsLocalOnly && t.WorkstreamId=="quote").SourceLine+"\n", Encoding.Unicode);
+Action<StreamWriter,Dictionary<string,string>> renderChild = (w,m) => w.WriteLine("# Asana Tasks: Demo\n## In Progress\n"+row+"\n"+child+"\n    - <!-- Memo area for 12345 -->\n"+m["12345"].TrimEnd());
+for(int i=0;i<2;i++) write.Invoke(null,[path,renderChild]);
+var (mixedChild,encChild) = encoding.ReadFile(path);
+Check(encChild=="UTF16LE" && !mixedChild.Contains('\r') && mixedChild.Split(child).Length==2 && mixedChild.Split("local memo").Length==2 && mixedChild.Split("Private title").Length==2,"mixed sync with Asana child and local memo");
+var result = new GetTasksTool(discovery,queue,parser);
+foreach (var scope in new[]{"today_queue","project"})
+{
+    var found = await result.ExecuteAsync(new JsonObject {["scope"]=scope,["project"]="Demo"},default);
+    Check(found.Content.Contains("12345") && found.Content.Contains(first.Row.Id), "get_tasks " + scope);
+}
+var hub = new AgentHubService(config);
+Console.WriteLine("Fixture: "+root);
+Console.WriteLine("Connection: "+snapshot.Folder);
+var installed = MemoryService.Install(project,"quote",snapshot,hub);
+Check(File.ReadAllText(Path.Combine(demo,".claude/skills/curia-resume/SKILL.md")).Contains("curia-resume")
+    && File.Exists(Path.Combine(demo,".github/copilot-instructions.md")), "Agent Hub embedded deployment");
+snapshot = memory.Refresh(project,"quote");
+var local = queue.ParseTasksFromProject(project).Single(t=>t.IsLocalOnly && t.WorkstreamId=="quote");
+var call = typeof(MemoryService).GetMethod("Call",BindingFlags.NonPublic|BindingFlags.Static)!;
+void Propose(string request,string due)
+{
+    var payload = new JsonObject { ["request_id"]=request,["source"]="local",["operation"]="change_due",["id"]=local.Row.Id,
+        ["version"]=local.Row.Version, ["due_on"]=due };
+    call.Invoke(null,[snapshot.Folder,"propose_task_change",payload]);
+}
+Propose("one","2027-01-11");
+Propose("one","2027-01-11");
+Propose("two","2027-01-12");
+Propose("three","2027-01-13");
+var pending = MemoryService.Proposals(snapshot);
+Check(pending.Count==3 && !File.ReadAllText(path).Contains("2027-01-11"),"proposals deduplicated, approval required");
+foreach(var id in new[]{"one","two","three"})
+    await memory.DecideAsync(project,"quote",pending.Single(p=>p.Proposal.RequestId==id),id!="three",capture);
+var states = MemoryService.Proposals(snapshot).Select(p=>p.State).ToHashSet();
+Check(states.SetEquals(["Applied","Conflict","Rejected"]) && memory.Refresh(project,"quote").Resume.Contains("2027-01-11"),
+    "approval conflict, rejection and regeneration");
+TodayQueueTask LocalNow() => queue.ParseTasksFromProject(project).Single(t=>t.IsLocalOnly && t.WorkstreamId=="quote");
+void ProposeDue(string request, string? dueOn = null, string? dueAt = null, bool clear = false)
+{
+    var targetRow = LocalNow().Row;
+    var payload = new JsonObject { ["request_id"]=request,["source"]="local",["operation"]="change_due",["id"]=targetRow.Id,["version"]=targetRow.Version };
+    if (dueOn != null) payload["due_on"] = dueOn;
+    if (dueAt != null) payload["due_at"] = dueAt;
+    if (clear) payload["clear"] = true;
+    call.Invoke(null,[snapshot.Folder,"propose_task_change",payload]);
+}
+var at = "2027-01-15T12:00:00+09:00";
+var expectedDue = DateTimeOffset.Parse(at).LocalDateTime.ToString("yyyy-MM-dd");
+ProposeDue("timed", dueAt: at);
+await memory.DecideAsync(project,"quote",MemoryService.Proposals(snapshot).Single(p=>p.Proposal.RequestId=="timed"),true,capture);
+Check(MemoryService.Proposals(snapshot).Single(p=>p.Proposal.RequestId=="timed").State=="Applied"
+    && LocalNow().Row.DueAt==at && LocalNow().Row.Due==expectedDue,"timed local due");
+ProposeDue("downgrade", dueOn: "2027-01-16");
+await memory.DecideAsync(project,"quote",MemoryService.Proposals(snapshot).Single(p=>p.Proposal.RequestId=="downgrade"),true,capture);
+Check(MemoryService.Proposals(snapshot).Single(p=>p.Proposal.RequestId=="downgrade").State=="Failed"
+    && LocalNow().Row.DueAt==at && LocalNow().Row.Due==expectedDue,"date-only downgrade refused");
+ProposeDue("clear", clear: true);
+await memory.DecideAsync(project,"quote",MemoryService.Proposals(snapshot).Single(p=>p.Proposal.RequestId=="clear"),true,capture);
+Check(MemoryService.Proposals(snapshot).Single(p=>p.Proposal.RequestId=="clear").State=="Applied"
+    && LocalNow().Row.Due=="" && LocalNow().Row.DueAt=="","clear local due");
+var evidence = Path.Combine(demo,"evidence.md");
+File.WriteAllText(evidence,"first");
+Send("verified","Verified condition",evidence:["evidence.md"]);
+memory.Refresh(project,"quote");
+File.AppendAllText(evidence," changed");
+var stale = memory.Refresh(project,"quote");
+Check(stale.Entries.Single(e=>e.Note.RequestId=="verified").State=="Stale" && !stale.Resume.Contains("Verified condition"), "stale evidence withheld");
+var edited = stale.Entries.First(e=>e.State=="Daily");
+var corrected = memory.Refresh(project,"quote",selected:edited,action:"Correct",correction:"Corrected entry");
+var promoted = memory.Refresh(project,"quote",selected:corrected.Entries.First(e=>e.Note.RequestId==edited.Note.RequestId),action:"Lesson");
+Check(promoted.Resume.Contains("Corrected entry") && !promoted.Resume.Contains(edited.Text),"correction and history");
+Send("rejected","Rejected item");
+var rejected = memory.Refresh(project,"quote");
+memory.Refresh(project,"quote",selected:rejected.Entries.Single(e=>e.Note.RequestId=="rejected"),action:"Reject");
+Send("rejected-again","Rejected item");
+var afterReject = memory.Refresh(project,"quote");
+Check(afterReject.Entries.Count==rejected.Entries.Count && !afterReject.Entries.Any(e=>e.Note.RequestId=="rejected-again")
+    && afterReject.Entries.Single(e=>e.Note.RequestId=="rejected").State=="Rejected","duplicate after rejected memory");
+var approvedEvidence = Path.Combine(demo,"approved-evidence.md");
+File.WriteAllText(approvedEvidence,"one");
+Send("approved-stale","Approved stale condition",evidence:["approved-evidence.md"]);
+var approvedEntry = memory.Refresh(project,"quote").Entries.Single(e=>e.Note.RequestId=="approved-stale");
+memory.Refresh(project,"quote",selected:approvedEntry,action:"Fact");
+File.AppendAllText(approvedEvidence," two");
+var staleApproved = memory.Refresh(project,"quote");
+Send("approved-refreshed","Approved stale condition",evidence:["approved-evidence.md"]);
+var refreshedApproved = memory.Refresh(project,"quote");
+Check(staleApproved.Entries.Single(e=>e.Note.RequestId=="approved-stale").State=="Stale"
+    && refreshedApproved.Entries.Single(e=>e.Note.RequestId=="approved-refreshed").State=="Review",
+    "refreshed approved stale reaches review");
+var catalog = new MemoryCatalogService(paths,encoding);
+var docs = await catalog.ReadAsync(project,"quote",promoted,default);
+Check(docs.Any(f=>f.Kind=="Preview" && f.Body==promoted.Resume) && docs.Any(f=>f.Kind=="Daily") && docs.Any(f=>f.Kind=="Focus"),"catalog and shared preview");
+memory.Refresh(project,"quote",new MemoryOptions(demo,true,false,false,true,true));
+Send("backdated","Backdated handoff");
+File.SetLastWriteTimeUtc(Path.Combine(intake,"backdated.json"),DateTime.UtcNow.AddMinutes(-5));
+var restoredIntake = memory.Refresh(project,"quote",new MemoryOptions(demo,true,true,false,true,true));
+Check(!restoredIntake.Entries.Any(e=>e.Note.RequestId=="backdated") && !restoredIntake.Resume.Contains("Backdated handoff"),
+    "backdated intake skipped after re-enable");
+var manual = Path.Combine(snapshot.Folder,"MEMORY.md");
+File.WriteAllText(manual,"manual change");
+try { memory.Refresh(project,"quote"); throw new Exception("Manual change lost."); }
+catch(IOException) { Check(File.ReadAllText(manual)=="manual change","manual edits protected"); }
+// No live credentials or network requests. The handler rejects any unexpected method.
+Environment.SetEnvironmentVariable("ASANA_TOKEN", "test-only");
+config.SaveAsanaProjectConfig(project,new AsanaProjectConfig { AsanaProjectGids=["77"], WorkstreamProjectMap = new() { ["77"]="quote" } });
+var fake = new FakeAsana();
+using var client = new HttpClient(fake);
+var api = new TaskCommandService(discovery,queue,encoding,config,paths,client);
+var remote = queue.ParseTasksFromProject(project).Single(t=>t.Row.Id=="12345");
+fake.LiveDate = "2027-01-04";
+Check(!(await api.ApplyAsync(remote,"change_due","2027-01-11")).Success && fake.Writes==0,"external edit stops Asana write");
+fake.LiveDate = "2027-01-08";
+fake.AfterWrite = () => File.AppendAllText(path,"external note\n", Encoding.Unicode);
+var timed = await api.ApplyAsync(remote,"change_due","2027-01-11");
+Check(timed.Success && fake.Writes==1 && fake.OnlyDue && File.ReadAllText(path).Contains("external note"),"Asana minimal update, preserve unrelated edit");
+var updatedRemote = queue.ParseTasksFromProject(project).Single(t=>t.Row.Id=="12345");
+fake.AfterWrite = () => File.WriteAllText(path,File.ReadAllText(path).Replace("見積を確認","Edited outside"),Encoding.Unicode);
+var pendingSync = await api.ApplyAsync(updatedRemote,"change_due","2027-01-12");
+Check(pendingSync.Success && pendingSync.Change==null && fake.Writes==2 && pendingSync.Message.Contains("pending"),"Asana accepted, local conflict sync pending");
+var fakeCapture = new CaptureService(new LlmClientService(config),config,encoding,discovery,api,paths,client);
+var preview = new AsanaTaskCreatePreview { TaskName="test creation", ProjectGid="77" };
+await fakeCapture.CreateAsanaTaskAsync(preview,"first");
+await fakeCapture.CreateAsanaTaskAsync(preview,"second");
+Check(fake.Posts==1,"creation timeout prevents duplicate POST");
+var setup = new ContextCompressionLayerService(config);
+var created = await discovery.SetupProjectAsync("Managed","full","project",[]);
+var ccl = await setup.SetupForProjectAsync("Managed","full","project",false);
+Check(created.Success && ccl.Success,"new project and context setup " + ccl.Message);
+var managed = (await discovery.GetProjectInfoListAsync(force:true)).Single(p=>p.Name=="Managed");
+var managedCloud = Path.Combine(root,"cloud","Managed");
+var agentPath = Path.Combine(managed.Path,"AGENTS.md");
+var claudePath = Path.Combine(managed.Path,"CLAUDE.md");
+Check(File.ReadAllText(agentPath).Contains("curia.local.md") && !Directory.Exists(memory.Folder(managed,"")) &&
+    new DirectoryInfo(Path.Combine(managed.Path,".github")).LinkTarget!=null,"sharing defaults off and CLI junction created");
+var connection = memory.Refresh(managed,"", new MemoryOptions(managed.Path,true,true,false,true,true,true));
+MemoryService.Install(managed,"",connection,hub);
+Check(File.ReadAllText(Path.Combine(managed.Path,"_ai-context/curia.local.md")).Contains(connection.Folder)
+    && File.ReadAllText(Path.Combine(managedCloud,".github/copilot-instructions.md")).Contains("curia.local.md")
+    && !Directory.GetFiles(managedCloud,"*.md",SearchOption.AllDirectories).Any(f=>File.ReadAllText(f).Contains(config.ConfigDir)),
+    "shared CLI skills and private mapping");
+File.WriteAllText(agentPath, "My agents");
+File.WriteAllText(claudePath, "My rules");
+var custom = Path.Combine(managedCloud,".claude/skills/custom/SKILL.md");
+Directory.CreateDirectory(Path.GetDirectoryName(custom)!);
+File.WriteAllText(custom,"Custom");
+await discovery.SetupProjectAsync("Managed","full","project",[]);
+var rerun = await setup.SetupForProjectAsync("Managed","full","project",true,true);
+Check(rerun.Success && File.ReadAllText(agentPath)=="My agents" && File.ReadAllText(claudePath)=="My rules" &&
+    File.ReadAllText(custom)=="Custom" && File.Exists(Path.Combine(managedCloud,".claude/skills/curia-resume/SKILL.md")),
+    "repeat setup preserves instructions, custom and collaboration skills");
+string CallText(string name, JsonObject callArgs) => (string)call.Invoke(null,[connection.Folder,name,callArgs])!;
+string State(string text) => JsonNode.Parse(text)!["State"]!.ToString();
+var note = new MemoryEvent(1,"mcp-note","handoff","claude_code",new("Managed",""),"MCP handoff note","reported",[]);
+var hargs = new JsonObject { ["handoff"] = JsonSerializer.SerializeToNode(note, json) };
+var pendingHandoff = CallText("propose_handoff", hargs);
+var duplicateHandoff = CallText("propose_handoff", hargs);
+Check(State(pendingHandoff)=="Pending" && State(duplicateHandoff)=="Pending"
+    && Directory.GetFiles(Path.Combine(connection.Folder,"mcp-intake"),"*.json").Length==1,"propose_handoff MCP-only deduplicated");
+bool scopeRefused = false;
+var wrongNote = new MemoryEvent(1,"mcp-wrong","handoff","claude_code",new("Managed","other"),"Wrong scope","reported",[]);
+try { CallText("propose_handoff", new JsonObject { ["handoff"] = JsonSerializer.SerializeToNode(wrongNote, json) }); }
+catch(TargetInvocationException) { scopeRefused = true; }
+Check(scopeRefused && !File.Exists(Path.Combine(connection.Folder,"mcp-intake/mcp-wrong.json")),"propose_handoff wrong scope refused");
+var afterHandoff = memory.Refresh(managed,"");
+Check(afterHandoff.Entries.Single(e=>e.Note.RequestId=="mcp-note").State=="Daily"
+    && State(CallText("get_proposal_status", new JsonObject { ["request_id"]="mcp-note" }))=="Daily"
+    && State(CallText("propose_handoff", hargs))=="Daily","handoff status after refresh");
+var pendingTask = CallText("propose_task_change", new JsonObject {
+    ["request_id"]="managed-pending",["operation"]="create",["source"]="local",["id"]="",["version"]="",["title"]="Managed pending task" });
+Check(State(pendingTask)=="Pending","MCP task proposal pending");
+var poller = Create();
+var refreshed = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+poller.Refreshed += () => { refreshed.TrySetResult(true); };
+poller.Start();
+await refreshed.Task.WaitAsync(TimeSpan.FromSeconds(15));
+Check(!config.LoadSettings().AiEnabled
+    && poller.Highlights.Any(h=>h.Project.Name=="Managed" && h.Stream=="" && h.Text.Contains("MCP handoff note"))
+    && poller.Highlights.Any(h=>h.Project.Name=="Managed" && h.Review && h.Text.Contains("Needs review")),"polling Highlights with disabled AI");
+poller.Dispose();
+memory.Disconnect(managed,"");
+Check(!memory.Refresh(managed,"").Options.Enabled && File.ReadAllText(Path.Combine(connection.Folder,"bridge/focus.generated.md"))=="Connection disabled.","disconnection clears resume");
+Check(MemoryService.Proposals(connection).Single(p=>p.Proposal.RequestId=="managed-pending").State=="Expired","disconnect expires pending task proposal");
+Exception? uiError = null;
+var thread = new Thread(() =>
+{
+    try
+    {
+        var app = new Curia.App();
+        app.InitializeComponent();
+        var vm = new Curia.ViewModels.MemoryViewModel(discovery,memory,catalog,hub,config,capture);
+        var setupPage = new Curia.Views.Pages.SetupPage(new Curia.ViewModels.SetupViewModel(discovery,setup,memory));
+        setupPage.Measure(new System.Windows.Size(1000,680));
+        var page = new Curia.Views.Pages.MemoryPage(vm,memory);
+        page.Measure(new System.Windows.Size(1000,680));
+        page.Arrange(new System.Windows.Rect(0,0,1000,680));
+    }
+    catch(Exception ex) { uiError = ex; }
+});
+thread.SetApartmentState(ApartmentState.STA);
+thread.Start();
+thread.Join();
+if (uiError != null) throw uiError;
+Check(true,"WPF memory page loaded and arranged");
+
+sealed class FakeAsana : HttpMessageHandler
+{
+    public string LiveDate = "";
+    public int Writes, Posts;
+    public bool OnlyDue;
+    public Action? AfterWrite;
+    protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+    {
+        if (request.Method == HttpMethod.Post) { Posts++; throw new TaskCanceledException("Fixture timeout"); }
+        if (request.Method == HttpMethod.Put)
+        {
+            Writes++;
+            var fields = JsonNode.Parse(await request.Content!.ReadAsStringAsync(cancellationToken))!["data"]!.AsObject();
+            OnlyDue = fields.Count == 1 && fields.ContainsKey("due_on");
+            LiveDate = fields["due_on"]!.ToString();
+            AfterWrite?.Invoke();
+        }
+        else if (request.Method != HttpMethod.Get) throw new Exception("Unexpected method");
+        return new HttpResponseMessage(System.Net.HttpStatusCode.OK)
+        {
+            Content = new StringContent(JsonSerializer.Serialize(new { data = new {
+                due_on = LiveDate, due_at = (string?)null, completed = false, modified_at="test",
+                projects = new[] { new { gid = "77" } }
+            }}))
+        };
+    }
+}
+

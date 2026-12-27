@@ -1,0 +1,23 @@
+using System.Text.Json.Serialization;
+
+namespace Curia.Models;
+
+public sealed record MemoryScope(string Project, string Workstream);
+public sealed record MemoryTask(string Source, string Id);
+public sealed record MemoryEvent(
+    int Schema, string RequestId, string Kind, string Source, MemoryScope Scope,
+    string Summary, string Verification, string[] Evidence,
+    string? Next = null, MemoryTask? Task = null, string? Supersedes = null, int? ExpectedVersion = null);
+
+public sealed record MemoryEntry(
+    MemoryEvent Note, DateTimeOffset Received, string State, int Version,
+    string[] EvidenceVersions, string? Category = null, string? Correction = null)
+{
+    [JsonIgnore] public string Text => Correction ?? Note.Summary;
+    [JsonIgnore] public string Label => $"{State} · {Note.Source} · {Text}";
+}
+
+public sealed record MemoryOptions(string Root, bool Enabled = false, bool Intake = false,
+    bool ShareTitles = false, bool ShareHandoffs = false, bool Tasks = false, bool McpHandoffs = false);
+public sealed record MemorySnapshot(MemoryOptions Options, string Folder, string Resume,
+    IReadOnlyList<MemoryEntry> Entries, string Status);

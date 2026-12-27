@@ -107,6 +107,10 @@ public partial class AgentChatMessage : ObservableObject
 
 public class AgentTaskReference
 {
+    public string Version { get; set; } = "";
+    public string Priority { get; set; } = "";
+    public string DueAt { get; set; } = "";
+    public bool CanChangeDue => CanComplete;
     public string TaskId { get; set; } = "";
     public string Source { get; set; } = "";
     public string Project { get; set; } = "";

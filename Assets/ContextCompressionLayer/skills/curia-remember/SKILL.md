@@ -1,0 +1,104 @@
+---
+name: curia-remember
+description: Proactively submit a concise Curia handoff during Claude Code, Copilot Chat, or Copilot CLI work, without waiting for an explicit request, when a reasoned decision, a verified lesson, or an unresolved next step would change what the next session does. Also use when explicitly asked to remember or hand off. Never use for greetings, thanks, small talk, routine status updates, task-only operations, or when the user declines recording.
+---
+
+# Curia Remember
+
+Leave the next Claude Code or Copilot session only the delta it needs: what changed, why, what is actually known, and what remains. Act during normal work when a meaningful delta appears; do not wait for "remember" and do not interrupt the user's main task for recordkeeping.
+
+## Authorization and activation
+
+Before writing, confirm that the current project's Curia instructions provide all three values:
+
+- the authorized workspace root (the only tree you may reference)
+- the authorized scope: exact `project` and `workstream` values
+- the authorized route, either one intake directory or the Curia MCP propose_handoff tool
+
+Use those values exactly as given. Do not infer, search for, or construct them from the current directory, environment, config files, or other projects. Read only the configured focus.generated.md for the current authorization check, even when it is outside the work root. Do not open other files outside the authorized root. Do not widen the scope.
+
+Write a handoff spontaneously only when Curia instructions allow automatic handoff for this project and a durable delta exists:
+
+- a decision was made, with the chosen option, its reason, and its scope
+- a lesson was verified, with the condition, the action taken, and how it was confirmed
+- work is stopping with an unresolved next step, with what is known, what is unknown, and a concrete next check
+
+If those three values are missing, unclear, or not authorized, do not write. If the user explicitly asked, say nothing was saved and optionally show a short draft in the reply; do not persist it elsewhere. If no explicit request was made, do nothing.
+
+## Do not record
+
+Respect "no-record" immediately and silently:
+
+- If the user says not to record, not to remember, "off the record", "forget this", or otherwise declines, stop. Do not write, do not ask again, do not save it later, and do not route it to another location or tool.
+- A denial, rejected write, missing authorization, or failed check ends this attempt. Do not retry under another filename, in another folder, through another tool or channel, or as a fallback format.
+- Skip greetings, thanks, farewells, small talk, status-only replies, routine file edits, pure task operations, and work that is already recorded or has no meaningful delta. Do not create "session finished" or "work complete" boilerplate notes. If nothing changes what the next session should do, produce no file and no confirmation question.
+- Do not record discussion options as decisions. Do not turn a "this time only" preference into a permanent rule.
+
+## Content rules
+
+- One distinct point per handoff file. Keep the summary short and focused on the delta. Reference existing code or documents by brief relative path instead of repeating them.
+- For a decision, state the chosen option, the reason, and where it applies. Do not include options that are still being considered as if they were settled.
+- For a lesson, include the conditions that trigger it, the action that works, and how it was verified. If it was not verified, treat it as reported or unverified and, when useful, make verification the next step.
+- For unresolved work, separate what was observed from what is still a hypothesis. Give one concrete next step only when it exists; never invent follow-up work for completed work.
+- Keep evidence separate from hypotheses. Use `verified` only when you directly observed or tested the claim in this session. Use `reported` when a person or another source stated it without independent confirmation. Use `unverified` for assumptions, guesses, or unchecked ideas. A decision being made does not prove its implementation works.
+- Never include secrets or credentials (tokens, passwords, API keys, private keys, personal data), conversation transcripts or verbatim chat logs, unrelated projects, or personal memory. Do not include absolute local paths; evidence paths must be relative.
+- Never duplicate. Do not submit the same decision, lesson, or next step again under a new request ID, and do not write this handoff through more than one channel. Compare against the authorized resume and this session only. Never enumerate or read the intake. Curia deduplicates submissions.
+- This skill never performs direct task changes. Do not complete, create, delete, reschedule, comment on, or reprioritize tasks, do not touch task files, `MEMORY.md`, `current_focus.md`, decision logs, source files, or configuration, and do not call tools or commands that change tasks.
+
+## Intake route
+
+Verify the snapshot allows automatic intake and the route agrees with the instructions. If it says MCP only, call propose_handoff once with the JSON below as the handoff object. Treat Pending as awaiting intake. Never submit a file for that route or retry after denial.
+
+For file intake, create exactly one new UTF-8 (no BOM) JSON file named `<request_id>.json` in the authorized intake directory. Never overwrite, append to, or rename an existing file. Do not create the directory or search for another one; if it is missing, stop and report nothing was saved.
+
+Schema:
+
+```json
+{
+  "schema": 1,
+  "request_id": "unique-request-id",
+  "kind": "handoff",
+  "source": "claude_code",
+  "scope": {
+    "project": "exact authorized project",
+    "workstream": "exact authorized workstream"
+  },
+  "summary": "concise statement of the delta",
+  "verification": "reported",
+  "evidence": [
+    "relative/path/to/file"
+  ],
+  "next": "optional concrete next step"
+}
+```
+
+Field rules:
+
+- `schema`: the integer `1`.
+- `request_id`: the ID supplied by Curia instructions or the user if one is given; otherwise generate a new unique ID. It is also the filename stem. Use 1–80 ASCII letters, digits, hyphens or underscores with no path separators, no `..`, and no secret data. Never reuse an ID and never invent a task ID.
+- `kind`: always `handoff`.
+- `source`: exactly the active client: `claude_code`, `copilot_chat`, or `copilot_cli`. Do not guess; if it cannot be determined, do not write.
+- `scope`: exact `project` and `workstream` values from Curia instructions. Do not add or broaden fields.
+- `summary`: the concise delta. No greeting, transcript, or unsupported conclusion.
+- `verification`: exactly `verified`, `reported`, or `unverified`, using the definitions above.
+- `evidence`: a JSON array of relative file paths from inside the authorized root that directly support the summary. No absolute paths, URLs, `..`, invented paths, or unrelated files. Never cite the resume as proof for a new decision. Use `[]` when no file supports it; do not label the handoff `verified` on the strength of an unsupported claim.
+- `next`: optional. Include only a concrete unresolved next step; omit the field when there is none.
+- Only when the user explicitly retracts or corrects a prior claim, provide supersedes (original request ID) and expected_version (integer) from the authorized snapshot. When unavailable leave the original unchanged and ask for review. A new test result or progress on a previously planned step is a separate handoff. Omit supersedes and expected_version for follow-ups. A failed check does not revoke the earlier design decision.
+- If the snapshot has no matching project, workstream and enabled intake permission, stop. Do not add other fields.
+
+## Reporting status
+
+- If file creation succeeds, report it as pending intake: the file was created and is still waiting for Curia to read and accept it. Do not call it recorded, saved to memory, reflected in a decision log, or updated in tasks.
+- If explicitly requested and creation is skipped, denied, fails, or is blocked by a duplicate, report not saved or not submitted. Do not retry through another path and do not claim success.
+
+## No hooks
+
+Do not install hooks, edit client or project configuration, register background watchers, or change settings. This skill only describes what the active agent does during the conversation.
+
+## Examples
+
+- "Decision: we will keep option B because timezone preservation matters; applies to the sync service." -> one handoff with the decision, reason, and scope; implementation is not verified unless it was tested.
+- "The date-only update dropped the time; preserving the time after reload worked in a test." -> one handoff with the reproduction condition, fix, confirmation, and `verified`; do not close any task.
+- "The time is probably lost during sync; need to reproduce it." -> write only as `unverified` with the concrete reproduction as the next step if useful; never state that sync is the proven cause.
+- "Thanks, all good." -> no file.
+- The user says not to record -> no file and no follow-up.

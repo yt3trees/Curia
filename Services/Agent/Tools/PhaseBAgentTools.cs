@@ -66,7 +66,7 @@ public class CreateTaskTool : ICuriaAgentTool
     private readonly ProjectDiscoveryService _discovery;
     private readonly CaptureService _capture;
     public CreateTaskTool(ProjectDiscoveryService discovery, CaptureService capture) => (_discovery, _capture) = (discovery, capture);
-    public AgentToolDescriptor Descriptor { get; } = new() { Name = "create_task", CapabilityRequirements = AgentToolCapability.Asana, RiskLevel = ToolRiskLevel.Write, Description = "Creates an Asana task in a managed project after approval.", ParametersSchema = "{\"project\":\"required project name\",\"title\":\"required task title\",\"due_on\":\"optional YYYY-MM-DD\",\"notes\":\"optional\",\"project_gid\":\"optional configured Asana project GID\"}" };
+    public AgentToolDescriptor Descriptor { get; } = new() { Name = "create_task", RiskLevel = ToolRiskLevel.Write, Description = "Create a local or Asana task after approval. Specify source explicitly.", ParametersSchema = "{\"source\":\"local or asana\",\"workstream\":\"optional local id\",\"project\":\"required project name\",\"title\":\"required task title\",\"due_on\":\"optional YYYY-MM-DD\",\"notes\":\"optional\",\"project_gid\":\"optional configured Asana project GID\"}" };
     public async Task<AgentToolResult> ExecuteAsync(JsonObject arguments, CancellationToken ct)
     {
         var projects = await _discovery.GetProjectInfoListAsync(ct: ct);
@@ -74,9 +74,21 @@ public class CreateTaskTool : ICuriaAgentTool
         if (project == null) return Fail(error!);
         var title = AgentToolArguments.String(arguments, "title");
         if (title.Length == 0) return Fail("title is required.");
+        var source = AgentToolArguments.String(arguments, "source");
+        if (source == "local")
+        {
+            var local = await _capture.CreateLocalTaskAsync(new CaptureClassification
+            {
+                ProjectName = project.DisplayName, Summary = title, Category = "task",
+                DueOn = AgentToolArguments.String(arguments, "due_on"),
+                WorkstreamHint = AgentToolArguments.String(arguments, "workstream")
+            }, title, ct);
+            return new() { Success = local.Success, Content = local.Message, DisplaySummary = local.Message };
+        }
+        if (source is not ("" or "asana")) return Fail("Unknown source.");
         var (gids, _) = _capture.LoadAsanaProjectGids(project);
         var gid = AgentToolArguments.String(arguments, "project_gid");
-        if (gid.Length == 0) gid = gids.FirstOrDefault() ?? "";
+        if (gid.Length == 0 && gids.Count == 1) gid = gids[0];
         if (gid.Length == 0 || !gids.Contains(gid)) return Fail("No valid configured Asana project GID was found. Specify a configured project_gid.");
         var preview = new AsanaTaskCreatePreview { ProjectName = project.DisplayName, ProjectGid = gid, TaskName = title, Notes = AgentToolArguments.String(arguments, "notes"), DueOn = AgentToolArguments.String(arguments, "due_on") };
         var key = $"agent:{project.HiddenKey}:{gid}:{title}:{preview.DueOn}";

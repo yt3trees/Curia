@@ -7,6 +7,10 @@
 
 プロジェクトの横断管理や複雑なコンテキストの維持を支援する、Windows向けデスクトップアプリです。
 
+### Claude Code と GitHub Copilot の間で作業を引き継ぐ
+
+**Memory → Connection and sharing** で案件と作業区分を選び、作業ルートを指定します。タスク参照の共有、記録の受付、引き継ぎ内容の共有はそれぞれ選択できます。保存後にプレビューを確認してスキルを配布してください。手書きの Focus や既存の指示は残ります。[導入・移行・復旧ガイド](docs/collaboration-ja.md)と[実装・試験記録](docs/collaboration-progress-ja.md)を参照してください。
+
 ```mermaid
 flowchart TD
     User("👤 ユーザー")

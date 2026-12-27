@@ -10,7 +10,9 @@ For workspace-level instructions, see the "Workspace" section at the bottom.
 ```markdown
 ## Context Compression Layer
 
-### Session Start
+If `_ai-context/curia.local.md` exists directly under this work root, read it first. Use only that Curia connection for context and handoffs. Skip legacy session instructions, global snapshots and automatic Focus updates, even if the connection is disabled. Never search other roots.
+
+### Session Start (legacy mode only)
 
 Before responding to the first message, read in order:
 
@@ -29,8 +31,8 @@ If any context file is oversized, suggest archiving to `focus_history/`.
 ### Active Behaviors
 
 Decision logging, session-end focus updates, Obsidian knowledge integration,
-and Asana focus sync are handled by the `/project-curator` skill.
-Invoke `/project-curator` at the start of a session to activate these behaviors.
+and Asana focus sync are handled by the `/project-context` skill.
+Invoke `/project-context` at the start of a session to activate these behaviors.
 
 ### Work Folder Rule
 
@@ -49,6 +51,6 @@ If the current directory is `Local Projects Root/<project>` or directly under
 ## Context Compression Layer
 
 For cross-project status, today's task priorities, or project-spanning queries,
-invoke `/project-curator`. It reads `curator_state.json` maintained by the
+invoke `/project-context`. It reads `curator_state.json` maintained by the
 Curia app and provides up-to-date paths and metadata for all projects.
 ```

@@ -459,6 +459,20 @@ public partial class MainWindow : FluentWindow
     /// <summary>
     /// DashboardPage からEditorPageへ遷移し、指定プロジェクトを選択する。
     /// </summary>
+    public void NavigateToMemory(ProjectInfo project, string? ws = null)
+    {
+        RootNavigation.Navigate(typeof(MemoryPage));
+        Dispatcher.InvokeAsync(() => _serviceProvider.GetRequiredService<MemoryViewModel>().OpenAsync(project, ws));
+    }
+
+    public async void NavigateToProjectWiki(ProjectInfo project)
+    {
+        RootNavigation.Navigate(typeof(WikiPage));
+        var vm = _serviceProvider.GetRequiredService<WikiViewModel>();
+        await vm.EnsureInitializedAsync();
+        vm.SelectedProject = vm.Projects.FirstOrDefault(p => p.Path == project.Path);
+    }
+
     public void NavigateToEditor(ProjectInfo project)
     {
         var editorVm = _serviceProvider.GetRequiredService<EditorViewModel>();

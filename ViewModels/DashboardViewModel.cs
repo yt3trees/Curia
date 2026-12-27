@@ -40,14 +40,7 @@ public class WorkstreamCardItem
 }
 
 /// <summary>完了 1 回分の記録。Undo はこれだけを見て戻す。</summary>
-public sealed class TaskCompletion(TodayQueueTask task, TaskFileChange? change)
-{
-    public TodayQueueTask Task { get; } = task;
-    public TaskFileChange? Change { get; } = change;
-
-    // Asana は戻せたがファイルで失敗したとき、やり直しで Asana を二度呼ばないための印
-    public bool IsAsanaReopened { get; set; }
-}
+public sealed record TaskCompletion(TodayQueueTask Task, TaskResult Result);
 
 public sealed record CompletionResult(bool Success, string Message, TaskCompletion? Completion);
 
@@ -417,6 +410,7 @@ public partial class DashboardViewModel : ObservableObject
 {
     private readonly ProjectDiscoveryService _discoveryService;
     private readonly ConfigService _configService;
+    private readonly TaskCommandService _commands;
     private readonly TodayQueueService _todayQueueService;
     private readonly StateSnapshotService _stateSnapshotService;
     private readonly SilenceAlertService _silenceAlertService;
@@ -598,10 +592,23 @@ public partial class DashboardViewModel : ObservableObject
     // Dashboard -> Timeline 遷移コールバック
     public Action<ProjectInfo>? OnOpenInTimeline;
 
+    private readonly MemoryService _memory;
+    [ObservableProperty] private List<MemoryHighlight> memoryHighlights = [];
+
+    private void RefreshHighlights()
+    {
+        var items = _memory.Highlights.Where(h => !_hiddenKeys.Contains(h.Project.HiddenKey)
+            && (string.IsNullOrEmpty(SelectedProjectFilter) || SelectedProjectFilter == "All Projects"
+                || SelectedProjectFilter == h.Project.DisplayName || SelectedProjectFilter == h.Project.DisplayName + " / " + h.Stream)
+            && (string.IsNullOrEmpty(SelectedWorkstreamFilter) || SelectedWorkstreamFilter == "All Workstreams"
+                || SelectedWorkstreamFilter == h.Stream)).ToList();
+        MemoryHighlights = items.Where(h => !h.Review).Take(1).Concat(items.Where(h => h.Review)).ToList();
+    }
+
     public DashboardViewModel(
         ProjectDiscoveryService discoveryService,
         ConfigService configService,
-        TodayQueueService todayQueueService,
+        TodayQueueService todayQueueService, TaskCommandService commands, MemoryService memory,
         StateSnapshotService stateSnapshotService,
         SilenceAlertService silenceAlertService,
         FocusSignalCollectorService focusSignalCollectorService,
@@ -613,6 +620,10 @@ public partial class DashboardViewModel : ObservableObject
         _discoveryService = discoveryService;
         _configService = configService;
         _todayQueueService = todayQueueService;
+        _memory = memory;
+        memory.Refreshed += () => Application.Current?.Dispatcher.InvokeAsync(RefreshHighlights);
+        _commands = commands;
+        commands.Changed += () => Application.Current?.Dispatcher.InvokeAsync(() => LoadTodayQueueAsync());
         _stateSnapshotService = stateSnapshotService;
         _silenceAlertService = silenceAlertService;
         _focusSignalCollectorService = focusSignalCollectorService;
@@ -930,6 +941,7 @@ public partial class DashboardViewModel : ObservableObject
 
     private void ApplyProjectFilter()
     {
+        RefreshHighlights();
         var tasks = _cachedAllTasks;
         var projectFilter = SelectedProjectFilter;
         var workstreamFilter = SelectedWorkstreamFilter;
@@ -1055,32 +1067,13 @@ public partial class DashboardViewModel : ObservableObject
         if (!TryBeginTask(key)) return null;
         try
         {
-            TaskFileChange? change;
-            string? fileError;
-            if (task.IsLocalOnly)
-            {
-                TodayQueueStatus = "Today Queue: Completing local task...";
-                (change, fileError) = await Task.Run(() => _todayQueueService.MarkLocalTaskCompletedInFile(task));
-                if (change == null)
-                {
-                    TodayQueueStatus = "Today Queue: Task not completed.";
-                    return new CompletionResult(false, fileError ?? "", null);
-                }
-            }
-            else
-            {
-                TodayQueueStatus = "Today Queue: Submitting to Asana...";
-                var (ok, msg) = await _todayQueueService.CompleteAsanaTaskAsync(task.AsanaTaskGid!);
-                TodayQueueStatus = $"Today Queue: {msg}";
-                if (!ok) return new CompletionResult(false, msg, null);
-                (change, fileError) = await Task.Run(() => _todayQueueService.MarkTaskCompletedInFile(task));
-            }
-
+            var result = await _commands.ApplyAsync(task, "complete");
+            TodayQueueStatus = $"Today Queue: {result.Message}";
+            if (!result.Success) return new(false, result.Message, null);
             Interlocked.Increment(ref _taskFileVersion);
             _cachedAllTasks.RemoveAll(t => t.CompletionKey == key);
             ApplyProjectFilter();
-            if (task.IsLocalOnly) TodayQueueStatus = "Today Queue: Task completed.";
-            return new CompletionResult(true, fileError ?? "", new TaskCompletion(task, change));
+            return new(true, result.Change == null ? result.Message : "", new TaskCompletion(task, result));
         }
         finally
         {
@@ -1098,25 +1091,12 @@ public partial class DashboardViewModel : ObservableObject
         if (!TryBeginTask(key)) return new UndoResult(false, "This task is still being updated.", true);
         try
         {
-            if (!task.IsLocalOnly && !completion.IsAsanaReopened)
-            {
-                var (ok, msg) = await _todayQueueService.SetAsanaTaskCompletedAsync(task.AsanaTaskGid!, false);
-                if (!ok) return new UndoResult(false, msg, true);
-                completion.IsAsanaReopened = true;
-            }
-
-            var result = completion.Change == null
-                ? TaskFileRestoreResult.Restored
-                : await Task.Run(() => _todayQueueService.RestoreLinesInFile(completion.Change));
+            var result = await _commands.ApplyAsync(task, "undo", undo: completion.Result);
             Interlocked.Increment(ref _taskFileVersion);
-
-            var prefix = task.IsLocalOnly ? "" : "Reopened in Asana. ";
-            if (result == TaskFileRestoreResult.Failed)
-                return new UndoResult(false, $"{prefix}tasks.md couldn’t be written.", true);
-            if (result == TaskFileRestoreResult.FileChanged)
+            if (!result.Success || result.Change == null)
             {
                 await LoadTodayQueueAsync();
-                return new UndoResult(false, $"{prefix}The file changed, so it wasn’t restored.", false);
+                return new(false, result.Message, false);
             }
         }
         finally
@@ -1131,24 +1111,18 @@ public partial class DashboardViewModel : ObservableObject
         TodayQueueTask task, string dueOn, string dueAt = "")
     {
         TodayQueueStatus = "Today Queue: Updating due date...";
-        var (ok, msg) = await _todayQueueService.UpdateDueDateAsync(task.AsanaTaskGid!, dueOn, dueAt);
-        if (ok)
-        {
-            // tasks.md のファイルも更新してから再読み込み
-            var dateOnly = string.IsNullOrWhiteSpace(dueOn)
-                ? (dueAt.Length >= 10 ? dueAt[..10] : "")
-                : dueOn;
-            await Task.Run(() => _todayQueueService.UpdateDueDateInFile(task, dateOnly));
-            await LoadTodayQueueAsync();
-        }
-        else
-            TodayQueueStatus = $"Today Queue: {msg}";
-        return (ok, msg);
+        var result = await _commands.ApplyAsync(task, "change_due", dueOn, dueAt);
+        if (result.Success) await LoadTodayQueueAsync();
+        TodayQueueStatus = $"Today Queue: {result.Message}";
+        return (result.Success, result.Message);
     }
 
-    public async Task SnoozeTaskAsync(TodayQueueTask task)
+    public Task<TaskResult> RenameTaskAsync(TodayQueueTask task, string title)
+        => _commands.ApplyAsync(task, "rename", newTitle: title);
+
+    public async Task SnoozeTaskAsync(TodayQueueTask task, DateTime? checkAgain = null, string reason = "")
     {
-        await Task.Run(() => _todayQueueService.SnoozeTask(task.SnoozeKey));
+        await Task.Run(() => _todayQueueService.SnoozeTask(task.SnoozeKey, checkAgain, reason));
         ApplyProjectFilter();
     }
 
@@ -1218,6 +1192,7 @@ public partial class DashboardViewModel : ObservableObject
         {
             _hiddenKeys.Add(card.Info.HiddenKey);
             _configService.SaveHiddenProjects(_hiddenKeys);
+        RefreshHighlights();
         }
         card.IsHidden = true;
         if (!ShowHidden)
@@ -1229,6 +1204,7 @@ public partial class DashboardViewModel : ObservableObject
     {
         _hiddenKeys.Remove(card.Info.HiddenKey);
         _configService.SaveHiddenProjects(_hiddenKeys);
+        RefreshHighlights();
         // 更新でカードが作り直されていることがあるので、今のカードも探して戻す
         card.IsHidden = false;
         foreach (var c in _allCards.Where(c => c.Info.HiddenKey == card.Info.HiddenKey)) c.IsHidden = false;

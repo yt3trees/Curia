@@ -38,6 +38,7 @@
 - `Today Queue` は `tasks.md` の未完了タスクを読み込み、Overdue / Today / In Nd / No due で表示します。
 - Today Queueの各行では、Asanaで開く、翌日までsnooze、Asanaで完了化ができます。
 - Today Queueヘッダーでは、プロジェクト/Workstreamフィルタ、Show All(Top 10 と最大100件)、snooze一括解除、手動更新、高さ固定/可変の切り替えができます。
+- Memory共有が有効な場合、Dashboard に最新の引き継ぎの Resume と確認待ちの Needs review が表示されます。クリックすると該当する Memory の範囲を開きます。
 
 ### DashboardのAI機能
 
@@ -161,44 +162,52 @@ Agent/Rule の定義を一元管理し、プロジェクト単位・CLI単位で
 
 ## Setup - New Project
 
-プロジェクトの新規作成、構成チェック、アーカイブ、Tier 変換をまとめて行えるページです。
+プロジェクトの新規作成・更新、構成チェック、アーカイブ、Tier 変換、Memory を開く操作をまとめて行えるページです。
 
 ![](../_assets/Setup-NewProject.png)
 
 New Project タブ:
 
-- Project Name: 既存プロジェクトを選ぶと Tier/Category を自動補完し、ExternalSharePath の追加や AI Context Setup の実行が可能
-- Tier: `full (standard)` または `mini`
-- Category: `project (time-bound)` または `domain`
-- ExternalSharePath(任意): 共有データ用のカスタムパス
-- Also run AI Context Setup: チェックすると `_ai-context/context/` と `_ai-context/obsidian_notes/` のジャンクションも自動作成
-- Overwrite existing skills (-Force): `.claude/skills/`、`.codex/skills/`、`.gemini/skills/`、`.github/skills/` を既存でも再配置
-- Setup Project ボタンでフォルダ構成、ジャンクション、スキルファイルを作成
+- Project Name: 新規プロジェクトを作成、または既存プロジェクトを選んで構成を更新。既存を選ぶと Tier/Category を自動補完し、ExternalSharedPaths の追加や AI Context Setup の実行が可能
+- Detect from BOX: BOXのみのプロジェクトを一覧から選ぶと下の項目を自動入力
+- Tier: `full (standard)` または `mini (lightweight)`
+- Category: `project (time-bound)` または `domain (ongoing)`
+- ExternalSharedPaths(任意、1行に1パス): 共有データ用のカスタムパス
+- Also run AI Context Setup: チェックすると `_ai-context/context/` と `_ai-context/obsidian_notes/` のジャンクションを作成し、同梱の `project-context` ファイルを配置
+- Update project-context files (-Force): `.claude/skills/`、`.codex/skills/`、`.gemini/skills/`、`.github/skills/` の同梱 `project-context` スキルファイルを更新
+- Restore bundled project-context files (keep other skills): 同梱の `project-context` ファイルだけを復元し、無関係なスキルやカスタムスキルは削除・リセットしない
+- 既存のローカル CLI フォルダは保持されます。Setup は想定どおりの共有ジャンクションだけを再利用し、想定外のジャンクションは警告して保持します。
+- Setup Project で基本のフォルダ構成とジャンクションを作成し、AI Context Setup で AI コンテキストファイルと同梱スキルを追加
+- Configure Memory は Setup 成功後に表示され、対象プロジェクトの Memory を開きます。Memory 共有は任意です。2つの Curia スキルを配置する前に Work root と権限を確認します。
 - Output エリアに実行ログを表示
 
 Check タブ:
 
 - 既存プロジェクトのフォルダ構成、ジャンクション、スキルファイルを検証
+- `_ai-context/curia.local.md` がある場合はローカル Curia マッピング、`.github/copilot-instructions.md`、`curia-resume` / `curia-remember` スキルも検証
 - 不足や破損があれば報告
 
 Archive タブ:
 
-- プロジェクトをアーカイブ先に移動し、ジャンクションをクリーンアップ
+- Dry Run を外して実行するとプロジェクトを `_archive/` に移動し、ジャンクションをクリーンアップ
+- 実際のアーカイブ時はそのプロジェクトの全 Workstream 範囲の Memory 接続も無効化。移動後は Memory から再接続します。
 
 Convert Tier タブ:
 
-- `full` と `mini` の Tier 間でプロジェクトを変換し、フォルダ構成を調整
+- Dry Run を外して実行すると `full` と `mini` の Tier 間でプロジェクトを変換し、フォルダ構成を調整
+- 実際の変換時もそのプロジェクトの全範囲の Memory 接続を無効化。移動後は Memory から再接続します。
 
 ## Setup - Workstreams
 
-プロジェクト内の Workstream を作成・ラベル編集・クローズ/再開できます。
+プロジェクト内の Workstream を作成・ラベル編集・クローズ/再開し、Memory を開けます。
 
 ![](../_assets/Setup-Workstreams.png)
 
-- プロジェクト選択ドロップダウンと Reload ボタン
-- Add Workstream: Workstream ID(kebab-case)、ラベル(任意)、表示ラベル(任意)を入力し、Create Workstream で作成
-- Existing Workstreams に各 Workstream の ID、ラベル、ステータス(Active / Closed)を一覧表示
-- Close ボタンで Closed に変更、Reopen で Active に復帰
+- プロジェクト選択ドロップダウンと Memory、Reload ボタン
+- Add Workstream: Workstream ID(kebab-case)、Label(任意)を入力し、Create Workstream で作成
+- Existing Workstreams に各 Workstream の ID、編集可能なラベル、ステータス(Active / Closed)を一覧表示
+- 各行の Memory ボタンは Closed のとき無効
+- Close は Workstream を Closed にし、その Workstream の Memory 共有を停止します。ファイルはそのまま残ります。Reopen で Active に復帰し、再開後は Memory から再接続します。
 - Save Labels でラベルの変更を保存
 - Output エリアに実行ログを表示
 

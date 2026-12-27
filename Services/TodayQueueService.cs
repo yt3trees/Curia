@@ -1,6 +1,4 @@
 using System.IO;
-using System.Net.Http;
-using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
@@ -82,14 +80,26 @@ public partial class TodayQueueTask : ObservableObject
     public bool IsIdle => !IsBusy;
 
     // ローカルタスク (GID なし) もファイルパスがあれば完了可能
-    public bool CanComplete => !string.IsNullOrWhiteSpace(AsanaTaskGid)
-                            || !string.IsNullOrWhiteSpace(AsanaFilePath);
-    // ローカル専用かどうか (API 不要で完了可能)
-    public bool IsLocalOnly => string.IsNullOrWhiteSpace(AsanaTaskGid);
+    private string? _parsedLine;
+    private TaskRow? _row;
+    public TaskRow Row
+    {
+        get
+        {
+            if (_row == null || _parsedLine != SourceLine)
+            {
+                _parsedLine = SourceLine;
+                _row = TaskRow.Parse(SourceLine);
+            }
+            return _row;
+        }
+    }
+    public bool CanComplete => Row.Writable && !string.IsNullOrWhiteSpace(AsanaFilePath);
+    public bool IsLocalOnly => Row.Source == "local";
     public bool HasAsanaUrl => !string.IsNullOrWhiteSpace(AsanaUrl);
 
-    // Snooze の識別キー: Asana GID があればそれを使い、なければ "ProjectShortName|Title"
-    public string SnoozeKey => !string.IsNullOrEmpty(AsanaTaskGid)
+    // Stable local IDs distinguish rows with identical titles across workstreams.
+    public string SnoozeKey => Row.Source == "local" ? $"{AsanaFilePath}|{Row.Id}" : !string.IsNullOrEmpty(AsanaTaskGid)
         ? AsanaTaskGid
         : $"{ProjectShortName}|{Title}";
 
@@ -144,20 +154,14 @@ public sealed record TaskLineChange(int LineIndex, string Before, string After);
 /// <summary>完了にしたときに変えた行の記録。Undo はこの行だけを戻す。</summary>
 public sealed record TaskFileChange(string Path, IReadOnlyList<TaskLineChange> Lines);
 
-public enum TaskFileRestoreResult { Restored, FileChanged, Failed }
-
 public class TodayQueueService
 {
     private readonly ConfigService _configService;
     private readonly FileEncodingService _fileEncodingService;
-    private static readonly HttpClient _http = new();
 
     // Snooze 状態: key → snooze解除日時
-    private Dictionary<string, DateTime> _snooze = [];
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, DateTime> _snooze = new();
     private bool _snoozeLoaded;
-
-    // 続けて完了したときに、同じ tasks.md の読み書きが重ならないようにする
-    private readonly object _fileGate = new();
 
     // PS1 の TabTodayQueue.ps1 から移植したパターン
     private static readonly Regex TopLevelAnyRx =
@@ -168,10 +172,6 @@ public class TodayQueueService
         new(@"^\s{4}-\s+\[ \]\s+(.+)$", RegexOptions.Compiled);
     private static readonly Regex DueDateRx =
         new(@"\(Due:\s*(\d{4}-\d{2}-\d{2})\)", RegexOptions.Compiled);
-    private static readonly Regex AsanaUrlRx =
-        new(@"\[\[Asana\]\((https?://[^)]+)\)\]", RegexOptions.Compiled);
-    private static readonly Regex AsanaGidRx =
-        new(@"/(\d+)$", RegexOptions.Compiled);
     private static readonly Regex RoleTagRx =
         new(@"^\[(?:Owner|Collab|Other)\]\s*", RegexOptions.Compiled);
     private static readonly Regex ColaboTagRx =
@@ -232,7 +232,7 @@ public class TodayQueueService
         return tasks;
     }
 
-    private static List<TodayQueueTask> ParseTasksFromAsanaFile(
+    private List<TodayQueueTask> ParseTasksFromAsanaFile(
         string asanaPath,
         string projectDisplayName,
         string? workstreamId = null,
@@ -243,7 +243,7 @@ public class TodayQueueService
         string[] lines;
         try
         {
-            lines = File.ReadAllLines(asanaPath, Encoding.UTF8);
+            lines = Regex.Split(_fileEncodingService.ReadFile(asanaPath).content, @"\r\n|\n|\r");
         }
         catch (OperationCanceledException)
         {
@@ -319,7 +319,7 @@ public class TodayQueueService
                     if (string.IsNullOrWhiteSpace(body) || body.StartsWith("<!--")) continue;
                     if (ColaboTagRx.IsMatch(body) || OtherTagRx.IsMatch(body)) continue;
 
-                    var dueDate = ParseDueDate(body) ?? currentParent.DueDate;
+                    var dueDate = ParseDueDate(body);
                     var (asanaUrl, asanaGid) = ParseAsanaLink(body);
                     var title = StripExtras(body);
 
@@ -385,11 +385,24 @@ public class TodayQueueService
         catch { }
     }
 
-    public void SnoozeTask(string key)
+    private string ReasonPath(string key) => Path.Combine(_configService.ConfigDir, "check-ins", TaskRow.Hash(key) + ".json");
+    public string Reason(string key)
+    {
+        var path = ReasonPath(key);
+        return CheckAgain(key) != null && File.Exists(path) ? MemoryService.Load(path, "") : "";
+    }
+
+    public void SnoozeTask(string key, DateTime? checkAgain = null, string reason = "")
     {
         EnsureSnoozeLoaded();
-        _snooze[key] = DateTime.Today.AddDays(1); // 明日まで snooze
+        if (reason.Length > 0 || File.Exists(ReasonPath(key))) MemoryService.Store(ReasonPath(key), reason);
+        _snooze[key] = checkAgain?.Date ?? DateTime.Today.AddDays(1);
         SaveSnooze();
+    }
+
+    public void ClearCheckIn(string key)
+    {
+        if (_snooze.TryRemove(key, out _)) SaveSnooze();
     }
 
     public void UnsnoozeAll()
@@ -398,12 +411,18 @@ public class TodayQueueService
         SaveSnooze();
     }
 
+    public DateTime? CheckAgain(string key)
+    {
+        EnsureSnoozeLoaded();
+        return _snooze.TryGetValue(key, out var until) && until > DateTime.Now ? until : null;
+    }
+
     public bool IsSnoozed(string key)
     {
         EnsureSnoozeLoaded();
         if (!_snooze.TryGetValue(key, out var until)) return false;
         if (until > DateTime.Now) return true;
-        _snooze.Remove(key); // 期限切れを削除
+        _snooze.TryRemove(key, out _); // 期限切れを削除
         return false;
     }
 
@@ -438,299 +457,9 @@ public class TodayQueueService
             .Take(limit)];
     }
 
-    /// <summary>
-    /// Asana API で指定タスクを完了にする。
-    /// PS1: Invoke-TodayQueueCompleteAsanaTask 相当。
-    /// </summary>
-    public async Task<(bool Success, string Message)> CompleteAsanaTaskAsync(string taskGid)
-        => await SetAsanaTaskCompletedAsync(taskGid, true);
-
-    /// <summary>Asana タスクの完了状態を更新する。Agent の Undo 操作でも使用する。</summary>
-    public async Task<(bool Success, string Message)> SetAsanaTaskCompletedAsync(string taskGid, bool completed, CancellationToken ct = default)
-    {
-        if (string.IsNullOrWhiteSpace(taskGid))
-            return (false, "This task has no Asana ID.");
-
-        var token = GetAsanaToken();
-        if (string.IsNullOrWhiteSpace(token))
-            return (false, "The Asana token isn’t set. Add it in Settings, or set ASANA_TOKEN.");
-
-        try
-        {
-            var uri = $"https://app.asana.com/api/1.0/tasks/{taskGid}";
-            var body = JsonSerializer.Serialize(new { data = new { completed } });
-            var req = new HttpRequestMessage(HttpMethod.Put, uri)
-            {
-                Content = new StringContent(body, Encoding.UTF8, "application/json")
-            };
-            req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
-
-            var resp = await _http.SendAsync(req, ct);
-            if (resp.IsSuccessStatusCode)
-                return (true, completed
-                    ? $"Marked as done in Asana ({taskGid})"
-                    : $"Reopened in Asana ({taskGid})");
-
-            var err = await resp.Content.ReadAsStringAsync(ct);
-            return (false, (int)resp.StatusCode == 401
-                ? "Asana didn’t accept the token. Check it in Settings."
-                : $"Asana returned an error ({(int)resp.StatusCode}). {ReadAsanaError(err)}".TrimEnd());
-        }
-        catch (Exception ex)
-        {
-            Debug.WriteLine($"[TodayQueue] SetAsanaTaskCompletedAsync error: {ex}");
-            return (false, ex is OperationCanceledException
-                ? "Asana didn’t respond in time."
-                : "Asana couldn’t be reached. Check your connection.");
-        }
-    }
-
-    // {"errors":[{"message":"..."}]} から理由の文だけを取り出す。形が違えば空
-    private static string ReadAsanaError(string body)
-    {
-        try
-        {
-            using var doc = JsonDocument.Parse(body);
-            return doc.RootElement.GetProperty("errors")[0].GetProperty("message").GetString() ?? "";
-        }
-        catch (Exception)
-        {
-            return "";
-        }
-    }
-
-    /// <summary>
-    /// Asana API でタスクの期日を更新する。dueAt が空でない場合は due_at、そうでなければ due_on を使用。
-    /// </summary>
-    public async Task<(bool Success, string Message)> UpdateDueDateAsync(
-        string taskGid, string dueOn, string dueAt = "")
-    {
-        if (string.IsNullOrWhiteSpace(taskGid))
-            return (false, "Asana task GID not found.");
-
-        var token = GetAsanaToken();
-        if (string.IsNullOrWhiteSpace(token))
-            return (false, "Asana token not configured.");
-
-        try
-        {
-            var uri  = $"https://app.asana.com/api/1.0/tasks/{taskGid}";
-            object payload;
-            if (!string.IsNullOrWhiteSpace(dueAt))
-                payload = new { data = new { due_at = dueAt } };
-            else if (!string.IsNullOrWhiteSpace(dueOn))
-                payload = new { data = new { due_on = dueOn } };
-            else
-                payload = new { data = new { due_on = (string?)null } };
-
-            var body = JsonSerializer.Serialize(payload);
-            var req  = new HttpRequestMessage(HttpMethod.Put, uri)
-            {
-                Content = new StringContent(body, Encoding.UTF8, "application/json")
-            };
-            req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
-
-            var resp = await _http.SendAsync(req);
-            if (resp.IsSuccessStatusCode)
-                return (true, "Due date updated.");
-
-            var err     = await resp.Content.ReadAsStringAsync();
-            var snippet = err.Length > 200 ? err[..200] : err;
-            return (false, $"Asana API error: {(int)resp.StatusCode} {snippet}");
-        }
-        catch (Exception ex)
-        {
-            return (false, $"Asana API error: {ex.Message}");
-        }
-    }
-
-    /// <summary>
-    /// tasks.md 内の該当タスク行の (Due: ...) を更新・挿入・削除する。
-    /// dueOn が空なら既存の Due 記述を除去する。
-    /// </summary>
-    public void UpdateDueDateInFile(TodayQueueTask task, string dueOn)
-    {
-        if (string.IsNullOrWhiteSpace(task.AsanaFilePath) || !File.Exists(task.AsanaFilePath)) return;
-        if (string.IsNullOrWhiteSpace(task.AsanaTaskGid)) return;
-
-        try
-        {
-            var (content, encoding) = _fileEncodingService.ReadFile(task.AsanaFilePath);
-            var gid = Regex.Escape(task.AsanaTaskGid);
-            string updated;
-
-            if (string.IsNullOrWhiteSpace(dueOn))
-            {
-                // Due 削除: GID を含む行から (Due: ...) を取り除く
-                var removePattern = @"(?m)^([ \t]*-\s+\[[ x]\].*" + gid + @".*?)\s*\(Due:\s*\d{4}-\d{2}-\d{2}\)(.*)$";
-                updated = Regex.Replace(content, removePattern, "$1$2",
-                    RegexOptions.None, TimeSpan.FromSeconds(5));
-            }
-            else
-            {
-                // 既存の (Due: ...) を置換
-                var replacePattern = @"(?m)^([ \t]*-\s+\[[ x]\].*" + gid + @".*?)\(Due:\s*\d{4}-\d{2}-\d{2}\)(.*)$";
-                updated = Regex.Replace(content, replacePattern, $"$1(Due: {dueOn})$2",
-                    RegexOptions.None, TimeSpan.FromSeconds(5));
-
-                if (updated == content)
-                {
-                    // Due がない行 → [[Asana...]] の直前に挿入
-                    var insertPattern = @"(?m)^([ \t]*-\s+\[[ x]\].*" + gid + @".*?)(\s*\[\[Asana\].*)$";
-                    updated = Regex.Replace(content, insertPattern, $"$1 (Due: {dueOn})$2",
-                        RegexOptions.None, TimeSpan.FromSeconds(5));
-                }
-            }
-
-            if (updated != content)
-                _fileEncodingService.WriteFile(task.AsanaFilePath, updated, encoding);
-        }
-        catch (Exception ex)
-        {
-            Debug.WriteLine($"[TodayQueue] UpdateDueDateInFile error: {ex}");
-        }
-    }
-
-    /// <summary>
-    /// tasks.md 内の該当タスク行のチェックボックスを [ ] から [x] に更新する。
-    /// 変えた行の記録を返す。該当する行がなければ Change も Error も null。
-    /// </summary>
-    public (TaskFileChange? Change, string? Error) MarkTaskCompletedInFile(TodayQueueTask task)
-    {
-        if (string.IsNullOrWhiteSpace(task.AsanaTaskGid)) return (null, null);
-
-        // GID を含む未完了の行を全部変える
-        var rx = new Regex(@"^[ \t]*-\s+\[ \].*" + Regex.Escape(task.AsanaTaskGid));
-        return CheckLines(task, (lines, _) =>
-            [.. Enumerable.Range(0, lines.Count).Where(i => rx.IsMatch(lines[i].Text))]);
-    }
-
-    /// <summary>
-    /// ローカルタスク (GID なし) のチェックボックスを [ ] → [x] に更新する。
-    /// 読んだときの行の位置と中身で特定する。題名が同じ別の行は変えない。
-    /// </summary>
-    public (TaskFileChange? Change, string? Error) MarkLocalTaskCompletedInFile(TodayQueueTask task)
-    {
-        var (change, error) = CheckLines(task, (lines, encoding) =>
-        {
-            bool IsSource(int i) => AsParsed(lines[i].Text, encoding) == task.SourceLine;
-
-            if (task.SourceLineIndex >= 0 && task.SourceLineIndex < lines.Count && IsSource(task.SourceLineIndex))
-                return [task.SourceLineIndex];
-
-            // 上に行が足されるなどして位置がずれたときは、同じ中身の行が 1 つだけなら続ける
-            var same = Enumerable.Range(0, lines.Count).Where(IsSource).ToList();
-            return same.Count == 1 ? same : [];
-        });
-        return change == null && error == null
-            ? (null, "Its line in tasks.md has changed. Refresh and try again.")
-            : (change, error);
-    }
-
-    /// <summary>
-    /// 完了で変えた行だけを元に戻す。1 行でも中身が変わっていたら何も書き換えない。
-    /// </summary>
-    public TaskFileRestoreResult RestoreLinesInFile(TaskFileChange change)
-    {
-        lock (_fileGate)
-        {
-            try
-            {
-                if (!File.Exists(change.Path)) return TaskFileRestoreResult.FileChanged;
-                var (content, encoding) = _fileEncodingService.ReadFile(change.Path);
-                var lines = SplitLines(content);
-                if (change.Lines.Any(c => c.LineIndex >= lines.Count || lines[c.LineIndex].Text != c.After))
-                    return TaskFileRestoreResult.FileChanged;
-
-                _fileEncodingService.WriteFile(change.Path,
-                    ReplaceLines(content, lines, change.Lines.Select(c => (c.LineIndex, c.Before))), encoding);
-                return TaskFileRestoreResult.Restored;
-            }
-            catch (Exception ex)
-            {
-                Debug.WriteLine($"[TodayQueue] RestoreLinesInFile error: {ex}");
-                return TaskFileRestoreResult.Failed;
-            }
-        }
-    }
-
-    private static readonly Regex UncheckedBoxRx =
-        new(@"^([ \t]*-\s+)\[ \]", RegexOptions.Compiled);
-
-    private (TaskFileChange? Change, string? Error) CheckLines(
-        TodayQueueTask task,
-        Func<List<(int Start, string Text)>, string, List<int>> findLines)
-    {
-        lock (_fileGate)
-        {
-            try
-            {
-                if (string.IsNullOrWhiteSpace(task.AsanaFilePath) || !File.Exists(task.AsanaFilePath))
-                    return (null, "tasks.md wasn’t found.");
-
-                var (content, encoding) = _fileEncodingService.ReadFile(task.AsanaFilePath);
-                var lines = SplitLines(content);
-                var changes = findLines(lines, encoding)
-                    .Select(i => new TaskLineChange(i, lines[i].Text, UncheckedBoxRx.Replace(lines[i].Text, "$1[x]")))
-                    .Where(c => c.Before != c.After)
-                    .ToList();
-                if (changes.Count == 0) return (null, null);
-
-                _fileEncodingService.WriteFile(task.AsanaFilePath,
-                    ReplaceLines(content, lines, changes.Select(c => (c.LineIndex, c.After))), encoding);
-                return (new TaskFileChange(task.AsanaFilePath, changes), null);
-            }
-            catch (Exception ex)
-            {
-                Debug.WriteLine($"[TodayQueue] CheckLines error: {ex}");
-                return (null, ex is IOException
-                    ? "tasks.md couldn’t be written. Another app may be using it."
-                    : $"tasks.md couldn’t be written ({ex.GetType().Name}).");
-            }
-        }
-    }
-
-    // 行の数え方は File.ReadAllLines と同じ (\r\n、\n、\r)。改行そのものは content に残す
-    private static List<(int Start, string Text)> SplitLines(string content)
-    {
-        var lines = new List<(int, string)>();
-        int start = 0;
-        while (start < content.Length)
-        {
-            int end = content.AsSpan(start).IndexOfAny('\r', '\n');
-            end = end < 0 ? content.Length : start + end;
-            lines.Add((start, content[start..end]));
-            start = end + (end + 1 < content.Length && content[end] == '\r' && content[end + 1] == '\n' ? 2 : 1);
-        }
-        return lines;
-    }
-
-    private static string ReplaceLines(
-        string content, List<(int Start, string Text)> lines, IEnumerable<(int Index, string Text)> replacements)
-    {
-        var sb = new StringBuilder(content);
-        foreach (var (index, text) in replacements.OrderByDescending(r => r.Index))
-            sb.Remove(lines[index].Start, lines[index].Text.Length).Insert(lines[index].Start, text);
-        return sb.ToString();
-    }
-
-    // 一覧は tasks.md を常に UTF-8 として読んでいる。Shift_JIS のファイルでも比べられるよう、同じ読み方に直す
-    private static string AsParsed(string line, string encoding)
-        => encoding == "SJIS"
-            ? Encoding.UTF8.GetString(Encoding.GetEncoding("shift_jis").GetBytes(line))
-            : line;
-
-    // PS1: Get-TodayQueueAsanaToken 相当
-    private string GetAsanaToken()
-    {
-        var envToken = Environment.GetEnvironmentVariable("ASANA_TOKEN");
-        if (!string.IsNullOrWhiteSpace(envToken)) return envToken;
-
-        return _configService.LoadAsanaGlobalConfig().AsanaToken?.Trim() ?? "";
-    }
-
     private static DateTime? ParseDueDate(string body)
     {
+        if (DateTimeOffset.TryParse(TaskRow.Parse(body).DueAt, out var timed)) return timed.LocalDateTime;
         var m = DueDateRx.Match(body);
         if (!m.Success) return null;
         if (DateTime.TryParseExact(m.Groups[1].Value, "yyyy-MM-dd", null,
@@ -741,21 +470,14 @@ public class TodayQueueService
 
     private static (string? Url, string? Gid) ParseAsanaLink(string body)
     {
-        var m = AsanaUrlRx.Match(body);
-        if (!m.Success) return (null, null);
-        var url = m.Groups[1].Value;
-        var urlBase = url.Split('?')[0].TrimEnd('/');
-        var gidMatch = AsanaGidRx.Match(urlBase);
-        var gid = gidMatch.Success ? gidMatch.Groups[1].Value : null;
-        return (url, gid);
+        var row = TaskRow.Parse(body);
+        if (row.Source != "asana") return (null, null);
+        return ($"https://app.asana.com/0/0/{row.Id}", row.Id);
     }
 
     private static string StripExtras(string body)
     {
-        var s = AsanaUrlRx.Replace(body, "").Trim();
-        s = DueDateRx.Replace(s, "").Trim();
-        s = RoleTagRx.Replace(s, "");
-        return s.Trim();
+        return RoleTagRx.Replace(TaskRow.Clean(body), "").Trim();
     }
 
     // PS1: Get-TodayQueuePriority 相当
