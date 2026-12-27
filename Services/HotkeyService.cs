@@ -35,6 +35,12 @@ public class HotkeyService : IHotkeyService
     public Action? OnCaptureActivated { get; set; }
     public Action? OnCommandPaletteActivated { get; set; }
 
+    /// <summary>ウィンドウに結び付いているか。結び付く前は、登録できたかどうかを判断できない。</summary>
+    public bool IsAttached => _hwnd != IntPtr.Zero;
+
+    /// <summary>設定の欄でキーを取り込んでいる間の受け取り手。true を返すと、いつもの動きをしない。</summary>
+    public Func<string, bool>? Recorder { get; set; }
+
     /// <summary>現在のホットキー表示文字列 (例: "Ctrl+Shift+P")</summary>
     public string HotkeyDisplayText { get; private set; } = "";
 
@@ -146,6 +152,18 @@ public class HotkeyService : IHotkeyService
         if (msg == Win32Interop.WM_HOTKEY)
         {
             var id = wParam.ToInt32();
+            var pressed = id switch
+            {
+                Win32Interop.HOTKEY_ID => _config,
+                Win32Interop.CAPTURE_HOTKEY_ID => _captureConfig,
+                Win32Interop.COMMAND_PALETTE_HOTKEY_ID => _commandPaletteConfig,
+                _ => null,
+            };
+            if (pressed != null && Recorder?.Invoke(BuildDisplayText(pressed.Modifiers, pressed.Key)) == true)
+            {
+                handled = true;
+                return IntPtr.Zero;
+            }
             if (id == Win32Interop.HOTKEY_ID)
             {
                 OnActivated?.Invoke();

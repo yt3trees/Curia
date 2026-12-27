@@ -3,6 +3,7 @@ using System.Windows;
 using System.Windows.Data;
 using System.Windows.Media;
 using Curia.Models;
+using Wpf.Ui.Controls;
 using MediaBrush = System.Windows.Media.Brush;
 using MediaColor = System.Windows.Media.Color;
 
@@ -76,6 +77,16 @@ public class IntToVisibilityConverter : IValueConverter
         => throw new NotImplementedException();
 }
 
+/// <summary>文字列が空のときだけ表示する (空の欄に重ねる案内)。</summary>
+public class EmptyToVisibilityConverter : IValueConverter
+{
+    public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
+        => string.IsNullOrEmpty(value as string) ? Visibility.Visible : Visibility.Collapsed;
+
+    public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture)
+        => throw new NotImplementedException();
+}
+
 /// <summary>null または空文字列を Collapsed、それ以外を Visible に変換する。</summary>
 public class NullOrEmptyToVisibilityConverter : IValueConverter
 {
@@ -86,49 +97,36 @@ public class NullOrEmptyToVisibilityConverter : IValueConverter
         => throw new NotImplementedException();
 }
 
-/// <summary>SyncLogEntryKind をアイコン文字に変換する。</summary>
+/// <summary>SyncLogEntryKind をアイコンに変換する。Info は印なし。</summary>
 public class SyncLogKindToIconConverter : IValueConverter
 {
     public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
-    {
-        if (value is not SyncLogEntryKind kind) return "";
-        return kind switch
+        => value switch
         {
-            SyncLogEntryKind.Found       => "✓",
-            SyncLogEntryKind.Fetching    => "↓",
-            SyncLogEntryKind.FetchResult => "→",
-            SyncLogEntryKind.Output      => "▸",
-            SyncLogEntryKind.Done        => "✔",
-            SyncLogEntryKind.Error       => "✗",
-            SyncLogEntryKind.Skipped     => "–",
-            _                            => "",
+            SyncLogEntryKind.Found       => SymbolRegular.Checkmark16,
+            SyncLogEntryKind.Fetching    => SymbolRegular.ArrowDown16,
+            SyncLogEntryKind.FetchResult => SymbolRegular.ArrowRight16,
+            SyncLogEntryKind.Output      => SymbolRegular.Document16,
+            SyncLogEntryKind.Done        => SymbolRegular.CheckmarkCircle16,
+            SyncLogEntryKind.Error       => SymbolRegular.ErrorCircle16,
+            SyncLogEntryKind.Skipped     => SymbolRegular.Subtract16,
+            _                            => SymbolRegular.Empty,
         };
-    }
 
     public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture)
         => throw new NotImplementedException();
 }
 
-/// <summary>SyncLogEntryKind をテキスト色ブラシに変換する。</summary>
+/// <summary>SyncLogEntryKind をアイコンの色に変換する。色を付けるのは終わりとエラーだけ。</summary>
 public class SyncLogKindToBrushConverter : IValueConverter
 {
     public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
-    {
-        if (value is not SyncLogEntryKind kind) return DependencyProperty.UnsetValue;
-        var key = kind switch
+        => Application.Current.TryFindResource(value switch
         {
-            SyncLogEntryKind.Found       => "AppGreen",
-            SyncLogEntryKind.Fetching    => "AppBlue",
-            SyncLogEntryKind.FetchResult => "AppSubtext0",
-            SyncLogEntryKind.Output      => "AppYellow",
-            SyncLogEntryKind.Done        => "AppGreen",
-            SyncLogEntryKind.Error       => "AppRed",
-            SyncLogEntryKind.Info        => "AppSubtext0",
-            SyncLogEntryKind.Skipped     => "AppOverlay0",
-            _                            => "AppText",
-        };
-        return Application.Current.TryFindResource(key) ?? System.Windows.Media.Brushes.White;
-    }
+            SyncLogEntryKind.Done  => "AppGreen",
+            SyncLogEntryKind.Error => "AppRed",
+            _                      => "AppSubtext0",
+        }) ?? DependencyProperty.UnsetValue;
 
     public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture)
         => throw new NotImplementedException();
@@ -139,15 +137,15 @@ public class SyncLogKindToMarginConverter : IValueConverter
 {
     public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
     {
-        if (value is not SyncLogEntryKind kind) return new Thickness(8, 0, 8, 0);
+        if (value is not SyncLogEntryKind kind) return new Thickness(0);
         return kind switch
         {
-            SyncLogEntryKind.Found       => new Thickness(16, 0, 8, 0),
-            SyncLogEntryKind.Output      => new Thickness(16, 0, 8, 0),
-            SyncLogEntryKind.Fetching    => new Thickness(24, 0, 8, 0),
-            SyncLogEntryKind.FetchResult => new Thickness(32, 0, 8, 0),
-            SyncLogEntryKind.Skipped     => new Thickness(16, 0, 8, 0),
-            _                            => new Thickness(8, 0, 8, 0),
+            SyncLogEntryKind.Found       => new Thickness(8, 0, 0, 0),
+            SyncLogEntryKind.Output      => new Thickness(8, 0, 0, 0),
+            SyncLogEntryKind.Fetching    => new Thickness(16, 0, 0, 0),
+            SyncLogEntryKind.FetchResult => new Thickness(24, 0, 0, 0),
+            SyncLogEntryKind.Skipped     => new Thickness(8, 0, 0, 0),
+            _                            => new Thickness(0),
         };
     }
 

@@ -24,6 +24,36 @@ public partial class SetupPage : WpfUserControl, INavigableView<SetupViewModel>
 
         ViewModel.OpenMemory = (project, ws) => (Window.GetWindow(this) as MainWindow)?.NavigateToMemory(project, ws);
         InitializeComponent();
+        ShowTab();
+        ViewModel.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(SetupViewModel.SelectedTabIndex)) ShowTab();
+        };
+    }
+
+    private void OnTabClick(object sender, RoutedEventArgs e)
+        => ViewModel.SelectedTabIndex = Tabs.Children.IndexOf((UIElement)sender);
+
+    private void ShowTab()
+    {
+        for (var i = 0; i < Tabs.Children.Count; i++)
+        {
+            var selected = i == ViewModel.SelectedTabIndex;
+            ((System.Windows.Controls.RadioButton)Tabs.Children[i]).IsChecked = selected;
+            Panels.Children[i].Visibility = selected ? Visibility.Visible : Visibility.Collapsed;
+        }
+    }
+
+    // 横に並ばない幅では、出力を入力の下に置く
+    private void OnPageSizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        var beside = e.NewSize.Width >= 48 + 384 + 440;
+        OutputColumn.Width = new GridLength(beside ? 384 : 0);
+        OutputRow.Height = beside ? new GridLength(0) : new GridLength(0.6, GridUnitType.Star);
+        System.Windows.Controls.Grid.SetColumn(OutputCard, beside ? 1 : 0);
+        System.Windows.Controls.Grid.SetRow(OutputCard, beside ? 0 : 1);
+        System.Windows.Controls.Grid.SetColumnSpan(OutputCard, beside ? 1 : 2);
+        OutputCard.Margin = beside ? new Thickness(24, 0, 0, 0) : new Thickness(0, 16, 0, 0);
     }
 
     private async void OnLoaded(object sender, RoutedEventArgs e)

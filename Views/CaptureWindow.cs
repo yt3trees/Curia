@@ -754,7 +754,8 @@ public class CaptureWindow : AppDialog
         {
             var projects = _projects;
             var project = projects.FirstOrDefault(p =>
-                string.Equals(p.Name, projName, StringComparison.OrdinalIgnoreCase));
+                string.Equals(p.Name, projName, StringComparison.OrdinalIgnoreCase)
+                || string.Equals(p.DisplayName, projName, StringComparison.OrdinalIgnoreCase));
             if (project != null)
                 OnNavigateToFile(project.Name, result.TargetFilePath);
         }

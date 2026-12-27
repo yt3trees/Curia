@@ -8,183 +8,219 @@
         d:DesignHeight="600" d:DesignWidth="900"
         Loaded="OnLoaded">
 
+    <UserControl.Resources>
+        <!-- 表のセル。面と選択の印は行が持つので、セルは中身だけを置く -->
+        <Style x:Key="RepoCell" TargetType="DataGridCell">
+            <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRingInside}"/>
+            <Setter Property="Foreground" Value="{DynamicResource AppText}"/>
+            <Setter Property="FontSize" Value="14"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="DataGridCell">
+                        <Border Background="Transparent" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter VerticalAlignment="Center"/>
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+            <Setter Property="Padding" Value="8,0"/>
+        </Style>
+        <Style x:Key="FirstRepoCell" TargetType="DataGridCell" BasedOn="{StaticResource RepoCell}">
+            <Setter Property="Padding" Value="16,0,8,0"/>
+        </Style>
+        <Style x:Key="CellText" TargetType="TextBlock">
+            <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+    </UserControl.Resources>
+
     <Grid>
         <Grid.RowDefinitions>
-            <RowDefinition Height="Auto"/>
-            <!-- ツールバー -->
+            <RowDefinition Height="56"/>
             <RowDefinition Height="*"/>
-            <!-- DataGrid -->
             <RowDefinition Height="Auto"/>
-            <!-- ステータス -->
         </Grid.RowDefinitions>
 
-        <!-- ===== ツールバー ===== -->
-        <Border Grid.Row="0" Background="Transparent"
-                BorderBrush="{DynamicResource AppBorderSubtle}"
-                BorderThickness="0,0,0,1"
-                Padding="16,11">
-            <Grid>
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto"/>
-                    <ColumnDefinition Width="*"/>
-                    <ColumnDefinition Width="Auto"/>
-                </Grid.ColumnDefinitions>
-
-                <TextBlock Grid.Column="0" Text="Git Repos"
-                           FontSize="17" FontWeight="SemiBold"
-                           Foreground="{DynamicResource AppText}"
-                           VerticalAlignment="Center"
-                           Margin="0,0,16,0"/>
-
-                <ComboBox Grid.Column="1"
+        <!-- ===== 上の帯 ===== -->
+        <DockPanel Margin="24,0">
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="8,0,0,0">
+                <ui:Button Style="{StaticResource SecondaryButton}" Content="Copy clone script"
+                           Command="{Binding CopyCloneScriptCommand}"
+                           IsEnabled="{Binding IsScanning, Converter={StaticResource InverseBoolConverter}}"
+                           ToolTip="Copy a script that clones every repository in the list"/>
+                <ui:Button Style="{StaticResource PrimaryButton}" Content="Scan" Margin="8,0,0,0"
+                           Command="{Binding ScanCommand}"
+                           IsEnabled="{Binding IsScanning, Converter={StaticResource InverseBoolConverter}}"
+                           ToolTip="Find the repositories in development/source"/>
+                <ui:Button Style="{StaticResource IconButton}" Margin="8,0,0,0" Click="OnMoreClick"
+                           ToolTip="More" AutomationProperties.Name="More">
+                    <ui:Button.ContextMenu>
+                        <ContextMenu DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}">
+                            <MenuItem Header="Save to cloud" Command="{Binding SaveToCloudCommand}"
+                                      IsEnabled="{Binding IsScanning, Converter={StaticResource InverseBoolConverter}}"
+                                      ToolTip="Save the list to shared/git_repos.json"/>
+                            <MenuItem Header="Load from cloud" Command="{Binding LoadFromCloudCommand}"
+                                      IsEnabled="{Binding IsScanning, Converter={StaticResource InverseBoolConverter}}"
+                                      ToolTip="Load the list from shared/git_repos.json"/>
+                        </ContextMenu>
+                    </ui:Button.ContextMenu>
+                    <ui:SymbolIcon Symbol="MoreHorizontal20" FontSize="20" Foreground="{DynamicResource AppSubtext0}"/>
+                </ui:Button>
+            </StackPanel>
+            <TextBlock DockPanel.Dock="Left" Text="Git Repos" FontSize="22" FontWeight="Bold" LineHeight="28"
+                       Foreground="{DynamicResource AppText}" VerticalAlignment="Center" Margin="0,0,16,0"/>
+            <Grid HorizontalAlignment="Right" VerticalAlignment="Center">
+                <Border Width="200"/>
+                <ComboBox Style="{StaticResource InputComboBox}"
                           ItemsSource="{Binding Projects}"
                           SelectedItem="{Binding SelectedProject}"
                           DisplayMemberPath="DisplayName"
-                          Padding="8,5,6,5"
-                          MinWidth="200" MaxWidth="320"
-                          HorizontalAlignment="Left"
-                          VerticalAlignment="Center"
-                          Background="{DynamicResource AppPillSurface}"
-                          BorderBrush="{DynamicResource AppBorderSubtle}"
-                          Foreground="{DynamicResource AppText}"/>
-
-                <!-- アクションボタン群 -->
-                <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
-                    <ui:Button Content="Scan"
-                               Command="{Binding ScanCommand}"
-                               Appearance="Primary"
-                               Height="30" Padding="12,0" FontSize="12"
-                               IsEnabled="{Binding IsScanning, Converter={StaticResource InverseBoolConverter}}"
-                               Margin="6,0,0,0"/>
-                    <ui:Button Content="Save to Cloud"
-                               Style="{StaticResource LinearPillUiButton}"
-                               Command="{Binding SaveToCloudCommand}"
-                               Height="30" Padding="10,0" FontSize="12"
-                               IsEnabled="{Binding IsScanning, Converter={StaticResource InverseBoolConverter}}"
-                               Margin="6,0,0,0"/>
-                    <ui:Button Content="Load from Cloud"
-                               Style="{StaticResource LinearPillUiButton}"
-                               Command="{Binding LoadFromCloudCommand}"
-                               Height="30" Padding="10,0" FontSize="12"
-                               IsEnabled="{Binding IsScanning, Converter={StaticResource InverseBoolConverter}}"
-                               Margin="6,0,0,0"/>
-                    <ui:Button Content="Copy Clone Script"
-                               Style="{StaticResource LinearPillUiButton}"
-                               Command="{Binding CopyCloneScriptCommand}"
-                               Height="30" Padding="10,0" FontSize="12"
-                               IsEnabled="{Binding IsScanning, Converter={StaticResource InverseBoolConverter}}"
-                               Margin="6,0,0,0"/>
-                </StackPanel>
+                          AutomationProperties.Name="Project"/>
+                <TextBlock Text="Choose a project" IsHitTestVisible="False" FontSize="14"
+                           Foreground="{DynamicResource AppSubtext0}" VerticalAlignment="Center" Margin="12,0,32,0"
+                           TextTrimming="CharacterEllipsis">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock">
+                            <Setter Property="Visibility" Value="Collapsed"/>
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding SelectedProject}" Value="{x:Null}">
+                                    <Setter Property="Visibility" Value="Visible"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
             </Grid>
-        </Border>
+        </DockPanel>
 
-        <!-- ===== DataGrid ===== -->
-        <Grid Grid.Row="1">
-            <DataGrid ItemsSource="{Binding Repos}"
-                      SelectedItem="{Binding SelectedRepo}"
-                      AutoGenerateColumns="False"
-                      IsReadOnly="True"
-                      CanUserAddRows="False"
-                      CanUserDeleteRows="False"
-                      GridLinesVisibility="Horizontal"
-                      Background="Transparent"
-                      RowBackground="{DynamicResource AppSurface0}"
-                      AlternatingRowBackground="{DynamicResource AppBase}"
-                      BorderThickness="0"
-                      ColumnHeaderHeight="30"
-                      RowHeight="28"
-                      FontSize="12">
-                <DataGrid.ColumnHeaderStyle>
-                    <Style TargetType="DataGridColumnHeader">
-                        <Setter Property="Background" Value="{DynamicResource AppMantle}"/>
-                        <Setter Property="Foreground" Value="{DynamicResource AppSubtext0}"/>
-                        <Setter Property="FontSize" Value="11.5"/>
-                        <Setter Property="FontWeight" Value="SemiBold"/>
-                        <Setter Property="Padding" Value="10,6"/>
-                        <Setter Property="BorderBrush" Value="{DynamicResource AppBorderSubtle}"/>
-                        <Setter Property="BorderThickness" Value="0,0,1,1"/>
-                    </Style>
-                </DataGrid.ColumnHeaderStyle>
-                <DataGrid.Resources>
-                    <!-- 全列共通のテキストスタイル (上下中央揃え) -->
-                    <Style x:Key="CenterTextColumnStyle" TargetType="TextBlock">
-                        <Setter Property="VerticalAlignment" Value="Center"/>
-                        <Setter Property="Padding" Value="6,0"/>
-                    </Style>
-                </DataGrid.Resources>
-                <DataGrid.CellStyle>
-                    <Style TargetType="DataGridCell">
-                        <Setter Property="Foreground" Value="{DynamicResource AppText}"/>
-                        <Setter Property="BorderThickness" Value="0"/>
-                        <Setter Property="VerticalContentAlignment" Value="Center"/>
+        <!-- ===== 一覧 ===== -->
+        <Grid Grid.Row="1" Margin="24,0">
+            <Border Style="{StaticResource Card}" Padding="0,4,0,12" VerticalAlignment="Top"
+                    Visibility="{Binding Repos.Count, Converter={StaticResource IntToVisibilityConverter}}">
+                <DataGrid x:Name="RepoGrid"
+                          ItemsSource="{Binding Repos}"
+                          SelectedItem="{Binding SelectedRepo}"
+                          AutoGenerateColumns="False" IsReadOnly="True"
+                          CanUserAddRows="False" CanUserDeleteRows="False" CanUserResizeRows="False"
+                          SelectionMode="Single" HeadersVisibility="Column" GridLinesVisibility="None"
+                          Background="Transparent"
+                          BorderThickness="0" ColumnHeaderHeight="32"
+                          ColumnHeaderStyle="{StaticResource TableColumnHeader}"
+                          CellStyle="{StaticResource RepoCell}">
+                    <DataGrid.RowStyle>
+                        <Style TargetType="DataGridRow" BasedOn="{StaticResource TableDataGridRow}">
+                            <Setter Property="Height" Value="48"/>
+                        </Style>
+                    </DataGrid.RowStyle>
+                    <DataGrid.Columns>
+                        <DataGridTemplateColumn Header="Repository" Width="180" MinWidth="120" SortMemberPath="RepoName"
+                                                ClipboardContentBinding="{Binding RepoName}"
+                                                CellStyle="{StaticResource FirstRepoCell}">
+                            <DataGridTemplateColumn.HeaderStyle>
+                                <Style TargetType="DataGridColumnHeader" BasedOn="{StaticResource TableColumnHeader}">
+                                    <Setter Property="Padding" Value="16,0,8,0"/>
+                                </Style>
+                            </DataGridTemplateColumn.HeaderStyle>
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <StackPanel>
+                                        <TextBlock Text="{Binding RepoName}" ToolTip="{Binding RelativePath}"
+                                                   FontWeight="SemiBold" LineHeight="20" TextTrimming="CharacterEllipsis"/>
+                                        <TextBlock Text="{Binding ProjectName}" FontSize="12" LineHeight="16"
+                                                   TextTrimming="CharacterEllipsis" Foreground="{DynamicResource AppSubtext0}"/>
+                                    </StackPanel>
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+                        <DataGridTemplateColumn Header="Project" Visibility="Collapsed" SortMemberPath="ProjectName"
+                                                ClipboardContentBinding="{Binding ProjectName}"/>
+                        <DataGridTextColumn Header="Remote" Binding="{Binding RemoteText}" Width="*" MinWidth="56"
+                                            SortMemberPath="RemoteOrigin" ClipboardContentBinding="{Binding RemoteOrigin}">
+                            <DataGridTextColumn.ElementStyle>
+                                <Style TargetType="TextBlock" BasedOn="{StaticResource CellText}">
+                                    <Setter Property="ToolTip" Value="{Binding RemoteToolTip}"/>
+                                </Style>
+                            </DataGridTextColumn.ElementStyle>
+                        </DataGridTextColumn>
+                        <DataGridTextColumn Header="Branch" Binding="{Binding Branch}" Width="130" MinWidth="72">
+                            <DataGridTextColumn.ElementStyle>
+                                <Style TargetType="TextBlock" BasedOn="{StaticResource CellText}">
+                                    <Setter Property="ToolTip" Value="{Binding Branch}"/>
+                                </Style>
+                            </DataGridTextColumn.ElementStyle>
+                        </DataGridTextColumn>
+                        <DataGridTextColumn Header="Last commit" Binding="{Binding LastCommitText}" Width="104" MinWidth="100"
+                                            SortMemberPath="LastCommitDate" ClipboardContentBinding="{Binding LastCommitDate}">
+                            <DataGridTextColumn.ElementStyle>
+                                <Style TargetType="TextBlock" BasedOn="{StaticResource CellText}">
+                                    <Setter Property="Typography.NumeralAlignment" Value="Tabular"/>
+                                </Style>
+                            </DataGridTextColumn.ElementStyle>
+                        </DataGridTextColumn>
+                        <DataGridTemplateColumn Width="112" MinWidth="112" CanUserSort="False" CanUserResize="False">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                                        <ui:Button Style="{StaticResource IconButton}"
+                                                   Command="{Binding DataContext.OpenRepoFolderCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"
+                                                   CommandParameter="{Binding}"
+                                                   ToolTip="Open folder in Explorer" AutomationProperties.Name="Open folder in Explorer">
+                                            <ui:SymbolIcon Symbol="FolderOpen20" FontSize="20" Foreground="{DynamicResource AppSubtext0}"/>
+                                        </ui:Button>
+                                        <ui:Button Style="{StaticResource IconButton}"
+                                                   Command="{Binding DataContext.OpenRepoTerminalCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"
+                                                   CommandParameter="{Binding}"
+                                                   ToolTip="Open terminal" AutomationProperties.Name="Open terminal">
+                                            <ui:SymbolIcon Symbol="WindowConsole20" FontSize="20" Foreground="{DynamicResource AppSubtext0}"/>
+                                        </ui:Button>
+                                        <ui:Button Style="{StaticResource IconButton}"
+                                                   Click="OnShowGitLog" Tag="{Binding}"
+                                                   ToolTip="Show git log" AutomationProperties.Name="Show git log">
+                                            <ui:SymbolIcon Symbol="History20" FontSize="20" Foreground="{DynamicResource AppSubtext0}"/>
+                                        </ui:Button>
+                                    </StackPanel>
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+                    </DataGrid.Columns>
+                </DataGrid>
+            </Border>
+
+            <!-- 空のとき -->
+            <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" MaxWidth="400">
+                <StackPanel.Style>
+                    <Style TargetType="StackPanel">
+                        <Setter Property="Visibility" Value="Collapsed"/>
                         <Style.Triggers>
-                            <Trigger Property="IsSelected" Value="True">
-                                <Setter Property="Background" Value="{DynamicResource AppSurface2}"/>
-                                <Setter Property="Foreground" Value="{DynamicResource AppText}"/>
-                            </Trigger>
+                            <MultiDataTrigger>
+                                <MultiDataTrigger.Conditions>
+                                    <Condition Binding="{Binding Repos.Count}" Value="0"/>
+                                    <Condition Binding="{Binding IsScanning}" Value="False"/>
+                                </MultiDataTrigger.Conditions>
+                                <Setter Property="Visibility" Value="Visible"/>
+                            </MultiDataTrigger>
                         </Style.Triggers>
                     </Style>
-                </DataGrid.CellStyle>
-                <DataGrid.Columns>
-                    <DataGridTextColumn Header="Project" Binding="{Binding ProjectName}" Width="120" ElementStyle="{StaticResource CenterTextColumnStyle}"/>
-                    <DataGridTextColumn Header="Repository" Binding="{Binding RepoName}" Width="150" FontWeight="SemiBold" ElementStyle="{StaticResource CenterTextColumnStyle}"/>
-                    <DataGridTextColumn Header="Remote URL" Binding="{Binding RemoteOrigin}" Width="*" ElementStyle="{StaticResource CenterTextColumnStyle}"/>
-                    <DataGridTextColumn Header="Branch" Binding="{Binding Branch}" Width="90" ElementStyle="{StaticResource CenterTextColumnStyle}"/>
-                    <DataGridTextColumn Header="Last Commit" Binding="{Binding LastCommitDate}" Width="110" ElementStyle="{StaticResource CenterTextColumnStyle}"/>
-                    <DataGridTemplateColumn Header="Action" Width="240">
-                        <DataGridTemplateColumn.CellTemplate>
-                            <DataTemplate>
-                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
-                                    <ui:Button Style="{StaticResource LinearGhostUiButton}"
-                                               Content="Open"
-                                               Padding="8,2"
-                                               MinWidth="52"
-                                               Margin="0,0,4,0"
-                                               Command="{Binding DataContext.OpenRepoFolderCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"
-                                               CommandParameter="{Binding}"/>
-                                    <ui:Button Style="{StaticResource LinearGhostUiButton}"
-                                               Content="Terminal"
-                                               Padding="8,2"
-                                               MinWidth="64"
-                                               Margin="0,0,4,0"
-                                               Command="{Binding DataContext.OpenRepoTerminalCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"
-                                               CommandParameter="{Binding}"/>
-                                    <ui:Button Style="{StaticResource LinearGhostUiButton}"
-                                               Content="Log"
-                                               Padding="8,2"
-                                               MinWidth="44"
-                                               Click="OnShowGitLog"
-                                               Tag="{Binding}"/>
-                                </StackPanel>
-                            </DataTemplate>
-                        </DataGridTemplateColumn.CellTemplate>
-                    </DataGridTemplateColumn>
-                </DataGrid.Columns>
-            </DataGrid>
+                </StackPanel.Style>
+                <TextBlock Text="No repositories in the list" FontSize="17" FontWeight="SemiBold" LineHeight="24"
+                           Foreground="{DynamicResource AppText}" HorizontalAlignment="Center"/>
+                <TextBlock Text="Choose a project and select Scan. Repositories in development/source appear here."
+                           FontSize="14" LineHeight="20" TextWrapping="Wrap" TextAlignment="Center"
+                           Foreground="{DynamicResource AppSubtext0}" Margin="0,4,0,0"/>
+            </StackPanel>
 
-            <!-- ローディングオーバーレイ -->
-            <Grid Visibility="{Binding IsScanning, Converter={StaticResource BooleanToVisibilityConverter}}"
-                  Background="#40000000"
-                  IsHitTestVisible="False">
-                <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
-                    <ui:ProgressRing IsIndeterminate="True" Width="40" Height="40"/>
-                    <TextBlock Text="Scanning..."
-                               Foreground="{DynamicResource AppText}"
-                               HorizontalAlignment="Center"
-                               Margin="0,8,0,0"/>
-                </StackPanel>
-            </Grid>
+            <!-- 調べているとき -->
+            <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center"
+                        Visibility="{Binding IsScanning, Converter={StaticResource BooleanToVisibilityConverter}}">
+                <ui:ProgressRing IsIndeterminate="True" Width="32" Height="32"/>
+                <TextBlock Text="Scanning..." FontSize="14" LineHeight="20" Margin="0,8,0,0"
+                           Foreground="{DynamicResource AppSubtext0}" HorizontalAlignment="Center"/>
+            </StackPanel>
         </Grid>
 
-        <!-- ===== ステータスバー ===== -->
-        <Border Grid.Row="2"
-                Background="{DynamicResource AppMantle}"
-                BorderBrush="{DynamicResource AppBorderSubtle}"
-                BorderThickness="0,1,0,0"
-                Padding="12,5">
-            <TextBlock Text="{Binding StatusText}"
-                       FontSize="11"
-                       Foreground="{DynamicResource AppSubtext0}"/>
-        </Border>
+        <!-- 結果の文 -->
+        <TextBlock Grid.Row="2" Text="{Binding StatusText}" ToolTip="{Binding StatusText}"
+                   FontSize="12" LineHeight="16" TextTrimming="CharacterEllipsis"
+                   Foreground="{DynamicResource AppSubtext0}" Margin="24,8,24,16"/>
     </Grid>
 </UserControl>

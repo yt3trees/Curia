@@ -1,6 +1,7 @@
 <UserControl x:Class="Curia.Views.Pages.AgentHubPage"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:helpers="clr-namespace:Curia.Helpers"
         xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
@@ -9,796 +10,419 @@
         Loaded="OnLoaded">
 
     <UserControl.Resources>
-        <BooleanToVisibilityConverter x:Key="BoolToVis"/>
-        <Style x:Key="AgentHubListItemStyle" TargetType="ListBoxItem">
-            <Setter Property="Padding" Value="8,5"/>
-            <Setter Property="Foreground" Value="{DynamicResource AppText}"/>
-            <Setter Property="Background" Value="Transparent"/>
-            <Setter Property="BorderBrush" Value="Transparent"/>
-            <Setter Property="BorderThickness" Value="0"/>
+        <helpers:EmptyToVisibilityConverter x:Key="EmptyToVisible"/>
+        <Style x:Key="LibraryRow" TargetType="ListBoxItem" BasedOn="{StaticResource SideRow}">
+            <Setter Property="Height" Value="52"/>
+            <Setter Property="Margin" Value="0"/>
             <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
-            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
-            <Style.Triggers>
-                <Trigger Property="IsSelected" Value="True">
-                    <Setter Property="Background" Value="{DynamicResource AppGhostHover}"/>
-                    <Setter Property="Foreground" Value="{DynamicResource AppText}"/>
-                    <Setter Property="BorderThickness" Value="0"/>
-                </Trigger>
-                <MultiTrigger>
-                    <MultiTrigger.Conditions>
-                        <Condition Property="IsMouseOver" Value="True"/>
-                        <Condition Property="IsSelected" Value="False"/>
-                    </MultiTrigger.Conditions>
-                    <Setter Property="Background" Value="{DynamicResource AppRowHover}"/>
-                </MultiTrigger>
-            </Style.Triggers>
         </Style>
-        <Style x:Key="TabButtonStyle" TargetType="Button">
-            <Setter Property="Background" Value="Transparent"/>
-            <Setter Property="Foreground" Value="{DynamicResource AppSubtext0}"/>
-            <Setter Property="BorderThickness" Value="0"/>
-            <Setter Property="Padding" Value="10,5"/>
-            <Setter Property="FontSize" Value="11"/>
-            <Setter Property="Cursor" Value="Hand"/>
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="Button">
-                        <Border Background="{TemplateBinding Background}"
-                                CornerRadius="7"
-                                Padding="{TemplateBinding Padding}">
-                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                        </Border>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
+
+        <Style x:Key="DeployCheck" TargetType="CheckBox" BasedOn="{StaticResource InputCheckBox}">
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="Width" Value="32"/>
+            <Setter Property="HorizontalAlignment" Value="Center"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
         </Style>
+
+        <!-- 配布の1行。Agents、Context rules、Skills で同じ形 -->
+        <DataTemplate x:Key="DeployRow">
+            <Border Height="40" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource AppBorderSubtle}">
+                <Border.Style>
+                    <Style TargetType="Border">
+                        <Setter Property="Background" Value="Transparent"/>
+                        <Style.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter Property="Background" Value="{DynamicResource AppRowHover}"/>
+                            </Trigger>
+                        </Style.Triggers>
+                    </Style>
+                </Border.Style>
+                <Grid Margin="16,0,8,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="1.5*" MinWidth="72"/>
+                        <ColumnDefinition Width="*" MaxWidth="56"/>
+                        <ColumnDefinition Width="*" MaxWidth="56"/>
+                        <ColumnDefinition Width="*" MaxWidth="56"/>
+                        <ColumnDefinition Width="*" MaxWidth="56"/>
+                        <ColumnDefinition Width="*" MaxWidth="56"/>
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Text="{Binding Name}" ToolTip="{Binding Name}" FontSize="14" TextTrimming="CharacterEllipsis"
+                               Foreground="{DynamicResource AppText}" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                    <CheckBox Grid.Column="1" Style="{StaticResource DeployCheck}" IsChecked="{Binding IsClaudeDeployed}" ToolTip="Claude Code"
+                                  AutomationProperties.Name="{Binding Name, StringFormat='{}{0} for Claude'}"/>
+                    <CheckBox Grid.Column="2" Style="{StaticResource DeployCheck}" IsChecked="{Binding IsCodexDeployed}" ToolTip="Codex CLI"
+                                  AutomationProperties.Name="{Binding Name, StringFormat='{}{0} for Codex'}"/>
+                    <CheckBox Grid.Column="3" Style="{StaticResource DeployCheck}" IsChecked="{Binding IsCopilotDeployed}" ToolTip="GitHub Copilot"
+                                  AutomationProperties.Name="{Binding Name, StringFormat='{}{0} for Copilot'}"/>
+                    <CheckBox Grid.Column="4" Style="{StaticResource DeployCheck}" IsChecked="{Binding IsGeminiDeployed}" ToolTip="Gemini CLI"
+                                  AutomationProperties.Name="{Binding Name, StringFormat='{}{0} for Gemini'}"/>
+                    <CheckBox Grid.Column="5" Style="{StaticResource DeployCheck}" IsThreeState="True" IsChecked="{Binding IsAllDeployed}"
+                              ToolTip="All four at once" AutomationProperties.Name="{Binding Name, StringFormat='{}{0} for all'}"/>
+                </Grid>
+            </Border>
+        </DataTemplate>
     </UserControl.Resources>
 
-    <Grid Margin="12,8,12,12">
+    <Grid SizeChanged="OnContentSizeChanged">
         <Grid.RowDefinitions>
-            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="56"/>
             <RowDefinition Height="*"/>
             <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
 
-        <!-- Header -->
-        <Grid Grid.Row="0" Margin="0,0,0,8">
-            <StackPanel Orientation="Horizontal">
-                <TextBlock Text="Agent Hub" FontSize="17" FontWeight="SemiBold"
-                           Foreground="{DynamicResource AppText}" VerticalAlignment="Center"/>
-                <Border Background="{DynamicResource AppPillSurface}"
-                        BorderBrush="{DynamicResource AppBorderSubtle}"
-                        BorderThickness="1"
-                        CornerRadius="6"
-                        Padding="8,2" Margin="12,0,0,0" VerticalAlignment="Center">
-                    <TextBlock Text="Cl = Claude  Cx = Codex  Cp = Copilot  Gm = Gemini"
-                               FontSize="10" Foreground="{DynamicResource AppSubtext0}"/>
-                </Border>
-                <!-- Loading indicator -->
-                <StackPanel Orientation="Horizontal" Margin="12,0,0,0" VerticalAlignment="Center"
-                            Visibility="{Binding IsRefreshing, Converter={StaticResource BoolToVis}}">
-                    <ui:ProgressRing IsIndeterminate="True" Width="16" Height="16" Margin="0,0,6,0"/>
-                    <TextBlock Text="Loading..." FontSize="11"
-                               Foreground="{DynamicResource AppSubtext0}" VerticalAlignment="Center"/>
-                </StackPanel>
+        <!-- ===== 上の帯 ===== -->
+        <DockPanel Margin="24,0">
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                <ui:Button Style="{StaticResource SecondaryButton}" Click="OnImportClick" ToolTip="Add agents, rules and skills to the library"
+                           AutomationProperties.Name="Import">
+                    <ui:Button.ContextMenu>
+                        <ContextMenu>
+                            <MenuItem Header="From folder..." Click="OnImportFromDirectoryClick"/>
+                            <MenuItem Header="From ZIP..." Click="OnImportLibraryZipClick"/>
+                        </ContextMenu>
+                    </ui:Button.ContextMenu>
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="Import" VerticalAlignment="Center"/>
+                        <ui:SymbolIcon Symbol="ChevronDown16" FontSize="16" Margin="4,0,0,0" Foreground="{DynamicResource AppBlue}"/>
+                    </StackPanel>
+                </ui:Button>
+                <ui:Button Style="{StaticResource SecondaryButton}" Margin="8,0,0,0" Content="Export library"
+                           Click="OnExportLibraryZipClick" ToolTip="Save the library as a ZIP file"/>
+                <ui:Button Style="{StaticResource SecondaryButton}" Margin="8,0,0,0" Content="Build with AI" Click="OnAiBuilderClick"
+                           Visibility="{Binding IsAiEnabled, Converter={StaticResource BooleanToVisibilityConverter}}" ToolTip="Draft an agent or a rule with AI"/>
+                <ui:Button Style="{StaticResource PrimaryButton}" Margin="8,0,0,0" Content="{Binding NewItemLabel}" Click="OnNewItemClick"/>
+                <ui:Button Style="{StaticResource IconButton}" Margin="8,0,0,0" Command="{Binding ReloadLibraryCommand}"
+                           IsEnabled="{Binding IsRefreshing, Converter={StaticResource InverseBoolConverter}}"
+                           ToolTip="Reload library" AutomationProperties.Name="Reload library">
+                    <ui:SymbolIcon Symbol="ArrowClockwise20" FontSize="20" Foreground="{DynamicResource AppSubtext0}"/>
+                </ui:Button>
             </StackPanel>
-            <ui:Button HorizontalAlignment="Right" VerticalAlignment="Center"
-                       Style="{StaticResource LinearPillUiButton}"
-                       Command="{Binding ReloadLibraryCommand}"
-                       IsEnabled="{Binding IsRefreshing, Converter={StaticResource InverseBoolConverter}}"
-                       Height="30" Padding="8,0" ToolTip="Reload library">
-                <ui:SymbolIcon Symbol="ArrowCounterclockwise20" FontSize="14"/>
-            </ui:Button>
-        </Grid>
+            <TextBlock Text="Agent Hub" FontSize="22" FontWeight="Bold" LineHeight="28" TextTrimming="CharacterEllipsis"
+                       Foreground="{DynamicResource AppText}" VerticalAlignment="Center"/>
+            <StackPanel Orientation="Horizontal" Margin="16,0,8,0" VerticalAlignment="Center"
+                        Visibility="{Binding IsRefreshing, Converter={StaticResource BooleanToVisibilityConverter}}">
+                <ui:ProgressRing IsIndeterminate="True" Width="16" Height="16"/>
+                <TextBlock Text="Loading..." FontSize="14" Margin="8,0,0,0" VerticalAlignment="Center" Foreground="{DynamicResource AppSubtext0}"/>
+            </StackPanel>
+        </DockPanel>
 
-        <!-- Main Content: Left + Right panels -->
-        <Grid Grid.Row="1">
+        <Grid Grid.Row="1" Margin="24,0">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="320" MinWidth="220"/>
-                <ColumnDefinition Width="5"/>
-                <ColumnDefinition Width="*"/>
+                <ColumnDefinition x:Name="LibraryColumn" Width="280" MinWidth="200"/>
+                <ColumnDefinition Width="24"/>
+                <ColumnDefinition Width="*" MinWidth="200"/>
             </Grid.ColumnDefinitions>
 
-            <!-- ====================================================== -->
-            <!-- LEFT PANEL: Master Library (tabbed) -->
-            <!-- ====================================================== -->
-            <Grid Grid.Column="0">
+            <!-- ===== 左: ライブラリと中身 ===== -->
+            <Grid>
                 <Grid.RowDefinitions>
-                    <RowDefinition Height="*" MinHeight="160"/>
-                    <RowDefinition Height="5"/>
-                    <RowDefinition Height="160" MinHeight="80"/>
                     <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*" MinHeight="96"/>
+                    <RowDefinition Height="16"/>
+                    <RowDefinition Height="*" MinHeight="96"/>
                 </Grid.RowDefinitions>
 
-                <!-- Library panel with tabs -->
-                <Border Grid.Row="0"
-                        Background="{DynamicResource AppSurface0}"
-                        BorderBrush="{DynamicResource AppSurface2}"
-                        BorderThickness="1" CornerRadius="6"
-                        Padding="0">
+                <Border Style="{StaticResource SegmentTrack}" HorizontalAlignment="Left" Margin="0,0,0,12">
+                    <StackPanel Orientation="Horizontal">
+                        <RadioButton Style="{StaticResource SegmentItem}" Content="{Binding AgentDefinitions.Count}" ContentStringFormat="Agents {0}" IsChecked="{Binding IsAgentsTabSelected, Mode=OneWay}" Click="OnAgentsTabClick" AutomationProperties.Name="Agents"/>
+                        <RadioButton Style="{StaticResource SegmentItem}" Content="{Binding RuleDefinitions.Count}" ContentStringFormat="Rules {0}" IsChecked="{Binding IsRulesTabSelected, Mode=OneWay}" Click="OnRulesTabClick" AutomationProperties.Name="Rules"/>
+                        <RadioButton Style="{StaticResource SegmentItem}" Content="{Binding SkillDefinitions.Count}" ContentStringFormat="Skills {0}" IsChecked="{Binding IsSkillsTabSelected, Mode=OneWay}" Click="OnSkillsTabClick" AutomationProperties.Name="Skills"/>
+                    </StackPanel>
+                </Border>
+
+                <Border Grid.Row="1" Style="{StaticResource Card}" Padding="0">
                     <Grid>
-                        <Grid.RowDefinitions>
-                            <RowDefinition Height="Auto"/>
-                            <RowDefinition Height="*"/>
-                        </Grid.RowDefinitions>
-
-                        <!-- Tab buttons -->
-                        <Border Grid.Row="0"
-                                Background="{DynamicResource AppSurface1}"
-                                Padding="6,4" CornerRadius="6,6,0,0">
-                            <StackPanel Orientation="Horizontal">
-                                <Button x:Name="AgentsTabButton"
-                                        Style="{StaticResource TabButtonStyle}"
-                                        Click="OnAgentsTabClick">
-                                    <StackPanel Orientation="Horizontal">
-                                        <ui:SymbolIcon Symbol="Bot24" FontSize="12"
-                                                       Foreground="{DynamicResource AppBlue}"
-                                                       VerticalAlignment="Center" Margin="0,1,4,0"/>
-                                        <TextBlock VerticalAlignment="Center">
-                                            <Run Text="Agents "/>
-                                            <Run Text="{Binding AgentDefinitions.Count, Mode=OneWay, StringFormat='({0})'}"/>
-                                        </TextBlock>
-                                    </StackPanel>
-                                </Button>
-                                <Button x:Name="RulesTabButton"
-                                        Style="{StaticResource TabButtonStyle}"
-                                        Click="OnRulesTabClick" Margin="2,0,0,0">
-                                    <StackPanel Orientation="Horizontal">
-                                        <ui:SymbolIcon Symbol="DocumentBulletList24" FontSize="12"
-                                                       Foreground="{DynamicResource AppGreen}"
-                                                       VerticalAlignment="Center" Margin="0,1,4,0"/>
-                                        <TextBlock VerticalAlignment="Center">
-                                            <Run Text="Rules "/>
-                                            <Run Text="{Binding RuleDefinitions.Count, Mode=OneWay, StringFormat='({0})'}"/>
-                                        </TextBlock>
-                                    </StackPanel>
-                                </Button>
-                                <Button x:Name="SkillsTabButton"
-                                        Style="{StaticResource TabButtonStyle}"
-                                        Click="OnSkillsTabClick" Margin="2,0,0,0">
-                                    <StackPanel Orientation="Horizontal">
-                                        <ui:SymbolIcon Symbol="Note24" FontSize="12"
-                                                       Foreground="{DynamicResource AppMauve}"
-                                                       VerticalAlignment="Center" Margin="0,1,4,0"/>
-                                        <TextBlock VerticalAlignment="Center">
-                                            <Run Text="Skills "/>
-                                            <Run Text="{Binding SkillDefinitions.Count, Mode=OneWay, StringFormat='({0})'}"/>
-                                        </TextBlock>
-                                    </StackPanel>
-                                </Button>
-                            </StackPanel>
-                        </Border>
-
-                        <!-- Agents list -->
-                        <ListBox Grid.Row="1" x:Name="AgentListBox"
-                                 ItemsSource="{Binding AgentDefinitions}"
-                                 SelectedItem="{Binding SelectedAgentDefinition}"
-                                 SelectionChanged="OnAgentSelectionChanged"
-                                 MouseDoubleClick="OnAgentListDoubleClick"
-                                 ItemContainerStyle="{StaticResource AgentHubListItemStyle}"
-                                 Background="Transparent"
-                                 BorderThickness="0"
-                                 Visibility="{Binding IsAgentsTabSelected, Converter={StaticResource BoolToVis}}"
-                                 ScrollViewer.HorizontalScrollBarVisibility="Disabled">
-                            <ListBox.ItemTemplate>
-                                <DataTemplate>
-                                    <StackPanel>
-                                        <TextBlock Text="{Binding Name}" FontSize="12"
-                                                   Foreground="{DynamicResource AppText}"/>
-                                        <TextBlock Text="{Binding Description}" FontSize="10"
-                                                   Foreground="{DynamicResource AppSubtext0}"
-                                                   TextTrimming="CharacterEllipsis"
-                                                   Visibility="{Binding Description, Converter={StaticResource BoolToVis}}"/>
-                                    </StackPanel>
-                                </DataTemplate>
-                            </ListBox.ItemTemplate>
-                        </ListBox>
-
-                        <!-- Rules list -->
-                        <ListBox Grid.Row="1" x:Name="RuleListBox"
-                                 ItemsSource="{Binding RuleDefinitions}"
-                                 SelectedItem="{Binding SelectedRuleDefinition}"
-                                 SelectionChanged="OnRuleSelectionChanged"
-                                 MouseDoubleClick="OnRuleListDoubleClick"
-                                 ItemContainerStyle="{StaticResource AgentHubListItemStyle}"
-                                 Background="Transparent"
-                                 BorderThickness="0"
-                                 Visibility="{Binding IsRulesTabSelected, Converter={StaticResource BoolToVis}}"
-                                 ScrollViewer.HorizontalScrollBarVisibility="Disabled">
-                            <ListBox.ItemTemplate>
-                                <DataTemplate>
-                                    <StackPanel>
-                                        <TextBlock Text="{Binding Name}" FontSize="12"
-                                                   Foreground="{DynamicResource AppText}"/>
-                                        <TextBlock Text="{Binding Description}" FontSize="10"
-                                                   Foreground="{DynamicResource AppSubtext0}"
-                                                   TextTrimming="CharacterEllipsis"
-                                                   Visibility="{Binding Description, Converter={StaticResource BoolToVis}}"/>
-                                    </StackPanel>
-                                </DataTemplate>
-                            </ListBox.ItemTemplate>
-                        </ListBox>
-
-                        <!-- Skills list -->
-                        <ListBox Grid.Row="1" x:Name="SkillListBox"
-                                 ItemsSource="{Binding SkillDefinitions}"
-                                 SelectedItem="{Binding SelectedSkillDefinition}"
-                                 SelectionChanged="OnSkillSelectionChanged"
-                                 MouseDoubleClick="OnSkillListDoubleClick"
-                                 ItemContainerStyle="{StaticResource AgentHubListItemStyle}"
-                                 Background="Transparent"
-                                 BorderThickness="0"
-                                 Visibility="{Binding IsSkillsTabSelected, Converter={StaticResource BoolToVis}}"
-                                 ScrollViewer.HorizontalScrollBarVisibility="Disabled">
-                            <ListBox.ItemTemplate>
-                                <DataTemplate>
-                                    <StackPanel>
-                                        <StackPanel Orientation="Horizontal">
-                                            <ui:SymbolIcon Symbol="LockClosed16" FontSize="11"
-                                                           Foreground="{DynamicResource AppSubtext0}"
-                                                           VerticalAlignment="Center" Margin="0,0,4,0"
-                                                           Visibility="{Binding IsBuiltIn, Converter={StaticResource BoolToVis}}"/>
-                                            <TextBlock Text="{Binding Name}" FontSize="12">
-                                                <TextBlock.Style>
-                                                    <Style TargetType="TextBlock">
-                                                        <Setter Property="Foreground" Value="{DynamicResource AppText}"/>
-                                                        <Style.Triggers>
-                                                            <DataTrigger Binding="{Binding IsBuiltIn}" Value="True">
-                                                                <Setter Property="Foreground" Value="{DynamicResource AppSubtext0}"/>
-                                                            </DataTrigger>
-                                                        </Style.Triggers>
-                                                    </Style>
-                                                </TextBlock.Style>
-                                            </TextBlock>
+                            <ListBox x:Name="AgentListBox" Style="{StaticResource PickList}" Background="Transparent" BorderThickness="0" Padding="8"
+                                     AutomationProperties.Name="Agents"
+                                     ItemsSource="{Binding AgentDefinitions}" SelectedItem="{Binding SelectedAgentDefinition}"
+                                     SelectionChanged="OnAgentSelectionChanged" MouseDoubleClick="OnAgentListDoubleClick"
+                                     ItemContainerStyle="{StaticResource LibraryRow}"
+                                     ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                     Visibility="{Binding IsAgentsTabSelected, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate>
+                                        <StackPanel>
+                                            <TextBlock Text="{Binding Name}" ToolTip="{Binding Name}" FontWeight="SemiBold" LineHeight="20" TextTrimming="CharacterEllipsis"/>
+                                            <TextBlock Text="{Binding Description}" ToolTip="{Binding Description}" FontSize="12" LineHeight="16"
+                                                       TextTrimming="CharacterEllipsis" Foreground="{DynamicResource AppSubtext0}"
+                                                       Visibility="{Binding Description, Converter={StaticResource NullOrEmptyToVisConverter}}"/>
                                         </StackPanel>
-                                        <TextBlock Text="{Binding Description}" FontSize="10"
-                                                   Foreground="{DynamicResource AppSubtext0}"
-                                                   TextTrimming="CharacterEllipsis"
-                                                   Visibility="{Binding Description, Converter={StaticResource BoolToVis}}"/>
-                                    </StackPanel>
-                                </DataTemplate>
-                            </ListBox.ItemTemplate>
-                        </ListBox>
-
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
+                            <TextBlock Text="No agents yet. Select New agent or Import."
+                                       FontSize="14" LineHeight="20" TextWrapping="Wrap" Margin="16" Foreground="{DynamicResource AppSubtext0}">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                        <Style.Triggers>
+                                            <MultiDataTrigger>
+                                                <MultiDataTrigger.Conditions>
+                                                    <Condition Binding="{Binding IsAgentsTabSelected}" Value="True"/>
+                                                    <Condition Binding="{Binding AgentDefinitions.Count}" Value="0"/>
+                                                    <Condition Binding="{Binding IsRefreshing}" Value="False"/>
+                                                </MultiDataTrigger.Conditions>
+                                                <Setter Property="Visibility" Value="Visible"/>
+                                            </MultiDataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                            <ListBox x:Name="RuleListBox" Style="{StaticResource PickList}" Background="Transparent" BorderThickness="0" Padding="8"
+                                     AutomationProperties.Name="Rules"
+                                     ItemsSource="{Binding RuleDefinitions}" SelectedItem="{Binding SelectedRuleDefinition}"
+                                     SelectionChanged="OnRuleSelectionChanged" MouseDoubleClick="OnRuleListDoubleClick"
+                                     ItemContainerStyle="{StaticResource LibraryRow}"
+                                     ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                     Visibility="{Binding IsRulesTabSelected, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate>
+                                        <StackPanel>
+                                            <TextBlock Text="{Binding Name}" ToolTip="{Binding Name}" FontWeight="SemiBold" LineHeight="20" TextTrimming="CharacterEllipsis"/>
+                                            <TextBlock Text="{Binding Description}" ToolTip="{Binding Description}" FontSize="12" LineHeight="16"
+                                                       TextTrimming="CharacterEllipsis" Foreground="{DynamicResource AppSubtext0}"
+                                                       Visibility="{Binding Description, Converter={StaticResource NullOrEmptyToVisConverter}}"/>
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
+                            <TextBlock Text="No rules yet. Select New rule or Import."
+                                       FontSize="14" LineHeight="20" TextWrapping="Wrap" Margin="16" Foreground="{DynamicResource AppSubtext0}">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                        <Style.Triggers>
+                                            <MultiDataTrigger>
+                                                <MultiDataTrigger.Conditions>
+                                                    <Condition Binding="{Binding IsRulesTabSelected}" Value="True"/>
+                                                    <Condition Binding="{Binding RuleDefinitions.Count}" Value="0"/>
+                                                    <Condition Binding="{Binding IsRefreshing}" Value="False"/>
+                                                </MultiDataTrigger.Conditions>
+                                                <Setter Property="Visibility" Value="Visible"/>
+                                            </MultiDataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                            <ListBox x:Name="SkillListBox" Style="{StaticResource PickList}" Background="Transparent" BorderThickness="0" Padding="8"
+                                     AutomationProperties.Name="Skills"
+                                     ItemsSource="{Binding SkillDefinitions}" SelectedItem="{Binding SelectedSkillDefinition}"
+                                     SelectionChanged="OnSkillSelectionChanged" MouseDoubleClick="OnSkillListDoubleClick"
+                                     ItemContainerStyle="{StaticResource LibraryRow}"
+                                     ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                     Visibility="{Binding IsSkillsTabSelected, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate>
+                                        <StackPanel>
+                                            <DockPanel>
+                                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="8,0,0,0"
+                                                            Visibility="{Binding IsBuiltIn, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                                    <ui:SymbolIcon Symbol="LockClosed16" FontSize="16" Foreground="{DynamicResource AppSubtext0}"/>
+                                                    <TextBlock Text="Built-in" FontSize="12" LineHeight="16" Margin="4,0,0,0" VerticalAlignment="Center"
+                                                               Foreground="{DynamicResource AppSubtext0}"/>
+                                                </StackPanel>
+                                                <TextBlock Text="{Binding Name}" ToolTip="{Binding Name}" FontWeight="SemiBold" LineHeight="20" TextTrimming="CharacterEllipsis"/>
+                                            </DockPanel>
+                                            <TextBlock Text="{Binding Description}" ToolTip="{Binding Description}" FontSize="12" LineHeight="16"
+                                                       TextTrimming="CharacterEllipsis" Foreground="{DynamicResource AppSubtext0}"
+                                                       Visibility="{Binding Description, Converter={StaticResource NullOrEmptyToVisConverter}}"/>
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
+                            <TextBlock Text="No skills yet. Select New skill or Import."
+                                       FontSize="14" LineHeight="20" TextWrapping="Wrap" Margin="16" Foreground="{DynamicResource AppSubtext0}">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                        <Style.Triggers>
+                                            <MultiDataTrigger>
+                                                <MultiDataTrigger.Conditions>
+                                                    <Condition Binding="{Binding IsSkillsTabSelected}" Value="True"/>
+                                                    <Condition Binding="{Binding SkillDefinitions.Count}" Value="0"/>
+                                                    <Condition Binding="{Binding IsRefreshing}" Value="False"/>
+                                                </MultiDataTrigger.Conditions>
+                                                <Setter Property="Visibility" Value="Visible"/>
+                                            </MultiDataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
                     </Grid>
                 </Border>
 
-                <!-- Splitter -->
-                <GridSplitter Grid.Row="1" Height="5" HorizontalAlignment="Stretch"
-                              Background="Transparent" Cursor="SizeNS"/>
+                <GridSplitter Grid.Row="2" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" ResizeDirection="Rows"
+                              Background="Transparent" AutomationProperties.Name="Resize the contents"
+                              FocusVisualStyle="{StaticResource FocusRingInside}"/>
 
-                <!-- Preview area -->
-                <Border Grid.Row="2"
-                        Background="{DynamicResource AppSurface0}"
-                        BorderBrush="{DynamicResource AppSurface2}"
-                        BorderThickness="1" CornerRadius="6"
-                        Padding="8">
+                <Border Grid.Row="3" Style="{StaticResource Card}" Padding="16,12,8,16">
                     <Grid>
-                        <Grid.RowDefinitions>
-                            <RowDefinition Height="Auto"/>
-                            <RowDefinition Height="*"/>
-                        </Grid.RowDefinitions>
-                        <TextBlock Grid.Row="0" Text="Preview" FontSize="10" FontWeight="SemiBold"
-                                   Foreground="{DynamicResource AppSubtext0}" Margin="0,0,0,4"/>
-                        <TextBox Grid.Row="1"
-                                 Text="{Binding SelectedPreviewContent}"
-                                 IsReadOnly="True"
-                                 TextWrapping="Wrap"
-                                 VerticalScrollBarVisibility="Auto"
-                                 Background="Transparent"
-                                 Foreground="{DynamicResource AppSubtext0}"
-                                 BorderThickness="0"
-                                 FontFamily="Consolas"
-                                 FontSize="11"/>
+                        <TextBlock Text="Select an item to see its contents." FontSize="14" LineHeight="20" TextWrapping="Wrap"
+                                   Margin="0,4,8,0" Foreground="{DynamicResource AppSubtext0}"
+                                   Visibility="{Binding IsAnyDefinitionSelected, Converter={StaticResource InverseBoolToVisConverter}}"/>
+                        <DockPanel Visibility="{Binding IsAnyDefinitionSelected, Converter={StaticResource BooleanToVisibilityConverter}}">
+                            <DockPanel DockPanel.Dock="Top" Margin="0,0,0,4">
+                                <ui:Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Click="OnDeleteSelectedClick"
+                                           IsEnabled="{Binding CanDeleteSelected}" ToolTipService.ShowOnDisabled="True" AutomationProperties.Name="Delete">
+                                    <ui:Button.ToolTip>
+                                        <TextBlock>
+                                            <TextBlock.Style>
+                                                <Style TargetType="TextBlock">
+                                                    <Setter Property="Text" Value="Delete"/>
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding IsSelectedBuiltIn}" Value="True">
+                                                            <Setter Property="Text" Value="Built-in skills can’t be deleted"/>
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </TextBlock.Style>
+                                        </TextBlock>
+                                    </ui:Button.ToolTip>
+                                    <ui:SymbolIcon Symbol="Delete20" FontSize="20"/>
+                                </ui:Button>
+                                <ui:Button x:Name="EditButton" DockPanel.Dock="Right" Click="OnEditSelectedClick" IsEnabled="{Binding CanEditSelected}">
+                                    <ui:Button.Style>
+                                        <Style TargetType="ui:Button" BasedOn="{StaticResource IconButton}">
+                                            <Setter Property="ToolTip" Value="Edit"/>
+                                            <Setter Property="AutomationProperties.Name" Value="Edit"/>
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IsSelectedBuiltIn}" Value="True">
+                                                    <Setter Property="ToolTip" Value="View"/>
+                                                    <Setter Property="AutomationProperties.Name" Value="View"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </ui:Button.Style>
+                                    <ui:SymbolIcon FontSize="20">
+                                        <ui:SymbolIcon.Style>
+                                            <Style TargetType="ui:SymbolIcon">
+                                                <Setter Property="Symbol" Value="Edit20"/>
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding IsSelectedBuiltIn}" Value="True">
+                                                        <Setter Property="Symbol" Value="Eye20"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </ui:SymbolIcon.Style>
+                                    </ui:SymbolIcon>
+                                </ui:Button>
+                                <TextBlock Text="{Binding SelectedDefinitionName}" ToolTip="{Binding SelectedDefinitionName}"
+                                           FontSize="17" FontWeight="SemiBold" LineHeight="24" TextTrimming="CharacterEllipsis"
+                                           Foreground="{DynamicResource AppText}" VerticalAlignment="Center"/>
+                            </DockPanel>
+                            <TextBox Style="{StaticResource ReadOnlyTextBox}" Background="Transparent" Padding="0,0,8,0" TextWrapping="Wrap"
+                                     Text="{Binding SelectedPreviewContent, Mode=OneWay}" AutomationProperties.Name="Contents"/>
+                        </DockPanel>
                     </Grid>
                 </Border>
-
-                <!-- Action buttons -->
-                <Grid Grid.Row="3" Margin="0,6,0,0">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="Auto"/>
-                        <ColumnDefinition Width="Auto"/>
-                        <ColumnDefinition Width="Auto"/>
-                        <ColumnDefinition Width="Auto"/>
-                    </Grid.ColumnDefinitions>
-                    <ui:Button Content="+ New" Click="OnNewItemClick"
-                               Appearance="Secondary" Padding="8,4" FontSize="11" Margin="0,0,4,0" Grid.Column="0"/>
-                    <ui:Button Content="Edit" Click="OnEditSelectedClick"
-                               Appearance="Secondary" Padding="8,4" FontSize="11" Margin="0,0,4,0"
-                               Grid.Column="1" IsEnabled="{Binding CanEditSelected}"/>
-                    <ui:Button Content="Delete" Click="OnDeleteSelectedClick"
-                               Appearance="Secondary" Foreground="{DynamicResource AppRed}"
-                               Padding="8,4" FontSize="11" Margin="0,0,4,0"
-                               Grid.Column="2" IsEnabled="{Binding CanDeleteSelected}"/>
-                    <ui:Button Content="AI Builder" Click="OnAiBuilderClick"
-                               Appearance="Secondary" Padding="8,4" FontSize="11" Margin="0,0,0,0"
-                               Grid.Column="3" IsEnabled="{Binding IsAiEnabled}"/>
-                </Grid>
             </Grid>
 
-            <!-- Vertical Splitter -->
-            <GridSplitter Grid.Column="1" Width="5" VerticalAlignment="Stretch"
-                          Background="Transparent" Cursor="SizeWE"/>
+            <GridSplitter Grid.Column="1" HorizontalAlignment="Stretch" Background="Transparent"
+                          AutomationProperties.Name="Resize the library"
+                          FocusVisualStyle="{StaticResource FocusRingInside}"/>
 
-            <!-- ====================================================== -->
-            <!-- RIGHT PANEL: Deployment -->
-            <!-- ====================================================== -->
-            <Grid Grid.Column="2">
-                <Grid.RowDefinitions>
-                    <RowDefinition Height="Auto"/>
-                    <RowDefinition Height="*"/>
-                    <RowDefinition Height="Auto"/>
-                </Grid.RowDefinitions>
-
-                <!-- Scope / Target selectors -->
-                <Border Grid.Row="0"
-                        Background="{DynamicResource AppSurface0}"
-                        BorderBrush="{DynamicResource AppSurface2}"
-                        BorderThickness="1" CornerRadius="6"
-                        Padding="12,8" Margin="0,0,0,6">
-                    <Grid>
-                        <Grid.RowDefinitions>
-                            <RowDefinition Height="Auto"/>
-                            <RowDefinition Height="40"/>
-                        </Grid.RowDefinitions>
-
-                        <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="0,0,0,8">
-                            <TextBlock Text="Scope:" FontSize="12"
-                                       Foreground="{DynamicResource AppSubtext0}"
-                                       VerticalAlignment="Center" Margin="0,0,8,0"/>
-                            <RadioButton GroupName="ScopeType"
-                                         Content="Project"
-                                         IsChecked="{Binding IsProjectScopeSelected, Mode=OneWay}"
-                                         Click="OnProjectScopeRadioClick"
-                                         Foreground="{DynamicResource AppText}"
-                                         Margin="0,0,10,0"
-                                         VerticalAlignment="Center"/>
-                            <RadioButton GroupName="ScopeType"
-                                         Content="Global"
-                                         IsChecked="{Binding IsGlobalScopeSelected, Mode=OneWay}"
-                                         Click="OnGlobalScopeRadioClick"
-                                         Foreground="{DynamicResource AppText}"
-                                         Margin="0,0,10,0"
-                                         VerticalAlignment="Center"/>
-                            <RadioButton GroupName="ScopeType"
-                                         Content="Folder"
-                                         IsChecked="{Binding IsFolderScopeSelected, Mode=OneWay}"
-                                         Click="OnFolderScopeRadioClick"
-                                         Foreground="{DynamicResource AppText}"
-                                         VerticalAlignment="Center"/>
+            <!-- ===== 右: 配布 ===== -->
+            <DockPanel Grid.Column="2">
+                <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,4">
+                    <Border Style="{StaticResource SegmentTrack}" Margin="0,0,8,8">
+                        <StackPanel Orientation="Horizontal">
+                            <RadioButton Style="{StaticResource SegmentItem}" Content="Project" IsChecked="{Binding IsProjectScopeSelected, Mode=OneWay}" Click="OnProjectScopeRadioClick"/>
+                            <RadioButton Style="{StaticResource SegmentItem}" Content="Global" IsChecked="{Binding IsGlobalScopeSelected, Mode=OneWay}" Click="OnGlobalScopeRadioClick"/>
+                            <RadioButton Style="{StaticResource SegmentItem}" Content="Folder" IsChecked="{Binding IsFolderScopeSelected, Mode=OneWay}" Click="OnFolderScopeRadioClick"/>
                         </StackPanel>
-
-                        <Grid Grid.Row="1"
-                              Visibility="{Binding IsProjectScopeSelected, Converter={StaticResource BoolToVis}}">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="Auto"/>
-                                <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="Auto"/>
-                                <ColumnDefinition Width="160"/>
-                                <ColumnDefinition Width="Auto"/>
-                            </Grid.ColumnDefinitions>
-
-                            <TextBlock Grid.Column="0" Text="Project:" FontSize="12"
-                                       Foreground="{DynamicResource AppSubtext0}"
-                                       VerticalAlignment="Center" Margin="0,0,8,0"/>
-                            <ComboBox Grid.Column="1"
-                                      ItemsSource="{Binding Projects}"
-                                      SelectedItem="{Binding SelectedProject}"
-                                      DisplayMemberPath="DisplayName"
-                                      Background="{DynamicResource AppSurface1}"
-                                      Foreground="{DynamicResource AppText}"
-                                      BorderBrush="{DynamicResource AppSurface2}"
-                                      FontSize="12"
-                                      Padding="8,4,4,4"/>
-
-                            <TextBlock Grid.Column="2" Text="Target subfolder:" FontSize="12"
-                                       Foreground="{DynamicResource AppSubtext0}"
-                                       VerticalAlignment="Center" Margin="12,0,8,0"/>
-                            <ComboBox Grid.Column="3"
-                                      ItemsSource="{Binding TargetSubPathCandidates}"
-                                      Text="{Binding TargetSubPath, UpdateSourceTrigger=PropertyChanged}"
-                                      IsEditable="True"
-                                      IsTextSearchEnabled="True"
-                                      Background="{DynamicResource AppSurface1}"
-                                      Foreground="{DynamicResource AppText}"
-                                      BorderBrush="{DynamicResource AppSurface2}"
-                                      FontSize="12"
-                                      Padding="8,4,4,4"/>
-
-                            <ui:Button Grid.Column="4" Content="Refresh"
-                                       Command="{Binding RefreshProjectsCommand}"
-                                       Appearance="Secondary" Padding="8,4" FontSize="11" Margin="6,0,0,0"/>
-                        </Grid>
-
-                        <Grid Grid.Row="1"
-                              Visibility="{Binding IsGlobalScopeSelected, Converter={StaticResource BoolToVis}}">
-                            <TextBlock Text="Global scope uses fixed %USERPROFILE% based paths."
-                                       Foreground="{DynamicResource AppSubtext0}"
-                                       FontSize="12"
-                                       VerticalAlignment="Center"/>
-                        </Grid>
-
-                        <Grid Grid.Row="1"
-                              Visibility="{Binding IsFolderScopeSelected, Converter={StaticResource BoolToVis}}">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="Auto"/>
-                                <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="Auto"/>
-                            </Grid.ColumnDefinitions>
-
-                            <TextBlock Grid.Column="0" Text="Folder:" FontSize="12"
-                                       Foreground="{DynamicResource AppSubtext0}"
-                                       VerticalAlignment="Center" Margin="0,0,8,0"/>
-                            <TextBox Grid.Column="1"
-                                     Text="{Binding FolderPath, UpdateSourceTrigger=PropertyChanged}"
-                                     Background="{DynamicResource AppSurface1}"
-                                     Foreground="{DynamicResource AppText}"
-                                     BorderBrush="{DynamicResource AppSurface2}"
-                                     FontSize="12"
-                                     Padding="8,4,4,4"
-                                     VerticalContentAlignment="Center"/>
-
-                            <ui:Button Grid.Column="2" Content="Browse..."
-                                       Click="OnBrowseFolderClick"
-                                       Appearance="Secondary" Padding="8,4" FontSize="11" Margin="6,0,0,0"/>
-                        </Grid>
-
-                    </Grid>
-                </Border>
-
-                <!-- Deployment lists -->
-                <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
-                    <StackPanel Margin="0,0,12,0">
-
-                        <!-- ── Agents deployment list ── -->
-                        <Border Background="{DynamicResource AppSurface0}"
-                                BorderBrush="{DynamicResource AppSurface2}"
-                                BorderThickness="1" CornerRadius="6"
-                                Margin="0,0,0,8">
-
-                            <Grid>
-                                <Grid.RowDefinitions>
-                                    <RowDefinition Height="Auto"/>
-                                    <RowDefinition Height="Auto"/>
-                                    <RowDefinition Height="Auto"/>
-                                </Grid.RowDefinitions>
-
-                                <Border Grid.Row="0" Background="{DynamicResource AppSurface1}"
-                                        Padding="8,5" CornerRadius="6,6,0,0">
-                                    <TextBlock Text="Agents" FontSize="12" FontWeight="SemiBold"
-                                               Foreground="{DynamicResource AppText}"/>
-                                </Border>
-
-                                <!-- Column headers -->
-                                <Grid Grid.Row="1" Background="{DynamicResource AppMantle}" Margin="0">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="44"/>
-                                        <ColumnDefinition Width="*"/>
-                                        <ColumnDefinition Width="34"/>
-                                        <ColumnDefinition Width="34"/>
-                                        <ColumnDefinition Width="34"/>
-                                        <ColumnDefinition Width="34"/>
-                                    </Grid.ColumnDefinitions>
-                                    <TextBlock Grid.Column="0" Text="All" FontSize="10" FontWeight="SemiBold"
-                                               Foreground="{DynamicResource AppSubtext0}"
-                                               HorizontalAlignment="Center" Padding="0,4"
-                                               ToolTip="Toggle all CLI targets"/>
-                                    <TextBlock Grid.Column="1" Text="Name" FontSize="10" FontWeight="SemiBold"
-                                               Foreground="{DynamicResource AppSubtext0}" Padding="4,4"/>
-                                    <TextBlock Grid.Column="2" Text="Cl" FontSize="10" FontWeight="SemiBold"
-                                               Foreground="{DynamicResource AppPeach}"
-                                               HorizontalAlignment="Center" Padding="0,4"
-                                               ToolTip="Claude Code"/>
-                                    <TextBlock Grid.Column="3" Text="Cx" FontSize="10" FontWeight="SemiBold"
-                                               Foreground="{DynamicResource AppBlue}"
-                                               HorizontalAlignment="Center" Padding="0,4"
-                                               ToolTip="Codex CLI"/>
-                                    <TextBlock Grid.Column="4" Text="Cp" FontSize="10" FontWeight="SemiBold"
-                                               Foreground="{DynamicResource AppYellow}"
-                                               HorizontalAlignment="Center" Padding="0,4"
-                                               ToolTip="GitHub Copilot"/>
-                                    <TextBlock Grid.Column="5" Text="Gm" FontSize="10" FontWeight="SemiBold"
-                                               Foreground="{DynamicResource AppGreen}"
-                                               HorizontalAlignment="Center" Padding="0,4"
-                                               ToolTip="Gemini CLI"/>
-                                </Grid>
-
-                                <!-- Agent rows -->
-                                <ItemsControl Grid.Row="2" ItemsSource="{Binding AgentDeployItems}">
-                                    <ItemsControl.ItemTemplate>
-                                        <DataTemplate>
-                                            <Border BorderBrush="{DynamicResource AppSurface1}"
-                                                    BorderThickness="0,0,0,1" Padding="0,2">
-                                                <Grid>
-                                                    <Grid.ColumnDefinitions>
-                                                        <ColumnDefinition Width="44"/>
-                                                        <ColumnDefinition Width="*"/>
-                                                        <ColumnDefinition Width="34"/>
-                                                        <ColumnDefinition Width="34"/>
-                                                        <ColumnDefinition Width="34"/>
-                                                        <ColumnDefinition Width="34"/>
-                                                    </Grid.ColumnDefinitions>
-                                                    <CheckBox Grid.Column="0"
-                                                              IsChecked="{Binding IsAllDeployed}"
-                                                              IsThreeState="True"
-                                                              HorizontalAlignment="Center" VerticalAlignment="Center"
-                                                              MinWidth="16" MinHeight="16" Margin="0,2,0,2" Padding="0"
-                                                              ToolTip="Toggle all CLI targets"/>
-                                                    <TextBlock Grid.Column="1"
-                                                               Text="{Binding Name}"
-                                                               FontSize="12"
-                                                               Foreground="{DynamicResource AppText}"
-                                                               VerticalAlignment="Center"
-                                                               Margin="4,0" TextTrimming="CharacterEllipsis"/>
-                                                    <CheckBox Grid.Column="2" IsChecked="{Binding IsClaudeDeployed}"
-                                                              HorizontalAlignment="Center" VerticalAlignment="Center"
-                                                              MinWidth="16" MinHeight="16" Margin="0,2,0,2" Padding="0"
-                                                              ToolTip="Claude Code"/>
-                                                    <CheckBox Grid.Column="3" IsChecked="{Binding IsCodexDeployed}"
-                                                              HorizontalAlignment="Center" VerticalAlignment="Center"
-                                                              MinWidth="16" MinHeight="16" Margin="0,2,0,2" Padding="0"
-                                                              ToolTip="Codex CLI"/>
-                                                    <CheckBox Grid.Column="4" IsChecked="{Binding IsCopilotDeployed}"
-                                                              HorizontalAlignment="Center" VerticalAlignment="Center"
-                                                              MinWidth="16" MinHeight="16" Margin="0,2,0,2" Padding="0"
-                                                              ToolTip="GitHub Copilot"/>
-                                                    <CheckBox Grid.Column="5" IsChecked="{Binding IsGeminiDeployed}"
-                                                              HorizontalAlignment="Center" VerticalAlignment="Center"
-                                                              MinWidth="16" MinHeight="16" Margin="0,2,0,2" Padding="0"
-                                                              ToolTip="Gemini CLI"/>
-                                                </Grid>
-                                            </Border>
-                                        </DataTemplate>
-                                    </ItemsControl.ItemTemplate>
-                                </ItemsControl>
-
+                    </Border>
+                    <WrapPanel Visibility="{Binding IsProjectScopeSelected, Converter={StaticResource BooleanToVisibilityConverter}}">
+                        <ComboBox Style="{StaticResource InputComboBox}" Width="184" Margin="0,0,0,8" VerticalAlignment="Center"
+                                  ItemsSource="{Binding Projects}" SelectedItem="{Binding SelectedProject}" DisplayMemberPath="DisplayName"
+                                  AutomationProperties.Name="Project"/>
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+                            <TextBlock Text="in" FontSize="14" Margin="8,0" VerticalAlignment="Center" Foreground="{DynamicResource AppSubtext0}"/>
+                            <Grid VerticalAlignment="Center">
+                                <ComboBox Style="{StaticResource InputComboBox}" Width="184" VerticalAlignment="Center"
+                                          ItemsSource="{Binding TargetSubPathCandidates}" IsEditable="True" IsTextSearchEnabled="True"
+                                          Text="{Binding TargetSubPath, UpdateSourceTrigger=PropertyChanged}"
+                                          ToolTip="Folder in the project. Leave it empty for the project root" AutomationProperties.Name="Folder in the project"/>
+                                <TextBlock Text="Project root" FontSize="14" Margin="12,0" VerticalAlignment="Center" IsHitTestVisible="False"
+                                           Foreground="{DynamicResource AppSubtext0}"
+                                           Visibility="{Binding TargetSubPath, Converter={StaticResource EmptyToVisible}}"/>
                             </Grid>
-                        </Border>
-
-                        <!-- ── Context Rules deployment list ── -->
-                        <Border Background="{DynamicResource AppSurface0}"
-                                BorderBrush="{DynamicResource AppSurface2}"
-                                BorderThickness="1" CornerRadius="6"
-                                Margin="0,0,0,8">
-                            <Grid>
-                                <Grid.RowDefinitions>
-                                    <RowDefinition Height="Auto"/>
-                                    <RowDefinition Height="Auto"/>
-                                    <RowDefinition Height="Auto"/>
-                                </Grid.RowDefinitions>
-
-                                <Border Grid.Row="0" Background="{DynamicResource AppSurface1}"
-                                        Padding="8,5" CornerRadius="6,6,0,0">
-                                    <TextBlock Text="Context Rules" FontSize="12" FontWeight="SemiBold"
-                                               Foreground="{DynamicResource AppText}"/>
-                                </Border>
-
-                                <!-- Column headers -->
-                                <Grid Grid.Row="1" Background="{DynamicResource AppMantle}">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="44"/>
-                                        <ColumnDefinition Width="*"/>
-                                        <ColumnDefinition Width="34"/>
-                                        <ColumnDefinition Width="34"/>
-                                        <ColumnDefinition Width="34"/>
-                                        <ColumnDefinition Width="34"/>
-                                    </Grid.ColumnDefinitions>
-                                    <TextBlock Grid.Column="0" Text="All" FontSize="10" FontWeight="SemiBold"
-                                               Foreground="{DynamicResource AppSubtext0}"
-                                               HorizontalAlignment="Center" Padding="0,4"
-                                               ToolTip="Toggle all CLI targets"/>
-                                    <TextBlock Grid.Column="1" Text="Name" FontSize="10" FontWeight="SemiBold"
-                                               Foreground="{DynamicResource AppSubtext0}" Padding="4,4"/>
-                                    <TextBlock Grid.Column="2" Text="Cl" FontSize="10" FontWeight="SemiBold"
-                                               Foreground="{DynamicResource AppPeach}"
-                                               HorizontalAlignment="Center" Padding="0,4" ToolTip="Claude Code"/>
-                                    <TextBlock Grid.Column="3" Text="Cx" FontSize="10" FontWeight="SemiBold"
-                                               Foreground="{DynamicResource AppBlue}"
-                                               HorizontalAlignment="Center" Padding="0,4" ToolTip="Codex CLI"/>
-                                    <TextBlock Grid.Column="4" Text="Cp" FontSize="10" FontWeight="SemiBold"
-                                               Foreground="{DynamicResource AppYellow}"
-                                               HorizontalAlignment="Center" Padding="0,4" ToolTip="GitHub Copilot"/>
-                                    <TextBlock Grid.Column="5" Text="Gm" FontSize="10" FontWeight="SemiBold"
-                                               Foreground="{DynamicResource AppGreen}"
-                                               HorizontalAlignment="Center" Padding="0,4" ToolTip="Gemini CLI"/>
-                                </Grid>
-
-                                <!-- Rule rows -->
-                                <ItemsControl Grid.Row="2" ItemsSource="{Binding RuleDeployItems}">
-                                    <ItemsControl.ItemTemplate>
-                                        <DataTemplate>
-                                            <Border BorderBrush="{DynamicResource AppSurface1}"
-                                                    BorderThickness="0,0,0,1" Padding="0,2">
-                                                <Grid>
-                                                    <Grid.ColumnDefinitions>
-                                                        <ColumnDefinition Width="44"/>
-                                                        <ColumnDefinition Width="*"/>
-                                                        <ColumnDefinition Width="34"/>
-                                                        <ColumnDefinition Width="34"/>
-                                                        <ColumnDefinition Width="34"/>
-                                                        <ColumnDefinition Width="34"/>
-                                                    </Grid.ColumnDefinitions>
-                                                    <CheckBox Grid.Column="0"
-                                                              IsChecked="{Binding IsAllDeployed}"
-                                                              IsThreeState="True"
-                                                              HorizontalAlignment="Center" VerticalAlignment="Center"
-                                                              MinWidth="16" MinHeight="16" Margin="0,2,0,2" Padding="0"
-                                                              ToolTip="Toggle all CLI targets"/>
-                                                    <TextBlock Grid.Column="1"
-                                                               Text="{Binding Name}"
-                                                               FontSize="12"
-                                                               Foreground="{DynamicResource AppText}"
-                                                               VerticalAlignment="Center"
-                                                               Margin="4,0" TextTrimming="CharacterEllipsis"/>
-                                                    <CheckBox Grid.Column="2" IsChecked="{Binding IsClaudeDeployed}"
-                                                              HorizontalAlignment="Center" VerticalAlignment="Center"
-                                                              MinWidth="16" MinHeight="16" Margin="0,2,0,2" Padding="0"
-                                                              ToolTip="Claude Code"/>
-                                                    <CheckBox Grid.Column="3" IsChecked="{Binding IsCodexDeployed}"
-                                                              HorizontalAlignment="Center" VerticalAlignment="Center"
-                                                              MinWidth="16" MinHeight="16" Margin="0,2,0,2" Padding="0"
-                                                              ToolTip="Codex CLI"/>
-                                                    <CheckBox Grid.Column="4" IsChecked="{Binding IsCopilotDeployed}"
-                                                              HorizontalAlignment="Center" VerticalAlignment="Center"
-                                                              MinWidth="16" MinHeight="16" Margin="0,2,0,2" Padding="0"
-                                                              ToolTip="GitHub Copilot"/>
-                                                    <CheckBox Grid.Column="5" IsChecked="{Binding IsGeminiDeployed}"
-                                                              HorizontalAlignment="Center" VerticalAlignment="Center"
-                                                              MinWidth="16" MinHeight="16" Margin="0,2,0,2" Padding="0"
-                                                              ToolTip="Gemini CLI"/>
-                                                </Grid>
-                                            </Border>
-                                        </DataTemplate>
-                                    </ItemsControl.ItemTemplate>
-                                </ItemsControl>
-
-                            </Grid>
-                        </Border>
-
-                        <!-- ── Skills deployment list ── -->
-                        <Border Background="{DynamicResource AppSurface0}"
-                                BorderBrush="{DynamicResource AppSurface2}"
-                                BorderThickness="1" CornerRadius="6"
-                                Margin="0,0,0,4">
-                            <Grid>
-                                <Grid.RowDefinitions>
-                                    <RowDefinition Height="Auto"/>
-                                    <RowDefinition Height="Auto"/>
-                                    <RowDefinition Height="Auto"/>
-                                </Grid.RowDefinitions>
-
-                                <Border Grid.Row="0" Background="{DynamicResource AppSurface1}"
-                                        Padding="8,5" CornerRadius="6,6,0,0">
-                                    <TextBlock Text="Skills" FontSize="12" FontWeight="SemiBold"
-                                               Foreground="{DynamicResource AppText}"/>
-                                </Border>
-
-                                <!-- Column headers -->
-                                <Grid Grid.Row="1" Background="{DynamicResource AppMantle}">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="44"/>
-                                        <ColumnDefinition Width="*"/>
-                                        <ColumnDefinition Width="34"/>
-                                        <ColumnDefinition Width="34"/>
-                                        <ColumnDefinition Width="34"/>
-                                        <ColumnDefinition Width="34"/>
-                                    </Grid.ColumnDefinitions>
-                                    <TextBlock Grid.Column="0" Text="All" FontSize="10" FontWeight="SemiBold"
-                                               Foreground="{DynamicResource AppSubtext0}"
-                                               HorizontalAlignment="Center" Padding="0,4"
-                                               ToolTip="Toggle all CLI targets"/>
-                                    <TextBlock Grid.Column="1" Text="Name" FontSize="10" FontWeight="SemiBold"
-                                               Foreground="{DynamicResource AppSubtext0}" Padding="4,4"/>
-                                    <TextBlock Grid.Column="2" Text="Cl" FontSize="10" FontWeight="SemiBold"
-                                               Foreground="{DynamicResource AppPeach}"
-                                               HorizontalAlignment="Center" Padding="0,4" ToolTip="Claude Code"/>
-                                    <TextBlock Grid.Column="3" Text="Cx" FontSize="10" FontWeight="SemiBold"
-                                               Foreground="{DynamicResource AppBlue}"
-                                               HorizontalAlignment="Center" Padding="0,4" ToolTip="Codex CLI"/>
-                                    <TextBlock Grid.Column="4" Text="Cp" FontSize="10" FontWeight="SemiBold"
-                                               Foreground="{DynamicResource AppYellow}"
-                                               HorizontalAlignment="Center" Padding="0,4" ToolTip="GitHub Copilot"/>
-                                    <TextBlock Grid.Column="5" Text="Gm" FontSize="10" FontWeight="SemiBold"
-                                               Foreground="{DynamicResource AppGreen}"
-                                               HorizontalAlignment="Center" Padding="0,4" ToolTip="Gemini CLI"/>
-                                </Grid>
-
-                                <!-- Skill rows -->
-                                <ItemsControl Grid.Row="2" ItemsSource="{Binding SkillDeployItems}">
-                                    <ItemsControl.ItemTemplate>
-                                        <DataTemplate>
-                                            <Border BorderBrush="{DynamicResource AppSurface1}"
-                                                    BorderThickness="0,0,0,1" Padding="0,2">
-                                                <Grid>
-                                                    <Grid.ColumnDefinitions>
-                                                        <ColumnDefinition Width="44"/>
-                                                        <ColumnDefinition Width="*"/>
-                                                        <ColumnDefinition Width="34"/>
-                                                        <ColumnDefinition Width="34"/>
-                                                        <ColumnDefinition Width="34"/>
-                                                        <ColumnDefinition Width="34"/>
-                                                    </Grid.ColumnDefinitions>
-                                                    <CheckBox Grid.Column="0"
-                                                              IsChecked="{Binding IsAllDeployed}"
-                                                              IsThreeState="True"
-                                                              HorizontalAlignment="Center" VerticalAlignment="Center"
-                                                              MinWidth="16" MinHeight="16" Margin="0,2,0,2" Padding="0"
-                                                              ToolTip="Toggle all CLI targets"/>
-                                                    <TextBlock Grid.Column="1"
-                                                               Text="{Binding Name}"
-                                                               FontSize="12"
-                                                               Foreground="{DynamicResource AppText}"
-                                                               VerticalAlignment="Center"
-                                                               Margin="4,0" TextTrimming="CharacterEllipsis"/>
-                                                    <CheckBox Grid.Column="2" IsChecked="{Binding IsClaudeDeployed}"
-                                                              HorizontalAlignment="Center" VerticalAlignment="Center"
-                                                              MinWidth="16" MinHeight="16" Margin="0,2,0,2" Padding="0"
-                                                              ToolTip="Claude Code"/>
-                                                    <CheckBox Grid.Column="3" IsChecked="{Binding IsCodexDeployed}"
-                                                              HorizontalAlignment="Center" VerticalAlignment="Center"
-                                                              MinWidth="16" MinHeight="16" Margin="0,2,0,2" Padding="0"
-                                                              ToolTip="Codex CLI"/>
-                                                    <CheckBox Grid.Column="4" IsChecked="{Binding IsCopilotDeployed}"
-                                                              HorizontalAlignment="Center" VerticalAlignment="Center"
-                                                              MinWidth="16" MinHeight="16" Margin="0,2,0,2" Padding="0"
-                                                              ToolTip="GitHub Copilot"/>
-                                                    <CheckBox Grid.Column="5" IsChecked="{Binding IsGeminiDeployed}"
-                                                              HorizontalAlignment="Center" VerticalAlignment="Center"
-                                                              MinWidth="16" MinHeight="16" Margin="0,2,0,2" Padding="0"
-                                                              ToolTip="Gemini CLI"/>
-                                                </Grid>
-                                            </Border>
-                                        </DataTemplate>
-                                    </ItemsControl.ItemTemplate>
-                                </ItemsControl>
-
-                            </Grid>
-                        </Border>
-
+                            <ui:Button Style="{StaticResource IconButton}" Margin="4,0,0,0" Command="{Binding RefreshProjectsCommand}"
+                                       ToolTip="Refresh projects" AutomationProperties.Name="Refresh projects">
+                                <ui:SymbolIcon Symbol="ArrowSync20" FontSize="20" Foreground="{DynamicResource AppSubtext0}"/>
+                            </ui:Button>
+                        </StackPanel>
+                    </WrapPanel>
+                    <TextBlock Text="Your user folder (%USERPROFILE%)" FontSize="14" Height="20" Margin="0,6,0,14"
+                               Foreground="{DynamicResource AppSubtext0}"
+                               Visibility="{Binding IsGlobalScopeSelected, Converter={StaticResource BooleanToVisibilityConverter}}"/>
+                    <StackPanel Orientation="Horizontal" Margin="0,0,0,8"
+                                Visibility="{Binding IsFolderScopeSelected, Converter={StaticResource BooleanToVisibilityConverter}}">
+                        <TextBox Style="{StaticResource InputTextBox}" Width="248" VerticalAlignment="Center"
+                                 Text="{Binding FolderPath, UpdateSourceTrigger=PropertyChanged}" ToolTip="{Binding FolderPath}"
+                                 AutomationProperties.Name="Folder"/>
+                        <ui:Button Style="{StaticResource SecondaryButton}" Margin="8,0,0,0" Content="Browse..." Click="OnBrowseFolderClick"/>
                     </StackPanel>
-                </ScrollViewer>
-
-                <!-- Action buttons -->
-                <WrapPanel Grid.Row="2"
-                           HorizontalAlignment="Right" Margin="0,6,0,0">
-                    <ui:Button Padding="6,4" Margin="0,0,6,0"
-                               ToolTip="Deploy current selection to all projects"
-                               Command="{Binding DeploySelectionToAllProjectsCommand}"
-                               IsEnabled="{Binding IsProjectScopeSelected}"
-                               Appearance="Secondary">
-                        <ui:SymbolIcon Symbol="ArrowSync20" FontSize="18" Filled="False"/>
-                    </ui:Button>
-
-                    <ui:Button Padding="6,4" Margin="0,0,6,0"
-                               ToolTip="Import agents/skills from directory"
-                               Click="OnImportFromDirectoryClick"
-                               Appearance="Secondary">
-                        <ui:SymbolIcon Symbol="FolderArrowUp20" FontSize="18" Filled="False"/>
-                    </ui:Button>
-                    <ui:Button Padding="6,4" Margin="0,0,6,0"
-                               ToolTip="Import library ZIP"
-                               Click="OnImportLibraryZipClick"
-                               Appearance="Secondary">
-                        <ui:SymbolIcon Symbol="CubeArrowCurveDown20" FontSize="18" Filled="False"/>
-                    </ui:Button>
-                    <ui:Button Padding="6,4"
-                               ToolTip="Export library ZIP"
-                               Click="OnExportLibraryZipClick"
-                               Appearance="Secondary">
-                        <ui:SymbolIcon Symbol="FolderZip20" FontSize="18" Filled="False"/>
-                    </ui:Button>
                 </WrapPanel>
 
-            </Grid>
+                <DockPanel VerticalAlignment="Top">
+                    <DockPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
+                        <ui:Button DockPanel.Dock="Right" Style="{StaticResource SecondaryButton}" Margin="16,0,0,0" VerticalAlignment="Top"
+                                   Content="Copy to all projects..." Click="OnCopyToAllProjectsClick" IsEnabled="{Binding CanCopyToAllProjects}"
+                                   ToolTip="Give every project the same settings as this table. Available for Project"
+                                   ToolTipService.ShowOnDisabled="True"/>
+                        <TextBlock Text="{Binding DeployHint}" FontSize="12" LineHeight="16" TextWrapping="Wrap" VerticalAlignment="Center"
+                                   Foreground="{DynamicResource AppSubtext0}"/>
+                    </DockPanel>
+                    <Border Style="{StaticResource Card}" Padding="0,8">
+                        <DockPanel>
+                            <Grid DockPanel.Dock="Top" Height="32" Margin="16,0,8,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="1.5*" MinWidth="72"/>
+                                    <ColumnDefinition Width="*" MaxWidth="56"/>
+                                    <ColumnDefinition Width="*" MaxWidth="56"/>
+                                    <ColumnDefinition Width="*" MaxWidth="56"/>
+                                    <ColumnDefinition Width="*" MaxWidth="56"/>
+                                    <ColumnDefinition Width="*" MaxWidth="56"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Style="{StaticResource ColumnHeaderText}" Text="Name" VerticalAlignment="Center"/>
+                                <TextBlock Grid.Column="1" Style="{StaticResource ColumnHeaderText}" Text="Claude" ToolTip="Claude Code" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                <TextBlock Grid.Column="2" Style="{StaticResource ColumnHeaderText}" Text="Codex" ToolTip="Codex CLI" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                <TextBlock Grid.Column="3" Style="{StaticResource ColumnHeaderText}" Text="Copilot" ToolTip="GitHub Copilot" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                <TextBlock Grid.Column="4" Style="{StaticResource ColumnHeaderText}" Text="Gemini" ToolTip="Gemini CLI" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                <TextBlock Grid.Column="5" Style="{StaticResource ColumnHeaderText}" Text="All" ToolTip="All four at once" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            </Grid>
+                            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                                <StackPanel>
+                                    <TextBlock Text="Agents" FontSize="12" FontWeight="SemiBold" LineHeight="16" Margin="16,4,16,8"
+                                               Foreground="{DynamicResource AppSubtext0}"/>
+                                    <ItemsControl ItemsSource="{Binding AgentDeployItems}" ItemTemplate="{StaticResource DeployRow}" Focusable="False"/>
+                                    <Border Height="40" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource AppBorderSubtle}"
+                                            Visibility="{Binding AgentDeployItems.Count, Converter={StaticResource IntToVisibilityConverter}, ConverterParameter=zero}">
+                                        <TextBlock Text="-" FontSize="14" Margin="16,0" VerticalAlignment="Center" Foreground="{DynamicResource AppSubtext0}"/>
+                                    </Border>
+                                    <TextBlock Text="Context rules" FontSize="12" FontWeight="SemiBold" LineHeight="16" Margin="16,16,16,8"
+                                               Foreground="{DynamicResource AppSubtext0}"/>
+                                    <ItemsControl ItemsSource="{Binding RuleDeployItems}" ItemTemplate="{StaticResource DeployRow}" Focusable="False"/>
+                                    <Border Height="40" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource AppBorderSubtle}"
+                                            Visibility="{Binding RuleDeployItems.Count, Converter={StaticResource IntToVisibilityConverter}, ConverterParameter=zero}">
+                                        <TextBlock Text="-" FontSize="14" Margin="16,0" VerticalAlignment="Center" Foreground="{DynamicResource AppSubtext0}"/>
+                                    </Border>
+                                    <TextBlock Text="Skills" FontSize="12" FontWeight="SemiBold" LineHeight="16" Margin="16,16,16,8"
+                                               Foreground="{DynamicResource AppSubtext0}"/>
+                                    <ItemsControl ItemsSource="{Binding SkillDeployItems}" ItemTemplate="{StaticResource DeployRow}" Focusable="False"/>
+                                    <Border Height="40" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource AppBorderSubtle}"
+                                            Visibility="{Binding SkillDeployItems.Count, Converter={StaticResource IntToVisibilityConverter}, ConverterParameter=zero}">
+                                        <TextBlock Text="-" FontSize="14" Margin="16,0" VerticalAlignment="Center" Foreground="{DynamicResource AppSubtext0}"/>
+                                    </Border>
+                                </StackPanel>
+                            </ScrollViewer>
+                        </DockPanel>
+                    </Border>
+                </DockPanel>
+            </DockPanel>
         </Grid>
 
-        <!-- Status bar -->
-        <Border Grid.Row="2" Margin="0,4,0,0">
-            <TextBlock Text="{Binding StatusMessage}"
-                       FontSize="11" Foreground="{DynamicResource AppSubtext0}"
-                       TextTrimming="CharacterEllipsis"/>
-        </Border>
-
+        <TextBlock Grid.Row="2" Margin="24,8,24,16" Text="{Binding StatusMessage}" ToolTip="{Binding StatusMessage}"
+                   FontSize="12" LineHeight="16" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource AppSubtext0}"/>
     </Grid>
 </UserControl>
-

@@ -316,6 +316,16 @@ public partial class AgentHubViewModel : ObservableObject
         IsAgentSelected || IsRuleSelected ||
         (IsSkillSelected && !(SelectedSkillDefinition?.IsBuiltIn ?? false));
 
+    public string SelectedDefinitionName =>
+        SelectedAgentDefinition?.Name ?? SelectedRuleDefinition?.Name ?? SelectedSkillDefinition?.Name ?? "";
+    public bool IsSelectedBuiltIn => SelectedSkillDefinition?.IsBuiltIn ?? false;
+    public string NewItemLabel => SelectedLibraryTab switch
+    {
+        LibraryTab.Rules => "New rule",
+        LibraryTab.Skills => "New skill",
+        _ => "New agent",
+    };
+
     public bool IsAgentsTabSelected => SelectedLibraryTab == LibraryTab.Agents;
     public bool IsRulesTabSelected => SelectedLibraryTab == LibraryTab.Rules;
     public bool IsSkillsTabSelected => SelectedLibraryTab == LibraryTab.Skills;
@@ -336,13 +346,36 @@ public partial class AgentHubViewModel : ObservableObject
     [ObservableProperty] private ObservableCollection<DeploySkillItemViewModel> skillDeployItems = [];
 
     [ObservableProperty] private bool isAiEnabled;
-    [ObservableProperty] private bool isRefreshing;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanCopyToAllProjects))]
+    private bool isRefreshing;
     [ObservableProperty] private string statusMessage = "";
-    [ObservableProperty] private string scopeStatusLabel = "";
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(DeployHint))]
+    private string scopeStatusLabel = "";
 
     public bool IsProjectScopeSelected => SelectedScopeType == DeploymentScopeType.Project;
     public bool IsGlobalScopeSelected => SelectedScopeType == DeploymentScopeType.Global;
     public bool IsFolderScopeSelected => SelectedScopeType == DeploymentScopeType.Folder;
+    public bool CanCopyToAllProjects => IsProjectScopeSelected && !IsRefreshing;
+
+    /// <summary>表の下に出す、チェックの働きの説明。</summary>
+    public string DeployHint
+    {
+        get
+        {
+            var place = SelectedScopeType switch
+            {
+                DeploymentScopeType.Global => "your user folder",
+                DeploymentScopeType.Folder => Directory.Exists(FolderPath) ? "this folder" : null,
+                _ => SelectedProject?.DisplayName,
+            };
+            if (place != null)
+                return $"Checking a box installs it in {place} right away. Clearing a box removes it.";
+            return IsFolderScopeSelected ? "Choose a folder to see what is installed in it."
+                                         : "Choose a project to see what is installed in it.";
+        }
+    }
 
     public AgentHubViewModel(
         AgentHubService agentHubService,
@@ -381,6 +414,8 @@ public partial class AgentHubViewModel : ObservableObject
         OnPropertyChanged(nameof(IsAnyDefinitionSelected));
         OnPropertyChanged(nameof(CanEditSelected));
         OnPropertyChanged(nameof(CanDeleteSelected));
+        OnPropertyChanged(nameof(SelectedDefinitionName));
+        OnPropertyChanged(nameof(IsSelectedBuiltIn));
     }
 
     partial void OnSelectedRuleDefinitionChanged(ContextRuleDefinition? value)
@@ -402,6 +437,8 @@ public partial class AgentHubViewModel : ObservableObject
         OnPropertyChanged(nameof(IsAnyDefinitionSelected));
         OnPropertyChanged(nameof(CanEditSelected));
         OnPropertyChanged(nameof(CanDeleteSelected));
+        OnPropertyChanged(nameof(SelectedDefinitionName));
+        OnPropertyChanged(nameof(IsSelectedBuiltIn));
     }
 
     partial void OnSelectedSkillDefinitionChanged(SkillDefinition? value)
@@ -423,6 +460,8 @@ public partial class AgentHubViewModel : ObservableObject
         OnPropertyChanged(nameof(IsAnyDefinitionSelected));
         OnPropertyChanged(nameof(CanEditSelected));
         OnPropertyChanged(nameof(CanDeleteSelected));
+        OnPropertyChanged(nameof(SelectedDefinitionName));
+        OnPropertyChanged(nameof(IsSelectedBuiltIn));
     }
 
     partial void OnSelectedLibraryTabChanged(LibraryTab value)
@@ -430,6 +469,7 @@ public partial class AgentHubViewModel : ObservableObject
         OnPropertyChanged(nameof(IsAgentsTabSelected));
         OnPropertyChanged(nameof(IsRulesTabSelected));
         OnPropertyChanged(nameof(IsSkillsTabSelected));
+        OnPropertyChanged(nameof(NewItemLabel));
     }
 
     partial void OnSelectedScopeTypeChanged(DeploymentScopeType value)
@@ -437,6 +477,7 @@ public partial class AgentHubViewModel : ObservableObject
         OnPropertyChanged(nameof(IsProjectScopeSelected));
         OnPropertyChanged(nameof(IsGlobalScopeSelected));
         OnPropertyChanged(nameof(IsFolderScopeSelected));
+        OnPropertyChanged(nameof(CanCopyToAllProjects));
         ScopeStatusLabel = BuildScopeStatusLabel();
         StatusMessage = ScopeStatusLabel;
         QueueDeploymentRefresh(includeTargetCandidates: true);
@@ -632,12 +673,12 @@ public partial class AgentHubViewModel : ObservableObject
             {
                 var content = _agentHubService.GetAgentContent(item.Definition);
                 _deploymentService.DeployAgent(target, item.Definition, content, cli);
-                StatusMessage = $"{ScopeStatusLabel} / Deployed '{item.Name}' to {cli}";
+                StatusMessage = $"{ScopeStatusLabel} / Installed '{item.Name}' for {cli}";
             }
             else
             {
                 _deploymentService.UndeployAgent(target, item.Definition, cli);
-                StatusMessage = $"{ScopeStatusLabel} / Undeployed '{item.Name}' from {cli}";
+                StatusMessage = $"{ScopeStatusLabel} / Removed '{item.Name}' for {cli}";
             }
         }
         catch (Exception ex)
@@ -657,12 +698,12 @@ public partial class AgentHubViewModel : ObservableObject
             {
                 var content = _agentHubService.GetRuleContent(item.Definition);
                 _deploymentService.DeployRule(target, item.Definition, content, cli);
-                StatusMessage = $"{ScopeStatusLabel} / Deployed rule '{item.Name}' to {cli}";
+                StatusMessage = $"{ScopeStatusLabel} / Installed rule '{item.Name}' for {cli}";
             }
             else
             {
                 _deploymentService.UndeployRule(target, item.Definition, cli);
-                StatusMessage = $"{ScopeStatusLabel} / Undeployed rule '{item.Name}' from {cli}";
+                StatusMessage = $"{ScopeStatusLabel} / Removed rule '{item.Name}' for {cli}";
             }
         }
         catch (Exception ex)
@@ -681,12 +722,12 @@ public partial class AgentHubViewModel : ObservableObject
             if (enabled)
             {
                 _deploymentService.DeploySkill(target, item.Definition, cli);
-                StatusMessage = $"{ScopeStatusLabel} / Deployed skill '{item.Name}' to {cli}";
+                StatusMessage = $"{ScopeStatusLabel} / Installed skill '{item.Name}' for {cli}";
             }
             else
             {
                 _deploymentService.UndeploySkill(target, item.Definition, cli);
-                StatusMessage = $"{ScopeStatusLabel} / Undeployed skill '{item.Name}' from {cli}";
+                StatusMessage = $"{ScopeStatusLabel} / Removed skill '{item.Name}' for {cli}";
             }
         }
         catch (Exception ex)
@@ -768,61 +809,124 @@ public partial class AgentHubViewModel : ObservableObject
         }
     }
 
-    [RelayCommand]
-    private async Task DeploySelectionToAllProjects()
+    /// <summary>全プロジェクトへ写す内容。確認で見せたものと、実際に動かすものを同じにする。</summary>
+    public sealed record CopyToAllPlan(
+        IReadOnlyList<ProjectInfo> Projects,
+        string TargetSubPath,
+        IReadOnlyList<DeployAgentItemViewModel> Agents,
+        IReadOnlyList<DeployRuleItemViewModel> Rules,
+        IReadOnlyList<DeploySkillItemViewModel> Skills,
+        IReadOnlyList<string> Installs,
+        IReadOnlyList<string> Removes,
+        int InstalledNow);
+
+    /// <summary>入れる物、外す物、外す物のうち今入っている数を調べる。ファイルは変えない。</summary>
+    public async Task<CopyToAllPlan?> BuildCopyToAllPlanAsync()
     {
         if (SelectedScopeType != DeploymentScopeType.Project)
         {
-            StatusMessage = "Deploy to all projects is available only in Project scope.";
-            return;
+            StatusMessage = "Copying to all projects is available only for Project.";
+            return null;
         }
 
-        if (Projects.Count == 0)
-            return;
+        List<ProjectInfo> projects = [.. Projects];
+        List<DeployAgentItemViewModel> agents = [.. AgentDeployItems];
+        List<DeployRuleItemViewModel> rules = [.. RuleDeployItems];
+        List<DeploySkillItemViewModel> skills = [.. SkillDeployItems];
+        if (projects.Count == 0 || agents.Count + rules.Count + skills.Count == 0)
+        {
+            StatusMessage = "Nothing to copy.";
+            return null;
+        }
 
+        var installs = new List<string>();
+        var removes = new List<string>();
+        void Describe(string kind, string name, bool claude, bool codex, bool copilot, bool gemini)
+        {
+            (string Label, bool On)[] targets = [("Claude", claude), ("Codex", codex), ("Copilot", copilot), ("Gemini", gemini)];
+            var on = targets.Where(t => t.On).Select(t => t.Label).ToList();
+            var off = targets.Where(t => !t.On).Select(t => t.Label).ToList();
+            if (on.Count > 0) installs.Add($"{name} ({kind}): {string.Join(", ", on)}");
+            if (off.Count > 0) removes.Add($"{name} ({kind}): {string.Join(", ", off)}");
+        }
+        foreach (var i in agents) Describe("agent", i.Name, i.IsClaudeDeployed, i.IsCodexDeployed, i.IsCopilotDeployed, i.IsGeminiDeployed);
+        foreach (var i in rules) Describe("rule", i.Name, i.IsClaudeDeployed, i.IsCodexDeployed, i.IsCopilotDeployed, i.IsGeminiDeployed);
+        foreach (var i in skills) Describe("skill", i.Name, i.IsClaudeDeployed, i.IsCodexDeployed, i.IsCopilotDeployed, i.IsGeminiDeployed);
+
+        var subPath = TargetSubPath;
         IsRefreshing = true;
-        StatusMessage = "Deploying selection to all projects...";
+        try
+        {
+            var installedNow = await Task.Run(() =>
+            {
+                var count = 0;
+                foreach (var project in projects)
+                {
+                    var target = _deploymentService.CreateProjectTarget(project, subPath);
+                    foreach (var cli in Enum.GetValues<CliTarget>())
+                    {
+                        count += agents.Count(i => !IsOn(i, cli) && _deploymentService.IsAgentDeployed(target, i.Definition, cli));
+                        count += rules.Count(i => !IsOn(i, cli) && _deploymentService.IsRuleDeployed(target, i.Definition, cli));
+                        count += skills.Count(i => !IsOn(i, cli) && _deploymentService.IsSkillDeployed(target, i.Definition, cli));
+                    }
+                }
+                return count;
+            });
+            return new CopyToAllPlan(projects, subPath, agents, rules, skills, installs, removes, installedNow);
+        }
+        catch (Exception ex)
+        {
+            StatusMessage = $"Couldn't check the projects: {ex.Message}";
+            return null;
+        }
+        finally
+        {
+            IsRefreshing = false;
+        }
+    }
+
+    private static bool IsOn(DeployAgentItemViewModel i, CliTarget cli) => IsOn(cli, i.IsClaudeDeployed, i.IsCodexDeployed, i.IsCopilotDeployed, i.IsGeminiDeployed);
+    private static bool IsOn(DeployRuleItemViewModel i, CliTarget cli) => IsOn(cli, i.IsClaudeDeployed, i.IsCodexDeployed, i.IsCopilotDeployed, i.IsGeminiDeployed);
+    private static bool IsOn(DeploySkillItemViewModel i, CliTarget cli) => IsOn(cli, i.IsClaudeDeployed, i.IsCodexDeployed, i.IsCopilotDeployed, i.IsGeminiDeployed);
+    private static bool IsOn(CliTarget cli, bool claude, bool codex, bool copilot, bool gemini) => cli switch
+    {
+        CliTarget.Claude => claude,
+        CliTarget.Codex => codex,
+        CliTarget.Copilot => copilot,
+        _ => gemini,
+    };
+
+    public async Task CopyToAllProjectsAsync(CopyToAllPlan plan)
+    {
+        IsRefreshing = true;
+        StatusMessage = $"Copying to {plan.Projects.Count} projects...";
         try
         {
             await Task.Run(() =>
             {
-                foreach (var project in Projects)
+                foreach (var project in plan.Projects)
                 {
-                    foreach (var item in AgentDeployItems)
+                    foreach (var cli in Enum.GetValues<CliTarget>())
                     {
-                        DeployOrUndeployAgent(project, item, CliTarget.Claude, item.IsClaudeDeployed);
-                        DeployOrUndeployAgent(project, item, CliTarget.Codex, item.IsCodexDeployed);
-                        DeployOrUndeployAgent(project, item, CliTarget.Copilot, item.IsCopilotDeployed);
-                        DeployOrUndeployAgent(project, item, CliTarget.Gemini, item.IsGeminiDeployed);
-                    }
-
-                    foreach (var item in RuleDeployItems)
-                    {
-                        DeployOrUndeployRule(project, item, CliTarget.Claude, item.IsClaudeDeployed);
-                        DeployOrUndeployRule(project, item, CliTarget.Codex, item.IsCodexDeployed);
-                        DeployOrUndeployRule(project, item, CliTarget.Copilot, item.IsCopilotDeployed);
-                        DeployOrUndeployRule(project, item, CliTarget.Gemini, item.IsGeminiDeployed);
-                    }
-
-                    foreach (var item in SkillDeployItems)
-                    {
-                        DeployOrUndeploySkill(project, item, CliTarget.Claude, item.IsClaudeDeployed);
-                        DeployOrUndeploySkill(project, item, CliTarget.Codex, item.IsCodexDeployed);
-                        DeployOrUndeploySkill(project, item, CliTarget.Copilot, item.IsCopilotDeployed);
-                        DeployOrUndeploySkill(project, item, CliTarget.Gemini, item.IsGeminiDeployed);
+                        foreach (var item in plan.Agents)
+                            DeployOrUndeployAgent(project, plan.TargetSubPath, item, cli, IsOn(item, cli));
+                        foreach (var item in plan.Rules)
+                            DeployOrUndeployRule(project, plan.TargetSubPath, item, cli, IsOn(item, cli));
+                        foreach (var item in plan.Skills)
+                            DeployOrUndeploySkill(project, plan.TargetSubPath, item, cli, IsOn(item, cli));
                     }
                 }
             });
 
-            QueueDeploymentRefresh(includeTargetCandidates: false);
-            StatusMessage = "Batch deployment complete";
+            StatusMessage = $"Copied to {plan.Projects.Count} projects";
         }
         catch (Exception ex)
         {
-            StatusMessage = $"Batch deploy error: {ex.Message}";
+            StatusMessage = $"Couldn't finish copying: {ex.Message}";
         }
         finally
         {
+            QueueDeploymentRefresh(includeTargetCandidates: false);
             IsRefreshing = false;
         }
     }
@@ -987,12 +1091,12 @@ public partial class AgentHubViewModel : ObservableObject
     private string BuildScopeStatusLabel()
     {
         if (SelectedScopeType == DeploymentScopeType.Global)
-            return "Scope=Global(Fixed)";
+            return "Global";
 
         if (SelectedScopeType == DeploymentScopeType.Folder)
-            return $"Scope=Folder({(string.IsNullOrWhiteSpace(FolderPath) ? "(none)" : FolderPath)})";
+            return $"Folder: {(string.IsNullOrWhiteSpace(FolderPath) ? "-" : FolderPath)}";
 
-        return $"Scope=Project(Project:{SelectedProject?.DisplayName ?? "(none)"})";
+        return $"Project: {SelectedProject?.DisplayName ?? "-"}";
     }
 
     private static GlobalDeploymentProfile BuildFixedGlobalProfile()
@@ -1018,9 +1122,9 @@ public partial class AgentHubViewModel : ObservableObject
         };
     }
 
-    private void DeployOrUndeployAgent(ProjectInfo project, DeployAgentItemViewModel item, CliTarget cli, bool enabled)
+    private void DeployOrUndeployAgent(ProjectInfo project, string targetSubPath, DeployAgentItemViewModel item, CliTarget cli, bool enabled)
     {
-        var target = _deploymentService.CreateProjectTarget(project, TargetSubPath);
+        var target = _deploymentService.CreateProjectTarget(project, targetSubPath);
         if (enabled)
         {
             var content = _agentHubService.GetAgentContent(item.Definition);
@@ -1032,9 +1136,9 @@ public partial class AgentHubViewModel : ObservableObject
         }
     }
 
-    private void DeployOrUndeployRule(ProjectInfo project, DeployRuleItemViewModel item, CliTarget cli, bool enabled)
+    private void DeployOrUndeployRule(ProjectInfo project, string targetSubPath, DeployRuleItemViewModel item, CliTarget cli, bool enabled)
     {
-        var target = _deploymentService.CreateProjectTarget(project, TargetSubPath);
+        var target = _deploymentService.CreateProjectTarget(project, targetSubPath);
         if (enabled)
         {
             var content = _agentHubService.GetRuleContent(item.Definition);
@@ -1046,11 +1150,16 @@ public partial class AgentHubViewModel : ObservableObject
         }
     }
 
-    private void DeployOrUndeploySkill(ProjectInfo project, DeploySkillItemViewModel item, CliTarget cli, bool enabled)
+    private void DeployOrUndeploySkill(ProjectInfo project, string targetSubPath, DeploySkillItemViewModel item, CliTarget cli, bool enabled)
     {
-        var target = _deploymentService.CreateProjectTarget(project, TargetSubPath);
+        var target = _deploymentService.CreateProjectTarget(project, targetSubPath);
         if (enabled)
+        {
+            // 引き継ぎ用のスキルは、置いてあるものを上書きしない決まり。あるプロジェクトは飛ばして先へ進む
+            if (item.Definition.Id is "curia-resume" or "curia-remember" && _deploymentService.IsSkillDeployed(target, item.Definition, cli))
+                return;
             _deploymentService.DeploySkill(target, item.Definition, cli);
+        }
         else
             _deploymentService.UndeploySkill(target, item.Definition, cli);
     }

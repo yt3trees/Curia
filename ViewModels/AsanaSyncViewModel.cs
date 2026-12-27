@@ -36,7 +36,10 @@ public partial class AsanaSyncViewModel : ObservableObject
     private int intervalMin = 60;
 
     [ObservableProperty]
-    private string lastSyncTime = "--";
+    private string lastSyncTime = "-";
+
+    [ObservableProperty]
+    private string? lastSyncToolTip;
 
     public ObservableCollection<SyncLogEntry> LogEntries { get; } = [];
 
@@ -357,7 +360,8 @@ public partial class AsanaSyncViewModel : ObservableObject
         {
             await Task.Run(async () => await _asanaSyncService.RunAsync(AppendOutput, SkipHiddenProjects));
             AppendOutput("\n--- Done (exit: 0) ---\n");
-            LastSyncTime = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss");
+            LastSyncTime = DateTime.Now.ToString("HH:mm");
+            LastSyncToolTip = DateTime.Now.ToString("yyyy/MM/dd HH:mm:ss");
         }
         catch (Exception ex)
         {

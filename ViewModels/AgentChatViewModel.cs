@@ -1,5 +1,8 @@
 using System.Collections.ObjectModel;
 using System.IO;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 using System.Windows;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -8,6 +11,7 @@ using Curia.Models;
 using Curia.Helpers;
 using Curia.Services;
 using Curia.Services.Agent;
+using Curia.Views.Controls;
 
 namespace Curia.ViewModels;
 
@@ -54,6 +58,11 @@ public partial class AgentChatViewModel : ObservableObject
         _config = config;
         _toolRegistry = toolRegistry;
         _historyService = historyService;
+        Messages.CollectionChanged += (_, e) =>
+        {
+            foreach (var added in e.NewItems?.OfType<AgentChatMessage>() ?? []) MergeToolResult(added);
+            OnPropertyChanged(nameof(IsEmptyChat));
+        };
         RefreshTools();
         IsAiEnabled = config.LoadSettings().AiEnabled;
         WeakReferenceMessenger.Default.Register<AiEnabledChangedMessage>(this,
@@ -70,12 +79,49 @@ public partial class AgentChatViewModel : ObservableObject
             (_, _) => RefreshAvailability());
     }
 
-    partial void OnIsAiEnabledChanged(bool value) => OnPropertyChanged(nameof(CanUseAgent));
+    partial void OnIsAiEnabledChanged(bool value) => OnCanUseAgentChanged();
+
+    private void OnCanUseAgentChanged()
+    {
+        OnPropertyChanged(nameof(CanUseAgent));
+        OnPropertyChanged(nameof(IsEmptyChat));
+    }
+
+    public bool IsEmptyChat => Messages.Count == 0 && CanUseAgent;
+
+    /// <summary>結果を、同じ道具のまだ結果のない呼び出しの行にまとめる。</summary>
+    private void MergeToolResult(AgentChatMessage result)
+    {
+        if (!result.IsToolResult) return;
+        var call = Messages.LastOrDefault(m => m.IsToolCall && m.ToolResult == null && m.ToolCall?.Tool == result.ToolCall?.Tool);
+        if (call == null) return;
+        call.ToolResult = result;
+        result.IsMergedResult = true;
+    }
+
+    /// <summary>タスクの番号に当たる題名を、この会話で読んだ一覧から探す。なければ null。</summary>
+    private string? FindTaskTitle(AgentToolCall call)
+    {
+        var id = call.Arguments["task_id"]?.ToString();
+        if (string.IsNullOrWhiteSpace(id)) return null;
+        var row = new Regex(@"\{[^{}]*""task_?id""\s*:\s*""" + Regex.Escape(id) + @"""[^{}]*\}", RegexOptions.IgnoreCase);
+        foreach (var message in Messages.Where(m => m.IsToolResult).Reverse())
+        {
+            if (row.Match(message.ToolResultContent) is not { Success: true } match) continue;
+            try
+            {
+                return JsonNode.Parse(match.Value)?.AsObject()
+                    .FirstOrDefault(p => p.Key.Equals("title", StringComparison.OrdinalIgnoreCase)).Value?.ToString();
+            }
+            catch (JsonException) { }
+        }
+        return null;
+    }
 
     public void RefreshAvailability()
     {
         IsAiEnabled = _config.LoadSettings().AiEnabled;
-        OnPropertyChanged(nameof(CanUseAgent));
+        OnCanUseAgentChanged();
     }
 
     public void RefreshTools()
@@ -175,13 +221,16 @@ public partial class AgentChatViewModel : ObservableObject
     {
         if (!IsToolsPanelVisible) RefreshTools();
         IsToolsPanelVisible = !IsToolsPanelVisible;
+        if (IsToolsPanelVisible) IsHistoryPanelVisible = false;
     }
 
     [RelayCommand]
     private async Task ToggleHistoryPanelAsync()
     {
         IsHistoryPanelVisible = !IsHistoryPanelVisible;
-        if (IsHistoryPanelVisible) await RefreshSessionsAsync();
+        if (!IsHistoryPanelVisible) return;
+        IsToolsPanelVisible = false;
+        await RefreshSessionsAsync();
     }
 
     [RelayCommand]
@@ -194,15 +243,18 @@ public partial class AgentChatViewModel : ObservableObject
         _autoApprovedTools.Clear();
         SelectedSession = session;
         IsHistoryPanelVisible = false;
-        StatusMessage = $"Restored chat from {session.UpdatedAt:g}.";
+        StatusMessage = $"Restored the chat from {session.UpdatedLabel}.";
     }
 
     [RelayCommand]
     private async Task DeleteSessionAsync(AgentChatSessionSummary? session)
     {
         if (session == null || IsRunning) return;
+        if (!AppDialog.Confirm(AppDialog.FindOwner(), "Delete this chat?",
+                $"“{session.Title}” is deleted from this computer. This can’t be undone.", "Delete chat", isDelete: true)) return;
         await _historyService.DeleteSessionAsync(session.Path);
-        if (SelectedSession == session)
+        // 一覧は開くたびに作り直されるので、同じ会話かどうかはファイルで見る
+        if (string.Equals(SelectedSession?.Path, session.Path, StringComparison.OrdinalIgnoreCase))
         {
             Messages.Clear();
             _autoApprovedTools.Clear();
@@ -252,6 +304,7 @@ public partial class AgentChatViewModel : ObservableObject
             {
                 Kind = AgentMessageKind.Approval,
                 ToolCall = toolCall,
+                TaskTitle = FindTaskTitle(toolCall),
                 Text = "Approval required before this action is performed.",
                 Timestamp = DateTime.Now
             };

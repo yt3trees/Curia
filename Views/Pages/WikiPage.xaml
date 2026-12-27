@@ -17,12 +17,6 @@
             <MenuItem Header="Reload pages" Command="{Binding ReloadCategoriesCommand}"/>
         </ContextMenu>
 
-        <Style x:Key="FieldLabel" TargetType="TextBlock">
-            <Setter Property="FontSize" Value="14"/>
-            <Setter Property="LineHeight" Value="20"/>
-            <Setter Property="Margin" Value="0,0,0,8"/>
-            <Setter Property="Foreground" Value="{DynamicResource AppText}"/>
-        </Style>
         <Style x:Key="PromptBox" TargetType="TextBox" BasedOn="{StaticResource InputTextBox}">
             <Setter Property="AcceptsReturn" Value="True"/>
             <Setter Property="TextWrapping" Value="Wrap"/>
@@ -30,62 +24,6 @@
             <Setter Property="VerticalScrollBarVisibility" Value="Auto"/>
         </Style>
 
-        <!-- 一覧の行 (Wikiを開く) -->
-        <Style x:Key="WikiRowButton" TargetType="Button">
-            <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRingInside}"/>
-            <Setter Property="Height" Value="48"/>
-            <Setter Property="Cursor" Value="Hand"/>
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="Button">
-                        <Border BorderThickness="0,1,0,0" BorderBrush="{DynamicResource AppBorderSubtle}" Background="Transparent">
-                            <Border x:Name="State">
-                                <ContentPresenter Margin="16,0" VerticalAlignment="Center"/>
-                            </Border>
-                        </Border>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="State" Property="Background" Value="{DynamicResource AppRowHover}"/>
-                            </Trigger>
-                            <Trigger Property="IsPressed" Value="True">
-                                <Setter TargetName="State" Property="Background" Value="{DynamicResource AppGhostPressed}"/>
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
-
-        <!-- 縦に並ぶ項目 (Prompts の5項目と、質問の履歴)。選択は面の色と左の印で示す -->
-        <Style x:Key="SideRow" TargetType="ListBoxItem">
-            <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRingInside}"/>
-            <Setter Property="Height" Value="40"/>
-            <Setter Property="Margin" Value="0,0,0,4"/>
-            <Setter Property="FontSize" Value="14"/>
-            <Setter Property="Foreground" Value="{DynamicResource AppText}"/>
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="ListBoxItem">
-                        <Grid Background="Transparent">
-                            <Border x:Name="Bd" CornerRadius="8"/>
-                            <Border x:Name="State" CornerRadius="8"/>
-                            <Border x:Name="Mark" Width="4" Height="16" CornerRadius="2" HorizontalAlignment="Left"
-                                    Background="{DynamicResource color.accent}" Visibility="Collapsed"/>
-                            <ContentPresenter Margin="12,0" VerticalAlignment="Center"/>
-                        </Grid>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="State" Property="Background" Value="{DynamicResource AppGhostHover}"/>
-                            </Trigger>
-                            <Trigger Property="IsSelected" Value="True">
-                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource SoftBlueBg}"/>
-                                <Setter TargetName="Mark" Property="Visibility" Value="Visible"/>
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
         <Style x:Key="PromptRow" TargetType="ListBoxItem" BasedOn="{StaticResource SideRow}">
             <Style.Triggers>
                 <Trigger Property="IsSelected" Value="True">
@@ -199,7 +137,7 @@
             <TextBlock Text="{Binding LintLastRunText}" ToolTip="{Binding LintLastRunText}" TextTrimming="CharacterEllipsis" Margin="12,0,0,0" FontSize="12" VerticalAlignment="Center"
                        Foreground="{DynamicResource AppSubtext0}" Visibility="{Binding IsLintTab, Converter={StaticResource BooleanToVisibilityConverter}}"/>
             <StackPanel Orientation="Horizontal" Margin="12,0,0,0" VerticalAlignment="Center"
-                        ToolTip="Turn on AI features in Settings &gt; LLM API to import sources and ask questions"
+                        ToolTip="Turn on AI features in Settings &gt; AI to import sources and ask questions"
                         Visibility="{Binding IsAiEnabled, Converter={StaticResource InverseBoolToVisConverter}}">
                 <ui:SymbolIcon Symbol="Info16" FontSize="16" Foreground="{DynamicResource AppSubtext0}"/>
                 <TextBlock Text="AI is off" Margin="4,0,0,0" FontSize="12" VerticalAlignment="Center"
@@ -231,7 +169,7 @@
                         <ItemsControl ItemsSource="{Binding WikiCards}" AutomationProperties.Name="Wikis">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
-                                    <Button Style="{StaticResource WikiRowButton}"
+                                    <Button Style="{StaticResource RowButton}"
                                             Command="{Binding DataContext.SelectWikiCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                             CommandParameter="{Binding}"
                                             AutomationProperties.Name="{Binding CardTitle}">
@@ -497,7 +435,7 @@
                 <Border DockPanel.Dock="Bottom" CornerRadius="8" Padding="12,8" Margin="0,16,0,0" Background="{DynamicResource AppSurface1}" Visibility="{Binding IsAiEnabled, Converter={StaticResource InverseBoolToVisConverter}}">
                     <DockPanel>
                         <ui:SymbolIcon Symbol="Info16" FontSize="16" Margin="0,2,8,0" VerticalAlignment="Top" Foreground="{DynamicResource AppSubtext0}"/>
-                        <TextBlock Text="AI is off. Turn it on in Settings &gt; LLM API to ask questions. Past answers stay here." FontSize="14" LineHeight="20" TextWrapping="Wrap" VerticalAlignment="Center"
+                        <TextBlock Text="AI is off. Turn it on in Settings &gt; AI to ask questions. Past answers stay here." FontSize="14" LineHeight="20" TextWrapping="Wrap" VerticalAlignment="Center"
                                    Foreground="{DynamicResource AppText}"/>
                     </DockPanel>
                 </Border>
@@ -719,7 +657,7 @@
                     <Border DockPanel.Dock="Top" CornerRadius="8" Padding="12,8" Margin="0,0,0,12" Background="{DynamicResource AppSurface1}" Visibility="{Binding IsAiEnabled, Converter={StaticResource InverseBoolToVisConverter}}">
                         <DockPanel>
                             <ui:SymbolIcon Symbol="Info16" FontSize="16" Margin="0,2,8,0" VerticalAlignment="Top" Foreground="{DynamicResource AppSubtext0}"/>
-                            <TextBlock Text="AI is off. You can still edit these prompts. To run Import, Query and Lint with AI, turn it on in Settings &gt; LLM API." FontSize="14" LineHeight="20" TextWrapping="Wrap" VerticalAlignment="Center"
+                            <TextBlock Text="AI is off. You can still edit these prompts. To run Import, Query and Lint with AI, turn it on in Settings &gt; AI." FontSize="14" LineHeight="20" TextWrapping="Wrap" VerticalAlignment="Center"
                                        Foreground="{DynamicResource AppText}"/>
                         </DockPanel>
                     </Border>

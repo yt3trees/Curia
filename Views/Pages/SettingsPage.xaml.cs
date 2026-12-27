@@ -3,6 +3,7 @@ using System.Windows;
 using System.Windows.Controls;
 using Wpf.Ui.Controls;
 using Curia.ViewModels;
+using Curia.Views.Controls;
 using WpfUserControl = System.Windows.Controls.UserControl;
 
 namespace Curia.Views.Pages;
@@ -28,6 +29,7 @@ public partial class SettingsPage : WpfUserControl, INavigableView<SettingsViewM
         };
 
         InitializeComponent();
+        Sections.SelectedIndex = 0;
     }
 
     private async void OnLoaded(object sender, RoutedEventArgs e)
@@ -83,14 +85,34 @@ public partial class SettingsPage : WpfUserControl, INavigableView<SettingsViewM
         }
     }
 
-    private void OnApplyHotkey(object sender, RoutedEventArgs e)
-        => ViewModel.ApplyHotkeyCommand.Execute(null);
+    // Save settings で保存する値がある項目
+    private static readonly HashSet<string> SectionsWithSave = ["Hotkeys", "Workspace", "Editor and Wiki", "Dashboard", "AI", "Calendar"];
 
-    private void OnApplyCaptureHotkey(object sender, RoutedEventArgs e)
-        => ViewModel.ApplyCaptureHotkeyCommand.Execute(null);
+    public void ShowSection(string name)
+        => Sections.SelectedItem = Sections.Items.OfType<ListBoxItem>().FirstOrDefault(i => (string)i.Content == name) ?? Sections.SelectedItem;
 
-    private void OnApplyCommandPaletteHotkey(object sender, RoutedEventArgs e)
-        => ViewModel.ApplyCommandPaletteHotkeyCommand.Execute(null);
+    private void OnSectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (Sections.SelectedItem is not ListBoxItem { Content: string name }) return;
+        for (var i = 0; i < Panels.Children.Count; i++)
+            Panels.Children[i].Visibility = i == Sections.SelectedIndex ? Visibility.Visible : Visibility.Collapsed;
+        ContentScroll.ScrollToTop();
+        SaveBar.Visibility = SectionsWithSave.Contains(name) ? Visibility.Visible : Visibility.Collapsed;
+        // AI では Save connection が主のボタン
+        SaveButton.Style = (Style)FindResource(name == "AI" ? "SecondaryButton" : "PrimaryButton");
+    }
+
+    private void OnPageSizeChanged(object sender, SizeChangedEventArgs e)
+        => SectionColumn.Width = new GridLength(e.NewSize.Width < 700 ? 168 : 224);
+
+    private void OnHotkeyBoxFocused(object sender, System.Windows.Input.KeyboardFocusChangedEventArgs e)
+        => ViewModel.SetHotkeyRecorder(((HotkeyBox)sender).TryRecord);
+
+    private void OnHotkeyBoxLeft(object sender, System.Windows.Input.KeyboardFocusChangedEventArgs e)
+        => ViewModel.SetHotkeyRecorder(null);
+
+    private void OnHotkeyRejected(HotkeyBox box, string reason)
+        => (box.DataContext as ShortcutSetting)?.SetNote(reason, isError: true);
 
     private void OnLlmApiKeyChanged(object sender, RoutedEventArgs e)
     {

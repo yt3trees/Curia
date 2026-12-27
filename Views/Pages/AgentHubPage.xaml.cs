@@ -9,6 +9,7 @@ using Wpf.Ui.Controls;
 using MediaBrushes = System.Windows.Media.Brushes;
 using Win32OpenFileDialog = Microsoft.Win32.OpenFileDialog;
 using Win32SaveFileDialog = Microsoft.Win32.SaveFileDialog;
+using Curia.Helpers;
 using Curia.Models;
 using Curia.Services;
 using Curia.ViewModels;
@@ -24,9 +25,6 @@ public partial class AgentHubPage : WpfUserControl, INavigableView<AgentHubViewM
     public AgentHubViewModel ViewModel { get; }
     private readonly LlmClientService _llmClientService;
 
-    private bool _isInitialized;
-    private System.Windows.Media.Brush? _tabActiveBrush;
-    private System.Windows.Media.Brush? _tabInactiveBrush;
 
     public AgentHubPage(AgentHubViewModel viewModel, LlmClientService llmClientService)
     {
@@ -38,15 +36,6 @@ public partial class AgentHubPage : WpfUserControl, INavigableView<AgentHubViewM
 
     private async void OnLoaded(object sender, RoutedEventArgs e)
     {
-        if (!_isInitialized)
-        {
-            _isInitialized = true;
-            var appRes = Application.Current.Resources;
-            _tabActiveBrush = appRes.Contains("AppSurface2") ? (System.Windows.Media.Brush)appRes["AppSurface2"] : System.Windows.Media.Brushes.Gray;
-            _tabInactiveBrush = System.Windows.Media.Brushes.Transparent;
-            UpdateTabButtonStyles();
-        }
-
         try
         {
             await ViewModel.EnsureInitializedAsync();
@@ -57,43 +46,78 @@ public partial class AgentHubPage : WpfUserControl, INavigableView<AgentHubViewM
         }
     }
 
+    private void OnImportClick(object sender, RoutedEventArgs e) => MoreMenu.Open(sender);
+
+    // 狭い画面では、配布の表の幅を残して左を縮める
+    private void OnContentSizeChanged(object sender, SizeChangedEventArgs e)
+        => LibraryColumn.MaxWidth = Math.Max(LibraryColumn.MinWidth, e.NewSize.Width - 48 - 24 - 308);
+
+    // ─── Copy to all projects ─────────────────────────────────────────────
+
+    private async void OnCopyToAllProjectsClick(object sender, RoutedEventArgs e)
+    {
+        var plan = await ViewModel.BuildCopyToAllPlanAsync();
+        if (plan != null && ConfirmCopyToAll(plan))
+            await ViewModel.CopyToAllProjectsAsync(plan);
+    }
+
+    private bool ConfirmCopyToAll(AgentHubViewModel.CopyToAllPlan plan)
+    {
+        var projects = plan.Projects.Count == 1 ? "1 project" : $"{plan.Projects.Count} projects";
+        var dialog = new AppDialog($"Copy these settings to {projects}?", Window.GetWindow(this)) { ShowsCloseButton = false };
+        var place = string.IsNullOrWhiteSpace(plan.TargetSubPath) ? "" : $" It uses the folder {plan.TargetSubPath} in each project.";
+        dialog.Add(DialogParts.Text($"Every project in the list gets the same settings as the table.{place}")).TextWrapping = TextWrapping.Wrap;
+
+        void AddList(string title, IReadOnlyList<string> lines)
+        {
+            var body = new StackPanel { Margin = new Thickness(0, 0, 16, 0) };
+            var heading = DialogParts.Text(title);
+            heading.FontWeight = FontWeights.SemiBold;
+            heading.Margin = new Thickness(0, 0, 0, 4);
+            body.Children.Add(heading);
+            foreach (var line in lines.Count > 0 ? lines : ["-"])
+            {
+                var row = DialogParts.Text(line);
+                row.TextWrapping = TextWrapping.Wrap;
+                body.Children.Add(row);
+            }
+            dialog.Add(DialogParts.Panel(new ScrollViewer
+            {
+                Content = body, MaxHeight = 152, VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+            }));
+        }
+        AddList("Install", plan.Installs);
+        AddList("Remove", plan.Removes);
+        var removed = plan.InstalledNow switch
+        {
+            0 => "Nothing on the Remove list is installed now.",
+            1 => "1 item on the Remove list is installed now and will be deleted. This can’t be undone.",
+            _ => $"{plan.InstalledNow} items on the Remove list are installed now and will be deleted. This can’t be undone.",
+        };
+        dialog.Add(DialogParts.Text(removed)).TextWrapping = TextWrapping.Wrap;
+
+        dialog.AddAction($"Copy to {projects}", plan.InstalledNow > 0 ? DialogAction.Delete : DialogAction.Primary)
+            .Click += (_, _) => dialog.Accept();
+        var cancel = dialog.AddCancel();
+        dialog.Loaded += (_, _) => cancel.Focus();
+        return dialog.ShowDialog() == true;
+    }
+
     // ─── Tab switching ────────────────────────────────────────────────────
 
     private void OnAgentsTabClick(object sender, RoutedEventArgs e)
     {
         ViewModel.SelectedLibraryTab = Curia.ViewModels.LibraryTab.Agents;
-        UpdateTabButtonStyles();
     }
 
     private void OnRulesTabClick(object sender, RoutedEventArgs e)
     {
         ViewModel.SelectedLibraryTab = Curia.ViewModels.LibraryTab.Rules;
-        UpdateTabButtonStyles();
     }
 
     private void OnSkillsTabClick(object sender, RoutedEventArgs e)
     {
         ViewModel.SelectedLibraryTab = Curia.ViewModels.LibraryTab.Skills;
-        UpdateTabButtonStyles();
-    }
-
-    private void UpdateTabButtonStyles()
-    {
-        if (_tabActiveBrush == null) return;
-        var active = _tabActiveBrush;
-        var inactive = _tabInactiveBrush ?? System.Windows.Media.Brushes.Transparent;
-
-        AgentsTabButton.Background = ViewModel.IsAgentsTabSelected ? active : inactive;
-        RulesTabButton.Background = ViewModel.IsRulesTabSelected ? active : inactive;
-        SkillsTabButton.Background = ViewModel.IsSkillsTabSelected ? active : inactive;
-
-        var appRes = Application.Current.Resources;
-        var textBrush = appRes.Contains("AppText") ? (System.Windows.Media.Brush)appRes["AppText"] : System.Windows.Media.Brushes.White;
-        var subtextBrush = appRes.Contains("AppSubtext0") ? (System.Windows.Media.Brush)appRes["AppSubtext0"] : System.Windows.Media.Brushes.Gray;
-
-        AgentsTabButton.Foreground = ViewModel.IsAgentsTabSelected ? textBrush : subtextBrush;
-        RulesTabButton.Foreground = ViewModel.IsRulesTabSelected ? textBrush : subtextBrush;
-        SkillsTabButton.Foreground = ViewModel.IsSkillsTabSelected ? textBrush : subtextBrush;
     }
 
     private void OnProjectScopeRadioClick(object sender, RoutedEventArgs e)

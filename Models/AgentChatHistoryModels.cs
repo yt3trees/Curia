@@ -16,7 +16,7 @@ public class AgentChatSessionSummary
     public DateTime UpdatedAt { get; set; }
     public int MessageCount { get; set; }
     public string Title { get; set; } = "New chat";
-    public string DisplayLabel => $"{UpdatedAt:yyyy-MM-dd HH:mm}  {Title}";
+    public string UpdatedLabel => UpdatedAt.ToString("yyyy/MM/dd HH:mm", System.Globalization.CultureInfo.InvariantCulture);
 }
 
 public class AgentChatHistoryEntry

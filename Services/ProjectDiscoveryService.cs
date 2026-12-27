@@ -215,6 +215,26 @@ public class ProjectDiscoveryService
     /// <summary>
     /// 指定されたプロジェクトをアーカイブフォルダへ移動する (archive_project.ps1 移植)
     /// </summary>
+    /// <summary>アーカイブ (toTier が null) かTierの変換で動くフォルダーを、元と先の組で返す。何も動かさない。</summary>
+    public IReadOnlyList<(string From, string To)> GetProjectMoves(ProjectInfo project, string? toTier)
+    {
+        var paths = _configService.LoadSettings();
+        var category = project.Category == "domain" ? "_domains" : "";
+        var from = project.Tier == "mini" ? Path.Combine(category, "_mini", project.Name) : Path.Combine(category, project.Name);
+        var to = toTier == null ? Path.Combine("_archive", from)
+            : toTier == "mini" ? Path.Combine(category, "_mini", project.Name)
+            : Path.Combine(category, project.Name);
+        var obsidian = Environment.ExpandEnvironmentVariables(paths.ObsidianVaultRoot);
+        var moves = new List<(string From, string To)>();
+        foreach (var root in new[] { Environment.ExpandEnvironmentVariables(paths.LocalProjectsRoot), Environment.ExpandEnvironmentVariables(paths.CloudSyncRoot) })
+            moves.Add((Path.Combine(root, from), Path.Combine(root, to)));
+        if (project.Name != "_INHOUSE")
+            moves.Add((Path.Combine(obsidian, "Projects", from), Path.Combine(obsidian, "Projects", to)));
+        else if (toTier == null)
+            moves.Add((Path.Combine(obsidian, "_INHOUSE"), Path.Combine(obsidian, "_archive", "_INHOUSE")));
+        return moves.Where(m => Directory.Exists(m.From)).ToList();
+    }
+
     public async Task<ProjectArchiveResult> ArchiveProjectAsync(ProjectInfo project, bool dryRun)
     {
         return await Task.Run(() =>

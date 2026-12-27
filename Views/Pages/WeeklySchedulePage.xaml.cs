@@ -91,7 +91,7 @@ public partial class WeeklySchedulePage : WpfUserControl, INavigableView<WeeklyS
         var settings = _configService.LoadSettings();
         if (!settings.AiEnabled)
         {
-            _toastService.ShowError("AI features are off. Turn them on in Settings > LLM API first.");
+            _toastService.ShowError("AI features are off. Turn them on in Settings > AI first.");
             return;
         }
 

@@ -16,6 +16,7 @@
             <conv:DirtyConverter x:Key="DirtyConverter" xmlns:conv="clr-namespace:Curia.Helpers"/>
             <conv:ShowAllLabelConverter x:Key="ShowAllLabelConverter" xmlns:conv="clr-namespace:Curia.Helpers"/>
             <conv:InverseBoolToVisibilityConverter x:Key="InverseBoolToVisConverter" xmlns:conv="clr-namespace:Curia.Helpers"/>
+            <conv:NullOrEmptyToVisibilityConverter x:Key="NullOrEmptyToVisConverter" xmlns:conv="clr-namespace:Curia.Helpers"/>
             <conv:IntToVisibilityConverter x:Key="IntToVisibilityConverter" xmlns:conv="clr-namespace:Curia.Helpers"/>
             <conv:SilenceSeverityToBrushConverter x:Key="SilenceSeverityToBrushConverter" xmlns:conv="clr-namespace:Curia.Helpers"/>
         </ResourceDictionary>

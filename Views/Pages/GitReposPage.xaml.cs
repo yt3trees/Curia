@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using Wpf.Ui.Controls;
+using Curia.Helpers;
 using Curia.ViewModels;
 using Curia.Views.Controls;
 using WpfUserControl = System.Windows.Controls.UserControl;
@@ -23,6 +24,8 @@ public partial class GitReposPage : WpfUserControl, INavigableView<GitReposViewM
     {
         await ViewModel.EnsureInitializedAsync();
     }
+
+    private void OnMoreClick(object sender, RoutedEventArgs e) => MoreMenu.Open(sender);
 
     private void OnShowGitLog(object sender, RoutedEventArgs e)
     {

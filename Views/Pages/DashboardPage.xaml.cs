@@ -2011,7 +2011,7 @@ public partial class DashboardPage : WpfUserControl, INavigableView<DashboardVie
             if (AppDialog.Confirm(Window.GetWindow(this), "Open Settings to fix the AI connection?",
                     $"The briefing couldn’t be made. {ex.Message}", "Open Settings", isDelete: false)
                 && Window.GetWindow(this) is MainWindow mw)
-                mw.NavigateToSettings();
+                mw.NavigateToSettings("AI");
         }
         catch (Exception ex)
         {
@@ -2680,7 +2680,7 @@ public partial class DashboardPage : WpfUserControl, INavigableView<DashboardVie
         catch (InvalidOperationException ex)
         {
             if (loadingWindow.IsVisible) loadingWindow.Close();
-            _toastService.ShowError($"The suggestions couldn’t be made. {ex.Message} Check Settings > LLM API.");
+            _toastService.ShowError($"The suggestions couldn’t be made. {ex.Message} Check Settings > AI.");
         }
         catch (Exception ex)
         {
@@ -3100,7 +3100,7 @@ public partial class DashboardPage : WpfUserControl, INavigableView<DashboardVie
         catch (InvalidOperationException ex)
         {
             if (loadingWindow.IsVisible) loadingWindow.Close();
-            _toastService.ShowError($"The plan couldn’t be made. {ex.Message} Check Settings > LLM API.");
+            _toastService.ShowError($"The plan couldn’t be made. {ex.Message} Check Settings > AI.");
         }
         catch (Exception ex)
         {

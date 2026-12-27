@@ -694,7 +694,7 @@ public partial class EditorViewModel : ObservableObject
         var settings = _configService.LoadSettings();
         if (!LlmClientService.IsCliProvider(settings.LlmProvider) && string.IsNullOrWhiteSpace(settings.LlmApiKey))
         {
-            _toastService.ShowError("The AI has no API key yet. Set it in Settings > LLM API.");
+            _toastService.ShowError("The AI has no API key yet. Set it in Settings > AI.");
             return;
         }
 
@@ -864,7 +864,7 @@ Option :
         var settings = _configService.LoadSettings();
         if (string.IsNullOrWhiteSpace(settings.LlmApiKey))
         {
-            _toastService.ShowError("The AI has no API key yet. Set it in Settings > LLM API.");
+            _toastService.ShowError("The AI has no API key yet. Set it in Settings > AI.");
             return;
         }
 
@@ -1267,7 +1267,7 @@ Option :
         var settings = _configService.LoadSettings();
         if (string.IsNullOrWhiteSpace(settings.LlmApiKey))
         {
-            _toastService.ShowError("The AI has no API key yet. Set it in Settings > LLM API.");
+            _toastService.ShowError("The AI has no API key yet. Set it in Settings > AI.");
             return;
         }
 

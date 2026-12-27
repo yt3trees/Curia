@@ -372,6 +372,26 @@
         </Setter>
     </Style>
 
+    <!-- Label above a field, and the note below it -->
+    <Style x:Key="FieldLabel" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="14" />
+        <Setter Property="LineHeight" Value="20" />
+        <Setter Property="Margin" Value="0,0,0,8" />
+        <Setter Property="Foreground" Value="{DynamicResource AppText}" />
+    </Style>
+    <Style x:Key="FieldHint" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="12" />
+        <Setter Property="LineHeight" Value="16" />
+        <Setter Property="Margin" Value="0,4,0,0" />
+        <Setter Property="TextWrapping" Value="Wrap" />
+        <Setter Property="Foreground" Value="{DynamicResource AppSubtext0}" />
+    </Style>
+    <Style x:Key="MultilineTextBox" TargetType="TextBox" BasedOn="{StaticResource InputTextBox}">
+        <Setter Property="AcceptsReturn" Value="True" />
+        <Setter Property="VerticalContentAlignment" Value="Stretch" />
+        <Setter Property="VerticalScrollBarVisibility" Value="Auto" />
+    </Style>
+
     <!-- WPF-UI variants keep their own template (placeholder, icon, reveal button) -->
     <Style x:Key="InputUiTextBox" TargetType="ui:TextBox" BasedOn="{StaticResource {x:Type ui:TextBox}}">
         <Setter Property="Background" Value="{DynamicResource AppBase}" />
@@ -821,22 +841,149 @@
         </Style.Triggers>
     </Style>
 
-    <!-- Same row for DataGrid (Git Repos) -->
+    <!-- Vertical items beside their content. Selection = soft blue + a mark on the left -->
+    <Style x:Key="SideRow" TargetType="ListBoxItem">
+        <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRingInside}"/>
+        <Setter Property="Height" Value="40"/>
+        <Setter Property="Margin" Value="0,0,0,4"/>
+        <Setter Property="FontSize" Value="14"/>
+        <Setter Property="Foreground" Value="{DynamicResource AppText}"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ListBoxItem">
+                    <Grid Background="Transparent">
+                        <Border x:Name="Bd" CornerRadius="8"/>
+                        <Border x:Name="State" CornerRadius="8"/>
+                        <Border x:Name="Mark" Width="4" Height="16" CornerRadius="2" HorizontalAlignment="Left"
+                                Background="{DynamicResource color.accent}" Visibility="Collapsed"/>
+                        <ContentPresenter Margin="12,0" VerticalAlignment="Center"/>
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="State" Property="Background" Value="{DynamicResource AppGhostHover}"/>
+                        </Trigger>
+                        <Trigger Property="IsSelected" Value="True">
+                            <Setter TargetName="Bd" Property="Background" Value="{DynamicResource SoftBlueBg}"/>
+                            <Setter TargetName="Mark" Property="Visibility" Value="Visible"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- One line of 40. Select it to open what is inside -->
+    <Style x:Key="FoldRow" TargetType="Expander">
+        <Setter Property="Background" Value="{DynamicResource AppSurface0}"/>
+        <Setter Property="Foreground" Value="{DynamicResource AppText}"/>
+        <Setter Property="Focusable" Value="False"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Expander">
+                    <Border Background="{TemplateBinding Background}" CornerRadius="12">
+                        <StackPanel>
+                            <ToggleButton Height="40" HorizontalAlignment="Stretch" Cursor="Hand" FocusVisualStyle="{StaticResource FocusRingInside}"
+                                          IsChecked="{Binding IsExpanded, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}"
+                                          AutomationProperties.Name="{Binding (AutomationProperties.Name), RelativeSource={RelativeSource TemplatedParent}}">
+                                <ToggleButton.Template>
+                                    <ControlTemplate TargetType="ToggleButton">
+                                        <Border x:Name="State" CornerRadius="12" Background="Transparent">
+                                            <DockPanel Margin="12,0">
+                                                <ui:SymbolIcon x:Name="Chevron" DockPanel.Dock="Right" Symbol="ChevronRight16" FontSize="16" Margin="8,0,0,0"
+                                                               Foreground="{DynamicResource AppSubtext0}"/>
+                                                <ContentPresenter VerticalAlignment="Center"/>
+                                            </DockPanel>
+                                        </Border>
+                                        <ControlTemplate.Triggers>
+                                            <Trigger Property="IsChecked" Value="True">
+                                                <Setter TargetName="Chevron" Property="Symbol" Value="ChevronDown16"/>
+                                            </Trigger>
+                                            <Trigger Property="IsMouseOver" Value="True">
+                                                <Setter TargetName="State" Property="Background" Value="{DynamicResource AppGhostHover}"/>
+                                            </Trigger>
+                                            <Trigger Property="IsPressed" Value="True">
+                                                <Setter TargetName="State" Property="Background" Value="{DynamicResource AppGhostPressed}"/>
+                                            </Trigger>
+                                        </ControlTemplate.Triggers>
+                                    </ControlTemplate>
+                                </ToggleButton.Template>
+                                <ContentPresenter ContentSource="Header"/>
+                            </ToggleButton>
+                            <ContentPresenter x:Name="ExpandSite" Visibility="Collapsed" Margin="12,4,12,12"/>
+                        </StackPanel>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsExpanded" Value="True">
+                            <Setter TargetName="ExpandSite" Property="Visibility" Value="Visible"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- A row that opens something -->
+    <Style x:Key="RowButton" TargetType="Button">
+        <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRingInside}"/>
+        <Setter Property="Height" Value="48"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border BorderThickness="0,1,0,0" BorderBrush="{DynamicResource AppBorderSubtle}" Background="Transparent">
+                        <Border x:Name="State">
+                            <ContentPresenter Margin="16,0" VerticalAlignment="Center"/>
+                        </Border>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="State" Property="Background" Value="{DynamicResource AppRowHover}"/>
+                        </Trigger>
+                        <Trigger Property="IsPressed" Value="True">
+                            <Setter TargetName="State" Property="Background" Value="{DynamicResource AppGhostPressed}"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- Same row for DataGrid (Git Repos). DataGrid puts its own RowBackground on the row, so the template paints the states -->
     <Style x:Key="TableDataGridRow" TargetType="DataGridRow">
         <Setter Property="Height" Value="40" />
-        <Setter Property="Background" Value="Transparent" />
         <Setter Property="Foreground" Value="{DynamicResource AppText}" />
         <Setter Property="FontSize" Value="14" />
-        <Setter Property="BorderBrush" Value="{DynamicResource AppBorderSubtle}" />
-        <Setter Property="BorderThickness" Value="0,1,0,0" />
-        <Style.Triggers>
-            <Trigger Property="IsMouseOver" Value="True">
-                <Setter Property="Background" Value="{DynamicResource AppRowHover}" />
-            </Trigger>
-            <Trigger Property="IsSelected" Value="True">
-                <Setter Property="Background" Value="{DynamicResource SoftBlueBg}" />
-            </Trigger>
-        </Style.Triggers>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="DataGridRow">
+                    <Border BorderThickness="0,1,0,0" BorderBrush="{DynamicResource AppBorderSubtle}">
+                        <Grid Background="Transparent">
+                            <Border x:Name="Bd" />
+                            <Border x:Name="State" />
+                            <Border x:Name="Mark" Width="4" HorizontalAlignment="Left"
+                                    Background="{DynamicResource color.accent}" Visibility="Collapsed" />
+                            <DataGridCellsPresenter ItemsPanel="{TemplateBinding ItemsPanel}" />
+                        </Grid>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="State" Property="Background" Value="{DynamicResource AppRowHover}" />
+                        </Trigger>
+                        <Trigger Property="IsSelected" Value="True">
+                            <Setter TargetName="Bd" Property="Background" Value="{DynamicResource SoftBlueBg}" />
+                            <Setter TargetName="Mark" Property="Visibility" Value="Visible" />
+                        </Trigger>
+                        <MultiTrigger>
+                            <MultiTrigger.Conditions>
+                                <Condition Property="IsSelected" Value="True" />
+                                <Condition Property="IsMouseOver" Value="True" />
+                            </MultiTrigger.Conditions>
+                            <Setter TargetName="State" Property="Background" Value="{DynamicResource AppGhostHover}" />
+                        </MultiTrigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
     </Style>
 
     <!-- ===== Column headers: 32 high, 12 SemiBold ===== -->

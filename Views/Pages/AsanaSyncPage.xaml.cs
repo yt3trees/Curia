@@ -29,6 +29,10 @@ public partial class AsanaSyncPage : WpfUserControl, INavigableView<AsanaSyncVie
         await ViewModel.EnsureInitializedAsync();
     }
 
+    // 狭い画面では、左の幅を残して右の欄を縮める
+    private void OnContentSizeChanged(object sender, SizeChangedEventArgs e)
+        => SettingsColumn.MaxWidth = Math.Max(SettingsColumn.MinWidth, e.NewSize.Width - 48 - LogColumn.MinWidth - 24);
+
     private void OnLogEntriesChanged(object? sender, NotifyCollectionChangedEventArgs e)
     {
         if (e.Action == NotifyCollectionChangedAction.Add)

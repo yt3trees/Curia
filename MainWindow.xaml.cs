@@ -491,9 +491,10 @@ public partial class MainWindow : FluentWindow
         }, System.Windows.Threading.DispatcherPriority.Background);
     }
 
-    public void NavigateToSettings()
+    public void NavigateToSettings(string? section = null)
     {
         RootNavigation.Navigate(typeof(SettingsPage));
+        if (section != null) _serviceProvider.GetRequiredService<SettingsPage>().ShowSection(section);
     }
 
     /// <summary>

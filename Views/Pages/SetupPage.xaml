@@ -3,185 +3,117 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
         xmlns:vm="clr-namespace:Curia.ViewModels"
+        xmlns:helpers="clr-namespace:Curia.Helpers"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         mc:Ignorable="d"
-        d:DesignHeight="700" d:DesignWidth="900"
+        d:DesignHeight="700" d:DesignWidth="1000"
         Loaded="OnLoaded">
-    <Grid>
+    <UserControl.Resources>
+        <helpers:EmptyToVisibilityConverter x:Key="EmptyToVisible"/>
+    </UserControl.Resources>
+    <Grid SizeChanged="OnPageSizeChanged">
         <Grid.RowDefinitions>
+            <RowDefinition Height="56"/>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
         </Grid.RowDefinitions>
 
-        <!-- ヘッダー -->
-        <Border Grid.Row="0"
-                Background="Transparent"
-                BorderBrush="{DynamicResource AppBorderSubtle}"
-                BorderThickness="0,0,0,1"
-                Padding="16,11"
-                Margin="0,0,0,8">
-            <TextBlock Text="Setup"
-                       FontSize="17"
-                       FontWeight="SemiBold"
-                       Foreground="{DynamicResource AppText}"/>
+        <TextBlock Text="Setup" Margin="24,0" FontSize="22" FontWeight="Bold" LineHeight="28" VerticalAlignment="Center" Foreground="{DynamicResource AppText}"/>
+
+        <!-- ===== 作業の切り替え ===== -->
+        <Border Grid.Row="1" Style="{StaticResource SegmentTrack}" Margin="24,0,24,12">
+            <StackPanel x:Name="Tabs" Orientation="Horizontal">
+                <RadioButton Style="{StaticResource SegmentItem}" Content="New project" Click="OnTabClick"/>
+                <RadioButton Style="{StaticResource SegmentItem}" Content="Check" Click="OnTabClick"/>
+                <RadioButton Style="{StaticResource SegmentItem}" Content="Archive" Click="OnTabClick"/>
+                <RadioButton Style="{StaticResource SegmentItem}" Content="Convert tier" Click="OnTabClick"/>
+                <RadioButton Style="{StaticResource SegmentItem}" Content="Workstreams" Click="OnTabClick"/>
+            </StackPanel>
         </Border>
 
-        <!-- メインコンテンツ -->
-        <Grid Grid.Row="1" Margin="12,0,12,12">
+        <Grid Grid.Row="2" Margin="24,0,24,24">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition x:Name="OutputColumn" Width="384"/>
+            </Grid.ColumnDefinitions>
             <Grid.RowDefinitions>
-                <RowDefinition Height="Auto" />
                 <RowDefinition Height="*"/>
+                <RowDefinition x:Name="OutputRow" Height="0"/>
             </Grid.RowDefinitions>
 
-            <!-- ===== サブタブ ===== -->
-            <TabControl Grid.Row="0"
-                        SelectedIndex="{Binding SelectedTabIndex}"
-                        Background="Transparent"
-                        BorderThickness="0">
-                <TabControl.Resources>
-                    <Style TargetType="TabItem">
-                        <Setter Property="Foreground" Value="{DynamicResource AppSubtext0}"/>
-                        <Setter Property="Template">
-                            <Setter.Value>
-                                <ControlTemplate TargetType="TabItem">
-                                    <Border x:Name="Bd"
-                                            Background="Transparent"
-                                            Padding="14,7"
-                                            CornerRadius="7"
-                                            Margin="0,0,4,6">
-                                        <ContentPresenter x:Name="ContentSite"
-                                                          VerticalAlignment="Center"
-                                                          HorizontalAlignment="Center"
-                                                          ContentSource="Header"
-                                                          RecognizesAccessKey="True"/>
-                                    </Border>
-                                    <ControlTemplate.Triggers>
-                                        <Trigger Property="IsSelected" Value="True">
-                                            <Setter TargetName="Bd" Property="Background" Value="{DynamicResource AppGhostHover}"/>
-                                            <Setter Property="Foreground" Value="{DynamicResource AppText}"/>
-                                        </Trigger>
-                                        <MultiTrigger>
-                                            <MultiTrigger.Conditions>
-                                                <Condition Property="IsMouseOver" Value="True"/>
-                                                <Condition Property="IsSelected" Value="False"/>
-                                            </MultiTrigger.Conditions>
-                                            <Setter TargetName="Bd" Property="Background" Value="{DynamicResource AppRowHover}"/>
-                                        </MultiTrigger>
-                                    </ControlTemplate.Triggers>
-                                </ControlTemplate>
-                            </Setter.Value>
-                        </Setter>
-                    </Style>
-                </TabControl.Resources>
+            <!-- ===== 左: 入力 ===== -->
+            <Border Style="{StaticResource Card}" Padding="0">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                    <Grid x:Name="Panels" Margin="16">
 
-                <!-- ===== New ===== -->
-                <TabItem Header="New Project">
-                    <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="0,12">
+                        <!-- New project -->
                         <StackPanel>
-                            <TextBlock Text="Create / Update Project"
-                                       FontSize="13" FontWeight="SemiBold"
-                                       Foreground="{DynamicResource AppSubtext0}"
-                                       Margin="0,0,0,10"/>
+                            <TextBlock Text="Create or update a project" FontSize="17" FontWeight="SemiBold" LineHeight="24" Foreground="{DynamicResource AppText}"/>
+                            <TextBlock Style="{StaticResource FieldLabel}" Margin="0,16,0,8" Text="Project name (required)"/>
+                            <Grid Width="360" HorizontalAlignment="Left">
+                                <ComboBox Style="{StaticResource InputComboBox}" IsEditable="True"
+                                          ItemsSource="{Binding ProjectNames}" Text="{Binding NewProjectName, UpdateSourceTrigger=PropertyChanged}"
+                                          IsEnabled="{Binding IsRunning, Converter={StaticResource InverseBoolConverter}}" AutomationProperties.Name="Project"/>
+                            </Grid>
+                            <TextBlock Style="{StaticResource FieldHint}" Text="Pick an existing project to fill in the rest. You can then add shared paths or set up AI context."/>
+                            <ui:Button Style="{StaticResource SecondaryButton}" Margin="0,8,0,0" HorizontalAlignment="Left" Content="Detect from Box"
+                                       Command="{Binding DetectBoxProjectsCommand}" IsEnabled="{Binding CanDetectBoxProjects}"
+                                       ToolTip="Find projects that exist only in Box"/>
+                            <StackPanel Visibility="{Binding HasBoxOnlyProjects, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                <Grid Width="360" HorizontalAlignment="Left" Margin="0,8,0,0">
+                                    <ComboBox Style="{StaticResource InputComboBox}"
+                                              ItemsSource="{Binding BoxOnlyProjects}" SelectedItem="{Binding SelectedBoxOnlyProject}" DisplayMemberPath="DisplayName"
+                                              IsEnabled="{Binding HasBoxOnlyProjects}" AutomationProperties.Name="Project found in Box"/>
+                                </Grid>
+                                <TextBlock Style="{StaticResource FieldHint}" Text="Pick a project that exists only in Box to fill in the fields below."/>
+                            </StackPanel>
 
-                            <!-- Project Name -->
-                            <TextBlock Text="Project Name *" Foreground="{DynamicResource AppText}" Margin="0,0,0,4"/>
-                            <ComboBox IsEditable="True"
-                                      ItemsSource="{Binding ProjectNames}"
-                                      Text="{Binding NewProjectName, UpdateSourceTrigger=PropertyChanged}"
-                                      IsEnabled="{Binding IsRunning, Converter={StaticResource InverseBoolConverter}}"
-                                      MinWidth="400" MaxWidth="600" HorizontalAlignment="Left"
-                                      Margin="0,0,0,4"/>
-                            <TextBlock Text="Select an existing project to auto-fill Tier/Category, add ExternalSharedPaths, or run AI Context Setup on it."
-                                       FontSize="11" Foreground="{DynamicResource AppSubtext0}"
-                                       TextWrapping="Wrap" MaxWidth="600" HorizontalAlignment="Left"
-                                       Margin="0,0,0,10"/>
-
-                            <!-- Detect from BOX -->
-                            <ui:Button Content="Detect from BOX"
-                                       Command="{Binding DetectBoxProjectsCommand}"
-                                       Appearance="Secondary"
-                                       IsEnabled="{Binding CanDetectBoxProjects}"
-                                       HorizontalAlignment="Left"
-                                       Margin="0,0,0,6"/>
-                            <ComboBox ItemsSource="{Binding BoxOnlyProjects}"
-                                      SelectedItem="{Binding SelectedBoxOnlyProject}"
-                                      DisplayMemberPath="DisplayName"
-                                      IsEnabled="{Binding HasBoxOnlyProjects}"
-                                      MinWidth="400" MaxWidth="600" HorizontalAlignment="Left"
-                                      Margin="0,0,0,4"
-                                      Visibility="{Binding HasBoxOnlyProjects,
-                                                   Converter={StaticResource BooleanToVisibilityConverter}}"/>
-                            <TextBlock Text="Select a BOX-only project to auto-fill the fields below."
-                                       FontSize="11" Foreground="{DynamicResource AppSubtext0}"
-                                       Margin="0,0,0,10"
-                                       Visibility="{Binding HasBoxOnlyProjects,
-                                                    Converter={StaticResource BooleanToVisibilityConverter}}"/>
-
-                            <!-- Tier / Category -->
-                            <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
-                                <StackPanel Margin="0,0,24,0">
-                                    <TextBlock Text="Tier" Foreground="{DynamicResource AppText}" Margin="0,0,0,4"/>
-                                    <ComboBox SelectedValue="{Binding NewTier}"
-                                              SelectedValuePath="Tag"
-                                              IsEnabled="{Binding IsRunning, Converter={StaticResource InverseBoolConverter}}"
-                                              Width="180">
+                            <WrapPanel Margin="0,16,0,0">
+                                <StackPanel Margin="0,0,16,0">
+                                    <TextBlock Style="{StaticResource FieldLabel}" Text="Tier"/>
+                                    <ComboBox Style="{StaticResource InputComboBox}" Width="160" SelectedValue="{Binding NewTier}" SelectedValuePath="Tag"
+                                              IsEnabled="{Binding IsRunning, Converter={StaticResource InverseBoolConverter}}" AutomationProperties.Name="Tier">
                                         <ComboBoxItem Content="full (standard)" Tag="full"/>
                                         <ComboBoxItem Content="mini (lightweight)" Tag="mini"/>
                                     </ComboBox>
                                 </StackPanel>
                                 <StackPanel>
-                                    <TextBlock Text="Category" Foreground="{DynamicResource AppText}" Margin="0,0,0,4"/>
-                                    <ComboBox SelectedValue="{Binding NewCategory}"
-                                              SelectedValuePath="Tag"
-                                              IsEnabled="{Binding IsRunning, Converter={StaticResource InverseBoolConverter}}"
-                                              Width="200">
+                                    <TextBlock Style="{StaticResource FieldLabel}" Text="Category"/>
+                                    <ComboBox Style="{StaticResource InputComboBox}" Width="200" SelectedValue="{Binding NewCategory}" SelectedValuePath="Tag"
+                                              IsEnabled="{Binding IsRunning, Converter={StaticResource InverseBoolConverter}}" AutomationProperties.Name="Category">
                                         <ComboBoxItem Content="project (time-bound)" Tag="project"/>
                                         <ComboBoxItem Content="domain (ongoing)" Tag="domain"/>
                                     </ComboBox>
                                 </StackPanel>
-                            </StackPanel>
+                            </WrapPanel>
 
-                            <!-- External Shared Paths (optional) -->
-                            <TextBlock Text="ExternalSharedPaths (optional, one path per line)"
-                                       Foreground="{DynamicResource AppSubtext0}" FontSize="12"
-                                       Margin="0,0,0,4"/>
-                            <ui:TextBox Text="{Binding NewExternalSharedPaths, UpdateSourceTrigger=PropertyChanged}"
-                                     PlaceholderText="C:\Path\To\External\Shared"
-                                     AcceptsReturn="True"
-                                     MinHeight="80" MaxHeight="150"
-                                     VerticalScrollBarVisibility="Auto"
-                                     FontFamily="Cascadia Mono, Consolas, monospace"
-                                     FontSize="12"
-                                     IsEnabled="{Binding IsRunning, Converter={StaticResource InverseBoolConverter}}"
-                                     MinWidth="400" MaxWidth="800" HorizontalAlignment="Left"
-                                     Margin="0,0,0,16"/>
+                            <TextBlock Style="{StaticResource FieldLabel}" Margin="0,16,0,8" Text="External shared paths"/>
+                            <Grid>
+                                <TextBox Style="{StaticResource MultilineTextBox}" MinHeight="72" MaxHeight="152" VerticalScrollBarVisibility="Auto"
+                                         Text="{Binding NewExternalSharedPaths, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding IsRunning, Converter={StaticResource InverseBoolConverter}}"
+                                         AutomationProperties.Name="External shared paths"/>
+                                <TextBlock Text="C:\Path\To\External\Shared" FontSize="14" Margin="12,6" IsHitTestVisible="False" Foreground="{DynamicResource AppSubtext0}"
+                                           Visibility="{Binding NewExternalSharedPaths, Converter={StaticResource EmptyToVisible}}"/>
+                            </Grid>
+                            <TextBlock Style="{StaticResource FieldHint}" Text="One path per line"/>
 
-                            <!-- AI Context Setup -->
-                            <CheckBox Content="Also run AI Context Setup"
-                                      IsChecked="{Binding NewAlsoRunAiContext}"
-                                      IsEnabled="{Binding IsRunning, Converter={StaticResource InverseBoolConverter}}"
-                                      Margin="0,0,0,6"/>
+                            <CheckBox Style="{StaticResource InputCheckBox}" Margin="0,24,0,0" Content="Set up AI context too" IsChecked="{Binding NewAlsoRunAiContext}"
+                                      IsEnabled="{Binding IsRunning, Converter={StaticResource InverseBoolConverter}}"/>
+                            <CheckBox Style="{StaticResource InputCheckBox}" Margin="24,8,0,0" Content="Update project-context files" IsChecked="{Binding NewAiContextForce}"
+                                      IsEnabled="{Binding NewAiContextForceEnabled}" ToolTip="Overwrites the files that Curia installs"/>
+                            <CheckBox Style="{StaticResource InputCheckBox}" Margin="24,8,0,0" Content="Restore bundled project-context files (keep other skills)"
+                                      IsChecked="{Binding NewAiContextResetSkills}" IsEnabled="{Binding NewAiContextResetSkillsEnabled}"/>
 
-                            <CheckBox Content="Update project-context files (-Force)"
-                                      IsChecked="{Binding NewAiContextForce}"
-                                      IsEnabled="{Binding NewAiContextForceEnabled}"
-                                      Margin="16,0,0,6"/>
+                            <ui:Button Style="{StaticResource PrimaryButton}" Margin="0,24,0,0" HorizontalAlignment="Right" Content="Set up project"
+                                       Command="{Binding RunNewCommand}" IsEnabled="{Binding IsRunning, Converter={StaticResource InverseBoolConverter}}"/>
 
-                            <CheckBox Content="Restore bundled project-context files (keep other skills)"
-                                      IsChecked="{Binding NewAiContextResetSkills}"
-                                      IsEnabled="{Binding NewAiContextResetSkillsEnabled}"
-                                      Margin="16,0,0,16"/>
-
-                            <ui:Button Content="Setup Project"
-                                       Command="{Binding RunNewCommand}"
-                                       Appearance="Primary"
-                                       IsEnabled="{Binding IsRunning, Converter={StaticResource InverseBoolConverter}}"
-                                       HorizontalAlignment="Left"/>
-                            <TextBlock Text="Memory sharing is optional. Select a work root and review permissions before installing the two Curia skills." TextWrapping="Wrap" Margin="0,12,0,6"/>
-                            <ui:Button Command="{Binding ConfigureMemoryCommand}" Content="Configure Memory" ToolTip="{Binding LastSetup.DisplayName}">
+                            <TextBlock Style="{StaticResource FieldHint}" Margin="0,16,0,0"
+                                       Text="Memory sharing is optional. Select a work root and review permissions before installing the two Curia skills."/>
+                            <ui:Button Command="{Binding ConfigureMemoryCommand}" Content="Configure Memory" Margin="0,8,0,0" HorizontalAlignment="Left"
+                                       ToolTip="{Binding LastSetup.DisplayName}">
                                 <ui:Button.Style>
-                                    <Style TargetType="ui:Button" BasedOn="{StaticResource {x:Type ui:Button}}">
+                                    <Style TargetType="ui:Button" BasedOn="{StaticResource SecondaryButton}">
                                         <Style.Triggers>
                                             <DataTrigger Binding="{Binding LastSetup}" Value="{x:Null}">
                                                 <Setter Property="Visibility" Value="Collapsed"/>
@@ -191,325 +123,172 @@
                                 </ui:Button.Style>
                             </ui:Button>
                         </StackPanel>
-                    </ScrollViewer>
-                </TabItem>
 
-                <!-- ===== Check ===== -->
-                <TabItem Header="Check">
-                    <StackPanel Margin="0,12">
-                        <TextBlock Text="Project Structure Check"
-                                   FontSize="13" FontWeight="SemiBold"
-                                   Foreground="{DynamicResource AppSubtext0}"
-                                   Margin="0,0,0,10"/>
-
-                        <TextBlock Text="Project" Foreground="{DynamicResource AppText}" Margin="0,0,0,4"/>
-                        <ComboBox IsEditable="True"
-                                  ItemsSource="{Binding ProjectNames}"
-                                  Text="{Binding CheckProjectName, UpdateSourceTrigger=PropertyChanged}"
-                                  IsEnabled="{Binding IsRunning, Converter={StaticResource InverseBoolConverter}}"
-                                  MinWidth="400" MaxWidth="600" HorizontalAlignment="Left"
-                                  Margin="0,0,0,8"/>
-
-                        <TextBlock Text="* Tier / Category is determined automatically from the project list"
-                                   FontSize="11" Foreground="{DynamicResource AppSubtext0}"
-                                   Margin="0,0,0,10"/>
-
-                        <ui:Button Content="Run Check"
-                                   Command="{Binding RunCheckCommand}"
-                                   Appearance="Primary"
-                                   IsEnabled="{Binding IsRunning, Converter={StaticResource InverseBoolConverter}}"
-                                   HorizontalAlignment="Left"/>
-                    </StackPanel>
-                </TabItem>
-
-                <!-- ===== Archive ===== -->
-                <TabItem Header="Archive">
-                    <StackPanel Margin="0,12">
-                        <TextBlock Text="Archive Project"
-                                   FontSize="13" FontWeight="SemiBold"
-                                   Foreground="{DynamicResource AppSubtext0}"
-                                   Margin="0,0,0,10"/>
-
-                        <TextBlock Text="Project" Foreground="{DynamicResource AppText}" Margin="0,0,0,4"/>
-                        <ComboBox IsEditable="True"
-                                  ItemsSource="{Binding ProjectNames}"
-                                  Text="{Binding ArchiveProjectName, UpdateSourceTrigger=PropertyChanged}"
-                                  IsEnabled="{Binding IsRunning, Converter={StaticResource InverseBoolConverter}}"
-                                  MinWidth="400" MaxWidth="600" HorizontalAlignment="Left"
-                                  Margin="0,0,0,8"/>
-
-                        <CheckBox Content="Dry Run (no actual changes)"
-                                  IsChecked="{Binding ArchiveDryRun}"
-                                  IsEnabled="{Binding IsRunning, Converter={StaticResource InverseBoolConverter}}"
-                                  Margin="0,0,0,8"/>
-
-                        <Border Background="{DynamicResource AppSurface1}"
-                                CornerRadius="4" Padding="8,6" MaxWidth="600" HorizontalAlignment="Left"
-                                Margin="0,0,0,10">
-                            <TextBlock FontSize="11"
-                                       Foreground="{DynamicResource AppYellow}"
-                                       TextWrapping="Wrap"
-                                       Text="Warning: Disabling Dry Run will actually move the project to _archive/."/>
-                        </Border>
-
-                        <ui:Button Content="Run Archive"
-                                   Command="{Binding RunArchiveCommand}"
-                                   Appearance="Primary"
-                                   IsEnabled="{Binding IsRunning, Converter={StaticResource InverseBoolConverter}}"
-                                   HorizontalAlignment="Left"/>
-                    </StackPanel>
-                </TabItem>
-
-                <!-- ===== Convert ===== -->
-                <TabItem Header="Convert Tier">
-                    <StackPanel Margin="0,12">
-                        <TextBlock Text="Tier Conversion (mini &#x27F7; full)"
-                                   FontSize="13" FontWeight="SemiBold"
-                                   Foreground="{DynamicResource AppSubtext0}"
-                                   Margin="0,0,0,10"/>
-
-                        <TextBlock Text="Project" Foreground="{DynamicResource AppText}" Margin="0,0,0,4"/>
-                        <ComboBox IsEditable="True"
-                                  ItemsSource="{Binding ProjectNames}"
-                                  Text="{Binding ConvertProjectName, UpdateSourceTrigger=PropertyChanged}"
-                                  IsEnabled="{Binding IsRunning, Converter={StaticResource InverseBoolConverter}}"
-                                  MinWidth="400" MaxWidth="600" HorizontalAlignment="Left"
-                                  Margin="0,0,0,10"/>
-
-                        <TextBlock Text="Target Tier" Foreground="{DynamicResource AppText}" Margin="0,0,0,4"/>
-                        <ComboBox SelectedValue="{Binding ConvertTargetTier}"
-                                  SelectedValuePath="Tag"
-                                  IsEnabled="{Binding IsRunning, Converter={StaticResource InverseBoolConverter}}"
-                                  Width="130" HorizontalAlignment="Left"
-                                  Margin="0,0,0,10">
-                            <ComboBoxItem Content="full" Tag="full"/>
-                            <ComboBoxItem Content="mini" Tag="mini"/>
-                        </ComboBox>
-
-                        <CheckBox Content="Dry Run (no actual changes)"
-                                  IsChecked="{Binding ConvertDryRun}"
-                                  IsEnabled="{Binding IsRunning, Converter={StaticResource InverseBoolConverter}}"
-                                  Margin="0,0,0,10"/>
-
-                        <ui:Button Content="Run Convert"
-                                   Command="{Binding RunConvertCommand}"
-                                   Appearance="Primary"
-                                   IsEnabled="{Binding IsRunning, Converter={StaticResource InverseBoolConverter}}"
-                                   HorizontalAlignment="Left"/>
-                    </StackPanel>
-                </TabItem>
-
-                <!-- ===== Workstreams ===== -->
-                <TabItem Header="Workstreams">
-                    <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="0,12">
+                        <!-- Check -->
                         <StackPanel>
-                            <TextBlock Text="Workstream Management"
-                                       FontSize="13" FontWeight="SemiBold"
-                                       Foreground="{DynamicResource AppSubtext0}"
-                                       Margin="0,0,0,10"/>
+                            <TextBlock Text="Check a project" FontSize="17" FontWeight="SemiBold" LineHeight="24" Foreground="{DynamicResource AppText}"/>
+                            <TextBlock Text="Looks for missing folders, links and files. Nothing is changed." FontSize="14" LineHeight="20" TextWrapping="Wrap" Margin="0,4,0,0" Foreground="{DynamicResource AppSubtext0}"/>
+                            <TextBlock Style="{StaticResource FieldLabel}" Margin="0,16,0,8" Text="Project"/>
+                            <Grid Width="360" HorizontalAlignment="Left">
+                                <ComboBox Style="{StaticResource InputComboBox}" IsEditable="True"
+                                          ItemsSource="{Binding ProjectNames}" Text="{Binding CheckProjectName, UpdateSourceTrigger=PropertyChanged}"
+                                          IsEnabled="{Binding IsRunning, Converter={StaticResource InverseBoolConverter}}" AutomationProperties.Name="Project"/>
+                            </Grid>
+                            <TextBlock Style="{StaticResource FieldHint}" Text="Tier and category come from the project list."/>
+                            <ui:Button Style="{StaticResource PrimaryButton}" Margin="0,24,0,0" HorizontalAlignment="Right" Content="Run check"
+                                       Command="{Binding RunCheckCommand}" IsEnabled="{Binding IsRunning, Converter={StaticResource InverseBoolConverter}}"/>
+                        </StackPanel>
 
-                            <TextBlock Text="Project" Foreground="{DynamicResource AppText}" Margin="0,0,0,4"/>
-                            <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
-                                <ComboBox IsEditable="True"
-                                          ItemsSource="{Binding ProjectNames}"
-                                          Text="{Binding ManageProjectName, UpdateSourceTrigger=PropertyChanged}"
-                                          IsEnabled="{Binding IsRunning, Converter={StaticResource InverseBoolConverter}}"
-                                          MinWidth="400" MaxWidth="600" HorizontalAlignment="Left"/>
-                                <ui:Button Content="Memory" Margin="8,0,0,0" Command="{Binding ConfigureMemoryCommand}" CommandParameter="" IsEnabled="{Binding CanManageWorkstreams}"/>
-                                <ui:Button Content="Reload"
-                                           Command="{Binding ReloadWorkstreamsCommand}"
-                                           Appearance="Secondary"
-                                           Margin="8,0,0,0"
-                                           IsEnabled="{Binding CanManageWorkstreams}"/>
+                        <!-- Archive -->
+                        <StackPanel>
+                            <TextBlock Text="Archive a project" FontSize="17" FontWeight="SemiBold" LineHeight="24" Foreground="{DynamicResource AppText}"/>
+                            <TextBlock Text="Preview shows what would move. Archiving moves the folders to _archive." FontSize="14" LineHeight="20" TextWrapping="Wrap" Margin="0,4,0,0" Foreground="{DynamicResource AppSubtext0}"/>
+                            <TextBlock Style="{StaticResource FieldLabel}" Margin="0,16,0,8" Text="Project"/>
+                            <Grid Width="360" HorizontalAlignment="Left">
+                                <ComboBox Style="{StaticResource InputComboBox}" IsEditable="True"
+                                          ItemsSource="{Binding ProjectNames}" Text="{Binding ArchiveProjectName, UpdateSourceTrigger=PropertyChanged}"
+                                          IsEnabled="{Binding IsRunning, Converter={StaticResource InverseBoolConverter}}" AutomationProperties.Name="Project"/>
+                            </Grid>
+                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,24,0,0">
+                                <ui:Button Style="{StaticResource SecondaryButton}" Content="Archive project…" Command="{Binding ArchiveProjectCommand}" IsEnabled="{Binding IsRunning, Converter={StaticResource InverseBoolConverter}}"/>
+                                <ui:Button Style="{StaticResource PrimaryButton}" Margin="8,0,0,0" Content="Preview" Command="{Binding PreviewArchiveCommand}" IsEnabled="{Binding IsRunning, Converter={StaticResource InverseBoolConverter}}"/>
                             </StackPanel>
+                        </StackPanel>
 
-                            <Border Background="{DynamicResource AppSurface1}" Padding="10" CornerRadius="4" Margin="0,0,0,10">
+                        <!-- Convert tier -->
+                        <StackPanel>
+                            <TextBlock Text="Convert a project’s tier" FontSize="17" FontWeight="SemiBold" LineHeight="24" Foreground="{DynamicResource AppText}"/>
+                            <TextBlock Text="Preview shows what would move. Converting moves the folders and makes the links again." FontSize="14" LineHeight="20" TextWrapping="Wrap" Margin="0,4,0,0" Foreground="{DynamicResource AppSubtext0}"/>
+                            <TextBlock Style="{StaticResource FieldLabel}" Margin="0,16,0,8" Text="Project"/>
+                            <Grid Width="360" HorizontalAlignment="Left">
+                                <ComboBox Style="{StaticResource InputComboBox}" IsEditable="True"
+                                          ItemsSource="{Binding ProjectNames}" Text="{Binding ConvertProjectName, UpdateSourceTrigger=PropertyChanged}"
+                                          IsEnabled="{Binding IsRunning, Converter={StaticResource InverseBoolConverter}}" AutomationProperties.Name="Project"/>
+                            </Grid>
+                            <TextBlock Style="{StaticResource FieldLabel}" Margin="0,16,0,8" Text="Convert to"/>
+                            <Grid Width="160" HorizontalAlignment="Left">
+                                <ComboBox Style="{StaticResource InputComboBox}" SelectedValue="{Binding ConvertTargetTier}" SelectedValuePath="Tag"
+                                          IsEnabled="{Binding IsRunning, Converter={StaticResource InverseBoolConverter}}" AutomationProperties.Name="Convert to">
+                                    <ComboBoxItem Content="full" Tag="full"/>
+                                    <ComboBoxItem Content="mini" Tag="mini"/>
+                                </ComboBox>
+                            </Grid>
+                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,24,0,0">
+                                <ui:Button Style="{StaticResource SecondaryButton}" Content="Convert tier…" Command="{Binding ConvertTierCommand}" IsEnabled="{Binding IsRunning, Converter={StaticResource InverseBoolConverter}}"/>
+                                <ui:Button Style="{StaticResource PrimaryButton}" Margin="8,0,0,0" Content="Preview" Command="{Binding PreviewConvertCommand}" IsEnabled="{Binding IsRunning, Converter={StaticResource InverseBoolConverter}}"/>
+                            </StackPanel>
+                        </StackPanel>
+
+                        <!-- Workstreams -->
+                        <StackPanel>
+                            <TextBlock Text="Workstreams" FontSize="17" FontWeight="SemiBold" LineHeight="24" Foreground="{DynamicResource AppText}"/>
+                            <TextBlock Style="{StaticResource FieldLabel}" Margin="0,16,0,8" Text="Project"/>
+                            <DockPanel HorizontalAlignment="Left">
+                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                                    <ui:Button Style="{StaticResource SecondaryButton}" Margin="8,0,0,0" Content="Memory" Command="{Binding ConfigureMemoryCommand}" CommandParameter=""
+                                               IsEnabled="{Binding CanManageWorkstreams}" ToolTip="Open Memory for this project"/>
+                                    <ui:Button Style="{StaticResource SecondaryButton}" Margin="8,0,0,0" Content="Reload" Command="{Binding ReloadWorkstreamsCommand}"
+                                               IsEnabled="{Binding CanManageWorkstreams}"/>
+                                </StackPanel>
+                                <ComboBox Style="{StaticResource InputComboBox}" IsEditable="True" MinWidth="160" MaxWidth="360"
+                                          ItemsSource="{Binding ProjectNames}" Text="{Binding ManageProjectName, UpdateSourceTrigger=PropertyChanged}"
+                                          IsEnabled="{Binding IsRunning, Converter={StaticResource InverseBoolConverter}}" AutomationProperties.Name="Project"/>
+                            </DockPanel>
+
+                            <Border Style="{StaticResource CardInner}" Margin="0,16,0,0">
                                 <StackPanel>
-                                    <TextBlock Text="Add Workstream"
-                                               FontWeight="SemiBold"
-                                               Foreground="{DynamicResource AppText}"
-                                               Margin="0,0,0,8"/>
-                                    <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
-                                        <StackPanel Margin="0,0,12,0">
-                                            <TextBlock Text="Workstream ID (kebab-case)"
-                                                       Foreground="{DynamicResource AppSubtext0}" FontSize="11" Margin="0,0,0,4"/>
-                                            <ui:TextBox Text="{Binding NewWorkstreamId, UpdateSourceTrigger=PropertyChanged}"
-                                                        PlaceholderText="workstream-id"
-                                                        Width="240"
-                                                        IsEnabled="{Binding CanManageWorkstreams}"/>
+                                    <TextBlock Text="Add a workstream" FontSize="14" FontWeight="SemiBold" LineHeight="20" Margin="0,0,0,8" Foreground="{DynamicResource AppText}"/>
+                                    <WrapPanel>
+                                        <StackPanel Margin="0,0,16,8">
+                                            <TextBlock Style="{StaticResource FieldLabel}" Text="ID"/>
+                                            <TextBox Style="{StaticResource InputTextBox}" Width="240" Text="{Binding NewWorkstreamId, UpdateSourceTrigger=PropertyChanged}"
+                                                     IsEnabled="{Binding CanManageWorkstreams}" AutomationProperties.Name="Workstream ID"/>
+                                            <TextBlock Style="{StaticResource FieldHint}" Text="Kebab-case, such as sales-report"/>
                                         </StackPanel>
-                                        <StackPanel>
-                                            <TextBlock Text="Label (optional)"
-                                                       Foreground="{DynamicResource AppSubtext0}" FontSize="11" Margin="0,0,0,4"/>
-                                            <ui:TextBox Text="{Binding NewWorkstreamLabel, UpdateSourceTrigger=PropertyChanged}"
-                                                        PlaceholderText="Display label (optional)"
-                                                        Width="280"
-                                                        IsEnabled="{Binding CanManageWorkstreams}"/>
+                                        <StackPanel Margin="0,0,0,8">
+                                            <TextBlock Style="{StaticResource FieldLabel}" Text="Label (optional)"/>
+                                            <TextBox Style="{StaticResource InputTextBox}" Width="240" Text="{Binding NewWorkstreamLabel, UpdateSourceTrigger=PropertyChanged}"
+                                                     IsEnabled="{Binding CanManageWorkstreams}" AutomationProperties.Name="Label"/>
                                         </StackPanel>
-                                    </StackPanel>
-                                    <ui:Button Content="Create Workstream"
-                                               Command="{Binding AddWorkstreamCommand}"
-                                               Appearance="Primary"
-                                               IsEnabled="{Binding CanManageWorkstreams}"
-                                               HorizontalAlignment="Left"/>
+                                    </WrapPanel>
+                                    <ui:Button Style="{StaticResource PrimaryButton}" HorizontalAlignment="Right" Content="Create workstream"
+                                               Command="{Binding AddWorkstreamCommand}" IsEnabled="{Binding CanManageWorkstreams}"/>
                                 </StackPanel>
                             </Border>
 
-                            <DockPanel Margin="0,0,0,6">
-                                <TextBlock Text="Existing Workstreams"
-                                           FontWeight="SemiBold"
-                                           Foreground="{DynamicResource AppText}"
-                                           VerticalAlignment="Center"/>
-                                <ui:Button DockPanel.Dock="Right"
-                                           Content="Save Labels"
-                                           Command="{Binding SaveWorkstreamLabelsCommand}"
-                                           Appearance="Secondary"
-                                           IsEnabled="{Binding CanManageWorkstreams}"/>
+                            <DockPanel Margin="0,24,0,8">
+                                <ui:Button DockPanel.Dock="Right" Style="{StaticResource SecondaryButton}" Content="Save labels"
+                                           Command="{Binding SaveWorkstreamLabelsCommand}" IsEnabled="{Binding CanManageWorkstreams}"/>
+                                <TextBlock Text="Existing workstreams" FontSize="14" FontWeight="SemiBold" LineHeight="20" VerticalAlignment="Center" Foreground="{DynamicResource AppText}"/>
                             </DockPanel>
-
-                            <Border Background="{DynamicResource AppSurface0}"
-                                    BorderBrush="{DynamicResource AppSurface2}"
-                                    BorderThickness="1"
-                                    CornerRadius="4"
-                                    Padding="8">
-                                <ItemsControl ItemsSource="{Binding ManageWorkstreams}">
-                                    <ItemsControl.ItemTemplate>
-                                        <DataTemplate DataType="{x:Type vm:WorkstreamManageItem}">
-                                            <Border BorderBrush="{DynamicResource AppSurface2}" BorderThickness="0,0,0,1" Padding="0,6">
-                                                <Grid>
-                                                    <Grid.ColumnDefinitions>
-                                                        <ColumnDefinition Width="220"/>
-                                                        <ColumnDefinition Width="*"/>
-                                                        <ColumnDefinition Width="80"/>
-                                                        <ColumnDefinition Width="Auto"/>
-                                                    </Grid.ColumnDefinitions>
-
-                                                    <TextBlock Grid.Column="0"
-                                                               Text="{Binding Id}"
-                                                               FontFamily="Cascadia Mono, Consolas, monospace"
-                                                               VerticalAlignment="Center"
-                                                               Foreground="{DynamicResource AppText}"/>
-
-                                                    <ui:TextBox Grid.Column="1"
-                                                                Text="{Binding Label, UpdateSourceTrigger=PropertyChanged}"
-                                                                Margin="10,0,10,0"
-                                                                VerticalAlignment="Center"
-                                                                IsEnabled="{Binding DataContext.CanManageWorkstreams, RelativeSource={RelativeSource AncestorType=UserControl}}"/>
-
-                                                    <TextBlock Grid.Column="2"
-                                                               Text="{Binding StatusText}"
-                                                               VerticalAlignment="Center"
-                                                               HorizontalAlignment="Center"
-                                                               Foreground="{DynamicResource AppSubtext0}"/>
-
-                                                    <StackPanel Grid.Column="3" Orientation="Horizontal">
-                                                    <ui:Button Content="Memory" Margin="0,0,6,0" Padding="8,2"
+                            <ItemsControl ItemsSource="{Binding ManageWorkstreams}" Focusable="False">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate DataType="{x:Type vm:WorkstreamManageItem}">
+                                        <Border BorderBrush="{DynamicResource AppBorderSubtle}" BorderThickness="0,1,0,0" Height="48">
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="2*"/>
+                                                    <ColumnDefinition Width="3*"/>
+                                                    <ColumnDefinition Width="56"/>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                </Grid.ColumnDefinitions>
+                                                <TextBlock Text="{Binding Id}" ToolTip="{Binding Id}" FontSize="14" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
+                                                           Foreground="{DynamicResource AppText}"/>
+                                                <TextBox Grid.Column="1" Style="{StaticResource InputTextBox}" Margin="8,0" VerticalAlignment="Center"
+                                                         Text="{Binding Label, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="{Binding Id, StringFormat='Label of {0}'}"
+                                                         IsEnabled="{Binding DataContext.CanManageWorkstreams, RelativeSource={RelativeSource AncestorType=UserControl}}"/>
+                                                <TextBlock Grid.Column="2" Text="{Binding StatusText}" FontSize="14" VerticalAlignment="Center" Foreground="{DynamicResource AppSubtext0}"/>
+                                                <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center">
+                                                    <ui:Button Style="{StaticResource TextButton}" Content="Memory" CommandParameter="{Binding Id}"
                                                                IsEnabled="{Binding IsClosed, Converter={StaticResource InverseBoolConverter}}"
-                                                               Command="{Binding DataContext.ConfigureMemoryCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding Id}"/>
-                                                    <ui:Button
-                                                               Command="{Binding DataContext.ToggleWorkstreamClosedCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
-                                                               CommandParameter="{Binding}"
-                                                               Padding="10,2">
+                                                               Command="{Binding DataContext.ConfigureMemoryCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"/>
+                                                    <ui:Button MinWidth="72" CommandParameter="{Binding}"
+                                                               Command="{Binding DataContext.ToggleWorkstreamClosedCommand, RelativeSource={RelativeSource AncestorType=UserControl}}">
                                                         <ui:Button.Style>
-                                                            <Style TargetType="ui:Button" BasedOn="{StaticResource {x:Type ui:Button}}">
-                                                                <Setter Property="Content" Value="Close"/>
-                                                                <Setter Property="Appearance" Value="Secondary"/>
-                                                                <Setter Property="Foreground" Value="{DynamicResource AppRed}"/>
+                                                            <Style TargetType="ui:Button" BasedOn="{StaticResource TextButton}">
+                                                                <Setter Property="Content" Value="Close…"/>
                                                                 <Style.Triggers>
                                                                     <DataTrigger Binding="{Binding IsClosed}" Value="True">
-                                                                        <Setter Property="Content" Value="Reopen"/>
-                                                                        <Setter Property="Appearance" Value="Secondary"/>
-                                                                        <Setter Property="Foreground" Value="{DynamicResource AppBlue}"/>
+                                                                        <Setter Property="Content" Value="Reopen…"/>
                                                                     </DataTrigger>
                                                                 </Style.Triggers>
                                                             </Style>
                                                         </ui:Button.Style>
                                                     </ui:Button>
-                                                    </StackPanel>
-                                                </Grid>
-                                            </Border>
-                                        </DataTemplate>
-                                    </ItemsControl.ItemTemplate>
-                                </ItemsControl>
-                            </Border>
-
-                            <TextBlock Text="No workstreams found for this project."
-                                       Foreground="{DynamicResource AppSubtext0}"
-                                       Margin="0,8,0,0">
-                                <TextBlock.Style>
-                                    <Style TargetType="TextBlock">
-                                        <Setter Property="Visibility" Value="Collapsed"/>
-                                        <Style.Triggers>
-                                            <DataTrigger Binding="{Binding HasManageWorkstreams}" Value="False">
-                                                <Setter Property="Visibility" Value="Visible"/>
-                                            </DataTrigger>
-                                        </Style.Triggers>
-                                    </Style>
-                                </TextBlock.Style>
-                            </TextBlock>
+                                                </StackPanel>
+                                            </Grid>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <TextBlock Text="No workstreams found for this project." FontSize="14" LineHeight="20" Foreground="{DynamicResource AppSubtext0}"
+                                       Visibility="{Binding HasManageWorkstreams, Converter={StaticResource InverseBoolToVisConverter}}"/>
                         </StackPanel>
-                    </ScrollViewer>
-                </TabItem>
-            </TabControl>
+                    </Grid>
+                </ScrollViewer>
+            </Border>
 
-            <!-- ===== 出力エリア ===== -->
-            <Grid Grid.Row="1" Margin="0,8,0,0">
-                <Grid.RowDefinitions>
-                    <RowDefinition Height="Auto"/>
-                    <RowDefinition Height="*"/>
-                </Grid.RowDefinitions>
-
-                <!-- 出力ヘッダー + ボタン -->
-                <DockPanel Grid.Row="0" Margin="0,0,0,4">
-                    <TextBlock Text="Output"
-                               FontWeight="SemiBold"
-                               Foreground="{DynamicResource AppSubtext0}"
-                               VerticalAlignment="Center"/>
-                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal"
-                                HorizontalAlignment="Right">
-                        <ui:Button x:Name="BtnCancel"
-                                   Content="Cancel"
-                                   Command="{Binding CancelCommand}"
-                                   Appearance="Danger"
-                                   Margin="0,0,6,0"
+            <!-- ===== 右: 出力 (狭い画面では下) ===== -->
+            <Border x:Name="OutputCard" Grid.Column="1" Style="{StaticResource Card}" Margin="24,0,0,0">
+                <DockPanel>
+                    <DockPanel DockPanel.Dock="Top" Height="32" Margin="0,-4,0,4">
+                        <ui:Button DockPanel.Dock="Right" Style="{StaticResource TextButton}" Margin="8,0,-12,0" Content="Clear" Command="{Binding ClearOutputCommand}"/>
+                        <ui:Button x:Name="BtnCancel" DockPanel.Dock="Right" Style="{StaticResource SecondaryButton}" Content="Cancel" Command="{Binding CancelCommand}"
                                    Visibility="{Binding IsRunning, Converter={StaticResource BooleanToVisibilityConverter}}"/>
-                        <ui:Button Content="Clear"
-                                   Command="{Binding ClearOutputCommand}"
-                                   Appearance="Secondary"
-                                   IsEnabled="{Binding IsRunning, Converter={StaticResource InverseBoolConverter}}"/>
-                    </StackPanel>
+                        <TextBlock DockPanel.Dock="Left" Text="Output" FontSize="17" FontWeight="SemiBold" LineHeight="24" VerticalAlignment="Center" Foreground="{DynamicResource AppText}"/>
+                        <ui:ProgressRing IsIndeterminate="True" Width="16" Height="16" Margin="12,0,0,0" HorizontalAlignment="Left"
+                                         Visibility="{Binding IsRunning, Converter={StaticResource BooleanToVisibilityConverter}}"/>
+                    </DockPanel>
+                    <Grid>
+                        <TextBlock Text="Results appear here." FontSize="14" LineHeight="20" Foreground="{DynamicResource AppSubtext0}"
+                                   Visibility="{Binding OutputText, Converter={StaticResource EmptyToVisible}}"/>
+                        <ScrollViewer x:Name="OutputScrollViewer" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                            <TextBox Style="{StaticResource ReadOnlyTextBox}" Background="Transparent" Padding="0,0,16,0" TextWrapping="Wrap" IsTabStop="False"
+                                     Text="{Binding OutputText, Mode=OneWay}" AutomationProperties.Name="Output"/>
+                        </ScrollViewer>
+                    </Grid>
                 </DockPanel>
-
-                <!-- 出力テキスト -->
-                <Border Grid.Row="1"
-                        Background="{DynamicResource AppSurface0}"
-                        BorderBrush="{DynamicResource AppSurface2}"
-                        BorderThickness="1"
-                        CornerRadius="4">
-                    <ScrollViewer x:Name="OutputScrollViewer"
-                                  VerticalScrollBarVisibility="Auto"
-                                  HorizontalScrollBarVisibility="Auto">
-                        <TextBlock x:Name="OutputTextBlock"
-                                   Text="{Binding OutputText}"
-                                   FontFamily="Cascadia Mono, Consolas, monospace"
-                                   FontSize="12"
-                                   Foreground="{DynamicResource AppText}"
-                                   TextWrapping="NoWrap"
-                                   Padding="8"/>
-                    </ScrollViewer>
-                </Border>
-
-                <!-- ProgressRing オーバーレイ -->
-                <Grid Grid.Row="1"
-                      Visibility="{Binding IsRunning, Converter={StaticResource BooleanToVisibilityConverter}}"
-                      Background="#40000000"
-                      IsHitTestVisible="False">
-                    <ui:ProgressRing IsIndeterminate="True"
-                                     Width="36" Height="36"
-                                     HorizontalAlignment="Center"
-                                     VerticalAlignment="Center"/>
-                </Grid>
-            </Grid>
+            </Border>
         </Grid>
     </Grid>
 </UserControl>

@@ -23,6 +23,18 @@ public class GitRepoItem
     public string RemoteOrigin { get; set; } = "";
     public string Branch { get; set; } = "";
     public string LastCommitDate { get; set; } = "";
+
+    // 一覧に出す形。保存とスクリプトには元の値を使う
+    public bool HasRemote => RemoteOrigin is not ("" or "(none)");
+    public string RemoteText => HasRemote ? ShortenRemote(RemoteOrigin) : "-";
+    public string? RemoteToolTip => HasRemote ? RemoteOrigin : null;
+    public string LastCommitText => LastCommitDate.Replace('-', '/') is { Length: > 1 } date ? date : "-";
+
+    private static string ShortenRemote(string remote)
+    {
+        var text = remote.StartsWith("https://", StringComparison.OrdinalIgnoreCase) ? remote[8..] : remote;
+        return text.EndsWith(".git", StringComparison.OrdinalIgnoreCase) ? text[..^4] : text;
+    }
 }
 
 /// <summary>git_repos.json の保存フォーマット</summary>

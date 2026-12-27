@@ -24,53 +24,8 @@ public partial class SettingsViewModel : ObservableObject
     private bool _loading;
     private readonly AsyncInitializationGate _initialization = new();
 
-    // ホットキー
-    [ObservableProperty]
-    private bool hotkeyCtrl = true;
-
-    [ObservableProperty]
-    private bool hotkeyShift = true;
-
-    [ObservableProperty]
-    private bool hotkeyAlt;
-
-    [ObservableProperty]
-    private bool hotkeyWin;
-
-    [ObservableProperty]
-    private string hotkeyKey = "P";
-
-    // キャプチャホットキー
-    [ObservableProperty]
-    private bool captureHotkeyCtrl = true;
-
-    [ObservableProperty]
-    private bool captureHotkeyShift = true;
-
-    [ObservableProperty]
-    private bool captureHotkeyAlt;
-
-    [ObservableProperty]
-    private bool captureHotkeyWin;
-
-    [ObservableProperty]
-    private string captureHotkeyKey = "C";
-
-    // コマンドパレットホットキー
-    [ObservableProperty]
-    private bool commandPaletteHotkeyCtrl = true;
-
-    [ObservableProperty]
-    private bool commandPaletteHotkeyShift = true;
-
-    [ObservableProperty]
-    private bool commandPaletteHotkeyAlt;
-
-    [ObservableProperty]
-    private bool commandPaletteHotkeyWin;
-
-    [ObservableProperty]
-    private string commandPaletteHotkeyKey = "K";
+    // ショートカット (表示・キャプチャ・コマンドパレット)
+    public IReadOnlyList<ShortcutSetting> Shortcuts { get; }
 
     // スタートアップ
     [ObservableProperty]
@@ -247,6 +202,21 @@ public partial class SettingsViewModel : ObservableObject
         _outlookCalendarService = outlookCalendarService;
         _icsCalendarService = icsCalendarService;
 
+        Shortcuts =
+        [
+            new("Show or hide Curia", "Works from any app", hotkeyService.ReRegister, () => hotkeyService.HotkeyRegistered,
+                s => s.Hotkey ?? new HotkeyConfig(), (s, c) => s.Hotkey = c),
+            new("Quick capture", "Opens the Quick Capture window", hotkeyService.ReRegisterCapture, () => hotkeyService.CaptureHotkeyRegistered,
+                s => s.CaptureHotkey ?? new HotkeyConfig { Modifiers = "Ctrl+Shift", Key = "C" }, (s, c) => s.CaptureHotkey = c),
+            new("Command palette", "Opens the Command Palette", hotkeyService.ReRegisterCommandPalette, () => hotkeyService.CommandPaletteHotkeyRegistered,
+                s => s.CommandPaletteHotkey ?? new HotkeyConfig { Modifiers = "Ctrl+Shift", Key = "K" }, (s, c) => s.CommandPaletteHotkey = c),
+        ];
+        foreach (var shortcut in Shortcuts)
+            shortcut.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName == nameof(ShortcutSetting.Combo) && !_loading) CheckShortcut(shortcut, _configService.LoadSettings());
+            };
+
         // Dashboard で間隔を変えたら、こちらの表示も合わせる (古い値で上書き保存しないため)
         WeakReferenceMessenger.Default.Register<AutoRefreshChangedMessage>(this,
             (_, msg) => AutoRefreshMinutes = msg.Minutes);
@@ -266,32 +236,12 @@ public partial class SettingsViewModel : ObservableObject
             ObsidianVaultRoot = settings.ObsidianVaultRoot;
             UpdateWorkspacePathsWarning();
 
-            var hk = settings.Hotkey ?? new HotkeyConfig();
-            var mods = hk.Modifiers.Split('+',
-                StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-            HotkeyCtrl = mods.Contains("Ctrl", StringComparer.OrdinalIgnoreCase);
-            HotkeyShift = mods.Contains("Shift", StringComparer.OrdinalIgnoreCase);
-            HotkeyAlt = mods.Contains("Alt", StringComparer.OrdinalIgnoreCase);
-            HotkeyWin = mods.Contains("Win", StringComparer.OrdinalIgnoreCase);
-            HotkeyKey = hk.Key;
-
-            var chk = settings.CaptureHotkey ?? new HotkeyConfig { Modifiers = "Ctrl+Shift", Key = "C" };
-            var capMods = chk.Modifiers.Split('+',
-                StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-            CaptureHotkeyCtrl = capMods.Contains("Ctrl", StringComparer.OrdinalIgnoreCase);
-            CaptureHotkeyShift = capMods.Contains("Shift", StringComparer.OrdinalIgnoreCase);
-            CaptureHotkeyAlt = capMods.Contains("Alt", StringComparer.OrdinalIgnoreCase);
-            CaptureHotkeyWin = capMods.Contains("Win", StringComparer.OrdinalIgnoreCase);
-            CaptureHotkeyKey = chk.Key;
-
-            var cpk = settings.CommandPaletteHotkey ?? new HotkeyConfig { Modifiers = "Ctrl+Shift", Key = "K" };
-            var cpMods = cpk.Modifiers.Split('+',
-                StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-            CommandPaletteHotkeyCtrl = cpMods.Contains("Ctrl", StringComparer.OrdinalIgnoreCase);
-            CommandPaletteHotkeyShift = cpMods.Contains("Shift", StringComparer.OrdinalIgnoreCase);
-            CommandPaletteHotkeyAlt = cpMods.Contains("Alt", StringComparer.OrdinalIgnoreCase);
-            CommandPaletteHotkeyWin = cpMods.Contains("Win", StringComparer.OrdinalIgnoreCase);
-            CommandPaletteHotkeyKey = cpk.Key;
+            foreach (var shortcut in Shortcuts)
+            {
+                shortcut.Combo = ShortcutSetting.Join(shortcut.Read(settings));
+                if (_hotkeyService.IsAttached && !shortcut.IsRegistered())
+                    shortcut.SetNote($"{shortcut.Combo} doesn’t work now. Windows or another app uses it. Choose other keys.", isError: true);
+            }
 
             StartupEnabled = File.Exists(GetStartupShortcutPath());
 
@@ -359,60 +309,46 @@ public partial class SettingsViewModel : ObservableObject
         else RemoveStartupShortcut(shortcutPath);
     }
 
-    [RelayCommand]
-    public void ApplyHotkey()
+    public void SetHotkeyRecorder(Func<string, bool>? recorder) => _hotkeyService.Recorder = recorder;
+
+    /// <summary>ほかの2つの、今使っているショートカットと重ならないかを見る。</summary>
+    private bool CheckShortcut(ShortcutSetting shortcut, AppSettings settings)
     {
-        var mods = new List<string>();
-        if (HotkeyCtrl) mods.Add("Ctrl");
-        if (HotkeyShift) mods.Add("Shift");
-        if (HotkeyAlt) mods.Add("Alt");
-        if (HotkeyWin) mods.Add("Win");
-        var modStr = string.Join("+", mods);
-        if (string.IsNullOrWhiteSpace(HotkeyKey)) return;
-
-        _hotkeyService.ReRegister(modStr, HotkeyKey.Trim());
-        OnHotkeyDisplayChanged?.Invoke(_hotkeyService.HotkeyDisplayText);
-
-        var settings = _configService.LoadSettings();
-        settings.Hotkey = new HotkeyConfig { Modifiers = modStr, Key = HotkeyKey.Trim() };
-        _configService.SaveSettings(settings);
+        var same = Shortcuts.FirstOrDefault(other => other != shortcut
+            && string.Equals(ShortcutSetting.Join(other.Read(settings)), shortcut.Combo, StringComparison.OrdinalIgnoreCase));
+        if (same == null) shortcut.SetNote("", isError: false);
+        else shortcut.SetNote($"“{same.Name}” already uses these keys. Choose other keys.", isError: true);
+        return same == null;
     }
 
     [RelayCommand]
-    public void ApplyCaptureHotkey()
+    public void ApplyShortcut(ShortcutSetting shortcut)
     {
-        var mods = new List<string>();
-        if (CaptureHotkeyCtrl) mods.Add("Ctrl");
-        if (CaptureHotkeyShift) mods.Add("Shift");
-        if (CaptureHotkeyAlt) mods.Add("Alt");
-        if (CaptureHotkeyWin) mods.Add("Win");
-        var modStr = string.Join("+", mods);
-        if (string.IsNullOrWhiteSpace(CaptureHotkeyKey)) return;
-
-        _hotkeyService.ReRegisterCapture(modStr, CaptureHotkeyKey.Trim());
+        var config = ShortcutSetting.Split(shortcut.Combo);
+        if (config.Key.Length == 0) return;
 
         var settings = _configService.LoadSettings();
-        settings.CaptureHotkey = new HotkeyConfig { Modifiers = modStr, Key = CaptureHotkeyKey.Trim() };
+        if (!CheckShortcut(shortcut, settings)) return;
+
+        var before = shortcut.Read(settings);
+        shortcut.Register(config.Modifiers, config.Key);
+        if (_hotkeyService.IsAttached && !shortcut.IsRegistered())
+        {
+            // 使えないキーは保存せず、今までのキーに戻す
+            shortcut.Register(before.Modifiers, before.Key);
+            shortcut.SetNote($"Windows or another app uses {shortcut.Combo}."
+                + (shortcut.IsRegistered() ? $" {ShortcutSetting.Join(before)} still works." : "") + " Choose other keys.", isError: true);
+            return;
+        }
+
+        shortcut.Write(settings, config);
         _configService.SaveSettings(settings);
+        if (shortcut == Shortcuts[0]) OnHotkeyDisplayChanged?.Invoke(_hotkeyService.HotkeyDisplayText);
+        shortcut.SetNote("Applied", isError: false);
     }
 
-    [RelayCommand]
-    public void ApplyCommandPaletteHotkey()
-    {
-        var mods = new List<string>();
-        if (CommandPaletteHotkeyCtrl) mods.Add("Ctrl");
-        if (CommandPaletteHotkeyShift) mods.Add("Shift");
-        if (CommandPaletteHotkeyAlt) mods.Add("Alt");
-        if (CommandPaletteHotkeyWin) mods.Add("Win");
-        var modStr = string.Join("+", mods);
-        if (string.IsNullOrWhiteSpace(CommandPaletteHotkeyKey)) return;
-
-        _hotkeyService.ReRegisterCommandPalette(modStr, CommandPaletteHotkeyKey.Trim());
-
-        var settings = _configService.LoadSettings();
-        settings.CommandPaletteHotkey = new HotkeyConfig { Modifiers = modStr, Key = CommandPaletteHotkeyKey.Trim() };
-        _configService.SaveSettings(settings);
-    }
+    [ObservableProperty]
+    private string saveStatus = "";
 
     [RelayCommand]
     public void Save()
@@ -454,6 +390,7 @@ public partial class SettingsViewModel : ObservableObject
         WeakReferenceMessenger.Default.Send(new AutoRefreshChangedMessage(AutoRefreshMinutes));
         WeakReferenceMessenger.Default.Send(new FontSizeChangedMessage(EditorFontSize, MarkdownRenderFontSize));
         WeakReferenceMessenger.Default.Send(new TextColorChangedMessage(EditorTextColor.Trim(), MarkdownRenderTextColor.Trim()));
+        SaveStatus = $"Saved {DateTime.Now:HH:mm:ss}";
     }
 
     [RelayCommand]

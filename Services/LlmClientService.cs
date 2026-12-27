@@ -64,7 +64,7 @@ public class LlmClientService
         if (!SupportsNativeToolCalling(settings.LlmProvider))
             throw new InvalidOperationException("Native function calling is only available for OpenAI and Azure OpenAI providers.");
         if (string.IsNullOrWhiteSpace(settings.LlmApiKey))
-            throw new InvalidOperationException("LLM API key is not configured. Please set it in Settings > LLM API.");
+            throw new InvalidOperationException("LLM API key is not configured. Please set it in Settings > AI.");
 
         var effectiveSystemPrompt = systemPrompt;
         if (!string.IsNullOrWhiteSpace(settings.LlmUserProfile))
@@ -96,7 +96,7 @@ public class LlmClientService
         // CLI プロバイダは API キー不要 (CLI 自体が認証を管理)
         if (!IsCliProvider(settings.LlmProvider) && string.IsNullOrWhiteSpace(settings.LlmApiKey))
             throw new InvalidOperationException(
-                "LLM API key is not configured. Please set it in Settings > LLM API.");
+                "LLM API key is not configured. Please set it in Settings > AI.");
 
         var effectiveSystemPrompt = systemPrompt;
         if (injectProfile && !string.IsNullOrWhiteSpace(settings.LlmUserProfile))

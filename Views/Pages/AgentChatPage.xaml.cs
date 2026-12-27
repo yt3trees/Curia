@@ -25,6 +25,10 @@ public partial class AgentChatPage : WpfUserControl, INavigableView<AgentChatVie
         DataContext = ViewModel;
         InitializeComponent();
         ViewModel.Messages.CollectionChanged += OnMessagesChanged;
+        ViewModel.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName is nameof(AgentChatViewModel.IsToolsPanelVisible) or nameof(AgentChatViewModel.IsHistoryPanelVisible)) PlaceSidePanel();
+        };
         _uiActions.OpenInEditorAsync = async (project, path) => await Dispatcher.InvokeAsync(() =>
         {
             if (System.Windows.Window.GetWindow(this) is MainWindow window) window.NavigateToEditorAndOpenFile(project, path);
@@ -68,6 +72,15 @@ public partial class AgentChatPage : WpfUserControl, INavigableView<AgentChatVie
         }).Task.Unwrap();
     }
 
+    // 広い画面では会話の横に、狭い画面では会話に重ねて右の欄を出す
+    private void OnContentSizeChanged(object sender, System.Windows.SizeChangedEventArgs e) => PlaceSidePanel();
+
+    private void PlaceSidePanel()
+    {
+        var beside = (ViewModel.IsToolsPanelVisible || ViewModel.IsHistoryPanelVisible) && ContentRoot.ActualWidth >= 48 + 360 + 24 + 480;
+        ChatArea.Margin = new System.Windows.Thickness(0, 0, beside ? 384 : 0, 0);
+    }
+
     private void OnInputKeyDown(object sender, System.Windows.Input.KeyEventArgs e)
     {
         if (e.Key == Key.Enter && (Keyboard.Modifiers & ModifierKeys.Control) == ModifierKeys.Control && ViewModel.SendCommand.CanExecute(null))
@@ -85,6 +98,11 @@ public partial class AgentChatPage : WpfUserControl, INavigableView<AgentChatVie
 
     private void OnMessageScrollPreviewMouseWheel(object sender, MouseWheelEventArgs e)
     {
+        // 開いた詳しい中身の上では、その中を先に送る
+        for (var node = e.OriginalSource as System.Windows.DependencyObject; node is Visual && node != MessageScrollViewer; node = VisualTreeHelper.GetParent(node))
+            if (node is ScrollViewer inner && (e.Delta > 0 ? inner.VerticalOffset > 0 : inner.VerticalOffset < inner.ScrollableHeight))
+                return;
+
         MessageScrollViewer.ScrollToVerticalOffset(
             MessageScrollViewer.VerticalOffset - e.Delta / 3d);
         e.Handled = true;
@@ -120,8 +138,8 @@ public partial class AgentChatPage : WpfUserControl, INavigableView<AgentChatVie
 
         document.PagePadding = new System.Windows.Thickness(0);
         document.FontFamily = new System.Windows.Media.FontFamily("Segoe UI, Yu Gothic UI, Meiryo UI, Arial");
-        document.FontSize = 14;
-        document.LineHeight = 21;
+        document.FontSize = 15;
+        document.LineHeight = 24;
         document.Foreground = text;
 
         foreach (Block block in document.Blocks)
@@ -141,7 +159,7 @@ public partial class AgentChatPage : WpfUserControl, INavigableView<AgentChatVie
             block.Background = codeBackground;
             block.Foreground = text;
             block.FontFamily = new System.Windows.Media.FontFamily("Cascadia Mono, Consolas, Courier New");
-            block.FontSize = 13;
+            block.FontSize = 14;
         }
 
         switch (block)
@@ -190,7 +208,7 @@ public partial class AgentChatPage : WpfUserControl, INavigableView<AgentChatVie
             inline.Background = codeBackground;
             inline.Foreground = text;
             inline.FontFamily = new System.Windows.Media.FontFamily("Cascadia Mono, Consolas, Courier New");
-            inline.FontSize = 13;
+            inline.FontSize = 14;
         }
 
         if (inline is Span span)

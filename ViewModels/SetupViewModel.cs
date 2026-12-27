@@ -105,9 +105,6 @@ public partial class SetupViewModel : ObservableObject
     [ObservableProperty]
     private string archiveProjectName = "";
 
-    [ObservableProperty]
-    private bool archiveDryRun = true;
-
     // --- Convert タブ ---
 
     [ObservableProperty]
@@ -115,9 +112,6 @@ public partial class SetupViewModel : ObservableObject
 
     [ObservableProperty]
     private string convertTargetTier = "full";
-
-    [ObservableProperty]
-    private bool convertDryRun = true;
 
     // --- Workstreams tab ---
 
@@ -208,6 +202,11 @@ public partial class SetupViewModel : ObservableObject
         }
         // LoadProjectNamesAsync が ProjectNames.Clear() を呼ぶと ComboBox 双方向バインディングで
         // NewProjectName がリセットされる。async 処理前にスナップショットを取る。
+        if (NewAlsoRunAiContext && NewAiContextResetSkills
+            && !AppDialog.Confirm(AppDialog.FindOwner(), "Restore the bundled project-context files?",
+                $"The project-context skill in “{NewProjectName}” is overwritten with the version in Curia. Your edits to those files are lost. Other skills stay as they are.",
+                "Set up and restore", isDelete: true)) return;
+
         LastSetup = null;
         var projectName = NewProjectName;
         var tier = NewTier;
@@ -286,7 +285,7 @@ public partial class SetupViewModel : ObservableObject
         {
             AppendOutput($"Checking project: {project.DisplayName}...");
             AppendOutput($"Path: {project.Path}");
-            AppendOutput(new string('-', 60));
+            AppendOutput(new string('-', 32));
 
             var result = await _discoveryService.CheckProjectAsync(project);
             
@@ -299,10 +298,10 @@ public partial class SetupViewModel : ObservableObject
                     "Error" => "[ERR ]",
                     _ => "[INFO]"
                 };
-                AppendOutput($"{statusIcon} {item.Name,-30} : {item.Message}");
+                AppendOutput($"{statusIcon} {item.Name}: {item.Message}");
             }
 
-            AppendOutput(new string('-', 60));
+            AppendOutput(new string('-', 32));
             if (result.HasError)
                 AppendOutput("Result: FAILED (Critical issues found)");
             else if (result.HasWarning)
@@ -312,8 +311,14 @@ public partial class SetupViewModel : ObservableObject
         });
     }
 
+    // 試すだけか本番かは、押したボタンで決まる。画面に値を残さない
     [RelayCommand]
-    private async Task RunArchive()
+    private Task PreviewArchive() => RunArchiveAsync(dryRun: true);
+
+    [RelayCommand]
+    private Task ArchiveProject() => RunArchiveAsync(dryRun: false);
+
+    private async Task RunArchiveAsync(bool dryRun)
     {
         if (string.IsNullOrWhiteSpace(ArchiveProjectName))
         {
@@ -328,9 +333,13 @@ public partial class SetupViewModel : ObservableObject
             return;
         }
 
+        var moves = _discoveryService.GetProjectMoves(project, toTier: null);
+        if (!dryRun && !AppDialog.Confirm(AppDialog.FindOwner(), $"Archive “{project.Name}”?",
+                DescribeMoves(moves) + "\n\nIt leaves the Dashboard, and its Memory connections are turned off. Curia has no command to bring it back.", "Archive project", isDelete: false)) return;
+
         await RunScript(async () =>
         {
-            var result = await _discoveryService.ArchiveProjectAsync(project, ArchiveDryRun);
+            var result = await _discoveryService.ArchiveProjectAsync(project, dryRun);
             
             foreach (var log in result.Logs)
             {
@@ -341,7 +350,12 @@ public partial class SetupViewModel : ObservableObject
             {
                 AppendOutput($"[ERROR] {result.Message}");
             }
-            else if (!ArchiveDryRun)
+            else if (dryRun)
+            {
+                foreach (var (from, to) in moves) AppendOutput($"Would move {from}\n  to {to}");
+                AppendOutput("Nothing was changed.");
+            }
+            else
             {
                 DisconnectAll(project);
                 _discoveryService.InvalidateCache();
@@ -350,8 +364,14 @@ public partial class SetupViewModel : ObservableObject
         });
     }
 
+    // 試すだけか本番かは、押したボタンで決まる。画面に値を残さない
     [RelayCommand]
-    private async Task RunConvert()
+    private Task PreviewConvert() => RunConvertAsync(dryRun: true);
+
+    [RelayCommand]
+    private Task ConvertTier() => RunConvertAsync(dryRun: false);
+
+    private async Task RunConvertAsync(bool dryRun)
     {
         if (string.IsNullOrWhiteSpace(ConvertProjectName))
         {
@@ -366,9 +386,14 @@ public partial class SetupViewModel : ObservableObject
             return;
         }
 
+        var toTier = ConvertTargetTier;
+        var moves = _discoveryService.GetProjectMoves(project, toTier);
+        if (!dryRun && !AppDialog.Confirm(AppDialog.FindOwner(), $"Convert “{project.Name}” to {toTier}?",
+                DescribeMoves(moves) + "\n\nIts links are made again, and its Memory connections are turned off.", "Convert tier", isDelete: false)) return;
+
         await RunScript(async () =>
         {
-            var result = await _discoveryService.ConvertProjectTierAsync(project, ConvertTargetTier, ConvertDryRun);
+            var result = await _discoveryService.ConvertProjectTierAsync(project, toTier, dryRun);
             
             foreach (var log in result.Logs)
             {
@@ -379,7 +404,12 @@ public partial class SetupViewModel : ObservableObject
             {
                 AppendOutput($"[ERROR] {result.Message}");
             }
-            else if (!ConvertDryRun)
+            else if (dryRun)
+            {
+                foreach (var (from, to) in moves) AppendOutput($"Would move {from}\n  to {to}");
+                AppendOutput("Nothing was changed.");
+            }
+            else
             {
                 DisconnectAll(project);
                 _discoveryService.InvalidateCache();
@@ -814,6 +844,10 @@ public partial class SetupViewModel : ObservableObject
             _cts = null;
         }
     }
+
+    private static string DescribeMoves(IReadOnlyList<(string From, string To)> moves) => moves.Count == 0
+        ? "No folders were found to move."
+        : string.Join("\n\n", moves.Select(m => $"From {m.From}\nto {m.To}"));
 
     private void AppendOutput(string line)
     {

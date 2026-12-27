@@ -17,91 +17,62 @@
         <helpers:SyncLogKindToBrushConverter      x:Key="SyncLogBrushConv"/>
         <helpers:SyncLogKindToMarginConverter     x:Key="SyncLogMarginConv"/>
 
-        <!-- Empty: スペーサー -->
         <DataTemplate x:Key="SyncLogEmptyTemplate">
-            <Border Height="4"/>
+            <Border Height="8"/>
         </DataTemplate>
 
-        <!-- Separator: 横線 -->
         <DataTemplate x:Key="SyncLogSeparatorTemplate">
-            <Border Height="1" Background="{DynamicResource AppSurface1}" Margin="8,4"/>
+            <Border Height="1" Background="{DynamicResource AppBorderSubtle}" Margin="0,8"/>
         </DataTemplate>
 
-        <!-- Header: セッション開始 -->
+        <!-- Header: 1回の同期の始まり -->
         <DataTemplate x:Key="SyncLogHeaderTemplate">
-            <Border Padding="8,6,8,4">
-                <StackPanel Orientation="Horizontal">
-                    <Border Background="{DynamicResource AppSurface1}" CornerRadius="3"
-                            Padding="5,2" Margin="0,0,8,0" VerticalAlignment="Center">
-                        <TextBlock Text="SYNC" FontSize="10" FontWeight="Bold"
-                                   Foreground="{DynamicResource AppSubtext0}"/>
-                    </Border>
-                    <TextBlock Text="{Binding Text}" FontSize="13" FontWeight="SemiBold"
-                               Foreground="{DynamicResource AppText}" VerticalAlignment="Center"/>
-                </StackPanel>
-            </Border>
+            <TextBlock Text="{Binding Text}" FontSize="14" FontWeight="SemiBold" LineHeight="20"
+                       TextWrapping="Wrap" Foreground="{DynamicResource AppText}" Margin="0,8,0,0"/>
         </DataTemplate>
 
         <!-- Step: [N/M] 説明 -->
         <DataTemplate x:Key="SyncLogStepTemplate">
-            <Border Padding="8,6,8,3" Margin="0,4,0,0">
-                <StackPanel Orientation="Horizontal">
-                    <Border Background="{DynamicResource SoftBlueBg}"
-                            BorderBrush="{DynamicResource SoftBlueBorder}"
-                            BorderThickness="1"
-                            CornerRadius="5"
-                            Padding="6,1.5" Margin="0,0,8,0" VerticalAlignment="Center">
-                        <TextBlock Text="{Binding Badge}" FontSize="10.5" FontWeight="SemiBold"
-                                   Foreground="{DynamicResource SoftBlueText}"/>
-                    </Border>
-                    <TextBlock Text="{Binding Text}" FontSize="12" FontWeight="SemiBold"
-                               Foreground="{DynamicResource AppText}" VerticalAlignment="Center"/>
-                </StackPanel>
-            </Border>
+            <DockPanel Margin="0,8,0,4">
+                <Border DockPanel.Dock="Left" Style="{StaticResource BadgeInfo}" Margin="0,0,8,0" VerticalAlignment="Center">
+                    <TextBlock Style="{StaticResource BadgeText}" Text="{Binding Badge}"/>
+                </Border>
+                <TextBlock Text="{Binding Text}" FontSize="14" FontWeight="SemiBold" LineHeight="20"
+                           TextWrapping="Wrap" Foreground="{DynamicResource AppText}" VerticalAlignment="Center"/>
+            </DockPanel>
         </DataTemplate>
 
-        <!-- Section: ProjectName (section header) -->
+        <!-- Section: プロジェクトの名前 -->
         <DataTemplate x:Key="SyncLogSectionTemplate">
-            <Border Margin="0,4,0,0" Background="{DynamicResource AppSurface0}" Padding="0,3">
-                <Border BorderBrush="{DynamicResource AppBlue}" BorderThickness="2,0,0,0"
-                        Margin="8,0,8,0" Padding="8,2,0,2">
-                    <TextBlock Text="{Binding Text}" FontSize="12" FontWeight="SemiBold"
-                               Foreground="{DynamicResource AppSubtext1}"/>
-                </Border>
-            </Border>
+            <TextBlock Text="{Binding Text}" FontSize="12" FontWeight="SemiBold" LineHeight="16"
+                       TextWrapping="Wrap" Foreground="{DynamicResource AppSubtext0}" Margin="0,12,0,4"/>
         </DataTemplate>
 
         <!-- Default: Found / Fetching / FetchResult / Output / Done / Error / Info -->
         <DataTemplate x:Key="SyncLogDefaultTemplate">
-            <Border Margin="{Binding Kind, Converter={StaticResource SyncLogMarginConv}}" Padding="0,2,0,2">
-                <StackPanel Orientation="Horizontal" VerticalAlignment="Top">
-                    <TextBlock x:Name="Icon"
-                               Text="{Binding Kind, Converter={StaticResource SyncLogIconConv}}"
-                               Foreground="{Binding Kind, Converter={StaticResource SyncLogBrushConv}}"
-                               FontSize="11" Width="14" VerticalAlignment="Top" Margin="0,2,5,0"/>
-                    <StackPanel>
-                        <TextBlock x:Name="MainText"
-                                   Text="{Binding Text}"
-                                   FontSize="12"
-                                   Foreground="{Binding Kind, Converter={StaticResource SyncLogBrushConv}}"
-                                   TextWrapping="NoWrap"/>
-                        <TextBlock x:Name="SubText"
-                                   Text="{Binding SubText}"
-                                   FontSize="11"
-                                   Foreground="{DynamicResource AppSubtext0}"
-                                   Visibility="{Binding SubText, Converter={StaticResource NullOrEmptyToVisConv}}"
-                                   TextWrapping="Wrap"
-                                   Margin="0,1,0,0"/>
-                    </StackPanel>
+            <DockPanel Margin="{Binding Kind, Converter={StaticResource SyncLogMarginConv}}">
+                <ui:SymbolIcon x:Name="Icon" DockPanel.Dock="Left" FontSize="16" Width="16" Margin="0,4,8,0"
+                               VerticalAlignment="Top"
+                               Symbol="{Binding Kind, Converter={StaticResource SyncLogIconConv}}"
+                               Foreground="{Binding Kind, Converter={StaticResource SyncLogBrushConv}}"/>
+                <StackPanel Margin="0,2">
+                    <TextBlock x:Name="MainText" Text="{Binding Text}" FontSize="14" LineHeight="20"
+                               TextWrapping="Wrap" Foreground="{DynamicResource AppText}"/>
+                    <TextBlock Text="{Binding SubText}" FontSize="12" LineHeight="16" TextWrapping="Wrap"
+                               Foreground="{DynamicResource AppSubtext0}"
+                               Visibility="{Binding SubText, Converter={StaticResource NullOrEmptyToVisConv}}"/>
                 </StackPanel>
-            </Border>
+            </DockPanel>
             <DataTemplate.Triggers>
                 <DataTrigger Binding="{Binding Kind}" Value="{x:Static models:SyncLogEntryKind.Done}">
                     <Setter TargetName="MainText" Property="FontWeight" Value="SemiBold"/>
-                    <Setter TargetName="MainText" Property="FontSize"   Value="13"/>
                 </DataTrigger>
                 <DataTrigger Binding="{Binding Kind}" Value="{x:Static models:SyncLogEntryKind.Error}">
                     <Setter TargetName="MainText" Property="FontWeight" Value="SemiBold"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Kind}" Value="{x:Static models:SyncLogEntryKind.Info}">
+                    <Setter TargetName="Icon" Property="Visibility" Value="Collapsed"/>
+                    <Setter TargetName="MainText" Property="Foreground" Value="{DynamicResource AppSubtext0}"/>
                 </DataTrigger>
             </DataTemplate.Triggers>
         </DataTemplate>
@@ -116,395 +87,182 @@
             DefaultTemplate  ="{StaticResource SyncLogDefaultTemplate}"/>
     </UserControl.Resources>
 
-    <Grid>
+    <Grid SizeChanged="OnContentSizeChanged">
         <Grid.RowDefinitions>
-            <RowDefinition Height="Auto"/>
-            <!-- ツールバー -->
+            <RowDefinition Height="56"/>
             <RowDefinition Height="*"/>
-            <!-- メインコンテンツ -->
         </Grid.RowDefinitions>
 
-        <!-- ===== ツールバー ===== -->
-        <Border Grid.Row="0" Background="Transparent"
-                BorderBrush="{DynamicResource AppBorderSubtle}"
-                BorderThickness="0,0,0,1"
-                Padding="16,11">
-            <Grid>
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto"/>
-                    <ColumnDefinition Width="*"/>
-                    <ColumnDefinition Width="Auto"/>
-                </Grid.ColumnDefinitions>
+        <!-- ===== 上の帯 ===== -->
+        <DockPanel Margin="24,0">
+            <ui:Button DockPanel.Dock="Right" Style="{StaticResource PrimaryButton}" Content="Sync now" Margin="8,0,0,0"
+                       VerticalAlignment="Center" Command="{Binding SyncCommand}"
+                       IsEnabled="{Binding IsSyncing, Converter={StaticResource InverseBoolConverter}}"/>
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center"
+                        Visibility="{Binding IsSyncing, Converter={StaticResource BooleanToVisibilityConverter}}">
+                <ui:ProgressRing IsIndeterminate="True" Width="16" Height="16"/>
+                <TextBlock Text="Syncing..." FontSize="14" Margin="8,0,0,0" VerticalAlignment="Center"
+                           Foreground="{DynamicResource AppSubtext0}"/>
+            </StackPanel>
+            <TextBlock DockPanel.Dock="Right" Text="{Binding LastSyncTime, StringFormat='Last sync {0}'}"
+                       ToolTip="{Binding LastSyncToolTip}"
+                       FontSize="14" Typography.NumeralAlignment="Tabular" VerticalAlignment="Center"
+                       Foreground="{DynamicResource AppSubtext0}"
+                       Visibility="{Binding IsSyncing, Converter={StaticResource InverseBoolToVisConverter}}"/>
+            <TextBlock Text="Asana Sync" FontSize="22" FontWeight="Bold" LineHeight="28"
+                       Foreground="{DynamicResource AppText}" VerticalAlignment="Center"/>
+        </DockPanel>
 
-                <TextBlock Grid.Column="0" Text="Asana Sync"
-                           FontSize="17" FontWeight="SemiBold"
-                           Foreground="{DynamicResource AppText}"
-                           VerticalAlignment="Center"
-                           Margin="0,0,12,0"/>
-
-                <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
-                    <ui:ProgressRing IsIndeterminate="True" Width="20" Height="20"
-                                     Visibility="{Binding IsSyncing, Converter={StaticResource BooleanToVisibilityConverter}}"
-                                     VerticalAlignment="Center"
-                                     Margin="0,0,8,0"/>
-                    <ui:Button Content="Run Sync Now"
-                               Command="{Binding SyncCommand}"
-                               Appearance="Primary"
-                               Height="30" Padding="12,0" FontSize="12"
-                               IsEnabled="{Binding IsSyncing, Converter={StaticResource InverseBoolConverter}}"
-                               Margin="0,0,6,0"/>
-                    <ui:Button Content="Clear"
-                               Style="{StaticResource LinearPillUiButton}"
-                               Command="{Binding ClearOutputCommand}"
-                               Height="30" Padding="10,0" FontSize="12"/>
-                </StackPanel>
-            </Grid>
-        </Border>
-
-        <!-- ===== メインコンテンツ ===== -->
-        <Grid Grid.Row="1" Margin="0">
+        <Grid Grid.Row="1" Margin="24,0,24,24">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="2*" MinWidth="300"/>
-                <ColumnDefinition Width="5"/>
-                <!-- GridSplitter -->
-                <ColumnDefinition Width="280" MinWidth="220"/>
+                <ColumnDefinition x:Name="LogColumn" Width="*" MinWidth="240"/>
+                <ColumnDefinition Width="24"/>
+                <ColumnDefinition x:Name="SettingsColumn" Width="360" MinWidth="240"/>
             </Grid.ColumnDefinitions>
 
-            <!-- ===== 左: スケジュール設定 + 出力ログ ===== -->
-            <Grid Grid.Column="0">
+            <!-- ===== 左: 自動の設定とログ ===== -->
+            <Grid>
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto"/>
-                    <!-- スケジュール設定 -->
+                    <RowDefinition Height="16"/>
                     <RowDefinition Height="*"/>
-                    <!-- 出力ログ -->
                 </Grid.RowDefinitions>
 
-                <!-- スケジュール設定バー -->
-                <Border Grid.Row="0" Background="{DynamicResource AppSurface0}"
-                        BorderBrush="{DynamicResource AppSurface1}"
-                        BorderThickness="0,0,0,1"
-                        Padding="8,6">
-                    <WrapPanel Orientation="Horizontal">
-                        <CheckBox Content="Auto Sync"
-                                  IsChecked="{Binding ScheduleEnabled}"
-                                  Foreground="{DynamicResource AppText}"
-                                  VerticalAlignment="Center"
-                                  Margin="0,0,12,0"/>
-                        <TextBlock Text="Interval (min):"
-                                   VerticalAlignment="Center"
-                                   Foreground="{DynamicResource AppSubtext0}"
-                                   FontSize="12"
-                                   Margin="0,0,4,0"/>
-                        <TextBox Text="{Binding IntervalMin, UpdateSourceTrigger=PropertyChanged}"
-                                 Width="50"
-                                 VerticalAlignment="Center"
-                                 Margin="0,0,6,0"
-                                 Padding="4,2"
-                                 Background="{DynamicResource AppSurface1}"
-                                 Foreground="{DynamicResource AppText}"
-                                 BorderBrush="{DynamicResource AppSurface2}"/>
-                        <ui:Button Content="Save Schedule"
-                                   Command="{Binding SaveScheduleCommand}"
-                                   Appearance="Secondary"
-                                   Margin="0,0,16,0"/>
-                        <CheckBox Content="Skip hidden projects"
-                                  IsChecked="{Binding SkipHiddenProjects}"
-                                  Foreground="{DynamicResource AppText}"
-                                  VerticalAlignment="Center"
-                                  Margin="0,0,16,0"/>
-                        <TextBlock Text="Last sync: "
-                                   VerticalAlignment="Center"
-                                   Foreground="{DynamicResource AppSubtext0}"
-                                   FontSize="12"/>
-                        <TextBlock Text="{Binding LastSyncTime}"
-                                   VerticalAlignment="Center"
-                                   Foreground="{DynamicResource AppBlue}"
-                                   FontSize="12"/>
-                    </WrapPanel>
+                <Border Style="{StaticResource Card}" Padding="16,4,16,16">
+                    <StackPanel>
+                            <Border Height="48" BorderBrush="{DynamicResource AppBorderSubtle}" BorderThickness="0,0,0,1">
+                                <DockPanel>
+                                    <ui:ToggleSwitch DockPanel.Dock="Right" IsChecked="{Binding ScheduleEnabled}" VerticalAlignment="Center"
+                                                     AutomationProperties.Name="Auto sync"/>
+                                    <TextBlock Text="Auto sync" FontSize="14" Foreground="{DynamicResource AppText}" VerticalAlignment="Center"/>
+                                </DockPanel>
+                            </Border>
+                            <Border Height="48" BorderBrush="{DynamicResource AppBorderSubtle}" BorderThickness="0,0,0,1">
+                                <DockPanel>
+                                    <TextBox DockPanel.Dock="Right" Style="{StaticResource InputTextBox}" Width="80" VerticalAlignment="Center"
+                                             Text="{Binding IntervalMin, UpdateSourceTrigger=PropertyChanged}"
+                                             AutomationProperties.Name="Interval (minutes)"/>
+                                    <TextBlock Text="Interval (minutes)" FontSize="14" Foreground="{DynamicResource AppText}" VerticalAlignment="Center"/>
+                                </DockPanel>
+                            </Border>
+                            <Border Height="48" BorderBrush="{DynamicResource AppBorderSubtle}">
+                                <DockPanel>
+                                    <ui:ToggleSwitch DockPanel.Dock="Right" IsChecked="{Binding SkipHiddenProjects}" VerticalAlignment="Center"
+                                                     AutomationProperties.Name="Skip hidden projects"/>
+                                    <TextBlock Text="Skip hidden projects" FontSize="14" Foreground="{DynamicResource AppText}" VerticalAlignment="Center"/>
+                                </DockPanel>
+                            </Border>
+                            <ui:Button Style="{StaticResource SecondaryButton}" Content="Save schedule" Margin="0,8,0,0" HorizontalAlignment="Left"
+                                       Command="{Binding SaveScheduleCommand}"/>
+                    </StackPanel>
                 </Border>
 
-                <!-- 出力ログ -->
-                <ScrollViewer x:Name="LogScrollViewer"
-                              Grid.Row="1"
-                              VerticalScrollBarVisibility="Auto"
-                              HorizontalScrollBarVisibility="Disabled"
-                              Background="{DynamicResource AppBase}">
-                    <ItemsControl ItemsSource="{Binding LogEntries}"
-                                  ItemTemplateSelector="{StaticResource SyncLogSelector}"
-                                  Padding="0,4,0,8">
-                        <ItemsControl.ItemsPanel>
-                            <ItemsPanelTemplate>
-                                <StackPanel/>
-                            </ItemsPanelTemplate>
-                        </ItemsControl.ItemsPanel>
-                    </ItemsControl>
-                </ScrollViewer>
-            </Grid>
-
-            <!-- GridSplitter -->
-            <GridSplitter Grid.Column="1" Width="5"
-                          HorizontalAlignment="Stretch"
-                          Background="{DynamicResource AppSurface1}"/>
-
-            <!-- ===== 右: asana_config.json エディター ===== -->
-            <ScrollViewer Grid.Column="2"
-                          VerticalScrollBarVisibility="Auto"
-                          HorizontalScrollBarVisibility="Disabled">
-            <Grid Background="{DynamicResource AppSurface0}">
-                <Grid.RowDefinitions>
-                    <RowDefinition Height="Auto"/>
-                    <!-- ヘッダー -->
-                    <RowDefinition Height="Auto"/>
-                    <!-- プロジェクト選択 -->
-                    <RowDefinition Height="Auto"/>
-                    <!-- GIDs ラベル -->
-                    <RowDefinition Height="80"/>
-                    <!-- GIDs テキストボックス -->
-                    <RowDefinition Height="Auto"/>
-                    <!-- Workstream map ラベル -->
-                    <RowDefinition Height="80"/>
-                    <!-- Workstream map テキストボックス -->
-                    <RowDefinition Height="Auto"/>
-                    <!-- Field 名 -->
-                    <RowDefinition Height="Auto"/>
-                    <!-- エイリアス ラベル -->
-                    <RowDefinition Height="60"/>
-                    <!-- エイリアス テキストボックス -->
-                    <RowDefinition Height="Auto"/>
-                    <RowDefinition Height="Auto"/>
-                    <!-- 保存 + ステータス -->
-                    <!-- Team View -->
-                    <RowDefinition Height="Auto"/>
-                    <!-- セパレータ -->
-                    <RowDefinition Height="Auto"/>
-                    <!-- Team View トグル -->
-                    <RowDefinition Height="Auto"/>
-                    <!-- Team GIDs ラベル -->
-                    <RowDefinition Height="Auto"/>
-                    <!-- Team GIDs テキストボックス -->
-                    <RowDefinition Height="Auto"/>
-                    <!-- Team Workstream GIDs ラベル -->
-                    <RowDefinition Height="Auto"/>
-                    <!-- Team Workstream GIDs テキストボックス -->
-                </Grid.RowDefinitions>
-
-                <!-- ヘッダー -->
-                <Border Grid.Row="0"
-                        Background="{DynamicResource AppSurface1}"
-                        BorderBrush="{DynamicResource AppSurface2}"
-                        BorderThickness="0,0,0,1"
-                        Padding="8,6">
-                    <TextBlock Text="asana_config.json"
-                               FontSize="13" FontWeight="SemiBold"
-                               Foreground="{DynamicResource AppText}"/>
+                <Border Grid.Row="2" Style="{StaticResource Card}" Padding="16,8,8,8">
+                    <DockPanel>
+                        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,4">
+                            <ui:Button DockPanel.Dock="Right" Style="{StaticResource TextButton}" Content="Clear"
+                                       Command="{Binding ClearOutputCommand}" ToolTip="Clear the log"/>
+                            <TextBlock Text="Log" FontSize="17" FontWeight="SemiBold" LineHeight="24"
+                                       Foreground="{DynamicResource AppText}" VerticalAlignment="Center"/>
+                        </DockPanel>
+                        <Grid>
+                            <TextBlock Text="Nothing yet. Select Sync now, and the progress appears here."
+                                       FontSize="14" LineHeight="20" TextWrapping="Wrap"
+                                       Foreground="{DynamicResource AppSubtext0}" Margin="0,0,8,0"
+                                       Visibility="{Binding LogEntries.Count, Converter={StaticResource IntToVisibilityConverter}, ConverterParameter=zero}"/>
+                            <ScrollViewer x:Name="LogScrollViewer" VerticalScrollBarVisibility="Auto"
+                                          HorizontalScrollBarVisibility="Disabled">
+                                <ItemsControl ItemsSource="{Binding LogEntries}" Focusable="False" Margin="0,0,16,8"
+                                              ItemTemplateSelector="{StaticResource SyncLogSelector}"/>
+                            </ScrollViewer>
+                        </Grid>
+                    </DockPanel>
                 </Border>
-
-                <!-- プロジェクト選択 + Load ボタン -->
-                <Grid Grid.Row="1" Margin="8,8,8,0">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*"/>
-                        <ColumnDefinition Width="Auto"/>
-                    </Grid.ColumnDefinitions>
-                    <ComboBox Grid.Column="0"
-                              ItemsSource="{Binding Projects}"
-                              SelectedItem="{Binding SelectedProject}"
-                              DisplayMemberPath="DisplayName"
-                              Background="{DynamicResource AppSurface1}"
-                              Foreground="{DynamicResource AppText}"
-                              Margin="0,0,4,0"/>
-                    <ui:Button Grid.Column="1"
-                               Content="Load"
-                               Command="{Binding LoadAsanaConfigCommand}"
-                               Appearance="Secondary"/>
-                </Grid>
-
-                <!-- Asana Project GIDs ラベル -->
-                <TextBlock Grid.Row="2"
-                           Text="Asana Project GIDs (1 per line):"
-                           Foreground="{DynamicResource AppSubtext0}"
-                           FontSize="11"
-                           Margin="8,8,8,2"/>
-
-                <!-- GIDs テキストボックス -->
-                <TextBox Grid.Row="3"
-                         Text="{Binding AsanaConfigGids, UpdateSourceTrigger=PropertyChanged}"
-                         AcceptsReturn="True"
-                         TextWrapping="NoWrap"
-                         ScrollViewer.VerticalScrollBarVisibility="Auto"
-                         ScrollViewer.HorizontalScrollBarVisibility="Auto"
-                         FontFamily="Consolas, Courier New"
-                         FontSize="11"
-                         Margin="8,0,8,0"
-                         Padding="4"
-                         Background="{DynamicResource AppBase}"
-                         Foreground="{DynamicResource AppText}"
-                         BorderBrush="{DynamicResource AppSurface2}"
-                         BorderThickness="1"/>
-
-                <!-- Workstream map ラベル -->
-                <TextBlock Grid.Row="4"
-                           Text="Workstream Map (gid=workstream-id):"
-                           Foreground="{DynamicResource AppSubtext0}"
-                           FontSize="11"
-                           TextWrapping="Wrap"
-                           Margin="8,8,8,2"/>
-
-                <!-- Workstream map テキストボックス -->
-                <TextBox Grid.Row="5"
-                         Text="{Binding AsanaConfigWorkstreamMap, UpdateSourceTrigger=PropertyChanged}"
-                         AcceptsReturn="True"
-                         TextWrapping="NoWrap"
-                         ScrollViewer.VerticalScrollBarVisibility="Auto"
-                         ScrollViewer.HorizontalScrollBarVisibility="Auto"
-                         FontFamily="Consolas, Courier New"
-                         FontSize="11"
-                         Margin="8,0,8,0"
-                         Padding="4"
-                         Background="{DynamicResource AppBase}"
-                         Foreground="{DynamicResource AppText}"
-                         BorderBrush="{DynamicResource AppSurface2}"
-                         BorderThickness="1"/>
-
-                <!-- Workstream field name -->
-                <Grid Grid.Row="6" Margin="8,8,8,0">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="Auto"/>
-                        <ColumnDefinition Width="*"/>
-                    </Grid.ColumnDefinitions>
-                    <TextBlock Grid.Column="0"
-                               Text="Workstream Field:"
-                               Foreground="{DynamicResource AppSubtext0}"
-                               FontSize="11"
-                               VerticalAlignment="Center"
-                               Margin="0,0,6,0"/>
-                    <TextBox Grid.Column="1"
-                             Text="{Binding AsanaConfigWorkstreamFieldName, UpdateSourceTrigger=PropertyChanged}"
-                             Margin="0,0,0,0"
-                             Padding="4,2"
-                             Background="{DynamicResource AppBase}"
-                             Foreground="{DynamicResource AppText}"
-                             BorderBrush="{DynamicResource AppSurface2}"
-                             BorderThickness="1"/>
-                </Grid>
-
-                <!-- Project Aliases ラベル -->
-                <TextBlock Grid.Row="7"
-                           Text="Project Aliases (1 per line):"
-                           Foreground="{DynamicResource AppSubtext0}"
-                           FontSize="11"
-                           Margin="8,8,8,2"/>
-
-                <!-- エイリアス テキストボックス -->
-                <TextBox Grid.Row="8"
-                         Text="{Binding AsanaConfigAliases, UpdateSourceTrigger=PropertyChanged}"
-                         AcceptsReturn="True"
-                         TextWrapping="NoWrap"
-                         ScrollViewer.VerticalScrollBarVisibility="Auto"
-                         ScrollViewer.HorizontalScrollBarVisibility="Auto"
-                         FontFamily="Consolas, Courier New"
-                         FontSize="11"
-                         Margin="8,0,8,0"
-                         Padding="4"
-                         Background="{DynamicResource AppBase}"
-                         Foreground="{DynamicResource AppText}"
-                         BorderBrush="{DynamicResource AppSurface2}"
-                         BorderThickness="1"/>
-
-                <!-- 保存ボタン + ステータス -->
-                <Grid Grid.Row="9" Margin="8,6,8,4">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="Auto"/>
-                        <ColumnDefinition Width="*"/>
-                    </Grid.ColumnDefinitions>
-                    <ui:Button Grid.Column="0"
-                               Content="Save"
-                               Command="{Binding SaveAsanaConfigCommand}"
-                               Appearance="Primary"
-                               Margin="0,0,8,0"/>
-                    <TextBlock Grid.Column="1"
-                               Text="{Binding AsanaConfigStatus}"
-                               Foreground="{DynamicResource AppSubtext0}"
-                               FontSize="11"
-                               VerticalAlignment="Center"
-                               TextTrimming="CharacterEllipsis"/>
-                </Grid>
-
-                <!-- Team View セパレータ -->
-                <Border Grid.Row="10"
-                        Background="{DynamicResource AppSurface2}"
-                        Height="1"
-                        Margin="8,4,8,0"/>
-
-                <!-- Team View トグル -->
-                <Grid Grid.Row="11" Margin="8,6,8,0">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*"/>
-                        <ColumnDefinition Width="Auto"/>
-                    </Grid.ColumnDefinitions>
-                    <TextBlock Grid.Column="0"
-                               Text="Team View"
-                               Foreground="{DynamicResource AppText}"
-                               FontSize="12" FontWeight="SemiBold"
-                               VerticalAlignment="Center"/>
-                    <CheckBox Grid.Column="1"
-                              IsChecked="{Binding TeamViewEnabled}"
-                              Content="Enabled"
-                              Foreground="{DynamicResource AppText}"
-                              VerticalAlignment="Center"/>
-                </Grid>
-
-                <!-- Team View Project GIDs ラベル -->
-                <TextBlock Grid.Row="12"
-                           Text="Team GIDs — all workstreams (1 per line):"
-                           Foreground="{DynamicResource AppSubtext0}"
-                           FontSize="11"
-                           Margin="8,6,8,2"
-                           Visibility="{Binding TeamViewEnabled, Converter={StaticResource BooleanToVisibilityConverter}}"/>
-
-                <!-- Team View Project GIDs テキストボックス -->
-                <TextBox Grid.Row="13"
-                         Text="{Binding TeamViewProjectGids, UpdateSourceTrigger=PropertyChanged}"
-                         AcceptsReturn="True"
-                         MinHeight="40"
-                         TextWrapping="NoWrap"
-                         ScrollViewer.VerticalScrollBarVisibility="Auto"
-                         FontFamily="Consolas, Courier New"
-                         FontSize="11"
-                         Margin="8,0,8,0"
-                         Padding="4"
-                         Background="{DynamicResource AppBase}"
-                         Foreground="{DynamicResource AppText}"
-                         BorderBrush="{DynamicResource AppSurface2}"
-                         BorderThickness="1"
-                         Visibility="{Binding TeamViewEnabled, Converter={StaticResource BooleanToVisibilityConverter}}"/>
-
-                <!-- Team View Workstream GIDs ラベル -->
-                <TextBlock Grid.Row="14"
-                           Text="Team GIDs — per workstream (ws-id=gid1,gid2):"
-                           Foreground="{DynamicResource AppSubtext0}"
-                           FontSize="11"
-                           TextTrimming="CharacterEllipsis"
-                           Margin="8,4,8,2"
-                           Visibility="{Binding TeamViewEnabled, Converter={StaticResource BooleanToVisibilityConverter}}"/>
-
-                <!-- Team View Workstream GIDs テキストボックス -->
-                <TextBox Grid.Row="15"
-                         Text="{Binding TeamViewWorkstreamGids, UpdateSourceTrigger=PropertyChanged}"
-                         AcceptsReturn="True"
-                         MinHeight="40"
-                         TextWrapping="NoWrap"
-                         ScrollViewer.VerticalScrollBarVisibility="Auto"
-                         FontFamily="Consolas, Courier New"
-                         FontSize="11"
-                         Margin="8,0,8,8"
-                         Padding="4"
-                         Background="{DynamicResource AppBase}"
-                         Foreground="{DynamicResource AppText}"
-                         BorderBrush="{DynamicResource AppSurface2}"
-                         BorderThickness="1"
-                         Visibility="{Binding TeamViewEnabled, Converter={StaticResource BooleanToVisibilityConverter}}"/>
             </Grid>
-            </ScrollViewer>
+
+            <GridSplitter Grid.Column="1" HorizontalAlignment="Stretch" Background="Transparent"
+                          AutomationProperties.Name="Resize the project settings"
+                          FocusVisualStyle="{StaticResource FocusRingInside}"/>
+
+            <!-- ===== 右: asana_config.json ===== -->
+            <Border Grid.Column="2" Style="{StaticResource Card}" Padding="0">
+                <DockPanel>
+                    <TextBlock DockPanel.Dock="Top" Text="Project settings" FontSize="17" FontWeight="SemiBold" LineHeight="24"
+                               Foreground="{DynamicResource AppText}" Margin="16,16,16,8"/>
+                    <DockPanel DockPanel.Dock="Bottom" Margin="16,12,16,16">
+                        <ui:Button DockPanel.Dock="Right" Style="{StaticResource SecondaryButton}" Content="Save settings" Margin="8,0,0,0"
+                                   Command="{Binding SaveAsanaConfigCommand}" ToolTip="Save to asana_config.json"/>
+                        <Grid VerticalAlignment="Center">
+                            <TextBlock Text="{Binding AsanaConfigStatus}" ToolTip="{Binding AsanaConfigStatus}"
+                                       FontSize="12" LineHeight="16" TextTrimming="CharacterEllipsis"
+                                       Foreground="{DynamicResource AppSubtext0}"/>
+                            <TextBlock Text="asana_config.json" FontSize="12" LineHeight="16" TextTrimming="CharacterEllipsis"
+                                       Foreground="{DynamicResource AppSubtext0}">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding AsanaConfigStatus}" Value="">
+                                                <Setter Property="Visibility" Value="Visible"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                        </Grid>
+                    </DockPanel>
+                    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                        <StackPanel Margin="16,0,16,4">
+                                <TextBlock Style="{StaticResource FieldLabel}" Text="Project"/>
+                                <DockPanel>
+                                    <ui:Button DockPanel.Dock="Right" Style="{StaticResource SecondaryButton}" Content="Load" Margin="8,0,0,0"
+                                               Command="{Binding LoadAsanaConfigCommand}" ToolTip="Load the saved settings of this project"/>
+                                    <ComboBox Style="{StaticResource InputComboBox}"
+                                              ItemsSource="{Binding Projects}" SelectedItem="{Binding SelectedProject}"
+                                              DisplayMemberPath="DisplayName" AutomationProperties.Name="Project"/>
+                                </DockPanel>
+                                <TextBlock Style="{StaticResource FieldLabel}" Margin="0,16,0,8" Text="Asana project GIDs"/>
+                                <TextBox Style="{StaticResource MultilineTextBox}" Height="64"
+                                         Text="{Binding AsanaConfigGids, UpdateSourceTrigger=PropertyChanged}"
+                                         AutomationProperties.Name="Asana project GIDs"/>
+                                <TextBlock Style="{StaticResource FieldHint}" Text="One per line"/>
+                                <TextBlock Style="{StaticResource FieldLabel}" Margin="0,16,0,8" Text="Workstream map"/>
+                                <TextBox Style="{StaticResource MultilineTextBox}" Height="64"
+                                         Text="{Binding AsanaConfigWorkstreamMap, UpdateSourceTrigger=PropertyChanged}"
+                                         AutomationProperties.Name="Workstream map"/>
+                                <TextBlock Style="{StaticResource FieldHint}" Text="gid=workstream-id, one per line"/>
+                                <TextBlock Style="{StaticResource FieldLabel}" Margin="0,16,0,8" Text="Workstream field"/>
+                                <TextBox Style="{StaticResource InputTextBox}"
+                                         Text="{Binding AsanaConfigWorkstreamFieldName, UpdateSourceTrigger=PropertyChanged}"
+                                         AutomationProperties.Name="Workstream field"/>
+                                <TextBlock Style="{StaticResource FieldLabel}" Margin="0,16,0,8" Text="Project aliases"/>
+                                <TextBox Style="{StaticResource MultilineTextBox}" Height="64"
+                                         Text="{Binding AsanaConfigAliases, UpdateSourceTrigger=PropertyChanged}"
+                                         AutomationProperties.Name="Project aliases"/>
+                                <TextBlock Style="{StaticResource FieldHint}" Text="One per line"/>
+                                <Border Margin="0,12,0,0">
+                                    <DockPanel Height="40">
+                                        <ui:ToggleSwitch DockPanel.Dock="Right" IsChecked="{Binding TeamViewEnabled}" VerticalAlignment="Center"
+                                                         AutomationProperties.Name="Team View"/>
+                                        <TextBlock Text="Team View" FontSize="14" Foreground="{DynamicResource AppText}" VerticalAlignment="Center"/>
+                                    </DockPanel>
+                                </Border>
+                                <StackPanel Visibility="{Binding TeamViewEnabled, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                <TextBlock Style="{StaticResource FieldLabel}" Margin="0,8,0,8" Text="Team GIDs for all workstreams"/>
+                                <TextBox Style="{StaticResource MultilineTextBox}" Height="64"
+                                         Text="{Binding TeamViewProjectGids, UpdateSourceTrigger=PropertyChanged}"
+                                         AutomationProperties.Name="Team GIDs for all workstreams"/>
+                                <TextBlock Style="{StaticResource FieldHint}" Text="One per line"/>
+                                <TextBlock Style="{StaticResource FieldLabel}" Margin="0,16,0,8" Text="Team GIDs per workstream"/>
+                                <TextBox Style="{StaticResource MultilineTextBox}" Height="64"
+                                         Text="{Binding TeamViewWorkstreamGids, UpdateSourceTrigger=PropertyChanged}"
+                                         AutomationProperties.Name="Team GIDs per workstream"/>
+                                <TextBlock Style="{StaticResource FieldHint}" Text="workstream-id=gid1,gid2, one per line"/>
+                                </StackPanel>
+                        </StackPanel>
+                    </ScrollViewer>
+                </DockPanel>
+            </Border>
         </Grid>
     </Grid>
 </UserControl>
