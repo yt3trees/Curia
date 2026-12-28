@@ -123,7 +123,8 @@ public sealed partial class MemoryService
             cli => cli, cli => hub.CollaborationCliRoot(project, root, cli));
         var managed = cliRoots.Any(pair => !string.Equals(pair.Value, Path.Combine(root, pair.Key), StringComparison.OrdinalIgnoreCase))
             || File.Exists(CollaborationPaths.Child(root, "AGENTS.md")) && Directory.Exists(Path.Combine(root, "_ai-context"));
-        var gitExclude = managed ? null : GitExcludeHelper.TryFind(root, project.Path);
+        var gitExclude = managed ? null : GitExcludeHelper.TryFind(root,
+            string.IsNullOrWhiteSpace(project.Path) ? root : project.Path);
         string Resolve(string relative)
         {
             var parts = relative.Split('/', 2);

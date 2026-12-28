@@ -322,7 +322,10 @@ public partial class DashboardPage : WpfUserControl, INavigableView<DashboardVie
 
     private void OnProjectMenuOpened(object sender, RoutedEventArgs e)
     {
-        if (sender is not ContextMenu menu || menu.DataContext is not ProjectCardViewModel card) return;
+        if (sender is not ContextMenu menu) return;
+        var card = menu.DataContext as ProjectCardViewModel
+            ?? ((menu.PlacementTarget as FrameworkElement)?.DataContext as ProjectCardViewModel);
+        if (card is null) return;
         foreach (var item in menu.Items.OfType<System.Windows.Controls.MenuItem>())
         {
             if (item.Tag is "up")
@@ -1525,21 +1528,71 @@ public partial class DashboardPage : WpfUserControl, INavigableView<DashboardVie
     // ===== Projects ドラッグ&ドロップ =====
 
     private System.Windows.Point _projectDragStart;
+    private ProjectCardViewModel? _projectDragCandidate;
+    private Border? _projectDropHighlight;
+
+    private static bool IsInsideButton(DependencyObject? source)
+    {
+        var current = source;
+        while (current != null)
+        {
+            if (current is System.Windows.Controls.Primitives.ButtonBase)
+                return true;
+
+            if (current is System.Windows.Media.Visual or System.Windows.Media.Media3D.Visual3D)
+                current = System.Windows.Media.VisualTreeHelper.GetParent(current);
+            else if (current is ContentElement contentElement)
+                current = LogicalTreeHelper.GetParent(contentElement)
+                          ?? ContentOperations.GetParent(contentElement);
+            else
+                current = LogicalTreeHelper.GetParent(current);
+        }
+        return false;
+    }
 
     private void OnProjectRowMouseDown(object sender, MouseButtonEventArgs e)
     {
-        _projectDragStart = e.GetPosition(null);
+        if (sender is FrameworkElement { DataContext: ProjectCardViewModel card } &&
+            !IsInsideButton(e.OriginalSource as DependencyObject))
+        {
+            _projectDragCandidate = card;
+            _projectDragStart = e.GetPosition(null);
+        }
+        else
+        {
+            _projectDragCandidate = null;
+        }
+    }
+
+    private void OnProjectRowMouseUp(object sender, MouseButtonEventArgs e)
+    {
+        _projectDragCandidate = null;
     }
 
     private void OnProjectRowMouseMove(object sender, System.Windows.Input.MouseEventArgs e)
     {
-        if (e.LeftButton != MouseButtonState.Pressed) return;
+        if (e.LeftButton != MouseButtonState.Pressed)
+        {
+            _projectDragCandidate = null;
+            return;
+        }
         if (sender is not FrameworkElement { DataContext: ProjectCardViewModel card }) return;
+        if (!ReferenceEquals(_projectDragCandidate, card)) return;
         var diff = e.GetPosition(null) - _projectDragStart;
         if (Math.Abs(diff.X) < SystemParameters.MinimumHorizontalDragDistance &&
             Math.Abs(diff.Y) < SystemParameters.MinimumVerticalDragDistance) return;
+
+        _projectDragCandidate = null;
         Mouse.Capture(null);
-        DragDrop.DoDragDrop((DependencyObject)sender, card, System.Windows.DragDropEffects.Move);
+        try
+        {
+            DragDrop.DoDragDrop((DependencyObject)sender, card, System.Windows.DragDropEffects.Move);
+        }
+        finally
+        {
+            _projectDragCandidate = null;
+            ClearProjectRowDropVisual();
+        }
     }
 
     private void OnProjectRowDragEnter(object sender, System.Windows.DragEventArgs e)
@@ -1547,18 +1600,30 @@ public partial class DashboardPage : WpfUserControl, INavigableView<DashboardVie
         if (!e.Data.GetDataPresent(typeof(ProjectCardViewModel)))
         {
             e.Effects = System.Windows.DragDropEffects.None;
+            e.Handled = true;
+            ClearProjectRowDropVisual();
             return;
         }
+
         e.Effects = System.Windows.DragDropEffects.Move;
         e.Handled = true;
+
         if (sender is Border b
             && b.DataContext is ProjectCardViewModel target
             && e.Data.GetData(typeof(ProjectCardViewModel)) is ProjectCardViewModel source
             && !ReferenceEquals(source, target))
         {
-            b.BorderBrush = (System.Windows.Media.Brush)Application.Current.Resources["color.accent"];
-            b.BorderThickness = new Thickness(0, 2, 0, 0);
+            var fromIdx = ViewModel.Projects.IndexOf(source);
+            var toIdx = ViewModel.Projects.IndexOf(target);
+            if (fromIdx >= 0 && toIdx >= 0)
+            {
+                // MoveProject inserts after the target when dragging down and before it when dragging up.
+                SetProjectRowDropVisual(b, insertAfter: fromIdx < toIdx);
+                return;
+            }
         }
+
+        ClearProjectRowDropVisual();
     }
 
     private void OnProjectRowDragOver(object sender, System.Windows.DragEventArgs e)
@@ -1571,18 +1636,55 @@ public partial class DashboardPage : WpfUserControl, INavigableView<DashboardVie
 
     private void OnProjectRowDragLeave(object sender, System.Windows.DragEventArgs e)
     {
-        if (sender is Border b)
-            ResetProjectRowDropVisual(b);
+        if (sender is not Border b) return;
+        if (ReferenceEquals(_projectDropHighlight, b))
+            _projectDropHighlight = null;
+        ResetProjectRowDropVisual(b);
     }
 
     private void OnProjectRowDrop(object sender, System.Windows.DragEventArgs e)
     {
-        if (sender is Border b)
-            ResetProjectRowDropVisual(b);
-        if (sender is not FrameworkElement { DataContext: ProjectCardViewModel target }) return;
-        if (e.Data.GetData(typeof(ProjectCardViewModel)) is not ProjectCardViewModel source) return;
-        if (ReferenceEquals(source, target)) return;
-        ViewModel.MoveProject(source, target);
+        if (sender is not Border b) return;
+        if (ReferenceEquals(_projectDropHighlight, b))
+            _projectDropHighlight = null;
+        ResetProjectRowDropVisual(b);
+        ClearProjectRowDropVisual();
+
+        if (b.DataContext is ProjectCardViewModel target
+            && e.Data.GetData(typeof(ProjectCardViewModel)) is ProjectCardViewModel source
+            && !ReferenceEquals(source, target))
+        {
+            ViewModel.MoveProject(source, target);
+        }
+        e.Handled = true;
+    }
+
+    private void SetProjectRowDropVisual(Border row, bool insertAfter)
+    {
+        if (!ReferenceEquals(_projectDropHighlight, row))
+            ClearProjectRowDropVisual();
+
+        row.BorderBrush = GetProjectDropAccent(row);
+        row.BorderThickness = insertAfter
+            ? new Thickness(0, 0, 0, 2)
+            : new Thickness(0, 2, 0, 0);
+        _projectDropHighlight = row;
+    }
+
+    private static System.Windows.Media.Brush GetProjectDropAccent(Border row)
+    {
+        return (row.TryFindResource("color.accent") as System.Windows.Media.Brush)
+            ?? (row.TryFindResource("AppBlue") as System.Windows.Media.Brush)
+            ?? (Application.Current?.TryFindResource("color.accent") as System.Windows.Media.Brush)
+            ?? (Application.Current?.TryFindResource("AppBlue") as System.Windows.Media.Brush)
+            ?? System.Windows.Media.Brushes.DodgerBlue;
+    }
+
+    private void ClearProjectRowDropVisual()
+    {
+        if (_projectDropHighlight is not { } row) return;
+        _projectDropHighlight = null;
+        ResetProjectRowDropVisual(row);
     }
 
     private static void ResetProjectRowDropVisual(Border b)

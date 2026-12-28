@@ -95,23 +95,23 @@ internal static class GitExcludeHelper
         if (!File.Exists(excludePath)) return false;
         var existing = File.ReadAllLines(excludePath)
             .Select(l => l.Trim())
-            .ToHashSet(StringComparer.Ordinal);
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
         return patterns.All(existing.Contains);
     }
 
     public static void AddPatterns(string excludePath, string sectionHeader, IEnumerable<string> patterns)
     {
-        var patternList = patterns.Where(p => !string.IsNullOrWhiteSpace(p)).Distinct(StringComparer.Ordinal).ToArray();
+        var patternList = patterns.Where(p => !string.IsNullOrWhiteSpace(p)).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
         if (patternList.Length == 0) return;
 
         var lines = File.Exists(excludePath)
             ? File.ReadAllLines(excludePath).ToList()
             : [];
-        var existing = lines.Select(l => l.Trim()).ToHashSet(StringComparer.Ordinal);
+        var existing = lines.Select(l => l.Trim()).ToHashSet(StringComparer.OrdinalIgnoreCase);
         var missing = patternList.Where(p => !existing.Contains(p)).ToArray();
         if (missing.Length == 0) return;
 
-        var headerIndex = lines.FindIndex(l => string.Equals(l.Trim(), sectionHeader, StringComparison.Ordinal));
+        var headerIndex = lines.FindIndex(l => string.Equals(l.Trim(), sectionHeader, StringComparison.OrdinalIgnoreCase));
         if (headerIndex >= 0)
         {
             var insertAt = headerIndex + 1;
@@ -138,26 +138,55 @@ internal static class GitExcludeHelper
     public static void RemovePatterns(string excludePath, string sectionHeader, IEnumerable<string> patterns)
     {
         if (!File.Exists(excludePath)) return;
-        var toRemove = patterns.Where(p => !string.IsNullOrWhiteSpace(p)).ToHashSet(StringComparer.Ordinal);
+        var toRemove = patterns.Where(p => !string.IsNullOrWhiteSpace(p)).ToHashSet(StringComparer.OrdinalIgnoreCase);
         if (toRemove.Count == 0) return;
 
         var lines = File.ReadAllLines(excludePath).ToList();
-        var removed = lines.RemoveAll(l => toRemove.Contains(l.Trim()));
+        var headerIndex = lines.FindIndex(l => string.Equals(l.Trim(), sectionHeader, StringComparison.OrdinalIgnoreCase));
+        if (headerIndex < 0) return;
+
+        var sectionEnd = headerIndex + 1;
+        while (sectionEnd < lines.Count &&
+               !string.IsNullOrWhiteSpace(lines[sectionEnd]) &&
+               !lines[sectionEnd].TrimStart().StartsWith('#'))
+        {
+            sectionEnd++;
+        }
+
+        var removed = 0;
+        for (int i = sectionEnd - 1; i > headerIndex; i--)
+        {
+            if (toRemove.Contains(lines[i].Trim()))
+            {
+                lines.RemoveAt(i);
+                removed++;
+            }
+        }
         if (removed == 0) return;
 
         // Remove the section header if it no longer has any entries beneath it.
-        var headerIndex = lines.FindIndex(l => string.Equals(l.Trim(), sectionHeader, StringComparison.Ordinal));
-        if (headerIndex >= 0)
+        var hasEntry = headerIndex + 1 < lines.Count &&
+                       !string.IsNullOrWhiteSpace(lines[headerIndex + 1]) &&
+                       !lines[headerIndex + 1].TrimStart().StartsWith('#');
+        if (!hasEntry)
         {
-            var nextIndex = headerIndex + 1;
-            var hasEntry = nextIndex < lines.Count &&
-                           !string.IsNullOrWhiteSpace(lines[nextIndex]) &&
-                           !lines[nextIndex].TrimStart().StartsWith('#');
-            if (!hasEntry)
+            lines.RemoveAt(headerIndex);
+            if (headerIndex == 0)
             {
-                lines.RemoveAt(headerIndex);
-                if (headerIndex > 0 && headerIndex == lines.Count && string.IsNullOrWhiteSpace(lines[^1]))
+                while (lines.Count > 0 && string.IsNullOrWhiteSpace(lines[0]))
+                    lines.RemoveAt(0);
+            }
+            else if (string.IsNullOrWhiteSpace(lines[headerIndex - 1]))
+            {
+                // Collapse blank lines left by removing the section.
+                while (headerIndex < lines.Count && string.IsNullOrWhiteSpace(lines[headerIndex]))
+                    lines.RemoveAt(headerIndex);
+                if (headerIndex == lines.Count && string.IsNullOrWhiteSpace(lines[^1]))
                     lines.RemoveAt(lines.Count - 1);
+            }
+            else if (headerIndex == lines.Count && string.IsNullOrWhiteSpace(lines[^1]))
+            {
+                lines.RemoveAt(lines.Count - 1);
             }
         }
 

@@ -619,6 +619,35 @@ public class AgentDeploymentService
         return null;
     }
 
+    private static string ResolvePhysicalPath(string path)
+    {
+        var fullPath = Path.GetFullPath(path);
+        var root = Path.GetPathRoot(fullPath);
+        if (string.IsNullOrEmpty(root)) return Path.TrimEndingDirectorySeparator(fullPath);
+        var current = root;
+        var remainder = fullPath[root.Length..];
+        foreach (var segment in remainder.Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar,
+                     StringSplitOptions.RemoveEmptyEntries))
+        {
+            current = Path.Combine(current, segment);
+            if (!File.Exists(current) && !Directory.Exists(current)) continue;
+            if ((File.GetAttributes(current) & FileAttributes.ReparsePoint) == 0) continue;
+            var target = Directory.Exists(current)
+                ? new DirectoryInfo(current).ResolveLinkTarget(returnFinalTarget: true)
+                : new FileInfo(current).ResolveLinkTarget(returnFinalTarget: true);
+            if (target == null) throw new IOException($"Unable to resolve {current}.");
+            current = target.FullName;
+        }
+        return Path.TrimEndingDirectorySeparator(Path.GetFullPath(current));
+    }
+
+    private static bool IsWithinDirectory(string root, string path)
+    {
+        var normalizedRoot = Path.TrimEndingDirectorySeparator(root);
+        return string.Equals(path, normalizedRoot, StringComparison.OrdinalIgnoreCase) ||
+               path.StartsWith(normalizedRoot + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
+    }
+
     private static string NormalizeTargetSubPath(string? targetSubPath)
     {
         if (string.IsNullOrWhiteSpace(targetSubPath))
@@ -1045,11 +1074,18 @@ public class AgentDeploymentService
 
         try
         {
-            var bound = target.ScopeType == DeploymentScopeType.Project ? target.Project?.Path : null;
-            var git = GitExcludeHelper.TryFind(deployedPath, bound);
+            var targetDir = ResolvePhysicalPath(GetTargetDirectory(target));
+            var fullDeployed = ResolvePhysicalPath(deployedPath);
+            if (!IsWithinDirectory(targetDir, fullDeployed))
+                return;
+
+            var bound = target.ScopeType == DeploymentScopeType.Project && !string.IsNullOrWhiteSpace(target.Project?.Path)
+                ? ResolvePhysicalPath(target.Project!.Path)
+                : null;
+            var git = GitExcludeHelper.TryFind(fullDeployed, bound);
             if (git == null) return;
 
-            var pattern = GitExcludeHelper.BuildPattern(git.GitRoot, deployedPath, isDirectory);
+            var pattern = GitExcludeHelper.BuildPattern(git.GitRoot, fullDeployed, isDirectory);
             if (pattern == null) return;
 
             if (add)

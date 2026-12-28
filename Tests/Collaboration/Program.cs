@@ -309,6 +309,86 @@ var preview = new AsanaTaskCreatePreview { TaskName="test creation", ProjectGid=
 await fakeCapture.CreateAsanaTaskAsync(preview,"first");
 await fakeCapture.CreateAsanaTaskAsync(preview,"second");
 Check(fake.Posts==1,"creation timeout prevents duplicate POST");
+var gitExcludeFixture = Path.Combine(root, "git-exclude-fixture");
+var gitExcludeHelper = typeof(MemoryService).Assembly.GetType("Curia.Services.GitExcludeHelper")!;
+var addPatternsMethod = gitExcludeHelper.GetMethod("AddPatterns", BindingFlags.Public | BindingFlags.Static)!;
+var hasAllPatternsMethod = gitExcludeHelper.GetMethod("HasAllPatterns", BindingFlags.Public | BindingFlags.Static)!;
+var removePatternsMethod = gitExcludeHelper.GetMethod("RemovePatterns", BindingFlags.Public | BindingFlags.Static)!;
+var tryFindMethod = gitExcludeHelper.GetMethod("TryFind", BindingFlags.Public | BindingFlags.Static)!;
+void AddExcludes(string exclude, string header, params string[] patterns) =>
+    addPatternsMethod.Invoke(null, new object?[] { exclude, header, patterns });
+bool HasAllExcludes(string exclude, params string[] patterns) =>
+    (bool)hasAllPatternsMethod.Invoke(null, new object?[] { exclude, patterns })!;
+void RemoveExcludes(string exclude, string header, params string[] patterns) =>
+    removePatternsMethod.Invoke(null, new object?[] { exclude, header, patterns });
+object? FindGitExclude(string target, string? bound) =>
+    tryFindMethod.Invoke(null, new object?[] { target, bound });
+var addExcludeDir = Path.Combine(gitExcludeFixture, "add-repo", ".git", "info");
+Directory.CreateDirectory(addExcludeDir);
+var addExclude = Path.Combine(addExcludeDir, "exclude");
+File.WriteAllText(addExclude, "# user\n/user-keep.txt\n");
+AddExcludes(addExclude, "# Curia Agent Hub", "/App/File.md", "/app/Dir/");
+var addedExclude = File.ReadAllText(addExclude);
+Check(addedExclude.Contains("# user\n/user-keep.txt") &&
+    addedExclude.Contains("# Curia Agent Hub\n/App/File.md\n/app/Dir/") &&
+    HasAllExcludes(addExclude, "/app/file.md", "/APP/DIR/"), "git exclude add and case-insensitive match");
+var addedLineCount = File.ReadAllLines(addExclude).Length;
+AddExcludes(addExclude, "# Curia Agent Hub", "/app/file.md", "/APP/dir/");
+Check(File.ReadAllLines(addExclude).Length == addedLineCount, "git exclude add deduplicated case-insensitively");
+var removeExclude = Path.Combine(addExcludeDir, "exclude-remove");
+File.WriteAllText(removeExclude,
+    "# user top\n/user-top.txt\n\n# Curia Agent Hub\n/App/File.md\n/app/Dir/\n\n# Other section\n/app/File.md\n/other-keep.txt\n");
+RemoveExcludes(removeExclude, "# Curia Agent Hub", "/app/file.md");
+Check(File.ReadAllText(removeExclude) ==
+    "# user top\n/user-top.txt\n\n# Curia Agent Hub\n/app/Dir/\n\n# Other section\n/app/File.md\n/other-keep.txt\n",
+    "git exclude remove scoped to section preserves user lines and other sections");
+RemoveExcludes(removeExclude, "# Curia Agent Hub", "/APP/DIR/");
+Check(File.ReadAllText(removeExclude) ==
+    "# user top\n/user-top.txt\n\n# Other section\n/app/File.md\n/other-keep.txt\n",
+    "git exclude empty section header removed without duplicate blanks");
+var tailExclude = Path.Combine(addExcludeDir, "exclude-tail");
+File.WriteAllText(tailExclude, "# user\n/user-keep.txt\n\n# Curia Agent Hub\n/only/\n");
+RemoveExcludes(tailExclude, "# Curia Agent Hub", "/ONLY/");
+Check(File.ReadAllText(tailExclude) == "# user\n/user-keep.txt\n", "git exclude empty trailing section cleanup");
+var leadingExclude = Path.Combine(addExcludeDir, "exclude-leading");
+File.WriteAllText(leadingExclude, "# Curia Agent Hub\n/only/\n\n# Other section\n/other-keep.txt\n");
+RemoveExcludes(leadingExclude, "# Curia Agent Hub", "/ONLY/");
+Check(File.ReadAllText(leadingExclude) == "# Other section\n/other-keep.txt\n", "git exclude empty leading section cleanup");
+var boundOuter = Path.Combine(gitExcludeFixture, "bound-outer");
+var boundProject = Path.Combine(boundOuter, "project");
+var boundTarget = Path.Combine(boundProject, "sub");
+Directory.CreateDirectory(Path.Combine(boundOuter, ".git", "info"));
+Directory.CreateDirectory(boundTarget);
+Check(FindGitExclude(boundTarget, boundProject) == null && FindGitExclude(boundTarget, null) != null,
+    "git exclude boundRoot stops search above project");
+var gitInstallRoot = Path.Combine(root, "git-install-repo");
+Directory.CreateDirectory(Path.Combine(gitInstallRoot, ".git", "info"));
+var gitInstallExclude = Path.Combine(gitInstallRoot, ".git", "info", "exclude");
+File.WriteAllText(gitInstallExclude, "# user\n/user-keep.txt\n");
+var gitInstallProject = new ProjectInfo
+{
+    Name = "GitDemo", Path = gitInstallRoot,
+    AiContextPath = Path.Combine(gitInstallRoot, "_ai-context"),
+    AiContextContentPath = Path.Combine(gitInstallRoot, "_ai-context", "context")
+};
+var gitInstallSnapshot = memory.Refresh(gitInstallProject, "",
+    new MemoryOptions(gitInstallRoot, true, true, false, true, true));
+var gitInstallCheck = MemoryService.Install(gitInstallProject, "", gitInstallSnapshot, hub, checkOnly: true);
+Check(gitInstallCheck.Contains("Missing") &&
+    !File.Exists(Path.Combine(gitInstallRoot, "CLAUDE.local.md")) &&
+    !File.ReadAllText(gitInstallExclude).Contains("Curia local collaboration"),
+    "non-managed Git checkOnly leaves files and exclude unchanged");
+var gitInstallMessage = MemoryService.Install(gitInstallProject, "", gitInstallSnapshot, hub);
+Check(gitInstallMessage.Contains("excluded") &&
+    File.Exists(Path.Combine(gitInstallRoot, "CLAUDE.local.md")) &&
+    File.Exists(Path.Combine(gitInstallRoot, ".github/instructions/curia.local.instructions.md")) &&
+    !File.Exists(Path.Combine(gitInstallRoot, "CLAUDE.md")) &&
+    File.ReadAllText(gitInstallExclude).StartsWith("# user\n/user-keep.txt") &&
+    HasAllExcludes(gitInstallExclude, "/claude.local.md", "/.github/instructions/curia.local.instructions.md",
+        "/.claude/skills/curia-resume/", "/.claude/skills/curia-remember/"),
+    "non-managed Git install writes local files and excludes them");
+Check(MemoryService.Install(gitInstallProject, "", gitInstallSnapshot, hub, checkOnly: true).Contains("passed"),
+    "non-managed Git checkOnly passes after install");
 var setup = new ContextCompressionLayerService(config);
 var created = await discovery.SetupProjectAsync("Managed","full","project",[]);
 var ccl = await setup.SetupForProjectAsync("Managed","full","project");

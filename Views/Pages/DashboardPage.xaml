@@ -11,7 +11,9 @@
         mc:Ignorable="d"
         d:DesignHeight="800" d:DesignWidth="942"
         Background="{DynamicResource AppBackground}"
-        Loaded="OnLoaded" Unloaded="OnUnloaded">
+        Loaded="OnLoaded" Unloaded="OnUnloaded"
+        PreviewMouseLeftButtonDown="OnProjectRowMouseDown"
+        PreviewMouseLeftButtonUp="OnProjectRowMouseUp">
 
     <UserControl.Resources>
         <!-- Menus live outside the visual tree. They reach the page ViewModel through this. -->
@@ -337,6 +339,7 @@
                         BorderBrush="{DynamicResource AppBorderSubtle}" BorderThickness="0,1,0,0"
                         AllowDrop="True"
                         PreviewMouseLeftButtonDown="OnProjectRowMouseDown"
+                        PreviewMouseLeftButtonUp="OnProjectRowMouseUp"
                         PreviewMouseMove="OnProjectRowMouseMove"
                         DragEnter="OnProjectRowDragEnter"
                         DragOver="OnProjectRowDragOver"
