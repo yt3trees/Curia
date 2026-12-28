@@ -163,7 +163,8 @@ public sealed partial class MemoryService
     private static string HandoffStatus(string folder, string requestId)
     {
         var ledger = Load(CollaborationPaths.Child(folder, "ledger.json"), new Ledger());
-        var state = ledger.Entries.FirstOrDefault(e => e.Note.RequestId == requestId)?.State ??
+        var state = ledger.LastProbe?.StartsWith(requestId + " · ", StringComparison.Ordinal) == true ? "Received" :
+            ledger.Entries.FirstOrDefault(e => e.Note.RequestId == requestId)?.State ??
             (ledger.Receipts.ContainsKey(requestId) ? "Duplicate" : "Pending");
         return JsonSerializer.Serialize(new { State = state, RequestId = requestId });
     }
@@ -185,7 +186,20 @@ public sealed partial class MemoryService
         {
             var resume = File.ReadAllText(CollaborationPaths.Child(folder, "bridge/focus.generated.md"));
             if (File.ReadAllText(CollaborationPaths.Child(folder, "versions/" + TaskRow.Hash("bridge/focus.generated.md"))) != TaskRow.Hash(resume)) throw new IOException();
-            return name == "get_resume" ? resume : string.Join("\n", resume.Split('\n').Where(l => l.StartsWith("asana ") || l.StartsWith("local ")));
+            if (name == "get_resume") return resume;
+            var options = Load<MemoryOptions?>(CollaborationPaths.Child(folder, "options.json"), null);
+            if (options is not { Enabled: true } || !(options.Tasks || options.Intake && options.McpHandoffs)) throw new IOException();
+            const string nameOfList = "tasks.generated.txt";
+            var list = File.ReadAllText(CollaborationPaths.Child(folder, nameOfList));
+            if (File.ReadAllText(CollaborationPaths.Child(folder, "versions/" + TaskRow.Hash(nameOfList))) != TaskRow.Hash(list))
+                throw new IOException();
+            return options.ShareTitles ? list : string.Join("\n", list.Split('\n').Select(line =>
+            {
+                var end = line.IndexOf(" version=", StringComparison.Ordinal);
+                if (end < 0) return "";
+                var space = line.IndexOf(' ', end + 1);
+                return space < 0 ? line : line[..space];
+            }));
         }
         var permissions = Load<MemoryOptions?>(CollaborationPaths.Child(folder, "options.json"), null);
         if (permissions is not { Enabled:true }) throw new IOException();

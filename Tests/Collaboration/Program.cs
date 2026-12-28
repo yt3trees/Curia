@@ -9,7 +9,9 @@ using Curia.Services;
 using Curia.Services.Agent.Tools;
 
 var liveFixture = args.Length == 1 && args[0] is "--demo" or "--demo-followup" or "--demo-due";
-var root = liveFixture ? Path.Combine(Path.GetTempPath(), "CuriaBridgeFixture01a2b6e4") :
+var bridgeTest = args is ["--bridge-test"];
+var root = bridgeTest ? Path.GetFullPath(Path.Combine("obj","bridge-"+Guid.NewGuid().ToString("N")[..8])) :
+    liveFixture ? Path.Combine(Path.GetTempPath(), "CuriaBridgeFixture01a2b6e4") :
     Path.Combine(AppContext.BaseDirectory, "fixtures", Guid.NewGuid().ToString("N"));
 var config = new ConfigService(Path.Combine(root, "settings"));
 var projects = Path.Combine(root, "projects");
@@ -39,7 +41,7 @@ void Check(bool ok, string label)
     Console.WriteLine("PASS " + label);
 }
 
-if (liveFixture)
+if (liveFixture || bridgeTest)
 {
     var pathForDemo = paths.Tasks(project, "quote");
     Directory.CreateDirectory(Path.GetDirectoryName(pathForDemo)!);
@@ -56,6 +58,14 @@ if (liveFixture)
         live = memory.Refresh(project,"quote",selected:live.Entries.Single(e=>e.State=="Review" && e.Note.Supersedes!=null),action:"Follow-up");
     Console.WriteLine(MemoryService.Install(project,"quote",live,new AgentHubService(config)));
     Console.WriteLine(live.Resume);
+    if (bridgeTest)
+    {
+        Console.WriteLine($"Work root: {demo}");
+        Console.WriteLine($"Bridge: {Path.Combine(live.Folder,"bridge")}");
+        // Run the production background poller. No UI or manual refresh during the conversation.
+        memory.Start();
+        await Task.Delay(TimeSpan.FromMinutes(15));
+    }
     return;
 }
 
@@ -148,7 +158,11 @@ foreach (var scope in new[]{"today_queue","project"})
 var hub = new AgentHubService(config);
 Console.WriteLine("Fixture: "+root);
 Console.WriteLine("Connection: "+snapshot.Folder);
+snapshot = memory.Refresh(project,"quote");
+Check(MemoryService.Install(project,"quote",snapshot,hub,checkOnly:true).Contains("Missing") &&
+    !File.Exists(Path.Combine(demo,"CLAUDE.md")), "diagnostics do not install files");
 var installed = MemoryService.Install(project,"quote",snapshot,hub);
+Check(MemoryService.Install(project,"quote",snapshot,hub,checkOnly:true).Contains("passed"), "local connection check");
 Check(File.ReadAllText(Path.Combine(demo,".claude/skills/curia-resume/SKILL.md")).Contains("curia-resume")
     && File.Exists(Path.Combine(demo,".github/copilot-instructions.md")), "Agent Hub embedded deployment");
 snapshot = memory.Refresh(project,"quote");
@@ -234,6 +248,41 @@ File.SetLastWriteTimeUtc(Path.Combine(intake,"backdated.json"),DateTime.UtcNow.A
 var restoredIntake = memory.Refresh(project,"quote",new MemoryOptions(demo,true,true,false,true,true));
 Check(!restoredIntake.Entries.Any(e=>e.Note.RequestId=="backdated") && !restoredIntake.Resume.Contains("Backdated handoff"),
     "backdated intake skipped after re-enable");
+MemorySnapshot Submit(MemoryEvent entry)
+{
+    File.WriteAllText(Path.Combine(intake,entry.RequestId+".json"),JsonSerializer.Serialize(entry,json));
+    return memory.Refresh(project,"quote");
+}
+var start = new MemoryEvent(1,"step1","handoff","claude_code",new("Demo","quote"),"Implemented date change",
+    "reported",[],"Check reload",new("asana","12345"));
+var firstStep = Submit(start);
+var probe = Submit(start with { RequestId="probe-123", Summary="Curia connection test", Task=null, Next=null });
+Check(probe.LastProbe?.StartsWith("probe-123 · claude_code") == true && firstStep.Resume==probe.Resume &&
+    probe.Entries.Count==firstStep.Entries.Count,"connection probe stays out of memory");
+var progress = start with { RequestId="step2", Source="copilot_cli", FollowUp="step1", ExpectedVersion=1,
+    Summary="Reload succeeded", Next="Check timezone" };
+var secondStep = Submit(progress);
+Check(secondStep.Entries.Last().State=="Daily" && secondStep.Resume.Contains("Check timezone") &&
+    !secondStep.Resume.Contains("Check reload"),"automatic linked progress replaces old next");
+var verified = progress with { RequestId="step3", FollowUp="step2", Verification="verified",
+    Summary="Timezone passed", Next=null, Evidence=["evidence.md"] };
+var resolved = Submit(verified);
+Check(resolved.Entries.Last().State=="Daily" && resolved.Resume.Contains("Timezone passed") &&
+    !resolved.Resume.Contains("Check timezone") && !resolved.Resume.Contains("Check reload"),"verified check resolves next");
+Check(Submit(progress with { RequestId="race", Summary="Concurrent update" }).Entries.Last().State=="Review",
+    "competing follow-up held");
+Check(Submit(progress with { RequestId="different", FollowUp="step3", Task=new("local",first.Row.Id) }).Entries.Last().State=="Review",
+    "unrelated follow-up held");
+var taskPath = paths.Tasks(project,"quote");
+var oldTasks = File.ReadAllBytes(taskPath);
+File.WriteAllText(taskPath, string.Join("\n",Enumerable.Range(1,9).Select(i=>row.Replace("12345","9999"+i)))+
+    "\n"+row.Replace("[ ]","[x]"));
+var compact = memory.Refresh(project,"quote");
+Check(compact.Resume.Split('\n').Count(l=>l.StartsWith("asana "))==6 && !compact.Resume.Contains("Timezone passed") &&
+    !compact.Resume.Contains("asana 12345 ") && compact.Resume.Contains("Partial list"),"bounded open tasks exclude completed handoffs");
+Check(((string)call.Invoke(null,[snapshot.Folder,"list_tasks",new JsonObject()])!).Contains("asana 99999 "),
+    "MCP lookup retains omitted tasks");
+File.WriteAllBytes(taskPath,oldTasks);
 var manual = Path.Combine(snapshot.Folder,"MEMORY.md");
 File.WriteAllText(manual,"manual change");
 try { memory.Refresh(project,"quote"); throw new Exception("Manual change lost."); }
@@ -250,7 +299,7 @@ Check(!(await api.ApplyAsync(remote,"change_due","2027-01-11")).Success && fake.
 fake.LiveDate = "2027-01-08";
 fake.AfterWrite = () => File.AppendAllText(path,"external note\n", Encoding.Unicode);
 var timed = await api.ApplyAsync(remote,"change_due","2027-01-11");
-Check(timed.Success && fake.Writes==1 && fake.OnlyDue && File.ReadAllText(path).Contains("external note"),"Asana minimal update, preserve unrelated edit");
+Check(timed.Success && fake.Writes==1 && fake.OnlyDue && File.ReadAllText(path).Contains("external note"),"Asana minimal update, preserve unrelated edit " + timed.Message);
 var updatedRemote = queue.ParseTasksFromProject(project).Single(t=>t.Row.Id=="12345");
 fake.AfterWrite = () => File.WriteAllText(path,File.ReadAllText(path).Replace("見積を確認","Edited outside"),Encoding.Unicode);
 var pendingSync = await api.ApplyAsync(updatedRemote,"change_due","2027-01-12");
@@ -262,14 +311,14 @@ await fakeCapture.CreateAsanaTaskAsync(preview,"second");
 Check(fake.Posts==1,"creation timeout prevents duplicate POST");
 var setup = new ContextCompressionLayerService(config);
 var created = await discovery.SetupProjectAsync("Managed","full","project",[]);
-var ccl = await setup.SetupForProjectAsync("Managed","full","project",false);
+var ccl = await setup.SetupForProjectAsync("Managed","full","project");
 Check(created.Success && ccl.Success,"new project and context setup " + ccl.Message);
 var managed = (await discovery.GetProjectInfoListAsync(force:true)).Single(p=>p.Name=="Managed");
 var managedCloud = Path.Combine(root,"cloud","Managed");
 var agentPath = Path.Combine(managed.Path,"AGENTS.md");
 var claudePath = Path.Combine(managed.Path,"CLAUDE.md");
 Check(File.ReadAllText(agentPath).Contains("curia.local.md") && !Directory.Exists(memory.Folder(managed,"")) &&
-    new DirectoryInfo(Path.Combine(managed.Path,".github")).LinkTarget!=null,"sharing defaults off and CLI junction created");
+    new DirectoryInfo(Path.Combine(managed.Path,".github")).LinkTarget!=null,"sharing defaults off and CLI junction created" + (Directory.Exists(Path.Combine(managed.Path,".github")) ? "" : string.Join("\n", ccl.Logs)));
 var connection = memory.Refresh(managed,"", new MemoryOptions(managed.Path,true,true,false,true,true,true));
 MemoryService.Install(managed,"",connection,hub);
 Check(File.ReadAllText(Path.Combine(managed.Path,"_ai-context/curia.local.md")).Contains(connection.Folder)
@@ -282,7 +331,7 @@ var custom = Path.Combine(managedCloud,".claude/skills/custom/SKILL.md");
 Directory.CreateDirectory(Path.GetDirectoryName(custom)!);
 File.WriteAllText(custom,"Custom");
 await discovery.SetupProjectAsync("Managed","full","project",[]);
-var rerun = await setup.SetupForProjectAsync("Managed","full","project",true,true);
+var rerun = await setup.SetupForProjectAsync("Managed","full","project");
 Check(rerun.Success && File.ReadAllText(agentPath)=="My agents" && File.ReadAllText(claudePath)=="My rules" &&
     File.ReadAllText(custom)=="Custom" && File.Exists(Path.Combine(managedCloud,".claude/skills/curia-resume/SKILL.md")),
     "repeat setup preserves instructions, custom and collaboration skills");
@@ -314,6 +363,17 @@ await refreshed.Task.WaitAsync(TimeSpan.FromSeconds(15));
 Check(!config.LoadSettings().AiEnabled
     && poller.Highlights.Any(h=>h.Project.Name=="Managed" && h.Stream=="" && h.Text.Contains("MCP handoff note"))
     && poller.Highlights.Any(h=>h.Project.Name=="Managed" && h.Review && h.Text.Contains("Needs review")),"polling Highlights with disabled AI");
+var received = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+poller.Refreshed += () =>
+{
+    if (poller.Highlights.Any(h => h.Project.Name == "Managed" && h.Text.Contains("Immediate next step")))
+        received.TrySetResult(true);
+};
+var nextNote = note with { RequestId = "wake-test", Summary = "Immediate next step" };
+CallText("propose_handoff", new JsonObject { ["handoff"] = JsonSerializer.SerializeToNode(nextNote, json) });
+await received.Task.WaitAsync(TimeSpan.FromSeconds(10));
+Check(File.ReadAllText(Path.Combine(connection.Folder,"bridge/focus.generated.md")).Contains("Immediate next step"),
+    "new intake wakes background resume before 30-second poll");
 poller.Dispose();
 memory.Disconnect(managed,"");
 Check(!memory.Refresh(managed,"").Options.Enabled && File.ReadAllText(Path.Combine(connection.Folder,"bridge/focus.generated.md"))=="Connection disabled.","disconnection clears resume");

@@ -7,7 +7,8 @@ public sealed record MemoryTask(string Source, string Id);
 public sealed record MemoryEvent(
     int Schema, string RequestId, string Kind, string Source, MemoryScope Scope,
     string Summary, string Verification, string[] Evidence,
-    string? Next = null, MemoryTask? Task = null, string? Supersedes = null, int? ExpectedVersion = null);
+    string? Next = null, MemoryTask? Task = null, string? Supersedes = null, int? ExpectedVersion = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? FollowUp = null);
 
 public sealed record MemoryEntry(
     MemoryEvent Note, DateTimeOffset Received, string State, int Version,
@@ -20,4 +21,7 @@ public sealed record MemoryEntry(
 public sealed record MemoryOptions(string Root, bool Enabled = false, bool Intake = false,
     bool ShareTitles = false, bool ShareHandoffs = false, bool Tasks = false, bool McpHandoffs = false);
 public sealed record MemorySnapshot(MemoryOptions Options, string Folder, string Resume,
-    IReadOnlyList<MemoryEntry> Entries, string Status);
+    IReadOnlyList<MemoryEntry> Entries, string Status)
+{
+    public string? LastProbe { get; init; }
+}

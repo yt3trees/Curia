@@ -1166,11 +1166,59 @@ public partial class MemoryViewModel : ObservableObject
     [RelayCommand] private Task ReviewAsync(string action) => Entry == null ? Task.CompletedTask : ReloadAsync(false, action: action);
     [RelayCommand] private void Editor() { if (Project != null && File?.Editable != null) OpenEditor?.Invoke(Project, File.Editable); }
     [RelayCommand] private void Wiki() { if (Project != null) OpenWiki?.Invoke(Project); }
-    [RelayCommand] private void Install()
+    [ObservableProperty] private string connectionReport = "";
+    private string? _probeId;
+
+    [RelayCommand]
+    private async Task SetupConnectionAsync()
+    {
+        var project = Project;
+        var stream = Id;
+        if (project == null || !Ready || !Enabled) return;
+        await SaveAsync();
+        if (Project != project || Id != stream || !Ready || HasUnsavedConnection || Snapshot == null) return;
+        try
+        {
+            var installed = MemoryService.Install(project, stream, Snapshot, _hub);
+            ConnectionReport = installed + "\n" + MemoryService.Install(project, stream, Snapshot, _hub, checkOnly: true);
+        }
+        catch (Exception ex) { ConnectionReport = ex.Message; }
+    }
+
+    [RelayCommand]
+    private void TestConnection()
     {
         if (Project == null || Snapshot == null || !Ready) return;
-        try { Status = MemoryService.Install(Project, Id, Snapshot, _hub); }
-        catch (Exception ex) { Status = ex.Message; }
+        if (HasUnsavedConnection) { ConnectionReport = "Save settings before testing."; return; }
+        try
+        {
+            ConnectionReport = MemoryService.Install(Project, Id, Snapshot, _hub, checkOnly: true)
+                + "\nClient permissions are separate. Copy the test prompt and run it in a new session at the work root.";
+        }
+        catch (Exception ex) { ConnectionReport = ex.Message; }
+    }
+
+    [RelayCommand]
+    private void CopyTestPrompt()
+    {
+        if (!Ready || !IsConnectionEnabled || HasUnsavedConnection)
+        {
+            ConnectionReport = "Save an enabled connection before testing.";
+            return;
+        }
+        try
+        {
+            var id = "probe-" + Guid.NewGuid().ToString("N");
+            var prompt = "Use curia-resume to report only the project, workstream and generation time. " +
+                "If unavailable or mismatched, stop." + (Intake ?
+                $" Then use curia-remember once via the authorized route with request_id {id}, summary exactly 'Curia connection test', verification reported, evidence [], no task or next. This is a connection test." : "");
+            System.Windows.Clipboard.SetText(prompt);
+            _probeId = Intake ? id : null;
+            ConnectionReport = "Paste the copied prompt in the assistant at the work root. " +
+                (Intake ? "Waiting for a test handoff. If none arrives, check the client's bridge permissions or MCP setup." :
+                "Read-only. Compare the reply with Preview.");
+        }
+        catch (Exception ex) { ConnectionReport = ex.Message; }
     }
 
     public void AutoRefresh()
@@ -1191,6 +1239,7 @@ public partial class MemoryViewModel : ObservableObject
         var text = Correction;
         var wasReady = Ready;
         Ready = false;
+        if (changed || save != null) { ConnectionReport = ""; _probeId = null; }
         if (changed)
         {
             _all = []; Files = []; File = null; FileGroups = []; SelectedFileItem = null;
@@ -1214,6 +1263,11 @@ public partial class MemoryViewModel : ObservableObject
             if (request != _generation) return;
             if (passive && HasReviewInteraction) { Ready = wasReady; return; }
             Snapshot = data;
+            if (_probeId != null && data.LastProbe?.StartsWith(_probeId + " · ", StringComparison.Ordinal) == true)
+            {
+                ConnectionReport = "Test handoff received · " + data.LastProbe[(_probeId.Length + 3)..];
+                _probeId = null;
+            }
             if (!Proposals.SequenceEqual(pending)) Proposals = pending;
             if (!SameCandidateList(ConsolidationCandidates, candidates)) ConsolidationCandidates = candidates;
             if (!passive)

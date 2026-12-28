@@ -717,7 +717,7 @@ public class AgentHubService
         return [];
     }
 
-    private static string? ReadCclAssetText(string relativePath)
+    internal static string? ReadCclAssetText(string relativePath)
     {
         var normalized = relativePath.Replace('\\', '/').TrimStart('/');
         var suffix = $"Assets.ContextCompressionLayer.{normalized.Replace('/', '.')}";

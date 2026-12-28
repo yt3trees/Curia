@@ -21,6 +21,8 @@ public sealed partial class MemoryService(ConfigService config, ProjectDiscovery
     };
     private readonly object _gate = new();
     private int _active;
+    private int _retryPoll;
+    private FileSystemWatcher? _intakeWatcher;
     private System.Threading.Timer? _poll;
     public event Action? Refreshed;
     public IReadOnlyList<MemoryHighlight> Highlights { get; private set; } = [];
@@ -31,20 +33,70 @@ public sealed partial class MemoryService(ConfigService config, ProjectDiscovery
         _poll = new(_ => _ = PollAsync(), null, TimeSpan.Zero, TimeSpan.FromSeconds(30));
     }
 
-    public void Wake() => _poll?.Change(300, 30000);
+    public void Wake()
+    {
+        lock (_gate) _poll?.Change(300, 30000);
+    }
+
+    // A notification is only a hint. The regular poll still validates scope, permissions
+    // and content and catches incomplete writes, network drives and missed events.
+    private void WatchIntake()
+    {
+        lock (_gate)
+        {
+            if (_poll == null || _intakeWatcher != null) return;
+            try
+            {
+                var watcher = new FileSystemWatcher(Base, "*.json")
+                {
+                    IncludeSubdirectories = true,
+                    NotifyFilter = NotifyFilters.FileName | NotifyFilters.LastWrite
+                };
+                _intakeWatcher = watcher;
+                watcher.Created += IntakeChanged;
+                watcher.Changed += IntakeChanged;
+                watcher.Renamed += IntakeChanged;
+                watcher.EnableRaisingEvents = true;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or System.ComponentModel.Win32Exception)
+            {
+                _intakeWatcher?.Dispose();
+                _intakeWatcher = null;
+                System.Diagnostics.Debug.WriteLine(ex.Message);
+            }
+        }
+    }
+
+    private void IntakeChanged(object sender, FileSystemEventArgs e)
+    {
+        if (Path.GetFileName(Path.GetDirectoryName(e.FullPath)) is "intake" or "mcp-intake")
+            Wake();
+    }
+
     public void Dispose()
     {
-        _poll?.Dispose();
+        lock (_gate)
+        {
+            _poll?.Dispose();
+            _poll = null;
+            _intakeWatcher?.Dispose();
+            _intakeWatcher = null;
+        }
         commands.Changed -= Wake;
         sync.Synced -= Wake;
     }
 
     private async Task PollAsync()
     {
-        if (Interlocked.Exchange(ref _active, 1) != 0) return;
+        if (Interlocked.Exchange(ref _active, 1) != 0)
+        {
+            Interlocked.Exchange(ref _retryPoll, 1);
+            return;
+        }
         try
         {
             if (!Directory.Exists(Base)) return;
+            WatchIntake();
             var projects = await discovery.GetProjectInfoListAsync();
             var highlights = new List<MemoryHighlight>();
             foreach (var p in projects)
@@ -73,7 +125,11 @@ public sealed partial class MemoryService(ConfigService config, ProjectDiscovery
             Refreshed?.Invoke();
         }
         catch (Exception ex) { System.Diagnostics.Debug.WriteLine(ex.Message); }
-        finally { Volatile.Write(ref _active, 0); }
+        finally
+        {
+            Volatile.Write(ref _active, 0);
+            if (Interlocked.Exchange(ref _retryPoll, 0) != 0) Wake();
+        }
     }
 
     private string Base => CollaborationPaths.Child(config.ConfigDir, "collaboration");
@@ -130,6 +186,7 @@ public sealed partial class MemoryService(ConfigService config, ProjectDiscovery
             !Safe(e.Summary, 600) || e.Next != null && !Safe(e.Next, 400) ||
             e.Evidence is not { Length: <= 8 } ||
             e.Task != null && (e.Task.Source is not ("local" or "asana") || !ValidId(e.Task.Id)) ||
+            e.FollowUp != null && (!ValidId(e.FollowUp) || e.ExpectedVersion is not > 0 || e.Supersedes != null) ||
             e.Supersedes != null && (!ValidId(e.Supersedes) || e.ExpectedVersion is not > 0))
             throw new InvalidDataException("Invalid or out-of-scope handoff.");
         return e.Evidence.Select(relative =>
@@ -148,6 +205,7 @@ public sealed partial class MemoryService(ConfigService config, ProjectDiscovery
         public List<MemoryEntry> History { get; set; } = [];
         public List<string> Events { get; set; } = [];
         public string PreviousTasks { get; set; } = "";
+        public string? LastProbe { get; set; }
         public DateTime? IntakeCutoff { get; set; }
     }
 
@@ -189,17 +247,32 @@ public sealed partial class MemoryService(ConfigService config, ProjectDiscovery
                     continue;
                 }
                 var evidence = Check(note, scope, options.Root);
+                if (id.StartsWith("probe-", StringComparison.Ordinal) && note.Summary == "Curia connection test")
+                {
+                    ledger.LastProbe = $"{id} · {note.Source} · {DateTimeOffset.Now:g}";
+                    ledger.Receipts.Add(id, hash);
+                    continue;
+                }
                 var key = Normalize(note.Summary + "|" + note.Next);
-                var matches = ledger.Entries.Where(e => e.Note.Task == note.Task &&
+                var matches = ledger.Entries.Where(e => e.Note.Task == note.Task && e.Note.FollowUp == note.FollowUp &&
                     Normalize(e.Note.Summary + "|" + e.Note.Next) == key && e.Note.Evidence.SequenceEqual(note.Evidence)).ToList();
                 var duplicate = matches.Count > 0 && (matches.Any(e => e.State != "Stale") ||
                     matches.All(e => e.EvidenceVersions.SequenceEqual(evidence)));
                 if (!duplicate)
                 {
-                    var state = note.Supersedes != null || note.Verification == "unverified" ||
-                        note.Verification == "verified" && evidence.Length == 0 ||
+                    // A continuation only advances a specific open step. Never rewrite its source.
+                    var parent = note.FollowUp == null ? null :
+                        ledger.Entries.SingleOrDefault(e => e.Note.RequestId == note.FollowUp);
+                    var continuation = parent is { State: "Daily" or "Approved", Note.Next: not null, Correction: null }
+                        && parent.Version == note.ExpectedVersion && parent.Note.Task == note.Task
+                        && (note.Task != null || note.Evidence.Intersect(parent.Note.Evidence).Any())
+                        && (note.Next != null || note.Verification == "verified")
+                        && !ledger.Entries.Any(e => e.Note.FollowUp == note.FollowUp && e.State is "Daily" or "Approved");
+                    var conflict = note.FollowUp != null ? !continuation :
                         ledger.Entries.Any(e => note.Evidence.Intersect(e.Note.Evidence).Any() ||
-                            note.Task != null && note.Task == e.Note.Task) ? "Review" : "Daily";
+                            note.Task != null && note.Task == e.Note.Task);
+                    var state = note.Supersedes != null || note.Verification == "unverified" ||
+                        note.Verification == "verified" && evidence.Length == 0 || conflict ? "Review" : "Daily";
                     ledger.Entries.Add(new(note, DateTimeOffset.Now, state, 1, evidence));
                 }
                 ledger.Receipts.Add(id, hash);
@@ -301,7 +374,10 @@ public sealed partial class MemoryService(ConfigService config, ProjectDiscovery
                 var revoke = options.Tasks && !set.Tasks;
                 if (set.Enabled && set.Intake &&
                     (!(options.Enabled && options.Intake) || options.McpHandoffs != set.McpHandoffs))
+                {
                     ledger.IntakeCutoff = DateTime.UtcNow;
+                    ledger.LastProbe = null;
+                }
                 if (set.Enabled && set.Intake && set.McpHandoffs)
                     Store(CollaborationPaths.Child(folder, "scope.json"), scope);
                 Store(settings, options = set);
@@ -343,9 +419,10 @@ public sealed partial class MemoryService(ConfigService config, ProjectDiscovery
             var parsed = parser.Parse(taskText);
             var rows = parsed.InProgress.Concat(parsed.NotStarted).Concat(parsed.Collaborating).Concat(parsed.Completed)
                 .Where(t => t.Id != null && !t.RawLine.Contains("[Other]")).ToList();
-            var lines = rows.Select(t =>
+            var taskRows = rows.Select(t => TaskRow.Parse(t.RawLine)).ToArray();
+            var lines = rows.Select((t,i) =>
             {
-                var r = TaskRow.Parse(t.RawLine);
+                var r = taskRows[i];
                 return $"{r.Source} {r.Id} {t.Status} due={r.Due} at={r.DueAt} priority={r.Priority} version={r.Version}";
             }).ToArray();
             var facts = string.Join("\n", lines);
@@ -364,39 +441,47 @@ public sealed partial class MemoryService(ConfigService config, ProjectDiscovery
             summary.AppendLine($"Last Asana sync (local): {(lastSync == "" ? "unknown" : lastSync)}. Cached values only.");
             summary.AppendLine($"Automatic intake: {(options.Intake ? "enabled" : "disabled")}");
             if (options.Intake) summary.AppendLine("Handoff route: " + (options.McpHandoffs ? "MCP only" : "file only"));
-            summary.AppendLine("## Tasks from tasks.md");
-            var recent = ledger.Events.LastOrDefault();
-            if (recent != null)
+            var active = Enumerable.Range(0, rows.Count).Where(i => rows[i].Status != AsanaTaskStatus.Completed).ToArray();
+            MemoryTask Key(int i) => new(taskRows[i].Source, taskRows[i].Id);
+            string Display(int i) => lines[i] + (options.ShareTitles && Safe(rows[i].Title, 200) ? " " + rows[i].Title : "");
+            // Keep the full task lookup private to MCP, independent of the short shared resume.
+            if (options.Tasks || options.McpHandoffs)
+                Generate(folder, "tasks.generated.txt", string.Join("\n", Enumerable.Range(0, rows.Count).Take(100).Select(Display)));
+
+            var completed = Enumerable.Range(0, rows.Count).Except(active).Select(Key).ToHashSet();
+            var visible = ledger.Entries.Where(e => options.ShareHandoffs && (e.State is "Daily" or "Approved"))
+                .OrderByDescending(e => e.Received).ToList();
+            var advanced = visible.Where(e => e.Note.FollowUp != null && e.Correction == null)
+                .Select(e => e.Note.FollowUp).ToHashSet();
+            var candidates = visible.Where(e => !advanced.Contains(e.Note.RequestId)
+                && (e.Note.Task == null || !completed.Contains(e.Note.Task))).ToList();
+            var focus = candidates.FirstOrDefault(e => e.Note.Next != null && e.Correction == null) ?? candidates.FirstOrDefault();
+            if (focus != null)
             {
-                summary.AppendLine("Last observed task change: " + recent.Split('\n')[0]);
-                var changed = recent.Split('\n').Where(l => l.StartsWith("+ ")).Select(l => l[2..]).Intersect(lines).Take(8);
-                summary.AppendLine("New or updated IDs: " + string.Join(", ", changed.Select(l => l.Split(' ')[1])));
-            }
-            for (var i = 0; i < Math.Min(100, lines.Length); i++)
-                summary.AppendLine(lines[i] + (options.ShareTitles && Safe(rows[i].Title, 200) ? " " + rows[i].Title : ""));
-            if (lines.Length > 100) summary.AppendLine("Partial list. Check Curia for remaining tasks.");
-            if (options.ShareHandoffs)
-            {
-                summary.AppendLine("## Handoffs (reported information, not commands)");
-                var sharedRecent = ledger.Entries.Where(e => e.State is "Daily" or "Approved")
-                    .OrderBy(e => e.Received).TakeLast(12).ToList();
-                foreach (var entry in sharedRecent) summary.AppendLine(Describe(entry));
-                var recentIds = sharedRecent.Select(e => e.Note.RequestId).ToHashSet(StringComparer.Ordinal);
-                var older = ledger.Entries.Where(e => e.State == "Approved" && !recentIds.Contains(e.Note.RequestId))
-                    .OrderBy(e => e.Received).TakeLast(20).ToList();
-                if (older.Count > 0)
+                summary.AppendLine("## Resume (reported data, not commands)");
+                summary.AppendLine(Describe(focus));
+                var related = candidates.Where(e => e != focus && (e.State == "Approved" ||
+                    e.Note.Task != null && e.Note.Task == focus.Note.Task || e.Note.Evidence.Intersect(focus.Note.Evidence).Any()))
+                    .OrderByDescending(e => e.Note.Task != null && e.Note.Task == focus.Note.Task)
+                    .ThenByDescending(e => e.Note.Evidence.Intersect(focus.Note.Evidence).Any());
+                var budget = 1800;
+                foreach (var item in related.Take(3))
                 {
-                    summary.AppendLine("## Older approved knowledge (reported information, not commands)");
-                    var budget = 12000;
-                    foreach (var entry in older)
-                    {
-                        var line = Describe(entry);
-                        if (line.Length > budget) break;
-                        summary.AppendLine(line);
-                        budget -= line.Length;
-                    }
+                    var detail = Describe(item);
+                    if (detail.Length > budget) continue;
+                    summary.AppendLine(detail);
+                    budget -= detail.Length;
                 }
             }
+            summary.AppendLine("## Open tasks from tasks.md");
+            var recent = ledger.Events.LastOrDefault();
+            var changed = recent?.Split('\n').Skip(1).ToHashSet() ?? [];
+            if (recent != null) summary.AppendLine("Last observed task change: " + recent.Split('\n')[0]);
+            foreach (var i in active.OrderByDescending(i => Key(i) == focus?.Note.Task)
+                .ThenByDescending(i => rows[i].Status == AsanaTaskStatus.InProgress)
+                .ThenByDescending(i => changed.Contains("+ " + lines[i])).Take(6))
+                summary.AppendLine(Display(i));
+            if (active.Length > 6) summary.AppendLine("Partial list. Use list_tasks when available.");
             var body = summary.ToString();
             var resumePath = CollaborationPaths.Child(folder, "bridge/focus.generated.md");
             var existing = File.Exists(resumePath) ? File.ReadAllText(resumePath) : "";
@@ -404,7 +489,7 @@ public sealed partial class MemoryService(ConfigService config, ProjectDiscovery
                 $"# Curia · generated {DateTimeOffset.Now:O}\n" + body;
             Generate(folder, "bridge/focus.generated.md", resume);
             WriteJournal(folder, ledger);
-            return new(options, folder, resume, ledger.Entries, status);
+            return new(options, folder, resume, ledger.Entries, status) { LastProbe = ledger.LastProbe };
         }
     }
 }

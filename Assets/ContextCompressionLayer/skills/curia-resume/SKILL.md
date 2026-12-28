@@ -1,6 +1,6 @@
 ---
 name: curia-resume
-description: Resume work from a Curia-managed project's read-only focus.generated.md snapshot when asked "where did I leave off", "what's next", or "continue". Use only for an explicitly authorized project and workstream, not for updating focus, recording decisions, or changing tasks.
+description: Resume work from a Curia-managed project's read-only focus.generated.md snapshot when asked "where did I leave off", "what's next", "continue", or "昨日の続き". Use only for an explicitly authorized project and workstream, not for updating focus, recording decisions, or changing tasks.
 ---
 
 # Curia Resume
@@ -33,12 +33,12 @@ Do not present snapshot claims as current facts until you have checked what is a
 
 - Freshness: Inspect the snapshot's generation time, last sync time, revision, and timezone. Compare them with the current time and any authorized freshness signal supplied by the client or Curia. State the exact timestamp. If Curia is stopped, the snapshot is old relative to the project's threshold, or newer state is known, say it may be stale. If timestamps are missing, say freshness is unknown.
 - Project, workstream, and task IDs: Confirm that the snapshot's project and workstream match the authorized scope. For each referenced task ID, confirm the ID and current state through an allowed read-only Curia lookup when available. Never use a title or line number as an identifier. If a lookup is unavailable, denied, or inconclusive, mark the ID and state as unverified.
-- Branch and worktree: Compare any branch or commit recorded in the snapshot with read-only Git metadata for the exact authorized root. If the branch differs, is detached, or cannot be determined, do not assume the recorded code changes or test results still apply. Flag the mismatch and require rechecking the affected work before continuing.
+- Branch and worktree: Only check read-only Git metadata when the snapshot names a branch or commit. Otherwise skip Git. If the branch differs, is detached, or cannot be determined, do not assume recorded code changes or test results still apply.
 - Unresolved tests and verification: Preserve the distinction between a report, an observation, and a verified result. List every unresolved or unverified test from the snapshot. Recheck an unresolved test only by running the relevant check from the authorized root when the user or project instructions allow it; report the actual result. If execution is not allowed, unavailable, or would modify files, keep it unresolved and say it was not rechecked. Never claim tests passed because the snapshot says so.
 
 ## Report concisely
 
-Respond in the user's language. Answer the requested question first and keep it brief. Omit empty fields and use one short caveat for unavailable live checks. Include relevant items from this list:
+For a continuation, lead with the last outcome and the single next check. Never revive work on a completed task. A partial task list does not establish completion. After orientation, continue separately within the user’s authorization. Respond in the user's language. Answer the requested question first and keep it brief. Omit empty fields and use one short caveat for unavailable live checks. Include relevant items from this list:
 
 - Scope and snapshot status: project, workstream, generated time, last sync, revision, and freshness.
 - Purpose and current goal.

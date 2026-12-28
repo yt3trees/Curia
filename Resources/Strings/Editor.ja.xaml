@@ -171,7 +171,7 @@
     <sys:String x:Key="Str_Memory_SharingMode">Claude Code と GitHub Copilot の共有モード</sys:String>
     <sys:String x:Key="Str_Memory_ReadOnly">読み取り専用</sys:String>
     <sys:String x:Key="Str_Memory_TwoWay">双方向</sys:String>
-    <sys:String x:Key="Str_Memory_SharingModeHint">読み取り専用は再開用の要約を共有します。双方向はハンドオフも受け取ります。</sys:String>
+    <sys:String x:Key="Str_Memory_SharingModeHint">読み取り専用ではタスクのID、件名、状態、優先度、期限、版を共有します。双方向では引き継ぎを受け取り、要点・次の作業・根拠も共有します。</sys:String>
     <sys:String x:Key="Str_Memory_WorkRoot">作業ルート フォルダー</sys:String>
     <sys:String x:Key="Str_Memory_WorkRootTooltip">Claude Code や VS Code / Copilot で開くフォルダー</sys:String>
     <sys:String x:Key="Str_Memory_AdvancedOptions">詳細オプション</sys:String>
@@ -464,7 +464,7 @@ GitHub Copilot</sys:String>
     <sys:String x:Key="Str_Memory_SetupHelpSubtitle">Claude Code や GitHub Copilot に「どこから再開要約を読み、どこへ報告するか」を伝える設定スニペットです。</sys:String>
     <sys:String x:Key="Str_Memory_SetupHelpDiagramTitle">使い始めるまでの 3 ステップ</sys:String>
     <sys:String x:Key="Str_Memory_SetupHelpStep1Title">1. 指示とスキルを配置</sys:String>
-    <sys:String x:Key="Str_Memory_SetupHelpStep1Desc">接続設定の「スキルと指示をインストール」を押すか、この指示文をコピーして追記</sys:String>
+    <sys:String x:Key="Str_Memory_SetupHelpStep1Desc">接続設定の「Save &amp; set up」を押すか、この指示文をコピーして追記</sys:String>
     <sys:String x:Key="Str_Memory_SetupHelpStep2Title">2. フォルダー権限を許可</sys:String>
     <sys:String x:Key="Str_Memory_SetupHelpStep2Desc">CLI 起動時に --add-dir で bridge フォルダーを許可 (MCP 利用時は Curia.exe を登録)</sys:String>
     <sys:String x:Key="Str_Memory_SetupHelpStep3Title">3. AI セッションで呼び出し</sys:String>

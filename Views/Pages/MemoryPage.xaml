@@ -276,14 +276,20 @@
                             </Style>
                         </ui:Button.Style>
                     </ui:Button>
-                    <StackPanel Orientation="Horizontal">
-                        <ui:Button Style="{StaticResource PrimaryButton}" Content="{DynamicResource Str_Memory_SaveSettings}"
+                    <WrapPanel>
+                        <ui:Button Style="{StaticResource PrimaryButton}" Content="Save &amp; set up" Margin="0,0,8,0"
+                                   Command="{Binding SetupConnectionCommand}" IsEnabled="{Binding Enabled}"
+                                   ToolTip="Save sharing settings, install missing instructions and skills, then check local files."/>
+                        <ui:Button Style="{StaticResource SecondaryButton}" Content="{DynamicResource Str_Memory_SaveSettings}"
                                    Command="{Binding SaveCommand}"/>
-                        <ui:Button Style="{StaticResource SecondaryButton}" Content="{DynamicResource Str_Memory_InstallSkills}" Margin="8,0,0,0"
-                                   Command="{Binding InstallCommand}" IsEnabled="{Binding Ready}"
-                                   ToolTip="{DynamicResource Str_Memory_InstallSkillsTooltip}"/>
-                    </StackPanel>
+                        <ui:Button Style="{StaticResource SecondaryButton}" Content="Test connection" Margin="8,0,0,0"
+                                   Command="{Binding TestConnectionCommand}" IsEnabled="{Binding Ready}"/>
+                        <ui:Button Style="{StaticResource SecondaryButton}" Content="Copy test prompt" Margin="8,0,0,0"
+                                   Command="{Binding CopyTestPromptCommand}" IsEnabled="{Binding Ready}"/>
+                    </WrapPanel>
                 </DockPanel>
+                <TextBlock Style="{StaticResource FieldHint}" TextWrapping="Wrap" Margin="0,6,0,0"
+                           Text="{Binding ConnectionReport}"/>
 
                 <!-- Advanced options (hidden by default) -->
                 <Border Style="{StaticResource CardInner}" Margin="0,12,0,0"

@@ -171,7 +171,7 @@
     <sys:String x:Key="Str_Memory_SharingMode">Sharing mode for Claude Code and GitHub Copilot</sys:String>
     <sys:String x:Key="Str_Memory_ReadOnly">Read-only</sys:String>
     <sys:String x:Key="Str_Memory_TwoWay">Two-way</sys:String>
-    <sys:String x:Key="Str_Memory_SharingModeHint">Read-only shares resume summaries. Two-way also receives handoffs.</sys:String>
+    <sys:String x:Key="Str_Memory_SharingModeHint">Read-only shares task IDs, titles, status, priority, dates and versions. Two-way also receives and shares handoffs, next steps and evidence.</sys:String>
     <sys:String x:Key="Str_Memory_WorkRoot">Work root folder</sys:String>
     <sys:String x:Key="Str_Memory_WorkRootTooltip">Folder opened in Claude Code or VS Code / Copilot</sys:String>
     <sys:String x:Key="Str_Memory_AdvancedOptions">Advanced options</sys:String>
@@ -464,7 +464,7 @@ GitHub Copilot</sys:String>
     <sys:String x:Key="Str_Memory_SetupHelpSubtitle">The instruction snippet that tells Claude Code and GitHub Copilot where to read the resume snapshot and where to submit handoffs.</sys:String>
     <sys:String x:Key="Str_Memory_SetupHelpDiagramTitle">3 steps to connect</sys:String>
     <sys:String x:Key="Str_Memory_SetupHelpStep1Title">1. Place instructions &amp; skills</sys:String>
-    <sys:String x:Key="Str_Memory_SetupHelpStep1Desc">Click "Install skills &amp; instructions" in connection settings, or copy this snippet manually.</sys:String>
+    <sys:String x:Key="Str_Memory_SetupHelpStep1Desc">Click "Save &amp; set up" in connection settings, or copy this snippet manually.</sys:String>
     <sys:String x:Key="Str_Memory_SetupHelpStep2Title">2. Allow bridge access</sys:String>
     <sys:String x:Key="Str_Memory_SetupHelpStep2Desc">Pass --add-dir for the bridge folder in CLI tools, or register Curia.exe as a local MCP server.</sys:String>
     <sys:String x:Key="Str_Memory_SetupHelpStep3Title">3. Use in AI sessions</sys:String>

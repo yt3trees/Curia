@@ -5,12 +5,17 @@
 1. Curia の設定先は既定で %USERPROFILE%\.curia です。旧設定や CURIA_CONFIG_DIR を使う場合も、Git・クラウド同期・共有の対象外にある個人用フォルダを使います。未登録の同期先は自動判定できません。
 2. Dashboard の案件メニュー、Setup → Configure Memory、Setup の Workstreams タブの Memory ボタンから Memory を開き、案件と作業区分を選びます。(Project) は案件直下です。Connection and sharing の Work root にクライアントで開く正確なローカルディレクトリを指定します。案件直下かその配下のソースディレクトリを選び、1つの作業ルートに1つの範囲だけを割り当てます。別スコープが使用中の Work root は登録できません。ルートを変更する場合は既存の接続を先に無効にします。既存の記憶は元のルートに紐付いたままです。
 3. Share task IDs and dates で接続します。タスク種別・ID・状態・優先度・期限・版が対象です。タイトルは Include titles の選択時だけ含めます。記録を自発的に受け取るには Allow intake、次の AI にも渡すには Share daily handoffs を選びます。後者は日誌の要点、未検証事項、根拠を含むため、共有可能な案件だけで使います。任意の Use MCP for intake は Allow intake と組み合わせて、引き継ぎの提出先を MCP の propose_handoff だけに限定します。MCP とファイルの両方には提出しません。
-4. Save connection の後、Files and previews → Preview で両製品共通の実ファイルを確認します。クライアント自身の個人メモリは対象外です。
-5. Install skills and instructions は不足している .claude/skills/curia-resume/ と .claude/skills/curia-remember/、および CLAUDE.md と .github/copilot-instructions.md の指示を新規作成します。既存ファイルは変更しません。共有または管理された作業ルートでは、接続手順の全文をその作業ルート直下の _ai-context/curia.local.md に書き、CLAUDE.md と .github/copilot-instructions.md には短い案内だけを書きます。想定外の .claude / .github ジャンクションや .github・.agents 配下の重複する Curia スキルがある場合は配置を停止します。既存の指示には Setup → Project instructions の内容を確認し、手動で統合します。設定変更後も差分を確認してください。個人の絶対パスをそのままコミットしないでください。
+4. 双方向のプリセットは件名と引き継ぎも共有します。詳細設定で公開範囲を確認し、Save & set up で保存と配置を行います。設定だけ保存する場合は Save settings を使います。保存後、Files and previews → Preview で両製品共通の実ファイルを確認します。クライアント自身の個人メモリは対象外です。
+5. Save & set up は不足している .claude/skills/curia-resume/ と .claude/skills/curia-remember/、および CLAUDE.md と .github/copilot-instructions.md の指示を新規作成します。既存ファイルは変更しません。共有または管理された作業ルートでは、接続手順の全文をその作業ルート直下の _ai-context/curia.local.md に書き、CLAUDE.md と .github/copilot-instructions.md には短い案内だけを書きます。想定外の .claude / .github ジャンクションや .github・.agents 配下の重複する Curia スキルがある場合は配置を停止します。既存の指示には Setup → Project instructions の内容を確認し、手動で統合します。設定変更後も差分を確認してください。個人の絶対パスをそのままコミットしないでください。
 6. 設定欄に表示されたローカルディレクトリを以下では S と呼びます。クライアントには S\bridge\focus.generated.md の読み取りを許可します。ファイル受付を使う場合だけ S\bridge\intake への新規作成も許可します。Use MCP for intake ではクライアントは MCP から提出し、受付ファイルを作成しません。S 全体を共有しないでください。実機試験では両 CLI で起動時の --add-dir に S\bridge を指定し、読み書きのツール権限も許可しました。組織ポリシーを優先してください。拒否時は別経路に自動送信しません。
-7. 新規セッションで「続きを始めます。案件と期限を教えて」または /curia-resume で ID を照合します。作業ルート直下に _ai-context/curia.local.md がある場合は、この接続の案内としてだけ参照し、他のフォルダを探しません。VS Code は Agent Skills と指示ファイルの検出を確認します。インライン補完は対象外です。
+7. Test connection でローカルの再開ファイル、スキル、指示、受付先を確認します。Copy test prompt でテスト文をコピーし、各 AI の新規セッションに一つずつ貼ります。返答の案件と生成時刻を Preview と照合します。受付が有効なら Test handoff received と送信元を確認します。テストは通常の日誌に含めません。
+8. 新規セッションで「続きを始めます。案件と期限を教えて」または /curia-resume で ID を照合します。作業ルート直下に _ai-context/curia.local.md がある場合は、この接続の案内としてだけ参照し、他のフォルダを探しません。VS Code は Agent Skills と指示ファイルの検出を確認します。インライン補完は対象外です。
 
 ## 普段の使い方
+
+- 同じ作業ルートで「昨日の続き」と伝えます。再開情報は次の一手、関連記録最大3件、未完了タスク最大6件に絞ります。MCP の list_tasks は別途先頭100件まで返します。
+- 新しい curia-remember は、前回の次の一手に対する続報に follow_up と expected_version を付けます。同じタスクまたはタスクなしで共通の根拠がある場合に照合し、次の一手を更新します。完了には根拠付きの検証結果が必要です。訂正や競合は Review に残ります。既存のスキルは上書きしないため、差分がある場合は [curia-remember](../Assets/ContextCompressionLayer/skills/curia-remember/SKILL.md) と [curia-resume](../Assets/ContextCompressionLayer/skills/curia-resume/SKILL.md) を確認して統合してください。
+
 
 - Curia をトレイで起動したままにします。起動、再アクティブ化、タスク変更、同期、約30秒ごとの再確認で反映します。停止中は過去の情報が残ります。生成時刻と最終同期時刻は別です。
 - 方針決定、検証、中断時にエージェントが自発的に提出します。強制終了や選択漏れで会話だけの内容が失われる場合があります。必要なら /curia-remember を使います。書き込み成功は取り込み待ちを意味します。

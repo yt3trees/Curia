@@ -81,9 +81,27 @@ td:before{content:attr(data-label);display:block;font-weight:bold;font-size:13px
 <g fill="#20464e" stroke="#52747a"><rect x="10" y="263" width="148" height="53" rx="10"/><rect x="176" y="263" width="148" height="53" rx="10"/><rect x="342" y="263" width="148" height="53" rx="10"/></g>
 <text x="84" y="295">Asana</text><text x="250" y="295">ローカルタスク</text><text x="416" y="295">決定ログ・Wiki</text>
 </svg></div></div></header></article>
-<main><div class="index"><a href="#agents">02　AI 間の引き継ぎ</a><a href="#bridge">03　接続方法</a><a href="#remember">記録スキル</a><a href="#automatic">自動記録</a><a href="#sources">実装資料</a><a href="#memory">04　共有する記憶</a><a href="#files">ファイル構成</a><a href="#memory-ui">Memory 画面</a><a href="#issues">05　現行の課題</a><a href="#try">06　タスク操作</a><a href="#migration">07　移行</a><a href="#research">08　調査</a><a href="#plan">09　開発計画</a><a href="#handoff">10　実装仕様</a></div>
-<div class="lead"><p>Curia の主な役割を「別の案件や別の AI に切り替えても、前回の続きから始められること」と置く。普段の仕事で人が残すのは、次の一手、待っている理由、判断の理由など、履歴からは分からない情報に絞る。何も書かなかった日も、確定した事実は翌日の画面に反映する。</p>
-<p>最初の成功条件は、<strong>一度変えた期限が Claude Code、Copilot、Dashboard、Agent Chat、次回の引き継ぎで一致し、Focus の承認が一度も要らないこと</strong>。Asana を使う案件とローカルだけの案件を各一つ選んで試す。</p></div>
+<main><div class="index"><a href="#quickstart">「昨日の続き」の始め方</a><a href="#agents">02　AI 間の引き継ぎ</a><a href="#bridge">03　接続方法</a><a href="#remember">記録スキル</a><a href="#automatic">自動記録</a><a href="#sources">実装資料</a><a href="#memory">04　共有する記憶</a><a href="#files">ファイル構成</a><a href="#memory-ui">Memory 画面</a><a href="#issues">05　現行の課題</a><a href="#try">06　タスク操作</a><a href="#migration">07　移行</a><a href="#research">08　調査</a><a href="#plan">09　開発計画</a><a href="#handoff">10　実装仕様</a></div>
+<section id="quickstart">
+<small>01　/　QUICK START</small>
+<h2>次の朝は「昨日の続き」で始める</h2>
+<div class="lead"><p>初回だけ、Memory で Claude Code と Copilot が使うフォルダを登録する。以後は Curia をトレイに常駐させる。別の AI を同じ作業ルートで開き、<strong>「昨日の続き。何が残ってる？」</strong>と聞けば、前の作業と次の確認事項を参照できる。</p></div>
+<div class="grid">
+<div class="box"><h3>1　接続を設定する</h3><p>案件と作業区分を選び、Work root を確認する。Two-way ではタスクの件名、ID、状態、優先度、期限、版と引き継ぎを共有する。必要に応じて詳細設定で件名を外す。<b>Save &amp; set up</b> で保存し、不足するスキルと指示を配置する。</p></div>
+<div class="box"><h3>2　両方の AI で試す</h3><p><b>Test connection</b> はローカルファイルを確認する。<b>Copy test prompt</b> でコピーした文を新しい会話に貼り、案件と生成時刻を照合する。双方向なら「Test handoff received」と送信元を確認してから、次の AI でも試す。テストは作業履歴に残らない。</p></div>
+<div class="box"><h3>3　いつもの会話で引き継ぐ</h3><p>「期限変更を実装した。明日は保存後の時刻を確認」で中断。次の AI が再読込を検証し、根拠と続報を返す。解決した確認事項は再開候補から外れる。タスクの完了や期限変更は別途承認する。</p></div>
+</div>
+<h3 class="subhead">次の AI に渡す内容</h3>
+<p><strong>実機での確認</strong>　Claude Code と Copilot CLI で、それぞれ新しい会話に「昨日の続き」とだけ入力して試した。Copilot が残した「Ｐ-４１８」の確認を Claude が引き継ぎ、その結果と次の「Ａ-００９」の先頭ゼロの確認を Copilot が読み取った。Curia の画面操作や承認は不要だった。受信時に要約を更新し、通知が届かない場合に備えて約30秒ごとにも確認する。<a href="collaboration-progress-ja.md">試験条件と結果</a></p>
+<p>未解決の次の一手を優先し、関連する記録を最大3件、未完了タスクを最大6件に絞る。対象タスク、進行中、直近の変更を優先する。MCP の list_tasks では要約から省いたタスクも含めて先頭100件を参照できる。</p>
+<pre>Claude Code　期限変更を実装。次は再読込後の時刻を確認。
+Copilot　　　再読込は成功。残るのはタイムゾーンの確認。
+Claude Code　昨日の続き
+→ 再読込は確認済みです。次はタイムゾーンを変えて時刻を確認します。</pre>
+<p>続報には前の記録の <code>follow_up</code>（依頼 ID）と <code>expected_version</code> を付ける。同じタスク、またはタスクがない場合は共通の根拠ファイルを照合する。途中なら次の一手を、解決時は検証結果と根拠を残す。訂正、版の不一致、競合、裏付けの不足は Review で確認する。</p>
+<p><strong>うまくいかないとき</strong>　既存の指示やスキルに差分があれば手動で統合する。クライアントには指定された再開ファイルの読み取りと、ファイル受付時だけ intake への新規作成を許可する。自動選択されなければ /curia-resume または /curia-remember を使う。停止中や未同期の場合は生成時刻と同期時刻を確認する。詳しくは <a href="collaboration-ja.md">設定と復旧の手順</a> を参照。</p>
+<p>以下は利用例と設計資料。構想段階の画面や開発計画を含む。現行の設定と動作はこの節を参照。</p>
+</section>
 <section id="agents"><small>02 &nbsp; / &nbsp; CLAUDE CODE × GITHUB COPILOT</small>
 <h2>Claude Code で中断し、Copilot で続きを始める</h2>
 <div class="lead"><h3>普段使う AI を作業の入口にする</h3>
@@ -109,7 +127,7 @@ td:before{content:attr(data-label);display:block;font-weight:bold;font-size:13px
 </ol>
 </section><section id="bridge"><small>03　/　INTEGRATION</small><h2>普段の作業環境を Curia につなぐ</h2>
 <h3 class="subhead">一度だけ行う設定と、毎回の動作</h3>
-<div class="flow"><div><b>① 対象を登録</b>実際に開くフォルダと案件・作業区分を対応付ける</div><div><b>② 範囲を選択</b>AI に見せる項目をプレビューし、接続先ごとに選ぶ</div><div><b>③ 配布して確認</b>Agent Hub でスキルを配布し、両クライアントで同じ例を読む</div><div><b>④ 普段通りに作業</b>起動時は短い概要だけ。必要な詳細を会話中に取得する</div></div>
+<div class="flow"><div><b>① 対象を登録</b>実際に開くフォルダと案件・作業区分を対応付ける</div><div><b>② 範囲を選択</b>AI に見せる項目をプレビューし、接続先ごとに選ぶ</div><div><b>③ 配布して確認</b>Save &amp; set up で配布し、両クライアントで受信を確認する</div><div><b>④ 普段通りに作業</b>起動時は短い概要だけ。必要な詳細を会話中に取得する</div></div>
 <p>対応付けのキーは作業ルートの正規化済みパスと案件 ID・workstream ID。複数リポジトリや worktree は別の作業ルートとして登録できるようにする。名前の類似だけで案件を決めない。候補が複数なら選択するまで読み書きを止め、案件情報を含まない案内だけを返す。</p>
 <h3 class="subhead">連携の構成案 ｜ 共有する処理は一か所に置く</h3>
 <div class="bands">

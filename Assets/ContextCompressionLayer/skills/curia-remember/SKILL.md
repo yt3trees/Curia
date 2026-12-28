@@ -1,6 +1,6 @@
 ---
 name: curia-remember
-description: Proactively submit a concise Curia handoff during Claude Code, Copilot Chat, or Copilot CLI work, without waiting for an explicit request, when a reasoned decision, a verified lesson, or an unresolved next step would change what the next session does. Also use when explicitly asked to remember or hand off. Never use for greetings, thanks, small talk, routine status updates, task-only operations, or when the user declines recording.
+description: Use before replying to a decision, reported result or new next step, including "今日はここまで", "確認しました" or "次は…" with new information. Submit a concise Curia handoff without waiting for an explicit request. Also use when asked to remember or hand off. Skip empty farewells, greetings, routine status updates, task-only operations and no-record requests.
 ---
 
 # Curia Remember
@@ -20,6 +20,7 @@ Use those values exactly as given. Do not infer, search for, or construct them f
 Write a handoff spontaneously only when Curia instructions allow automatic handoff for this project and a durable delta exists:
 
 - a decision was made, with the chosen option, its reason, and its scope
+- a pending step advanced or was verified, including the result and what remains. A user reporting a completed check and a new next step is progress even if you did not run the check. Use reported and link the follow-up.
 - a lesson was verified, with the condition, the action taken, and how it was confirmed
 - work is stopping with an unresolved next step, with what is known, what is unknown, and a concrete next check
 
@@ -33,6 +34,8 @@ Respect "no-record" immediately and silently:
 - A denial, rejected write, missing authorization, or failed check ends this attempt. Do not retry under another filename, in another folder, through another tool or channel, or as a fallback format.
 - Skip greetings, thanks, farewells, small talk, status-only replies, routine file edits, pure task operations, and work that is already recorded or has no meaningful delta. Do not create "session finished" or "work complete" boilerplate notes. If nothing changes what the next session should do, produce no file and no confirmation question.
 - Do not record discussion options as decisions. Do not turn a "this time only" preference into a permanent rule.
+
+For an explicit Curia connection test only, use the requested probe- ID, exact summary "Curia connection test", reported verification, empty evidence and no optional fields. Use the same scope, permissions and route checks. This diagnostic is excluded from work history.
 
 ## Content rules
 
@@ -83,7 +86,9 @@ Field rules:
 - `verification`: exactly `verified`, `reported`, or `unverified`, using the definitions above.
 - `evidence`: a JSON array of relative file paths from inside the authorized root that directly support the summary. No absolute paths, URLs, `..`, invented paths, or unrelated files. Never cite the resume as proof for a new decision. Use `[]` when no file supports it; do not label the handoff `verified` on the strength of an unsupported claim.
 - `next`: optional. Include only a concrete unresolved next step; omit the field when there is none.
-- Only when the user explicitly retracts or corrects a prior claim, provide supersedes (original request ID) and expected_version (integer) from the authorized snapshot. When unavailable leave the original unchanged and ask for review. A new test result or progress on a previously planned step is a separate handoff. Omit supersedes and expected_version for follow-ups. A failed check does not revoke the earlier design decision.
+- `task`: if known from the snapshot, copy the exact task as {"source":"asana","id":"12345"} or use source "local" with its actual ID. Never invent IDs.
+- When advancing the exact pending Next step, include `follow_up` (prior request ID) and `expected_version` (its integer version). Match its task exactly, or if it had no task, cite at least one common supporting file. Include the remaining next step for partial progress. Omit next only for an observed, evidence-backed verification resolving that step. Preserve the reason briefly in the summary. Do not use follow_up for unrelated work, contradictions, corrections or policy changes. Submit meaningful progress and test results without waiting for a reminder.
+- Only when the user explicitly retracts or corrects a prior claim, provide supersedes (original request ID) and expected_version (integer) from the authorized snapshot. When unavailable leave the original unchanged and ask for review. A new test result or progress on a previously planned step is a separate handoff. Omit supersedes for follow-ups. A failed check does not revoke the earlier design decision.
 - If the snapshot has no matching project, workstream and enabled intake permission, stop. Do not add other fields.
 
 ## Reporting status
