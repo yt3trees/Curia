@@ -88,6 +88,7 @@ public class AgentDeploymentService
             var filePath = ResolveAgentFilePath(writeDir, def, cli);
             var normalizedContent = NormalizeAgentContent(def, content, cli);
             File.WriteAllText(filePath, normalizedContent, new UTF8Encoding(false));
+            UpdateGitExclude(target, filePath, isDirectory: false, add: true);
             Debug.WriteLine($"[AgentDeploy] '{def.Name}' → {filePath}");
             UpdateAgentState(target, def.Id, cli, deployed: true);
         }
@@ -112,6 +113,7 @@ public class AgentDeploymentService
                 File.Delete(filePath);
                 Debug.WriteLine($"[AgentUndeploy] '{def.Name}' ← {filePath}");
             }
+            UpdateGitExclude(target, filePath, isDirectory: false, add: false);
             UpdateAgentState(target, def.Id, cli, deployed: false);
         }
         catch (Exception ex)
@@ -252,6 +254,7 @@ public class AgentDeploymentService
                     throw new IOException("Existing Curia skill preserved. Compare it before updating.");
             }
             CopyDirectory(def.ContentDirectory, targetSkillDir);
+            UpdateGitExclude(target, targetSkillDir, isDirectory: true, add: true);
             Debug.WriteLine($"[SkillDeploy] '{def.Name}' → {targetSkillDir}");
             UpdateSkillState(target, def.Id, cli, deployed: true);
         }
@@ -275,6 +278,7 @@ public class AgentDeploymentService
                 Directory.Delete(targetSkillDir, recursive: true);
                 Debug.WriteLine($"[SkillUndeploy] '{def.Name}' ← {targetSkillDir}");
             }
+            UpdateGitExclude(target, targetSkillDir, isDirectory: true, add: false);
             UpdateSkillState(target, def.Id, cli, deployed: false);
         }
         catch (Exception ex)
@@ -1032,5 +1036,30 @@ public class AgentDeploymentService
         var pattern = $@"(\r?\n)+[ \t]*{openMarker}[\s\S]*?{closeMarker}[ \t]*(\r?\n)?";
         var result = Regex.Replace(content, pattern, "\n");
         return result.TrimEnd() + "\n";
+    }
+
+    private static void UpdateGitExclude(DeploymentTarget target, string deployedPath, bool isDirectory, bool add)
+    {
+        if (target.ScopeType == DeploymentScopeType.Global)
+            return;
+
+        try
+        {
+            var bound = target.ScopeType == DeploymentScopeType.Project ? target.Project?.Path : null;
+            var git = GitExcludeHelper.TryFind(deployedPath, bound);
+            if (git == null) return;
+
+            var pattern = GitExcludeHelper.BuildPattern(git.GitRoot, deployedPath, isDirectory);
+            if (pattern == null) return;
+
+            if (add)
+                GitExcludeHelper.AddPatterns(git.ExcludePath, GitExcludeHelper.AgentHubHeader, [pattern]);
+            else
+                GitExcludeHelper.RemovePatterns(git.ExcludePath, GitExcludeHelper.AgentHubHeader, [pattern]);
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine($"[AgentDeploy] Git exclude update skipped: {ex.Message}");
+        }
     }
 }

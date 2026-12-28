@@ -123,6 +123,7 @@ public sealed partial class MemoryService
             cli => cli, cli => hub.CollaborationCliRoot(project, root, cli));
         var managed = cliRoots.Any(pair => !string.Equals(pair.Value, Path.Combine(root, pair.Key), StringComparison.OrdinalIgnoreCase))
             || File.Exists(CollaborationPaths.Child(root, "AGENTS.md")) && Directory.Exists(Path.Combine(root, "_ai-context"));
+        var gitExclude = managed ? null : GitExcludeHelper.TryFind(root, project.Path);
         string Resolve(string relative)
         {
             var parts = relative.Split('/', 2);
@@ -146,17 +147,35 @@ public sealed partial class MemoryService
             var builtIn = AgentHubService.ReadCclAssetText($"skills/{name}/SKILL.md") ?? throw new IOException("Missing bundled skill.");
             WriteOnce($".claude/skills/{name}/SKILL.md", builtIn);
         }
-        foreach (var path in new[] { "CLAUDE.md", ".github/copilot-instructions.md" })
+        if (gitExclude is { } git)
         {
-            if (managed && path == "CLAUDE.md" && File.Exists(Resolve(path)) &&
-                File.ReadAllText(Resolve(path)).Trim() == "@AGENTS.md" && File.Exists(Resolve("AGENTS.md")) &&
-                File.ReadAllText(Resolve("AGENTS.md")).Contains("_ai-context/curia.local.md")) continue;
-            WriteOnce(path, managed ? pointer : instructions);
+            const string copilotInstructionsPath = ".github/instructions/curia.local.instructions.md";
+            var copilotInstructions = "---\napplyTo: \"**\"\n---\n\n" + instructions;
+            WriteOnce("CLAUDE.local.md", instructions);
+            WriteOnce(copilotInstructionsPath, copilotInstructions);
+            EnsureGitExcludes(git.GitRoot, git.ExcludePath, root,
+                ["CLAUDE.local.md", copilotInstructionsPath, ".claude/skills/curia-resume/", ".claude/skills/curia-remember/"]);
         }
-        if (checkOnly) return notes.Count == 0 ? "Local check passed. Resume, instructions and skills match." :
-            "Missing or different files. Check setup and merge any local edits: " + string.Join(", ", notes);
-        return notes.Count == 0 ? "Installed. Review local paths before committing." :
-            "Existing files unchanged. Compare with instructions: " + string.Join(", ", notes);
+        else
+        {
+            foreach (var path in new[] { "CLAUDE.md", ".github/copilot-instructions.md" })
+            {
+                if (managed && path == "CLAUDE.md" && File.Exists(Resolve(path)) &&
+                    File.ReadAllText(Resolve(path)).Trim() == "@AGENTS.md" && File.Exists(Resolve("AGENTS.md")) &&
+                    File.ReadAllText(Resolve("AGENTS.md")).Contains("_ai-context/curia.local.md")) continue;
+                WriteOnce(path, managed ? pointer : instructions);
+            }
+        }
+        if (checkOnly) return notes.Count == 0
+            ? (gitExclude != null
+                ? "Local check passed. Resume, instructions, skills and .git/info/exclude match."
+                : "Local check passed. Resume, instructions and skills match.")
+            : "Missing or different files. Check setup and merge any local edits: " + string.Join(", ", notes);
+        return notes.Count == 0
+            ? (gitExclude != null
+                ? "Installed locally and excluded via .git/info/exclude. Repository stays clean."
+                : "Installed. Review local paths before committing.")
+            : "Existing files unchanged. Compare with instructions: " + string.Join(", ", notes);
 
         void WriteOnce(string relative, string text)
         {
@@ -171,6 +190,18 @@ public sealed partial class MemoryService
             using var output = new FileStream(target, FileMode.CreateNew);
             using var writer = new StreamWriter(output);
             writer.Write(text);
+        }
+
+        void EnsureGitExcludes(string gitRoot, string excludePath, string workRoot, string[] relativeEntries)
+        {
+            var patterns = relativeEntries
+                .Select(e => GitExcludeHelper.BuildPattern(gitRoot, Path.Combine(workRoot, e.TrimEnd('/').Replace('/', Path.DirectorySeparatorChar)), e.EndsWith('/')))
+                .Where(p => p != null)
+                .Cast<string>()
+                .ToArray();
+            if (patterns.Length == 0 || GitExcludeHelper.HasAllPatterns(excludePath, patterns)) return;
+            if (checkOnly) { notes.Add(".git/info/exclude"); return; }
+            GitExcludeHelper.AddPatterns(excludePath, GitExcludeHelper.CollaborationHeader, patterns);
         }
     }
 }
