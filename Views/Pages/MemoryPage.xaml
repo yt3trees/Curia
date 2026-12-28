@@ -257,9 +257,58 @@
 
                 <!-- Work root -->
                 <TextBlock Text="{DynamicResource Str_Memory_WorkRoot}" Style="{StaticResource FieldLabel}" Margin="0,8,0,4"/>
-                <TextBox Style="{StaticResource InputTextBox}"
-                         Text="{Binding Root, UpdateSourceTrigger=PropertyChanged}"
-                         ToolTip="{DynamicResource Str_Memory_WorkRootTooltip}"/>
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <TextBox Grid.Column="0" Style="{StaticResource InputTextBox}"
+                             Text="{Binding Root, UpdateSourceTrigger=PropertyChanged}"
+                             ToolTip="{DynamicResource Str_Memory_WorkRootTooltip}"/>
+                    <ui:Button Grid.Column="1" Style="{StaticResource SecondaryButton}" Margin="8,0,0,0"
+                               Content="{DynamicResource Str_Memory_WorkRootBrowse}"
+                               Click="OnBrowseWorkRootClick"/>
+                </Grid>
+                <ItemsControl ItemsSource="{Binding WorkRootCandidates}" Margin="0,6,0,0"
+                              Visibility="{Binding HasWorkRootCandidates, Converter={StaticResource BooleanToVisibilityConverter}}">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <WrapPanel/>
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Button Margin="0,0,6,6" Padding="10,4" Cursor="Hand"
+                                    ToolTip="{Binding FullPath}"
+                                    Command="{Binding DataContext.SelectWorkRootCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                    CommandParameter="{Binding FullPath}">
+                                <Button.Template>
+                                    <ControlTemplate TargetType="Button">
+                                        <Border x:Name="ChipBorder"
+                                                Background="{DynamicResource AppSurface1}"
+                                                BorderBrush="{DynamicResource AppBorderSubtle}"
+                                                BorderThickness="1" CornerRadius="6"
+                                                Padding="{TemplateBinding Padding}">
+                                            <TextBlock x:Name="ChipText" Text="{Binding Label}" FontSize="12"
+                                                       Foreground="{DynamicResource AppSubtext0}"/>
+                                        </Border>
+                                        <ControlTemplate.Triggers>
+                                            <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                                                <Setter TargetName="ChipBorder" Property="Background" Value="{DynamicResource SoftBlueBg}"/>
+                                                <Setter TargetName="ChipBorder" Property="BorderBrush" Value="{DynamicResource AppBlue}"/>
+                                                <Setter TargetName="ChipText" Property="Foreground" Value="{DynamicResource AppText}"/>
+                                            </DataTrigger>
+                                            <Trigger Property="IsMouseOver" Value="True">
+                                                <Setter TargetName="ChipBorder" Property="BorderBrush" Value="{DynamicResource AppBlue}"/>
+                                                <Setter TargetName="ChipText" Property="Foreground" Value="{DynamicResource AppText}"/>
+                                            </Trigger>
+                                        </ControlTemplate.Triggers>
+                                    </ControlTemplate>
+                                </Button.Template>
+                            </Button>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
 
                 <!-- Actions row -->
                 <DockPanel Margin="0,12,0,0">

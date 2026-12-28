@@ -174,6 +174,8 @@
     <sys:String x:Key="Str_Memory_SharingModeHint">読み取り専用ではタスクのID、件名、状態、優先度、期限、版を共有します。双方向では引き継ぎを受け取り、要点・次の作業・根拠も共有します。</sys:String>
     <sys:String x:Key="Str_Memory_WorkRoot">作業ルート フォルダー</sys:String>
     <sys:String x:Key="Str_Memory_WorkRootTooltip">Claude Code や VS Code / Copilot で開くフォルダー</sys:String>
+    <sys:String x:Key="Str_Memory_WorkRootBrowse">参照...</sys:String>
+    <sys:String x:Key="Str_Memory_WorkRootProjectRoot">プロジェクトルート</sys:String>
     <sys:String x:Key="Str_Memory_AdvancedOptions">詳細オプション</sys:String>
     <sys:String x:Key="Str_Memory_HideAdvanced">詳細を隠す</sys:String>
     <sys:String x:Key="Str_Memory_SaveSettings">設定を保存</sys:String>

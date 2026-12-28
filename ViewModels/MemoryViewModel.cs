@@ -50,6 +50,7 @@ public partial class MemoryViewModel : ObservableObject
         RebuildCategoryOptions();
         Filter();
         RebuildSharingItems();
+        RebuildWorkRootCandidates(Project);
         ProposalPreview?.RefreshAllLocalizedTexts();
         ConsolidationPreview?.RefreshLocalizedTexts();
     }
@@ -70,6 +71,8 @@ public partial class MemoryViewModel : ObservableObject
     [ObservableProperty] private MemoryFileItem? selectedSharingItem;
     [ObservableProperty] private string status = "";
     [ObservableProperty] private string root = "";
+    [ObservableProperty] private List<WorkRootCandidate> workRootCandidates = [];
+    public bool HasWorkRootCandidates => WorkRootCandidates.Count > 0;
     [ObservableProperty] private bool enabled;
     [ObservableProperty] private bool intake;
     [ObservableProperty] private bool shareTitles;
@@ -385,6 +388,7 @@ public partial class MemoryViewModel : ObservableObject
     partial void OnProjectChanged(ProjectInfo? value)
     {
         OnPropertyChanged(nameof(CanOpenEditor));
+        RebuildWorkRootCandidates(value);
         if (!_switching) SelectProject();
     }
 
@@ -446,7 +450,88 @@ public partial class MemoryViewModel : ObservableObject
         OnPropertyChanged(nameof(IsDuplicatesReview));
     }
 
-    partial void OnRootChanged(string value) => OnPropertyChanged(nameof(HasUnsavedConnection));
+    partial void OnRootChanged(string value)
+    {
+        OnPropertyChanged(nameof(HasUnsavedConnection));
+        UpdateWorkRootSelection();
+    }
+
+    partial void OnWorkRootCandidatesChanged(List<WorkRootCandidate> value)
+        => OnPropertyChanged(nameof(HasWorkRootCandidates));
+
+    [RelayCommand]
+    private void SelectWorkRoot(string? path)
+    {
+        if (!string.IsNullOrWhiteSpace(path))
+            Root = path;
+    }
+
+    private void RebuildWorkRootCandidates(ProjectInfo? project)
+    {
+        var items = new List<WorkRootCandidate>();
+        if (project != null && Directory.Exists(project.Path))
+        {
+            var projectRoot = Path.TrimEndingDirectorySeparator(Path.GetFullPath(project.Path));
+            items.Add(new WorkRootCandidate(Loc.Get("Str_Memory_WorkRootProjectRoot"), projectRoot));
+
+            var repos = new List<(string Label, string FullPath, bool IsGit)>();
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { projectRoot };
+
+            void AddSubDirs(string parentDir, bool onlyGit)
+            {
+                if (!Directory.Exists(parentDir) || IsReparsePoint(parentDir)) return;
+                try
+                {
+                    foreach (var dir in Directory.GetDirectories(parentDir))
+                    {
+                        var name = Path.GetFileName(dir);
+                        if (string.IsNullOrEmpty(name) || name.StartsWith(".", StringComparison.Ordinal)) continue;
+                        if (IsReparsePoint(dir)) continue;
+
+                        var full = Path.TrimEndingDirectorySeparator(Path.GetFullPath(dir));
+                        if (!seen.Add(full)) continue;
+
+                        var isGit = Directory.Exists(Path.Combine(full, ".git")) || System.IO.File.Exists(Path.Combine(full, ".git"));
+                        if (onlyGit && !isGit) continue;
+
+                        var rel = Path.GetRelativePath(projectRoot, full).Replace('/', '\\');
+                        var label = isGit ? $"{rel} (Git)" : rel;
+                        repos.Add((label, full, isGit));
+                    }
+                }
+                catch { }
+            }
+
+            AddSubDirs(Path.Combine(projectRoot, "development", "source"), onlyGit: false);
+            AddSubDirs(Path.Combine(projectRoot, "development"), onlyGit: true);
+
+            foreach (var r in repos.OrderByDescending(x => x.IsGit).ThenBy(x => x.Label, StringComparer.OrdinalIgnoreCase))
+                items.Add(new WorkRootCandidate(r.Label, r.FullPath));
+        }
+
+        WorkRootCandidates = items;
+        UpdateWorkRootSelection();
+    }
+
+    private void UpdateWorkRootSelection()
+    {
+        var normalized = NormalizePathForCompare(Root);
+        foreach (var item in WorkRootCandidates)
+            item.IsSelected = string.Equals(normalized, NormalizePathForCompare(item.FullPath), StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static string NormalizePathForCompare(string? path)
+    {
+        if (string.IsNullOrWhiteSpace(path)) return "";
+        try { return Path.TrimEndingDirectorySeparator(Path.GetFullPath(path.Trim())); }
+        catch { return path.Trim().TrimEnd('\\', '/'); }
+    }
+
+    private static bool IsReparsePoint(string path)
+    {
+        try { return (System.IO.File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0; }
+        catch { return false; }
+    }
     partial void OnEnabledChanged(bool value) => NotifyConnectionModeChanged();
     partial void OnIntakeChanged(bool value) => NotifyConnectionModeChanged();
     partial void OnShareTitlesChanged(bool value) => OnPropertyChanged(nameof(HasUnsavedConnection));
@@ -1424,4 +1509,17 @@ public sealed partial class MemoryFileGroup : ObservableObject
 
     [RelayCommand]
     private void ToggleShowAll() => IsShowingAll = !IsShowingAll;
+}
+
+public partial class WorkRootCandidate : ObservableObject
+{
+    public string Label { get; }
+    public string FullPath { get; }
+    [ObservableProperty] private bool isSelected;
+
+    public WorkRootCandidate(string label, string fullPath)
+    {
+        Label = label;
+        FullPath = fullPath;
+    }
 }

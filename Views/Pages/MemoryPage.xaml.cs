@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
+using Curia.Helpers;
 using Curia.Services;
 using Curia.ViewModels;
 
@@ -32,6 +33,20 @@ public partial class MemoryPage : System.Windows.Controls.UserControl
     private void OnHelpClick(object sender, RoutedEventArgs e)
     {
         MemoryHelpDialog.Show(Window.GetWindow(this));
+    }
+
+    private void OnBrowseWorkRootClick(object sender, RoutedEventArgs e)
+    {
+        var initial = !string.IsNullOrWhiteSpace(_vm.Root) && System.IO.Directory.Exists(_vm.Root)
+            ? _vm.Root
+            : _vm.Project?.Path;
+        var dialog = new Microsoft.Win32.OpenFolderDialog
+        {
+            Title = Loc.Get("Str_Memory_WorkRoot"),
+            InitialDirectory = !string.IsNullOrWhiteSpace(initial) && System.IO.Directory.Exists(initial) ? initial : ""
+        };
+        if (dialog.ShowDialog(Window.GetWindow(this)) == true && !string.IsNullOrWhiteSpace(dialog.FolderName))
+            _vm.Root = dialog.FolderName;
     }
 
     private void OnSharingItemHelpClick(object sender, RoutedEventArgs e)
