@@ -152,6 +152,34 @@ public class ConfigService
         File.WriteAllText(path, json, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
     }
 
+    // ---------- ProjectOrder ----------
+
+    public List<string> LoadProjectOrder()
+    {
+        var path = Path.Combine(ConfigDir, "project_order.json");
+        if (!File.Exists(path))
+            return [];
+
+        try
+        {
+            var content = File.ReadAllText(path, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
+            return JsonSerializer.Deserialize<List<string>>(content, JsonOptions) ?? [];
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine($"[ConfigService] LoadProjectOrder error: {ex}");
+            return [];
+        }
+    }
+
+    public void SaveProjectOrder(List<string> order)
+    {
+        EnsureConfigDir();
+        var path = Path.Combine(ConfigDir, "project_order.json");
+        var json = JsonSerializer.Serialize(order, JsonOptions);
+        File.WriteAllText(path, json, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
+    }
+
     // ---------- PinnedFolders ----------
 
     public List<PinnedFolder> LoadPinnedFolders()

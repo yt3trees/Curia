@@ -47,7 +47,7 @@
                 PaneDisplayMode="Left"
                 IsBackButtonVisible="Collapsed"
                 IsPaneToggleVisible="True"
-                OpenPaneLength="208"
+                OpenPaneLength="240"
                 Background="{DynamicResource AppBackground}">
                 <ui:NavigationView.Resources>
                     <!-- Colors come from the palette (Resources/Themes/Unified.Dark.xaml) -->

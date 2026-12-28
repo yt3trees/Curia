@@ -37,6 +37,8 @@
     <sys:String x:Key="Str_Dashboard_TeamView">Team View</sys:String>
     <sys:String x:Key="Str_Dashboard_OpenTerminalWith">Open terminal with</sys:String>
     <sys:String x:Key="Str_Dashboard_PinFolderByPath">Pin a folder by path...</sys:String>
+    <sys:String x:Key="Str_Dashboard_MoveProjectUp">Move up</sys:String>
+    <sys:String x:Key="Str_Dashboard_MoveProjectDown">Move down</sys:String>
     <sys:String x:Key="Str_Dashboard_HideProject">Hide project</sys:String>
     <sys:String x:Key="Str_Dashboard_ShowProject">Show project</sys:String>
     <sys:String x:Key="Str_Dashboard_Workstream">Workstream</sys:String>

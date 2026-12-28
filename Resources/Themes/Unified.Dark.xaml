@@ -8,15 +8,15 @@
          - Values only. Control styles live in Unified.Controls.xaml.
          ============================================================ -->
     <!-- Colors (MainWindow reads some of these with DynamicResource) -->
-    <Color x:Key="LinearBaseColor">#000000</Color>
-    <Color x:Key="LinearMantleColor">#000000</Color>
-    <Color x:Key="LinearCrustColor">#000000</Color>
+    <Color x:Key="LinearBaseColor">#121214</Color>
+    <Color x:Key="LinearMantleColor">#121214</Color>
+    <Color x:Key="LinearCrustColor">#121214</Color>
     <Color x:Key="LinearTextColor">#FFFFFF</Color>
     <Color x:Key="LinearSubtext0Color">#99EBEBF5</Color>
     <Color x:Key="LinearSubtext1Color">#99EBEBF5</Color>
-    <Color x:Key="LinearSurface0Color">#1C1C1E</Color>
-    <Color x:Key="LinearSurface0HoverColor">#2E2E30</Color>
-    <Color x:Key="LinearSurface1Color">#2C2C2E</Color>
+    <Color x:Key="LinearSurface0Color">#1F1F22</Color>
+    <Color x:Key="LinearSurface0HoverColor">#313134</Color>
+    <Color x:Key="LinearSurface1Color">#2E2E31</Color>
     <Color x:Key="LinearSurface2Color">#3A3A3C</Color>
     <Color x:Key="LinearOverlay0Color">#8E8E93</Color>
     <Color x:Key="LinearOverlay1Color">#99EBEBF5</Color>
@@ -26,14 +26,14 @@
     <Color x:Key="LinearSapphireColor">#5CB8FF</Color>
     <Color x:Key="LinearSkyColor">#5CB8FF</Color>
     <Color x:Key="LinearMauveColor">#99EBEBF5</Color>
-    <Color x:Key="LinearPinkColor">#FF6165</Color>
-    <Color x:Key="LinearRedColor">#FF6165</Color>
+    <Color x:Key="LinearPinkColor">#FF6B6F</Color>
+    <Color x:Key="LinearRedColor">#FF6B6F</Color>
     <Color x:Key="LinearPeachColor">#FFA056</Color>
     <Color x:Key="LinearYellowColor">#FFA056</Color>
     <Color x:Key="LinearGreenColor">#4AD968</Color>
     <Color x:Key="LinearTealColor">#4AD968</Color>
-    <Color x:Key="LinearNavSelectedColor">#173146</Color>
-    <Color x:Key="LinearNavSelectedHoverColor">#233B4F</Color>
+    <Color x:Key="LinearNavSelectedColor">#193349</Color>
+    <Color x:Key="LinearNavSelectedHoverColor">#253F54</Color>
     <Color x:Key="LinearNavHoverColor">#0DFFFFFF</Color>
 
     <!-- Surfaces and text -->
@@ -76,42 +76,42 @@
     <SolidColorBrush x:Key="AppGhostHover" Color="#0DFFFFFF" />
     <SolidColorBrush x:Key="AppGhostPressed" Color="#1AFFFFFF" />
     <SolidColorBrush x:Key="AppRowHover" Color="#14FFFFFF" />
-    <SolidColorBrush x:Key="AppPillSurface" Color="#2C2C2E" />
+    <SolidColorBrush x:Key="AppPillSurface" Color="#2E2E31" />
     <SolidColorBrush x:Key="AppHeatmapIdle" Color="#3A3A3C" />
 
     <!-- Badges and tinted surfaces -->
-    <SolidColorBrush x:Key="SoftBlueBg" Color="#173146" />
+    <SolidColorBrush x:Key="SoftBlueBg" Color="#193349" />
     <SolidColorBrush x:Key="SoftBlueBorder" Color="#99545458" />
     <SolidColorBrush x:Key="SoftBlueText" Color="#5CB8FF" />
-    <SolidColorBrush x:Key="SoftGreenBg" Color="#243E2B" />
+    <SolidColorBrush x:Key="SoftGreenBg" Color="#27402F" />
     <SolidColorBrush x:Key="SoftGreenBorder" Color="#99545458" />
     <SolidColorBrush x:Key="SoftGreenText" Color="#FFFFFF" />
-    <SolidColorBrush x:Key="SoftYellowBg" Color="#453428" />
+    <SolidColorBrush x:Key="SoftYellowBg" Color="#47362B" />
     <SolidColorBrush x:Key="SoftYellowBorder" Color="#99545458" />
     <SolidColorBrush x:Key="SoftYellowText" Color="#FFFFFF" />
-    <SolidColorBrush x:Key="SoftPeachBg" Color="#453428" />
+    <SolidColorBrush x:Key="SoftPeachBg" Color="#47362B" />
     <SolidColorBrush x:Key="SoftPeachBorder" Color="#99545458" />
     <SolidColorBrush x:Key="SoftPeachText" Color="#FFFFFF" />
-    <SolidColorBrush x:Key="SoftRedBg" Color="#3E2629" />
+    <SolidColorBrush x:Key="SoftRedBg" Color="#412A2E" />
     <SolidColorBrush x:Key="SoftRedBorder" Color="#99545458" />
     <SolidColorBrush x:Key="SoftRedText" Color="#FFFFFF" />
-    <SolidColorBrush x:Key="SoftMauveBg" Color="#2C2C2E" />
+    <SolidColorBrush x:Key="SoftMauveBg" Color="#2E2E31" />
     <SolidColorBrush x:Key="SoftMauveBorder" Color="#99545458" />
     <SolidColorBrush x:Key="SoftMauveText" Color="#FFFFFF" />
-    <SolidColorBrush x:Key="SoftNeutralBg" Color="#2C2C2E" />
+    <SolidColorBrush x:Key="SoftNeutralBg" Color="#2E2E31" />
     <SolidColorBrush x:Key="SoftNeutralBorder" Color="#99545458" />
 
     <!-- AvalonEdit -->
-    <SolidColorBrush x:Key="EditorBackground" Color="#1C1C1E" />
+    <SolidColorBrush x:Key="EditorBackground" Color="#1F1F22" />
     <SolidColorBrush x:Key="EditorForeground" Color="#FFFFFF" />
-    <SolidColorBrush x:Key="EditorLineHighlight" Color="#2C2C2E" />
+    <SolidColorBrush x:Key="EditorLineHighlight" Color="#2E2E31" />
 
     <!-- Role tokens -->
     <SolidColorBrush x:Key="color.accent" Color="#0091FF" />
     <SolidColorBrush x:Key="color.accentFill" Color="#2F6BD8" />
     <SolidColorBrush x:Key="color.errorFill" Color="#C8323F" />
     <SolidColorBrush x:Key="color.onFill" Color="#FFFFFF" />
-    <SolidColorBrush x:Key="color.float" Color="#2C2C2E" />
+    <SolidColorBrush x:Key="color.float" Color="#2E2E31" />
     <SolidColorBrush x:Key="color.focus" Color="#0091FF" />
     <SolidColorBrush x:Key="state.fillHover" Color="#14000000" />
     <SolidColorBrush x:Key="state.fillPress" Color="#29000000" />
@@ -173,10 +173,10 @@
     <SolidColorBrush x:Key="ButtonBorderBrushDisabled" Color="#00FFFFFF" />
 
     <!-- WPF-UI: floating surfaces -->
-    <SolidColorBrush x:Key="ContextMenuBackground" Color="#2C2C2E" />
-    <SolidColorBrush x:Key="ToolTipBackground" Color="#2C2C2E" />
-    <SolidColorBrush x:Key="ComboBoxDropDownBackground" Color="#2C2C2E" />
-    <SolidColorBrush x:Key="FlyoutBackground" Color="#2C2C2E" />
+    <SolidColorBrush x:Key="ContextMenuBackground" Color="#2E2E31" />
+    <SolidColorBrush x:Key="ToolTipBackground" Color="#2E2E31" />
+    <SolidColorBrush x:Key="ComboBoxDropDownBackground" Color="#2E2E31" />
+    <SolidColorBrush x:Key="FlyoutBackground" Color="#2E2E31" />
     <SolidColorBrush x:Key="ContextMenuBorderBrush" Color="#99545458" />
     <SolidColorBrush x:Key="ToolTipBorderBrush" Color="#99545458" />
     <SolidColorBrush x:Key="ComboBoxDropDownBorderBrush" Color="#99545458" />

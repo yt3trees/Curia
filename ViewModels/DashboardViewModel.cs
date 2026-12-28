@@ -446,6 +446,7 @@ public partial class DashboardViewModel : ObservableObject
     private System.Timers.Timer? _refreshTimer;
     private readonly AsyncInitializationGate _initialization = new();
     private List<string> _hiddenKeys = [];
+    private List<string> _projectOrder = [];
     private List<ProjectCardViewModel> _allCards = [];
 
     [ObservableProperty]
@@ -667,6 +668,7 @@ public partial class DashboardViewModel : ObservableObject
         AutoRefreshMinutes = settings.DashboardAutoRefreshMinutes;
         TodayQueueLimit = settings.DashboardTodayQueueLimit;
         _hiddenKeys = configService.LoadHiddenProjects();
+        _projectOrder = configService.LoadProjectOrder();
 
         _pinnedFoldersList = configService.LoadPinnedFolders();
         foreach (var pf in _pinnedFoldersList) PinnedFolders.Add(pf);
@@ -821,6 +823,20 @@ public partial class DashboardViewModel : ObservableObject
                     IsHidden = isHidden
                 });
             }
+        }
+
+        if (_projectOrder.Count > 0)
+        {
+            var rank = new Dictionary<string, int>(StringComparer.Ordinal);
+            for (int i = 0; i < _projectOrder.Count; i++)
+                rank.TryAdd(_projectOrder[i], i);
+
+            nextCards = nextCards
+                .Select((card, idx) => (card, order: rank.TryGetValue(card.Info.HiddenKey, out var r) ? r : int.MaxValue, idx))
+                .OrderBy(x => x.order)
+                .ThenBy(x => x.idx)
+                .Select(x => x.card)
+                .ToList();
         }
 
         _allCards = nextCards;
@@ -1251,6 +1267,40 @@ public partial class DashboardViewModel : ObservableObject
             if (current >= 0) Projects.Move(current, i);
             else Projects.Insert(i, target[i]);
         }
+    }
+
+    public void MoveProject(ProjectCardViewModel source, ProjectCardViewModel target)
+    {
+        if (ReferenceEquals(source, target)) return;
+        var fromIndex = _allCards.IndexOf(source);
+        var toIndex = _allCards.IndexOf(target);
+        if (fromIndex < 0 || toIndex < 0 || fromIndex == toIndex) return;
+
+        _allCards.RemoveAt(fromIndex);
+        _allCards.Insert(toIndex, source);
+        _projectOrder = _allCards
+            .Select(c => c.Info.HiddenKey)
+            .Distinct(StringComparer.Ordinal)
+            .ToList();
+        _configService.SaveProjectOrder(_projectOrder);
+        ApplyFilterCore();
+    }
+
+    public bool CanMoveProject(ProjectCardViewModel card, int delta)
+    {
+        var idx = Projects.IndexOf(card);
+        if (idx < 0) return false;
+        var targetIdx = idx + delta;
+        return targetIdx >= 0 && targetIdx < Projects.Count;
+    }
+
+    public void MoveProjectByOffset(ProjectCardViewModel card, int delta)
+    {
+        var idx = Projects.IndexOf(card);
+        if (idx < 0) return;
+        var targetIdx = idx + delta;
+        if (targetIdx < 0 || targetIdx >= Projects.Count) return;
+        MoveProject(card, Projects[targetIdx]);
     }
 
     public void HideProject(ProjectCardViewModel card)

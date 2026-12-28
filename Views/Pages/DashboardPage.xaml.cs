@@ -320,6 +320,30 @@ public partial class DashboardPage : WpfUserControl, INavigableView<DashboardVie
     private void OnRefreshClick(object sender, RoutedEventArgs e)
         => _ = ViewModel.RefreshAsync(force: true);
 
+    private void OnProjectMenuOpened(object sender, RoutedEventArgs e)
+    {
+        if (sender is not ContextMenu menu || menu.DataContext is not ProjectCardViewModel card) return;
+        foreach (var item in menu.Items.OfType<System.Windows.Controls.MenuItem>())
+        {
+            if (item.Tag is "up")
+                item.IsEnabled = ViewModel.CanMoveProject(card, -1);
+            else if (item.Tag is "down")
+                item.IsEnabled = ViewModel.CanMoveProject(card, 1);
+        }
+    }
+
+    private void OnMoveProjectUpClick(object sender, RoutedEventArgs e)
+    {
+        if (GetCard(sender) is { } card)
+            ViewModel.MoveProjectByOffset(card, -1);
+    }
+
+    private void OnMoveProjectDownClick(object sender, RoutedEventArgs e)
+    {
+        if (GetCard(sender) is { } card)
+            ViewModel.MoveProjectByOffset(card, 1);
+    }
+
     private void OnHideProject(object sender, RoutedEventArgs e)
     {
         if (GetCard(sender) is not { } card || card.IsHidden) return;
@@ -1496,6 +1520,75 @@ public partial class DashboardPage : WpfUserControl, INavigableView<DashboardVie
         dialog.Loaded += (_, _) => input.Focus();
         dialog.ShowDialog();
         return Task.FromResult(result);
+    }
+
+    // ===== Projects ドラッグ&ドロップ =====
+
+    private System.Windows.Point _projectDragStart;
+
+    private void OnProjectRowMouseDown(object sender, MouseButtonEventArgs e)
+    {
+        _projectDragStart = e.GetPosition(null);
+    }
+
+    private void OnProjectRowMouseMove(object sender, System.Windows.Input.MouseEventArgs e)
+    {
+        if (e.LeftButton != MouseButtonState.Pressed) return;
+        if (sender is not FrameworkElement { DataContext: ProjectCardViewModel card }) return;
+        var diff = e.GetPosition(null) - _projectDragStart;
+        if (Math.Abs(diff.X) < SystemParameters.MinimumHorizontalDragDistance &&
+            Math.Abs(diff.Y) < SystemParameters.MinimumVerticalDragDistance) return;
+        Mouse.Capture(null);
+        DragDrop.DoDragDrop((DependencyObject)sender, card, System.Windows.DragDropEffects.Move);
+    }
+
+    private void OnProjectRowDragEnter(object sender, System.Windows.DragEventArgs e)
+    {
+        if (!e.Data.GetDataPresent(typeof(ProjectCardViewModel)))
+        {
+            e.Effects = System.Windows.DragDropEffects.None;
+            return;
+        }
+        e.Effects = System.Windows.DragDropEffects.Move;
+        e.Handled = true;
+        if (sender is Border b
+            && b.DataContext is ProjectCardViewModel target
+            && e.Data.GetData(typeof(ProjectCardViewModel)) is ProjectCardViewModel source
+            && !ReferenceEquals(source, target))
+        {
+            b.BorderBrush = (System.Windows.Media.Brush)Application.Current.Resources["color.accent"];
+            b.BorderThickness = new Thickness(0, 2, 0, 0);
+        }
+    }
+
+    private void OnProjectRowDragOver(object sender, System.Windows.DragEventArgs e)
+    {
+        e.Effects = e.Data.GetDataPresent(typeof(ProjectCardViewModel))
+            ? System.Windows.DragDropEffects.Move
+            : System.Windows.DragDropEffects.None;
+        e.Handled = true;
+    }
+
+    private void OnProjectRowDragLeave(object sender, System.Windows.DragEventArgs e)
+    {
+        if (sender is Border b)
+            ResetProjectRowDropVisual(b);
+    }
+
+    private void OnProjectRowDrop(object sender, System.Windows.DragEventArgs e)
+    {
+        if (sender is Border b)
+            ResetProjectRowDropVisual(b);
+        if (sender is not FrameworkElement { DataContext: ProjectCardViewModel target }) return;
+        if (e.Data.GetData(typeof(ProjectCardViewModel)) is not ProjectCardViewModel source) return;
+        if (ReferenceEquals(source, target)) return;
+        ViewModel.MoveProject(source, target);
+    }
+
+    private static void ResetProjectRowDropVisual(Border b)
+    {
+        b.SetResourceReference(Border.BorderBrushProperty, "AppBorderSubtle");
+        b.BorderThickness = new Thickness(0, 1, 0, 0);
     }
 
     // ===== Pinned Folders ドラッグ&ドロップ =====

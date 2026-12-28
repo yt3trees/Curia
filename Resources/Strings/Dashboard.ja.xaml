@@ -37,6 +37,8 @@
     <sys:String x:Key="Str_Dashboard_TeamView">チームビュー</sys:String>
     <sys:String x:Key="Str_Dashboard_OpenTerminalWith">次の端末で開く</sys:String>
     <sys:String x:Key="Str_Dashboard_PinFolderByPath">パスでフォルダーを固定...</sys:String>
+    <sys:String x:Key="Str_Dashboard_MoveProjectUp">上へ移動</sys:String>
+    <sys:String x:Key="Str_Dashboard_MoveProjectDown">下へ移動</sys:String>
     <sys:String x:Key="Str_Dashboard_HideProject">プロジェクトを非表示</sys:String>
     <sys:String x:Key="Str_Dashboard_ShowProject">プロジェクトを表示</sys:String>
     <sys:String x:Key="Str_Dashboard_Workstream">ワークストリーム</sys:String>

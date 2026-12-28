@@ -68,7 +68,8 @@
             <MenuItem Header="{DynamicResource Str_Dashboard_AgentCopilot}" Tag="copilot" Click="OnTermMenuAgent" />
         </ContextMenu>
 
-        <ContextMenu x:Key="ProjectMenu" DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}">
+        <ContextMenu x:Key="ProjectMenu" DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}"
+                     Opened="OnProjectMenuOpened">
             <MenuItem Header="{DynamicResource Str_Dashboard_ContextBriefing}" Click="OnBriefingClickAsync" Visibility="{Binding Data.IsAiEnabled, Source={StaticResource PageProxy}, Converter={StaticResource BooleanToVisibilityConverter}}" />
             <MenuItem Header="{DynamicResource Str_Dashboard_UpdateFocus}" Click="OnAutoUpdateFocusClickAsync"
                       ToolTip="{DynamicResource Str_Dashboard_UpdateFocusTooltip}"
@@ -109,6 +110,9 @@
             <Separator />
             <MenuItem Header="{DynamicResource Str_Dashboard_PinWorkFolderMenu}" Click="OnDirMenuPinGeneralWorkFolder" />
             <MenuItem Header="{DynamicResource Str_Dashboard_PinFolderByPath}" Click="OnPinGeneralWorkFolderByPathClick" />
+            <Separator />
+            <MenuItem Header="{DynamicResource Str_Dashboard_MoveProjectUp}" Tag="up" Click="OnMoveProjectUpClick" />
+            <MenuItem Header="{DynamicResource Str_Dashboard_MoveProjectDown}" Tag="down" Click="OnMoveProjectDownClick" />
             <Separator />
             <MenuItem Header="{DynamicResource Str_Dashboard_HideProject}" Click="OnHideProject"
                       Visibility="{Binding IsHidden, Converter={StaticResource InverseBoolToVisConverter}}" />
@@ -330,7 +334,14 @@
         <DataTemplate x:Key="ProjectRow" DataType="{x:Type vm:ProjectCardViewModel}">
             <StackPanel>
                 <Border Height="56" Padding="8,0"
-                        BorderBrush="{DynamicResource AppBorderSubtle}" BorderThickness="0,1,0,0">
+                        BorderBrush="{DynamicResource AppBorderSubtle}" BorderThickness="0,1,0,0"
+                        AllowDrop="True"
+                        PreviewMouseLeftButtonDown="OnProjectRowMouseDown"
+                        PreviewMouseMove="OnProjectRowMouseMove"
+                        DragEnter="OnProjectRowDragEnter"
+                        DragOver="OnProjectRowDragOver"
+                        DragLeave="OnProjectRowDragLeave"
+                        Drop="OnProjectRowDrop">
                     <Border.Style>
                         <Style TargetType="Border">
                             <Setter Property="Background" Value="Transparent" />
@@ -419,15 +430,17 @@
                             <ItemsControl ItemsSource="{Binding ActivityDays}" Focusable="False">
                                 <ItemsControl.ItemsPanel>
                                     <ItemsPanelTemplate>
-                                        <StackPanel Orientation="Horizontal" />
+                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Height="16" />
                                     </ItemsPanelTemplate>
                                 </ItemsControl.ItemsPanel>
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate DataType="{x:Type vm:ActivityDay}">
-                                        <Border x:Name="Bar" Width="2" Height="12" Margin="0,0,1,0"
+                                        <Border x:Name="Bar" Width="2" Height="8" Margin="0,0,1,0"
+                                                CornerRadius="1" VerticalAlignment="Bottom"
                                                 Background="{DynamicResource AppSurface2}" />
                                         <DataTemplate.Triggers>
                                             <DataTrigger Binding="{Binding IsActive}" Value="True">
+                                                <Setter TargetName="Bar" Property="Height" Value="14" />
                                                 <Setter TargetName="Bar" Property="Background" Value="{DynamicResource color.accent}" />
                                             </DataTrigger>
                                         </DataTemplate.Triggers>
@@ -622,6 +635,9 @@
                                    Typography.NumeralAlignment="Tabular" />
                     </StackPanel>
                 </ui:Button>
+                <Border Width="1" Height="20" Margin="12,0,4,0" VerticalAlignment="Center"
+                        Background="{DynamicResource AppBorderSubtle}"
+                        Visibility="{Binding IsAiEnabled, Converter={StaticResource BooleanToVisibilityConverter}}" />
                 <ui:Button Style="{StaticResource SecondaryButton}" Margin="8,0,0,0" Content="{DynamicResource Str_Dashboard_PlanMyDay}"
                            ToolTip="{DynamicResource Str_Dashboard_PlanMyDayTooltip}"
                            Click="OnTimeBlockClickAsync"
@@ -755,34 +771,36 @@
                         <RowDefinition Height="*" />
                     </Grid.RowDefinitions>
 
-                    <Grid Margin="20,12,12,8">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
-                            <ColumnDefinition Width="Auto" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
-                        <TextBlock Text="{DynamicResource Str_Common_Today}" FontSize="17" FontWeight="SemiBold" LineHeight="24"
-                                   VerticalAlignment="Center" Foreground="{DynamicResource AppText}"
-                                   ToolTip="{Binding TodayQueueStatus}" />
-                        <ComboBox Grid.Column="1" Style="{StaticResource InputComboBox}" Width="152"
-                                  VerticalAlignment="Center"
-                                  ItemsSource="{Binding ProjectFilterItems}"
-                                  SelectedItem="{Binding SelectedProjectFilter, Mode=TwoWay}"
-                                  ToolTip="{Binding SelectedProjectFilter}"
-                                  AutomationProperties.Name="{DynamicResource Str_Dashboard_FilterByProject}" />
-                        <ui:Button Grid.Column="2" Style="{StaticResource IconButton}" Margin="8,0,0,0"
-                                   Background="{DynamicResource AppPillSurface}" Foreground="{DynamicResource AppText}"
-                                   Click="OnAddTaskClick"
-                                   ToolTip="{DynamicResource Str_Dashboard_AddNewTask}" AutomationProperties.Name="{DynamicResource Str_Dashboard_AddNewTask}">
-                            <ui:SymbolIcon Symbol="Add20" FontSize="20" />
-                        </ui:Button>
-                        <ui:Button x:Name="TodayMoreBtn" Grid.Column="3" Style="{StaticResource IconButton}" Margin="8,0,0,0"
-                                   ContextMenu="{StaticResource TodayMenu}" Click="OnMoreClick"
-                                   ToolTip="{DynamicResource Str_Dashboard_More}" AutomationProperties.Name="{DynamicResource Str_Dashboard_MoreTodayActions}">
-                            <ui:SymbolIcon Symbol="MoreHorizontal20" FontSize="20" />
-                        </ui:Button>
-                    </Grid>
+                    <Border BorderBrush="{DynamicResource AppBorderSubtle}" BorderThickness="0,0,0,1" Padding="20,12,12,12">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="{DynamicResource Str_Common_Today}" FontSize="17" FontWeight="SemiBold" LineHeight="24"
+                                       VerticalAlignment="Center" Foreground="{DynamicResource AppText}"
+                                       ToolTip="{Binding TodayQueueStatus}" />
+                            <ComboBox Grid.Column="1" Style="{StaticResource InputComboBox}" Width="152"
+                                      VerticalAlignment="Center"
+                                      ItemsSource="{Binding ProjectFilterItems}"
+                                      SelectedItem="{Binding SelectedProjectFilter, Mode=TwoWay}"
+                                      ToolTip="{Binding SelectedProjectFilter}"
+                                      AutomationProperties.Name="{DynamicResource Str_Dashboard_FilterByProject}" />
+                            <ui:Button Grid.Column="2" Style="{StaticResource IconButton}" Margin="8,0,0,0"
+                                       Background="{DynamicResource AppPillSurface}" Foreground="{DynamicResource AppText}"
+                                       Click="OnAddTaskClick"
+                                       ToolTip="{DynamicResource Str_Dashboard_AddNewTask}" AutomationProperties.Name="{DynamicResource Str_Dashboard_AddNewTask}">
+                                <ui:SymbolIcon Symbol="Add20" FontSize="20" />
+                            </ui:Button>
+                            <ui:Button x:Name="TodayMoreBtn" Grid.Column="3" Style="{StaticResource IconButton}" Margin="8,0,0,0"
+                                       ContextMenu="{StaticResource TodayMenu}" Click="OnMoreClick"
+                                       ToolTip="{DynamicResource Str_Dashboard_More}" AutomationProperties.Name="{DynamicResource Str_Dashboard_MoreTodayActions}">
+                                <ui:SymbolIcon Symbol="MoreHorizontal20" FontSize="20" />
+                            </ui:Button>
+                        </Grid>
+                    </Border>
 
                     <ScrollViewer x:Name="TodayScroll" Grid.Row="1"
                                   VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
@@ -937,7 +955,7 @@
                                 </ListBox.GroupStyle>
                             </ListBox>
 
-                            <TextBlock Text="{Binding TodayMessage}" Margin="20,8" FontSize="14" LineHeight="20" TextWrapping="Wrap"
+                            <TextBlock Text="{Binding TodayMessage}" Margin="20,16" FontSize="14" LineHeight="20" TextWrapping="Wrap"
                                        Foreground="{DynamicResource AppSubtext0}"
                                        Visibility="{Binding HasTodayMessage, Converter={StaticResource BooleanToVisibilityConverter}}" />
 
