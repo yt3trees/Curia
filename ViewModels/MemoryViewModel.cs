@@ -71,6 +71,7 @@ public partial class MemoryViewModel : ObservableObject
     [ObservableProperty] private MemoryFileItem? selectedSharingItem;
     [ObservableProperty] private string status = "";
     [ObservableProperty] private string root = "";
+    private List<string> _additionalRoots = [];
     [ObservableProperty] private List<WorkRootCandidate> workRootCandidates = [];
     public bool HasWorkRootCandidates => WorkRootCandidates.Count > 0;
     [ObservableProperty] private bool enabled;
@@ -128,7 +129,9 @@ public partial class MemoryViewModel : ObservableObject
         {
             var saved = Snapshot?.Options;
             if (saved == null) return false;
-            return !string.Equals(Root, saved.Root, StringComparison.Ordinal) ||
+            var currentRoots = GetSelectedRoots();
+            var savedRoots = saved.AllRoots().Select(NormalizePathForCompare).ToList();
+            return !currentRoots.SequenceEqual(savedRoots, StringComparer.OrdinalIgnoreCase) ||
                    Enabled != saved.Enabled ||
                    Intake != saved.Intake ||
                    ShareTitles != saved.ShareTitles ||
@@ -462,8 +465,58 @@ public partial class MemoryViewModel : ObservableObject
     [RelayCommand]
     private void SelectWorkRoot(string? path)
     {
-        if (!string.IsNullOrWhiteSpace(path))
-            Root = path;
+        if (string.IsNullOrWhiteSpace(path)) return;
+        var target = NormalizePathForCompare(path);
+        var current = GetSelectedRoots();
+        var existingIndex = current.FindIndex(r => string.Equals(r, target, StringComparison.OrdinalIgnoreCase));
+        if (existingIndex >= 0)
+        {
+            if (current.Count <= 1) return;
+            current.RemoveAt(existingIndex);
+        }
+        else
+        {
+            current.Add(target);
+        }
+        ApplySelectedRoots(current);
+    }
+
+    public void AddOrSelectWorkRoot(string? path)
+    {
+        if (string.IsNullOrWhiteSpace(path)) return;
+        var target = NormalizePathForCompare(path);
+        var current = GetSelectedRoots();
+        if (!current.Contains(target, StringComparer.OrdinalIgnoreCase))
+            current.Add(target);
+        ApplySelectedRoots(current);
+        RebuildWorkRootCandidates(Project);
+    }
+
+    private List<string> GetSelectedRoots()
+    {
+        var list = new List<string>();
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        void Add(string? p)
+        {
+            var n = NormalizePathForCompare(p);
+            if (!string.IsNullOrEmpty(n) && seen.Add(n)) list.Add(n);
+        }
+        Add(Root);
+        foreach (var r in _additionalRoots) Add(r);
+        return list;
+    }
+
+    private void ApplySelectedRoots(List<string> roots)
+    {
+        _additionalRoots = roots.Count > 1 ? roots.Skip(1).ToList() : [];
+        var primary = roots.Count > 0 ? roots[0] : "";
+        if (!string.Equals(Root, primary, StringComparison.Ordinal))
+            Root = primary;
+        else
+        {
+            OnPropertyChanged(nameof(HasUnsavedConnection));
+            UpdateWorkRootSelection();
+        }
     }
 
     private void RebuildWorkRootCandidates(ProjectInfo? project)
@@ -507,6 +560,14 @@ public partial class MemoryViewModel : ObservableObject
 
             foreach (var r in repos.OrderByDescending(x => x.IsGit).ThenBy(x => x.Label, StringComparer.OrdinalIgnoreCase))
                 items.Add(new WorkRootCandidate(r.Label, r.FullPath));
+
+            foreach (var selected in GetSelectedRoots())
+            {
+                if (!seen.Add(selected)) continue;
+                var rel = Path.GetRelativePath(projectRoot, selected).Replace('/', '\\');
+                var label = rel.StartsWith("..", StringComparison.Ordinal) || Path.IsPathRooted(rel) ? selected : rel;
+                items.Add(new WorkRootCandidate(label, selected));
+            }
         }
 
         WorkRootCandidates = items;
@@ -515,9 +576,9 @@ public partial class MemoryViewModel : ObservableObject
 
     private void UpdateWorkRootSelection()
     {
-        var normalized = NormalizePathForCompare(Root);
+        var selectedSet = GetSelectedRoots().ToHashSet(StringComparer.OrdinalIgnoreCase);
         foreach (var item in WorkRootCandidates)
-            item.IsSelected = string.Equals(normalized, NormalizePathForCompare(item.FullPath), StringComparison.OrdinalIgnoreCase);
+            item.IsSelected = selectedSet.Contains(NormalizePathForCompare(item.FullPath));
     }
 
     private static string NormalizePathForCompare(string? path)
@@ -1247,7 +1308,9 @@ public partial class MemoryViewModel : ObservableObject
     }
 
     [RelayCommand] private Task RefreshAsync() => ReloadAsync(false);
-    [RelayCommand] private Task SaveAsync() => ReloadAsync(false, new(Root, Enabled, Intake, ShareTitles, ShareHandoffs, Tasks, Intake && McpHandoffs));
+    [RelayCommand] private Task SaveAsync() => ReloadAsync(false,
+        new(Root, Enabled, Intake, ShareTitles, ShareHandoffs, Tasks, Intake && McpHandoffs,
+            _additionalRoots.Count > 0 ? _additionalRoots.ToArray() : null));
     [RelayCommand] private Task ReviewAsync(string action) => Entry == null ? Task.CompletedTask : ReloadAsync(false, action: action);
     [RelayCommand] private void Editor() { if (Project != null && File?.Editable != null) OpenEditor?.Invoke(Project, File.Editable); }
     [RelayCommand] private void Wiki() { if (Project != null) OpenWiki?.Invoke(Project); }
@@ -1331,7 +1394,7 @@ public partial class MemoryViewModel : ObservableObject
             SharingItems = []; SelectedSharingItem = null;
             Entry = null; Snapshot = null; Proposals = []; Proposal = null;
             ClearReviewState();
-            Query = ""; Kind = "All"; SelectedCategory = CategoryOptions.FirstOrDefault(); Root = "";
+            Query = ""; Kind = "All"; SelectedCategory = CategoryOptions.FirstOrDefault(); _additionalRoots = []; Root = "";
             Enabled = Intake = ShareTitles = ShareHandoffs = Tasks = McpHandoffs = false;
         }
         try
@@ -1358,8 +1421,10 @@ public partial class MemoryViewModel : ObservableObject
             if (!passive)
             {
                 var o = data.Options;
+                _additionalRoots = o.AdditionalRoots?.ToList() ?? [];
                 Root = o.Root; Enabled = o.Enabled; Intake = o.Intake; ShareTitles = o.ShareTitles;
                 ShareHandoffs = o.ShareHandoffs; Tasks = o.Tasks; McpHandoffs = o.McpHandoffs;
+                RebuildWorkRootCandidates(p);
                 OnPropertyChanged(nameof(HasUnsavedConnection));
             }
             _all = items;

@@ -317,8 +317,8 @@ public sealed partial class MemoryService
             string[] keepEvidence, foldEvidence;
             try
             {
-                keepEvidence = Check(keepLive.Note, scope, options.Root);
-                foldEvidence = Check(foldLive.Note, scope, options.Root);
+                keepEvidence = Check(keepLive.Note, scope, options.AllRoots());
+                foldEvidence = Check(foldLive.Note, scope, options.AllRoots());
             }
             catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException or ArgumentException)
             {
@@ -335,7 +335,7 @@ public sealed partial class MemoryService
                     ? "verified" : "reported",
                 evidence, null, keepLive.Note.Task);
             string[] mergedEvidence;
-            try { mergedEvidence = Check(note, scope, options.Root); }
+            try { mergedEvidence = Check(note, scope, options.AllRoots()); }
             catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException or ArgumentException)
             {
                 throw new IOException("Invalid consolidated record.", ex);

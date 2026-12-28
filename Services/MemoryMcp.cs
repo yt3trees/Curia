@@ -104,8 +104,9 @@ public sealed partial class MemoryService
                 id = request["id"];
                 if (id == null) continue;
                 var options = Load<MemoryOptions?>(settings, null);
+                var cwd = Path.TrimEndingDirectorySeparator(Path.GetFullPath(Environment.CurrentDirectory));
                 if (options is not { Enabled:true } || !(options.Tasks || options.Intake && options.McpHandoffs) ||
-                    !string.Equals(Path.TrimEndingDirectorySeparator(options.Root), Environment.CurrentDirectory, StringComparison.OrdinalIgnoreCase))
+                    !options.AllRoots().Any(r => string.Equals(Path.TrimEndingDirectorySeparator(Path.GetFullPath(r)), cwd, StringComparison.OrdinalIgnoreCase)))
                     throw new IOException();
                 var args = request["params"];
                 object result = request["method"]?.ToString() switch
@@ -208,7 +209,7 @@ public sealed partial class MemoryService
             if (!permissions.Intake || !permissions.McpHandoffs || args.Count != 1) throw new IOException();
             var note = args["handoff"]!.Deserialize<MemoryEvent>(Json) ?? throw new IOException();
             var scope = Load<MemoryScope?>(CollaborationPaths.Child(folder, "scope.json"), null) ?? throw new IOException();
-            Check(note, scope, permissions.Root);
+            Check(note, scope, permissions.AllRoots());
             var target = CollaborationPaths.Child(folder, "mcp-intake/" + note.RequestId + ".json");
             var content = JsonSerializer.Serialize(note, Json);
             var hash = NoteHash(note);

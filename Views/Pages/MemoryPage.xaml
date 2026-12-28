@@ -289,14 +289,19 @@
                                                 BorderBrush="{DynamicResource AppBorderSubtle}"
                                                 BorderThickness="1" CornerRadius="6"
                                                 Padding="{TemplateBinding Padding}">
-                                            <TextBlock x:Name="ChipText" Text="{Binding Label}" FontSize="12"
-                                                       Foreground="{DynamicResource AppSubtext0}"/>
+                                            <StackPanel Orientation="Horizontal">
+                                                <TextBlock x:Name="ChipCheck" Text="✓ " FontSize="12" FontWeight="SemiBold"
+                                                           Foreground="{DynamicResource AppBlue}" Visibility="Collapsed"/>
+                                                <TextBlock x:Name="ChipText" Text="{Binding Label}" FontSize="12"
+                                                           Foreground="{DynamicResource AppSubtext0}"/>
+                                            </StackPanel>
                                         </Border>
                                         <ControlTemplate.Triggers>
                                             <DataTrigger Binding="{Binding IsSelected}" Value="True">
                                                 <Setter TargetName="ChipBorder" Property="Background" Value="{DynamicResource SoftBlueBg}"/>
                                                 <Setter TargetName="ChipBorder" Property="BorderBrush" Value="{DynamicResource AppBlue}"/>
                                                 <Setter TargetName="ChipText" Property="Foreground" Value="{DynamicResource AppText}"/>
+                                                <Setter TargetName="ChipCheck" Property="Visibility" Value="Visible"/>
                                             </DataTrigger>
                                             <Trigger Property="IsMouseOver" Value="True">
                                                 <Setter TargetName="ChipBorder" Property="BorderBrush" Value="{DynamicResource AppBlue}"/>

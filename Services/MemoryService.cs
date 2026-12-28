@@ -179,6 +179,9 @@ public sealed partial class MemoryService(ConfigService config, ProjectDiscovery
         && value.Length <= limit && !value.Any(char.IsControl) && !Unsafe.IsMatch(value);
 
     private static string[] Check(MemoryEvent e, MemoryScope scope, string root)
+        => Check(e, scope, [root]);
+
+    private static string[] Check(MemoryEvent e, MemoryScope scope, IReadOnlyList<string> roots)
     {
         if (e.Schema != 1 || !ValidId(e.RequestId) || e.Kind != "handoff" || e.Scope != scope ||
             e.Source is not ("claude_code" or "copilot_cli" or "copilot_chat") ||
@@ -193,8 +196,12 @@ public sealed partial class MemoryService(ConfigService config, ProjectDiscovery
         {
             if (!Safe(relative, 240) || relative.Split('/','\\').Any(x => x.StartsWith('.')))
                 throw new InvalidDataException("Invalid evidence.");
-            var file = new FileInfo(CollaborationPaths.Child(root, relative));
-            return file.Exists ? $"{file.Length}/{file.LastWriteTimeUtc.Ticks}" : "missing";
+            foreach (var root in roots)
+            {
+                var file = new FileInfo(CollaborationPaths.Child(root, relative));
+                if (file.Exists) return $"{file.Length}/{file.LastWriteTimeUtc.Ticks}";
+            }
+            return "missing";
         }).ToArray();
     }
 
@@ -246,7 +253,7 @@ public sealed partial class MemoryService(ConfigService config, ProjectDiscovery
                     if (previous != hash) throw new InvalidDataException("Request ID conflict.");
                     continue;
                 }
-                var evidence = Check(note, scope, options.Root);
+                var evidence = Check(note, scope, options.AllRoots());
                 if (id.StartsWith("probe-", StringComparison.Ordinal) && note.Summary == "Curia connection test")
                 {
                     ledger.LastProbe = $"{id} · {note.Source} · {DateTimeOffset.Now:g}";
@@ -338,26 +345,42 @@ public sealed partial class MemoryService(ConfigService config, ProjectDiscovery
             if (set != null)
             {
                 if (!set.Enabled) set = options with { Enabled = false, Intake = false, Tasks = false };
-                var relative = Path.GetRelativePath(project.Path, set.Root);
-                if (set.Enabled && (!Directory.Exists(set.Root) || !Path.IsPathFullyQualified(set.Root) ||
-                    relative != "." && !Directory.Exists(CollaborationPaths.Child(project.Path, relative))))
-                    throw new IOException("Select an existing project directory or a subdirectory without links.");
-                if (options.Enabled && set.Enabled && !string.Equals(options.Root, set.Root, StringComparison.OrdinalIgnoreCase))
-                    throw new IOException("Disable the previous work root before reconnecting.");
-                if (ledger.Entries.Count > 0 && !string.Equals(options.Root, set.Root, StringComparison.OrdinalIgnoreCase))
-                    throw new IOException("Existing memory belongs to another work root.");
+                var candidateRoots = set.AllRoots();
                 if (set.Enabled)
                 {
-                    set = set with { Root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(set.Root)) };
+                    if (candidateRoots.Count == 0)
+                        throw new IOException("Select an existing project directory or a subdirectory without links.");
+                    var normalizedRoots = new List<string>(candidateRoots.Count);
+                    var seenRoots = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                    foreach (var candidate in candidateRoots)
+                    {
+                        if (!Directory.Exists(candidate) || !Path.IsPathFullyQualified(candidate))
+                            throw new IOException("Select an existing project directory or a subdirectory without links.");
+                        var full = Path.TrimEndingDirectorySeparator(Path.GetFullPath(candidate));
+                        var relative = Path.GetRelativePath(project.Path, full);
+                        if (relative != "." && !Directory.Exists(CollaborationPaths.Child(project.Path, relative)))
+                            throw new IOException("Select an existing project directory or a subdirectory without links.");
+                        if (seenRoots.Add(full)) normalizedRoots.Add(full);
+                    }
+                    set = set with
+                    {
+                        Root = normalizedRoots[0],
+                        AdditionalRoots = normalizedRoots.Count > 1 ? normalizedRoots.Skip(1).ToArray() : null
+                    };
                     if (Directory.Exists(Base))
                     foreach (var other in Directory.EnumerateDirectories(Base))
                     {
                         if (string.Equals(folder, other, StringComparison.OrdinalIgnoreCase) ||
                             !Regex.IsMatch(Path.GetFileName(other), @"^[A-F0-9]{32}$")) continue;
                         var file = CollaborationPaths.Child(Base, Path.GetFileName(other) + "/options.json");
-                        if (Load<MemoryOptions?>(file, null) is { Enabled:true } registered &&
-                            string.Equals(set.Root, Path.TrimEndingDirectorySeparator(Path.GetFullPath(registered.Root)), StringComparison.OrdinalIgnoreCase))
-                            throw new IOException("Work root already assigned. Choose a separate directory or disable the other connection.");
+                        if (Load<MemoryOptions?>(file, null) is { Enabled: true } registered)
+                        {
+                            var registeredRoots = registered.AllRoots()
+                                .Select(r => Path.TrimEndingDirectorySeparator(Path.GetFullPath(r)))
+                                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+                            if (normalizedRoots.Any(registeredRoots.Contains))
+                                throw new IOException("Work root already assigned. Choose a separate directory or disable the other connection.");
+                        }
                     }
                     foreach (var parent in new[] { config.LoadSettings().CloudSyncRoot, config.LoadSettings().ObsidianVaultRoot, project.Path })
                     {
@@ -388,7 +411,7 @@ public sealed partial class MemoryService(ConfigService config, ProjectDiscovery
             {
                 if (action is "Fact" or "Lesson" or "Preference" or "Decision" or "Follow-up")
                 {
-                    var versions = Check(selected.Note, scope, options.Root);
+                    var versions = Check(selected.Note, scope, options.AllRoots());
                     if (versions.Contains("missing") || !versions.SequenceEqual(selected.EvidenceVersions))
                         throw new IOException("Evidence changed. Review new evidence first.");
                 }
@@ -401,14 +424,19 @@ public sealed partial class MemoryService(ConfigService config, ProjectDiscovery
                 if (selected != null) { Store(data, ledger); WriteJournal(folder, ledger); }
                 return new(options, folder, "", ledger.Entries, "Connection off");
             }
-            var subdir = Path.GetRelativePath(project.Path, options.Root);
-            if (!Directory.Exists(options.Root) || subdir != "." &&
-                !Directory.Exists(CollaborationPaths.Child(project.Path, subdir))) throw new IOException("Work root unavailable.");
+            var activeRoots = options.AllRoots();
+            if (activeRoots.Count == 0) throw new IOException("Work root unavailable.");
+            foreach (var activeRoot in activeRoots)
+            {
+                var subdir = Path.GetRelativePath(project.Path, activeRoot);
+                if (!Directory.Exists(activeRoot) || subdir != "." &&
+                    !Directory.Exists(CollaborationPaths.Child(project.Path, subdir))) throw new IOException("Work root unavailable.");
+            }
             if (options.Intake) status = Collect(folder, scope, options, ledger);
             foreach (var item in ledger.Entries.Where(e => e.State is "Daily" or "Approved").ToList())
             {
                 string[] current;
-                try { current = Check(item.Note, scope, options.Root); }
+                try { current = Check(item.Note, scope, activeRoots); }
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
                 { current = ["missing"]; }
                 if (current.Contains("missing") || !current.SequenceEqual(item.EvidenceVersions))

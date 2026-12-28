@@ -46,7 +46,7 @@ public partial class MemoryPage : System.Windows.Controls.UserControl
             InitialDirectory = !string.IsNullOrWhiteSpace(initial) && System.IO.Directory.Exists(initial) ? initial : ""
         };
         if (dialog.ShowDialog(Window.GetWindow(this)) == true && !string.IsNullOrWhiteSpace(dialog.FolderName))
-            _vm.Root = dialog.FolderName;
+            _vm.AddOrSelectWorkRoot(dialog.FolderName);
     }
 
     private void OnSharingItemHelpClick(object sender, RoutedEventArgs e)

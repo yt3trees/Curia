@@ -19,7 +19,25 @@ public sealed record MemoryEntry(
 }
 
 public sealed record MemoryOptions(string Root, bool Enabled = false, bool Intake = false,
-    bool ShareTitles = false, bool ShareHandoffs = false, bool Tasks = false, bool McpHandoffs = false);
+    bool ShareTitles = false, bool ShareHandoffs = false, bool Tasks = false, bool McpHandoffs = false,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<string>? AdditionalRoots = null)
+{
+    public IReadOnlyList<string> AllRoots()
+    {
+        var list = new List<string>();
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        void Add(string? path)
+        {
+            if (string.IsNullOrWhiteSpace(path)) return;
+            var normalized = System.IO.Path.TrimEndingDirectorySeparator(path.Trim());
+            if (seen.Add(normalized)) list.Add(normalized);
+        }
+        Add(Root);
+        if (AdditionalRoots != null)
+            foreach (var r in AdditionalRoots) Add(r);
+        return list;
+    }
+}
 public sealed record MemorySnapshot(MemoryOptions Options, string Folder, string Resume,
     IReadOnlyList<MemoryEntry> Entries, string Status)
 {
