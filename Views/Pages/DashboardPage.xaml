@@ -65,7 +65,7 @@
 
         <ContextMenu x:Key="TerminalMenu" DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}">
             <MenuItem Header="{DynamicResource Str_Dashboard_AgentClaude}"  Tag="claude"  Click="OnTermMenuAgent" />
-            <MenuItem Header="{DynamicResource Str_Dashboard_AgentGemini}"  Tag="gemini"  Click="OnTermMenuAgent" />
+            <MenuItem Header="{DynamicResource Str_Dashboard_AgentAntigravity}"  Tag="agy"  Click="OnTermMenuAgent" />
             <MenuItem Header="{DynamicResource Str_Dashboard_AgentCodex}"   Tag="codex"   Click="OnTermMenuAgent" />
             <MenuItem Header="{DynamicResource Str_Dashboard_AgentCopilot}" Tag="copilot" Click="OnTermMenuAgent" />
         </ContextMenu>
@@ -105,7 +105,7 @@
             <MenuItem Header="{DynamicResource Str_Dashboard_CreateTodayWorkFolder}" Click="OnDirMenuCreateTodayGeneralWork" />
             <MenuItem Header="{DynamicResource Str_Dashboard_OpenTerminalWith}">
                 <MenuItem Header="{DynamicResource Str_Dashboard_AgentClaude}"  Tag="claude"  Click="OnTermMenuAgent" />
-                <MenuItem Header="{DynamicResource Str_Dashboard_AgentGemini}"  Tag="gemini"  Click="OnTermMenuAgent" />
+                <MenuItem Header="{DynamicResource Str_Dashboard_AgentAntigravity}"  Tag="agy"  Click="OnTermMenuAgent" />
                 <MenuItem Header="{DynamicResource Str_Dashboard_AgentCodex}"   Tag="codex"   Click="OnTermMenuAgent" />
                 <MenuItem Header="{DynamicResource Str_Dashboard_AgentCopilot}" Tag="copilot" Click="OnTermMenuAgent" />
             </MenuItem>

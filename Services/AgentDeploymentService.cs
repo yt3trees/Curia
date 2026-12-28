@@ -244,12 +244,14 @@ public class AgentDeploymentService
         {
             if (def.Id is "curia-resume" or "curia-remember")
             {
-                if (target.ScopeType == DeploymentScopeType.Global || cli is not (CliTarget.Claude or CliTarget.Copilot))
+                if (target.ScopeType == DeploymentScopeType.Global)
                     throw new IOException("Use project-scoped Memory setup for Curia collaboration skills.");
-                var other = cli == CliTarget.Claude ? CliTarget.Copilot : CliTarget.Claude;
-                if (File.Exists(Path.Combine(ResolveSkillWriteDir(target, other, def.Id), "SKILL.md")) ||
-                    File.Exists(Path.Combine(GetTargetDirectory(target), ".agents", "skills", def.Id, "SKILL.md")))
-                    throw new IOException("This Curia skill is already deployed in another discovery directory.");
+                foreach (var otherCli in new[] { CliTarget.Claude, CliTarget.Copilot, CliTarget.Antigravity, CliTarget.Codex })
+                {
+                    if (otherCli == cli) continue;
+                    if (File.Exists(Path.Combine(ResolveSkillWriteDir(target, otherCli, def.Id), "SKILL.md")))
+                        throw new IOException("This Curia skill is already deployed in another discovery directory.");
+                }
                 if (Directory.Exists(targetSkillDir))
                     throw new IOException("Existing Curia skill preserved. Compare it before updating.");
             }
@@ -335,7 +337,7 @@ public class AgentDeploymentService
                 {
                     CliTarget.Claude => ".claude",
                     CliTarget.Codex => ".codex",
-                    CliTarget.Gemini => ".gemini",
+                    CliTarget.Antigravity => ".agents",
                     _ => ".claude"
                 };
                 var localCliDir = Path.Combine(targetDir, cliDirName);
@@ -506,11 +508,25 @@ public class AgentDeploymentService
             return Path.Combine(resolvedGithub ?? githubDir, "agents");
         }
 
+        if (cli == CliTarget.Antigravity)
+        {
+            var agentsDir = Path.Combine(targetDir, ".agents");
+            var resolvedAgents = ResolveJunctionTarget(agentsDir);
+            if (resolvedAgents == null)
+            {
+                // Legacy Antigravity/Gemini projects may only have a .gemini junction.
+                var legacyGeminiDir = Path.Combine(targetDir, ".gemini");
+                var resolvedLegacy = ResolveJunctionTarget(legacyGeminiDir);
+                if (resolvedLegacy != null)
+                    return Path.Combine(resolvedLegacy, "agents");
+            }
+            return Path.Combine(resolvedAgents ?? agentsDir, "agents");
+        }
+
         var cliDirName = cli switch
         {
             CliTarget.Claude => ".claude",
             CliTarget.Codex => ".codex",
-            CliTarget.Gemini => ".gemini",
             _ => ".claude"
         };
 
@@ -548,7 +564,7 @@ public class AgentDeploymentService
         {
             CliTarget.Claude => Path.Combine(targetDir, "CLAUDE.md"),
             CliTarget.Codex => Path.Combine(targetDir, "AGENTS.md"),
-            CliTarget.Gemini => Path.Combine(targetDir, "GEMINI.md"),
+            CliTarget.Antigravity => Path.Combine(targetDir, "GEMINI.md"),
             _ => null
         };
     }
@@ -845,7 +861,7 @@ public class AgentDeploymentService
             CliTarget.Claude => def.FrontmatterClaude,
             CliTarget.Codex => def.FrontmatterCodex,
             CliTarget.Copilot => def.FrontmatterCopilot,
-            CliTarget.Gemini => def.FrontmatterGemini,
+            CliTarget.Antigravity => def.FrontmatterAntigravity,
             _ => ""
         };
 
@@ -1026,7 +1042,7 @@ public class AgentDeploymentService
             CliTarget.Claude => profile.ClaudeBasePath,
             CliTarget.Codex => profile.CodexBasePath,
             CliTarget.Copilot => profile.CopilotBasePath,
-            CliTarget.Gemini => profile.GeminiBasePath,
+            CliTarget.Antigravity => profile.AntigravityBasePath,
             _ => ""
         };
     }
@@ -1038,7 +1054,7 @@ public class AgentDeploymentService
             CliTarget.Claude => profile.ClaudeRuleFilePath,
             CliTarget.Codex => profile.CodexRuleFilePath,
             CliTarget.Copilot => profile.CopilotRuleFilePath,
-            CliTarget.Gemini => profile.GeminiRuleFilePath,
+            CliTarget.Antigravity => profile.AntigravityRuleFilePath,
             _ => ""
         };
     }

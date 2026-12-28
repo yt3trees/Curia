@@ -41,6 +41,7 @@ public class LlmClientService
 
     public static bool IsCliProvider(string provider) =>
         provider.Equals("claude_code",    StringComparison.OrdinalIgnoreCase) ||
+        provider.Equals("antigravity",    StringComparison.OrdinalIgnoreCase) ||
         provider.Equals("gemini_cli",     StringComparison.OrdinalIgnoreCase) ||
         provider.Equals("codex_cli",      StringComparison.OrdinalIgnoreCase) ||
         provider.Equals("github_copilot", StringComparison.OrdinalIgnoreCase);
@@ -124,7 +125,7 @@ public class LlmClientService
     }
 
     // -----------------------------------------------------------------------
-    // CLI プロバイダ (claude_code / gemini_cli / codex_cli)
+    // CLI プロバイダ (claude_code / antigravity / gemini_cli / codex_cli / github_copilot)
     // -----------------------------------------------------------------------
     private static async Task<string> SendViaCliAsync(
         AppSettings settings,
@@ -149,7 +150,8 @@ public class LlmClientService
         var (exe, argList, useStdin) = settings.LlmProvider.ToLowerInvariant() switch
         {
             "claude_code"    => BuildClaudeCodeArgs(settings),
-            "gemini_cli"     => BuildGeminiArgs(settings, inputText),
+            "antigravity"    => BuildAntigravityArgs(settings, inputText),
+            "gemini_cli"     => BuildAntigravityArgs(settings, inputText),
             "codex_cli"      => BuildCodexArgs(settings),
             "github_copilot" => BuildCopilotArgs(inputText),
             _ => throw new InvalidOperationException($"Unknown CLI provider: {settings.LlmProvider}")
@@ -247,14 +249,11 @@ public class LlmClientService
         catch { return raw.Trim(); }
     }
 
-    // gemini --prompt TEXT --yolo --output-format text  プロンプトを引数として渡す
-    private static (string exe, List<string> args, bool useStdin) BuildGeminiArgs(AppSettings s, string inputText)
+    // agy --dangerously-skip-permissions --output-format text --print PROMPT
+    private static (string exe, List<string> args, bool useStdin) BuildAntigravityArgs(AppSettings s, string inputText)
     {
-        var args = new List<string> { "--prompt", inputText };
-        // --yolo: ツール使用の承認待ちをスキップ (非対話モードに必要)
-        args.Add("--yolo");
-        args.Add("--output-format"); args.Add("text");
-        return ("gemini", args, false);
+        var args = new List<string> { "--dangerously-skip-permissions", "--output-format", "text", "--print", inputText };
+        return ("agy", args, false);
     }
 
     // copilot -p PROMPT

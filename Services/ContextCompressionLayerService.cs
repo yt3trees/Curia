@@ -116,7 +116,7 @@ public class ContextCompressionLayerService
 
     private static void SetupCliSkillsJunctions(string localProjectRoot, string boxProjectRoot, List<string> logs)
     {
-        foreach (var cli in new[] { ".claude", ".codex", ".gemini", ".github" })
+        foreach (var cli in new[] { ".claude", ".codex", ".agents", ".github" })
         {
             var localPath = Path.Combine(localProjectRoot, cli);
             var boxPath = Path.Combine(boxProjectRoot, cli);

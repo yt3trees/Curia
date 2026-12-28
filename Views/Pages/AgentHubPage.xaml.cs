@@ -222,7 +222,7 @@ public partial class AgentHubPage : WpfUserControl, INavigableView<AgentHubViewM
             result.FrontmatterClaude,
             result.FrontmatterCodex,
             result.FrontmatterCopilot,
-            result.FrontmatterGemini);
+            result.FrontmatterAntigravity);
     }
 
     private async void OnEditAgentClick(object sender, RoutedEventArgs e)
@@ -239,7 +239,7 @@ public partial class AgentHubPage : WpfUserControl, INavigableView<AgentHubViewM
             fmExtra,
             def.FrontmatterCodex,
             def.FrontmatterCopilot,
-            def.FrontmatterGemini,
+            def.FrontmatterAntigravity,
             true);
         if (result == null) return;
         ViewModel.SaveAgent(
@@ -250,7 +250,7 @@ public partial class AgentHubPage : WpfUserControl, INavigableView<AgentHubViewM
             result.FrontmatterClaude,
             result.FrontmatterCodex,
             result.FrontmatterCopilot,
-            result.FrontmatterGemini);
+            result.FrontmatterAntigravity);
     }
 
     private void OnAgentListDoubleClick(object sender, MouseButtonEventArgs e)
@@ -648,7 +648,7 @@ public partial class AgentHubPage : WpfUserControl, INavigableView<AgentHubViewM
             if (ai.Value.IsAgent)
             {
                 ViewModel.SaveAgent(null, result.Name, result.Description, result.Content,
-                    result.FrontmatterClaude, result.FrontmatterCodex, result.FrontmatterCopilot, result.FrontmatterGemini);
+                    result.FrontmatterClaude, result.FrontmatterCodex, result.FrontmatterCopilot, result.FrontmatterAntigravity);
             }
             else
             {
@@ -671,7 +671,7 @@ public partial class AgentHubPage : WpfUserControl, INavigableView<AgentHubViewM
         string FrontmatterClaude,
         string FrontmatterCodex,
         string FrontmatterCopilot,
-        string FrontmatterGemini);
+        string FrontmatterAntigravity);
 
     private Task<ItemDialogResult?> ShowItemDialogAsync(
         string title,
@@ -681,7 +681,7 @@ public partial class AgentHubPage : WpfUserControl, INavigableView<AgentHubViewM
         string frontmatterClaude,
         string frontmatterCodex,
         string frontmatterCopilot,
-        string frontmatterGemini,
+        string frontmatterAntigravity,
         bool isAgentDialog,
         bool isAiDraft = false)
     {
@@ -698,7 +698,7 @@ public partial class AgentHubPage : WpfUserControl, INavigableView<AgentHubViewM
         string[] targets =
         [
             Loc.Get("Str_AgentHub_CliClaude"), Loc.Get("Str_AgentHub_CliCodex"),
-            Loc.Get("Str_AgentHub_CliCopilot"), Loc.Get("Str_AgentHub_CliGemini"),
+            Loc.Get("Str_AgentHub_CliCopilot"), Loc.Get("Str_AgentHub_CliAntigravity"),
         ];
         string[] examples =
         [
@@ -708,7 +708,7 @@ public partial class AgentHubPage : WpfUserControl, INavigableView<AgentHubViewM
             "tools:\n  - \"*\"\nmodel: gemini-3-preview\ntemperature: 0.2",
         ];
         string[] frontmatter =
-            [frontmatterClaude ?? "", frontmatterCodex ?? "", frontmatterCopilot ?? "", frontmatterGemini ?? ""];
+            [frontmatterClaude ?? "", frontmatterCodex ?? "", frontmatterCopilot ?? "", frontmatterAntigravity ?? ""];
         if (isAgentDialog)
         {
             var target = 0;
@@ -876,16 +876,16 @@ public partial class AgentHubPage : WpfUserControl, INavigableView<AgentHubViewM
             new("model_reasoning_effort", "string", no, Loc.Get("Str_AgentHub_FmCodexModelReasoningEffortDesc")),
             new("sandbox_mode", "string", no, Loc.Get("Str_AgentHub_FmCodexSandboxModeDesc"))
         };
-        var geminiDocs = new List<FrontmatterFieldDoc>
+        var antigravityDocs = new List<FrontmatterFieldDoc>
         {
-            new("name", "string", yes, Loc.Get("Str_AgentHub_FmGeminiNameDesc")),
-            new("description", "string", yes, Loc.Get("Str_AgentHub_FmGeminiDescriptionDesc")),
-            new("kind", "string", no, Loc.Get("Str_AgentHub_FmGeminiKindDesc")),
-            new("tools", "array", no, Loc.Get("Str_AgentHub_FmGeminiToolsDesc")),
-            new("model", "string", no, Loc.Get("Str_AgentHub_FmGeminiModelDesc")),
-            new("temperature", "number", no, Loc.Get("Str_AgentHub_FmGeminiTemperatureDesc")),
-            new("max_turns", "number", no, Loc.Get("Str_AgentHub_FmGeminiMaxTurnsDesc")),
-            new("timeout_mins", "number", no, Loc.Get("Str_AgentHub_FmGeminiTimeoutMinsDesc"))
+            new("name", "string", yes, Loc.Get("Str_AgentHub_FmAntigravityNameDesc")),
+            new("description", "string", yes, Loc.Get("Str_AgentHub_FmAntigravityDescriptionDesc")),
+            new("kind", "string", no, Loc.Get("Str_AgentHub_FmAntigravityKindDesc")),
+            new("tools", "array", no, Loc.Get("Str_AgentHub_FmAntigravityToolsDesc")),
+            new("model", "string", no, Loc.Get("Str_AgentHub_FmAntigravityModelDesc")),
+            new("temperature", "number", no, Loc.Get("Str_AgentHub_FmAntigravityTemperatureDesc")),
+            new("max_turns", "number", no, Loc.Get("Str_AgentHub_FmAntigravityMaxTurnsDesc")),
+            new("timeout_mins", "number", no, Loc.Get("Str_AgentHub_FmAntigravityTimeoutMinsDesc"))
         };
         var copilotDocs = new List<FrontmatterFieldDoc>
         {
@@ -946,9 +946,9 @@ public partial class AgentHubPage : WpfUserControl, INavigableView<AgentHubViewM
         AddColumn(Loc.Get("Str_AgentHub_Description"), nameof(FrontmatterFieldDoc.Description), new(1, System.Windows.Controls.DataGridLengthUnitType.Star));
 
         var dialog = new AppDialog(Loc.Get("Str_AgentHub_FrontmatterFieldsTitle"), owner, AppDialog.WideWidth);
-        List<FrontmatterFieldDoc>[] docs = [claudeDocs, codexDocs, copilotDocs, geminiDocs];
+        List<FrontmatterFieldDoc>[] docs = [claudeDocs, codexDocs, copilotDocs, antigravityDocs];
         dialog.Add(DialogParts.Segments(Loc.Get("Str_AgentHub_Tool"),
-            [Loc.Get("Str_AgentHub_CliClaude"), Loc.Get("Str_AgentHub_CliCodex"), Loc.Get("Str_AgentHub_CliCopilot"), Loc.Get("Str_AgentHub_CliGemini")],
+            [Loc.Get("Str_AgentHub_CliClaude"), Loc.Get("Str_AgentHub_CliCodex"), Loc.Get("Str_AgentHub_CliCopilot"), Loc.Get("Str_AgentHub_CliAntigravity")],
             index => table.ItemsSource = docs[index]));
         dialog.Fill(table, 620);
         dialog.AllowResize(640, 420);

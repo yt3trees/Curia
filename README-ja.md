@@ -7,15 +7,15 @@
 ![Platform](https://img.shields.io/badge/platform-Windows-0078D4?logo=windows)
 ![License](https://img.shields.io/badge/license-MIT-green)
 
-複数プロジェクトの横断管理、コンテキストの蓄積、そして Claude Code と GitHub Copilot の間での作業引き継ぎを支援する Windows 向けデスクトップアプリです。
+複数プロジェクトの横断管理、コンテキストの蓄積、そして Claude Code・GitHub Copilot・Codex・Antigravity の間での作業引き継ぎを支援する Windows 向けデスクトップアプリです。
 
-## Claude Code と GitHub Copilot の間で作業を引き継ぐ
+## Claude Code / GitHub Copilot / Codex / Antigravity の間で作業を引き継ぐ
 
 AI を切り替えても、前回の判断・検証結果・次に確認することを失わずに続きから始められます。Curia が案件・作業区分ごとの橋渡し役となり、Asana タスク・ローカルタスク・決定ログ・Memory を正本として管理します。
 
-1. `Memory` -> `AI Sharing` で案件と作業区分を選び、`Work root` (プロジェクトルート、または `development/source/<repo>` 配下のリポジトリ) と共有範囲 (タスク参照、引き継ぎ受付、MCP / ファイル方式) を設定します。
-2. `Save & set up` を押すと、`curia-resume` / `curia-remember` スキルとクライアント向け指示が配置されます。
-   - `Work root` が Git リポジトリ (`development/source/<repo>` など) の場合、`CLAUDE.local.md`・`.github/instructions/curia.local.instructions.md`・`.claude/skills/curia-*` を配置し、`.git/info/exclude` に自動で除外登録するため、リポジトリや `.gitignore` を汚しません。
+1. `Memory` -> `AI Sharing` で案件と作業区分を選び、1つ以上の `Work root` (プロジェクトルートや `development/source/<repo>` 配下の複数リポジトリ) と共有範囲 (タスク参照、引き継ぎ受付、MCP / ファイル方式) を設定します。
+2. `Save & set up` を押すと、`curia-resume` / `curia-remember` スキルと各クライアント向け指示が配置されます。
+   - `Work root` が Git リポジトリ (`development/source/<repo>` など) の場合、`CLAUDE.local.md`・`.github/instructions/curia.local.instructions.md`・`AGENTS.override.md`・`.agents/rules/curia.local.md`・`.claude/skills/curia-*`・`.agents/skills/curia-*` を配置し、`.git/info/exclude` に自動で除外登録するため、リポジトリや `.gitignore` を汚しません。
 3. `Test connection` と `Copy test prompt` で両方の AI からの接続を確認したら、あとは普段の会話で「昨日の続き」と聞くだけで再開・引き継ぎできます。
 
 詳しくは[導入・移行・復旧ガイド](docs/collaboration-ja.md)、[実装・試験記録](docs/collaboration-progress-ja.md)、[連携設計の解説ページ (HTML)](docs/curia-collaboration-ja.html)を参照してください。
@@ -27,6 +27,7 @@ flowchart TD
     subgraph Clients ["AI コーディング環境"]
         CC["Claude Code<br>(ターミナル)"]
         GH["GitHub Copilot<br>(VS Code Chat / CLI)"]
+        AG["Codex / Antigravity<br>(CLI / IDE)"]
     end
 
     subgraph Curia ["Curia (トレイ常駐アプリ)"]
@@ -45,6 +46,7 @@ flowchart TD
 
     CC <-->|"再開情報を読む<br>引き継ぎ・タスク変更案を返す"| Bridge
     GH <-->|"再開情報を読む<br>引き継ぎ・タスク変更案を返す"| Bridge
+    AG <-->|"再開情報を読む<br>引き継ぎ・タスク変更案を返す"| Bridge
 
     Bridge <-->|"案件・根拠・権限を照合"| Sources
     UI <-->|"管理・承認・反映"| Sources
@@ -70,11 +72,11 @@ Asana 連携は任意です。タスク管理ツールを使わなくても、�
 | Editor | AvalonEdit による Markdown 編集、Diff 表示、AI によるフォーカス更新、意思決定ログ生成、会議メモの取り込み |
 | Schedule | 週間スケジュール表示、ICS / Outlook カレンダー連携、予定通知 |
 | Timeline | プロジェクトの最近の活動・変更履歴を時系列で確認 |
-| Memory | Claude Code x GitHub Copilot の引き継ぎハブ。案件別の再開スナップショット生成、引き継ぎの自動受付 (MCP / ファイル方式)、タスク変更案の承認、日誌と長期記憶 (Fact / Lesson / Preference / Decision) の管理、`.git/info/exclude` によるリポジトリ非汚染セットアップ |
+| Memory | Claude Code / GitHub Copilot / Codex / Antigravity の引き継ぎハブ。1案件での複数作業ルート併用、再開スナップショット生成、引き継ぎの自動受付 (MCP / ファイル方式)、タスク変更案の承認、日誌と長期記憶 (Fact / Lesson / Preference / Decision) の管理、`.git/info/exclude` によるリポジトリ非汚染セットアップ |
 | Wiki | LLM を活用したプロジェクトナレッジベース。ソース取り込み、横断質問 (Query)、整合性チェック (Lint) |
 | Git Repos | ワークスペース内の Git リポジトリと未コミット変更を再帰スキャン |
 | Asana Sync | Asana タスクをプロジェクト別 / Workstream 別の `tasks.md` に同期 |
-| Agent Hub | サブエージェント・コンテキストルール・スキルのライブラリ管理と、プロジェクトルート / サブフォルダ (`development/source/<repo>` 等) / グローバルへの CLI 別 (Claude Code / GitHub Copilot / Codex CLI / Gemini CLI) デプロイ・解除 (Git リポジトリ内へのスキル・エージェント配置時は `.git/info/exclude` を自動管理) |
+| Agent Hub | サブエージェント・コンテキストルール・スキルのライブラリ管理と、プロジェクトルート / サブフォルダ (`development/source/<repo>` 等) / グローバルへの CLI 別 (Claude Code / GitHub Copilot / Codex CLI / Antigravity) デプロイ・解除 (Git リポジトリ内へのスキル・エージェント配置時は `.git/info/exclude` を自動管理) |
 | Agent Chat | プロジェクト文脈とツールを備えたアプリ内 AI チャット |
 | Setup | プロジェクト作成、構成チェック、アーカイブ、Tier 変換 (full / mini)、Workstream 管理 |
 | Settings | グローバルホットキー (`Ctrl+Shift+P`)、ワークスペースルート、LLM API / CLI プロバイダ設定、英語・日本語のリアルタイム切替、署名付き自動アップデート |
@@ -126,7 +128,7 @@ Asana 連携は任意です。タスク管理ツールを使わなくても、�
 ### 4. Asana 連携・LLM / AI 機能の初期設定 (任意)
 
 - Asana 連携: [Asana 連携設定](docs/asana-setup-ja.md)
-- LLM / AI 機能 (OpenAI / Azure OpenAI / Claude Code CLI / Gemini CLI / Codex CLI / GitHub Copilot CLI): [AI 機能](docs/ai-features-ja.md)
+- LLM / AI 機能 (OpenAI / Azure OpenAI / Claude Code CLI / Antigravity / Codex CLI / GitHub Copilot CLI): [AI 機能](docs/ai-features-ja.md)
 
 ### 5. 最初のプロジェクト作成と AI 連携
 

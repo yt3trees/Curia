@@ -159,7 +159,7 @@
     <!-- ===== Memory page ===== -->
     <sys:String x:Key="Str_Memory_ExcludeFromMemory">メモリーから除外</sys:String>
     <sys:String x:Key="Str_Memory_KeepAsFollowUp">別のフォローアップとして保持</sys:String>
-    <sys:String x:Key="Str_Memory_ConnectionTooltip">Claude Code と GitHub Copilot の接続を設定</sys:String>
+    <sys:String x:Key="Str_Memory_ConnectionTooltip">Claude Code、GitHub Copilot、Codex、Antigravity の接続を設定</sys:String>
     <sys:String x:Key="Str_Memory_RefreshTooltip">メモリーを更新してプレビューを再生成</sys:String>
     <sys:String x:Key="Str_Memory_RefreshAutomation">メモリーを更新</sys:String>
     <sys:String x:Key="Str_Memory_Title">メモリー</sys:String>
@@ -168,12 +168,12 @@
     <sys:String x:Key="Str_Memory_CloseConnectionTooltip">接続設定を閉じる</sys:String>
     <sys:String x:Key="Str_Memory_AiConnection">AI 接続</sys:String>
     <sys:String x:Key="Str_Memory_Unsaved">未保存</sys:String>
-    <sys:String x:Key="Str_Memory_SharingMode">Claude Code と GitHub Copilot の共有モード</sys:String>
+    <sys:String x:Key="Str_Memory_SharingMode">Claude Code、GitHub Copilot、Codex、Antigravity の共有モード</sys:String>
     <sys:String x:Key="Str_Memory_ReadOnly">読み取り専用</sys:String>
     <sys:String x:Key="Str_Memory_TwoWay">双方向</sys:String>
     <sys:String x:Key="Str_Memory_SharingModeHint">読み取り専用ではタスクのID、件名、状態、優先度、期限、版を共有します。双方向では引き継ぎを受け取り、要点・次の作業・根拠も共有します。</sys:String>
     <sys:String x:Key="Str_Memory_WorkRoot">作業ルート フォルダー</sys:String>
-    <sys:String x:Key="Str_Memory_WorkRootTooltip">Claude Code や VS Code / Copilot で開くフォルダー</sys:String>
+    <sys:String x:Key="Str_Memory_WorkRootTooltip">Claude Code、Copilot、Codex、Antigravity で開くフォルダー</sys:String>
     <sys:String x:Key="Str_Memory_WorkRootBrowse">参照...</sys:String>
     <sys:String x:Key="Str_Memory_WorkRootProjectRoot">プロジェクトルート</sys:String>
     <sys:String x:Key="Str_Memory_AdvancedOptions">詳細オプション</sys:String>
@@ -193,7 +193,7 @@
     <sys:String x:Key="Str_Memory_FilterByCategory">カテゴリで絞り込み</sys:String>
     <sys:String x:Key="Str_Memory_Category">カテゴリ</sys:String>
     <sys:String x:Key="Str_Memory_AiPreviewChip">AI プレビュー</sys:String>
-    <sys:String x:Key="Str_Memory_AiPreviewTooltip">再開時に Claude Code と Copilot に渡される内容を表示</sys:String>
+    <sys:String x:Key="Str_Memory_AiPreviewTooltip">再開時に Claude Code、Copilot、Codex、Antigravity に渡される内容を表示</sys:String>
     <sys:String x:Key="Str_Memory_OpenWiki">Wiki を開く</sys:String>
     <sys:String x:Key="Str_Memory_OpenInEditor">エディターで開く</sys:String>
     <sys:String x:Key="Str_Memory_SearchPlaceholder">ファイルや内容を検索...</sys:String>
@@ -201,7 +201,7 @@
     <sys:String x:Key="Str_Memory_NoFilesHint">検索条件を消すか、すべてのカテゴリに切り替えてください。</sys:String>
     <sys:String x:Key="Str_Memory_ClearFilter">絞り込みを解除</sys:String>
     <sys:String x:Key="Str_Memory_NoHandoffsTitle">確認するハンドオフがありません。</sys:String>
-    <sys:String x:Key="Str_Memory_NoHandoffsHint">Claude Code や GitHub Copilot がハンドオフ ノートを送信すると、承認または編集のためにここに表示されます。</sys:String>
+    <sys:String x:Key="Str_Memory_NoHandoffsHint">Claude Code、GitHub Copilot、Codex、Antigravity がハンドオフ ノートを送信すると、承認または編集のためにここに表示されます。</sys:String>
     <sys:String x:Key="Str_Memory_OpenConnectionSettings">接続設定を開く</sys:String>
     <sys:String x:Key="Str_Memory_SelectHandoff">左側でハンドオフを選択すると詳細を確認できます。</sys:String>
     <sys:String x:Key="Str_Memory_SummaryEditable">要約 (保存前に編集可能)</sys:String>
@@ -328,15 +328,15 @@
     <sys:String x:Key="Str_Memory_OpenInExplorerTooltip">エクスプローラーで開く</sys:String>
     <sys:String x:Key="Str_Memory_CopiedStatus">内容をクリップボードにコピーしました。</sys:String>
     <sys:String x:Key="Str_Memory_SelectFilePrompt">左の一覧からファイルを選ぶと内容を表示します。</sys:String>
-    <sys:String x:Key="Str_Memory_SharingBanner">Claude Code や GitHub Copilot が作業を再開するときに渡される要約、プライバシー保護で除外される項目、設定手順を確認できます。</sys:String>
+    <sys:String x:Key="Str_Memory_SharingBanner">Claude Code、GitHub Copilot、Codex、Antigravity が作業を再開するときに渡される要約、プライバシー保護で除外される項目、設定手順を確認できます。</sys:String>
     <sys:String x:Key="Str_Memory_SharingOffTitle">このプロジェクトの AI 共有はオフです。</sys:String>
-    <sys:String x:Key="Str_Memory_SharingOffHint">右上の接続設定から「読み取り専用」または「双方向」を有効にすると、Claude Code や GitHub Copilot 向けの再開要約が生成されます。</sys:String>
+    <sys:String x:Key="Str_Memory_SharingOffHint">右上の接続設定から「読み取り専用」または「双方向」を有効にすると、Claude Code、GitHub Copilot、Codex、Antigravity 向けの再開要約が生成されます。</sys:String>
     <sys:String x:Key="Str_Memory_SharingResumeTitle">AI に渡す再開要約</sys:String>
-    <sys:String x:Key="Str_Memory_SharingResumeSub">Claude Code / Copilot が起動時に読み込む内容 (focus.generated.md)</sys:String>
+    <sys:String x:Key="Str_Memory_SharingResumeSub">Claude Code / Copilot / Codex / Antigravity が起動時に読み込む内容 (focus.generated.md)</sys:String>
     <sys:String x:Key="Str_Memory_SharingExclusionsTitle">AI に渡さない項目 (除外ルール)</sys:String>
     <sys:String x:Key="Str_Memory_SharingExclusionsSub">個人メモや他プロジェクトは自動で除外されます</sys:String>
     <sys:String x:Key="Str_Memory_SharingSetupTitle">AI ツール設定用の指示文</sys:String>
-    <sys:String x:Key="Str_Memory_SharingSetupSub">CLAUDE.md や Copilot の指示に追加する設定ガイド</sys:String>
+    <sys:String x:Key="Str_Memory_SharingSetupSub">CLAUDE.md、Copilot、Codex、Antigravity の指示に追加する設定ガイド</sys:String>
     <sys:String x:Key="Str_Memory_SharingActivityTitle">最近の活動サマリー</sys:String>
     <sys:String x:Key="Str_Memory_SharingActivitySub">ローカルの活動件数のみ (推測された決定は含みません)</sys:String>
     <sys:String x:Key="Str_Memory_SharingCheckinsTitle">個人の確認リマインダー</sys:String>
@@ -351,7 +351,7 @@
 
     <!-- ===== Memory help dialog ===== -->
     <sys:String x:Key="Str_Memory_HelpTitle">メモリーの仕組みと使い方</sys:String>
-    <sys:String x:Key="Str_Memory_HelpSubtitle">Curia のプロジェクト記録と、Claude Code / GitHub Copilot の連携の流れをまとめています。</sys:String>
+    <sys:String x:Key="Str_Memory_HelpSubtitle">Curia のプロジェクト記録と、Claude Code / GitHub Copilot / Codex / Antigravity の連携の流れをまとめています。</sys:String>
     <sys:String x:Key="Str_Memory_HelpDiagramTitle">全体像 (データの流れ)</sys:String>
     <sys:String x:Key="Str_Memory_HelpNode1Title">1. プロジェクト記録</sys:String>
     <sys:String x:Key="Str_Memory_HelpNode1Items">current_focus.md / tasks.md
@@ -361,13 +361,15 @@ decision_log/ / daily/</sys:String>
     <sys:String x:Key="Str_Memory_HelpNode2Note">要約生成・除外フィルター</sys:String>
     <sys:String x:Key="Str_Memory_HelpNode3Title">2. 外部 AI ツール</sys:String>
     <sys:String x:Key="Str_Memory_HelpNode3Items">Claude Code
-GitHub Copilot</sys:String>
+GitHub Copilot
+Codex
+Antigravity</sys:String>
     <sys:String x:Key="Str_Memory_HelpNode3Note">要約を参照し、結果を報告</sys:String>
     <sys:String x:Key="Str_Memory_HelpFlowOut">AI 共有 (Curia → AI): 再開に必要な要約だけを自動生成して渡します。個人メモや他プロジェクトは自動で除外されます。</sys:String>
     <sys:String x:Key="Str_Memory_HelpFlowIn">確認 (AI → Curia・双方向時): AI からの作業報告 (ハンドオフ) やタスク提案は自動で上書きされず、「確認」タブであなたが承認してから反映されます。</sys:String>
     <sys:String x:Key="Str_Memory_HelpTabsTitle">3つのタブの使い分け</sys:String>
     <sys:String x:Key="Str_Memory_HelpTab1Desc">プロジェクトの Markdown ファイルや意思決定ログをカテゴリ別に閲覧・検索できます。件数が増えても折りたたみや最新表示で迷わず探せます。</sys:String>
-    <sys:String x:Key="Str_Memory_HelpTab2Desc">Claude Code や Copilot に実際に渡される要約と、プライバシー保護で除外される内容、設定手順を確認できます。</sys:String>
+    <sys:String x:Key="Str_Memory_HelpTab2Desc">Claude Code、Copilot、Codex、Antigravity に実際に渡される要約と、プライバシー保護で除外される内容、設定手順を確認できます。</sys:String>
     <sys:String x:Key="Str_Memory_HelpTab3Desc">AI ツールから届いたハンドオフ、タスク提案、重複メモリーの統合候補を確認して承認または却下します。</sys:String>
     <sys:String x:Key="Str_Memory_HelpModesTitle">右上の接続モードの違い</sys:String>
     <sys:String x:Key="Str_Memory_HelpModeOffDesc">外部 AI とは連携しません。この画面はプロジェクト記録の閲覧専用として使えます。</sys:String>
@@ -376,7 +378,7 @@ GitHub Copilot</sys:String>
     <sys:String x:Key="Str_Memory_HelpTipTitle">使いこなしのヒント</sys:String>
     <sys:String x:Key="Str_Memory_HelpTipBody">- 意思決定ログが増えてきたら、グループ見出しをクリックして折りたたむか、検索欄・カテゴリ絞り込みで目的の記録をすぐ見つけられます。&#10;- 「編集可能」と表示されたファイルは、右上の「エディターで開く」からそのまま編集できます。</sys:String>
     <sys:String x:Key="Str_Memory_RecordsBanner">この案件の原本ファイル (フォーカス・意思決定・日次など)。ここから必要な情報だけを抽出し、「AI 共有」経由で外部 AI に渡します。</sys:String>
-    <sys:String x:Key="Str_Memory_ReviewBanner">Claude Code / Copilot から届いた作業メモやタスク変更案。ここであなたが承認するまで、原本や Asana は自動で書き換わりません。</sys:String>
+    <sys:String x:Key="Str_Memory_ReviewBanner">Claude Code / Copilot / Codex / Antigravity から届いた作業メモやタスク変更案。ここであなたが承認するまで、原本や Asana は自動で書き換わりません。</sys:String>
     <sys:String x:Key="Str_Memory_HelpClaudeSub">ターミナル</sys:String>
     <sys:String x:Key="Str_Memory_HelpCopilotSub">VS Code Chat / CLI</sys:String>
     <sys:String x:Key="Str_Memory_HelpArrowOutLabel">再開要約を読む (AI 共有)</sys:String>
@@ -393,7 +395,7 @@ GitHub Copilot</sys:String>
     <sys:String x:Key="Str_Memory_HelpStep1Title">1. curia-resume</sys:String>
     <sys:String x:Key="Str_Memory_HelpStep1Desc">再開時に最新タスクと要約を読む (AI 共有)</sys:String>
     <sys:String x:Key="Str_Memory_HelpStep2Title">2. AI で作業</sys:String>
-    <sys:String x:Key="Str_Memory_HelpStep2Desc">Claude Code や Copilot で実装・調査を進める</sys:String>
+    <sys:String x:Key="Str_Memory_HelpStep2Desc">Claude Code、Copilot、Codex、Antigravity で実装・調査を進める</sys:String>
     <sys:String x:Key="Str_Memory_HelpStep3Title">3. curia-remember</sys:String>
     <sys:String x:Key="Str_Memory_HelpStep3Desc">差分・未検証点・タスク案を Curia へ提出</sys:String>
     <sys:String x:Key="Str_Memory_HelpStep4Title">4. 確認して反映</sys:String>
@@ -405,7 +407,7 @@ GitHub Copilot</sys:String>
 
     <!-- 1. Resume summary (focus.generated.md) -->
     <sys:String x:Key="Str_Memory_ResumeHelpTitle">AI に渡す再開要約 (focus.generated.md)</sys:String>
-    <sys:String x:Key="Str_Memory_ResumeHelpSubtitle">Claude Code や GitHub Copilot が作業を再開するときに読み込む、自動生成・読み取り専用の引き継ぎファイルです。</sys:String>
+    <sys:String x:Key="Str_Memory_ResumeHelpSubtitle">Claude Code、GitHub Copilot、Codex、Antigravity が作業を再開するときに読み込む、自動生成・読み取り専用の引き継ぎファイルです。</sys:String>
     <sys:String x:Key="Str_Memory_ResumeHelpFlowTitle">どう作られて、どこへ渡るか</sys:String>
     <sys:String x:Key="Str_Memory_ResumeHelpSrcTasksTitle">タスク正本 (tasks.md)</sys:String>
     <sys:String x:Key="Str_Memory_ResumeHelpSrcTasksSub">タスク ID・状態・期限・直近の変化</sys:String>
@@ -415,7 +417,7 @@ GitHub Copilot</sys:String>
     <sys:String x:Key="Str_Memory_ResumeHelpCuriaSub">タスク更新・Asana 同期・約 30 秒ごとに自動更新。個人メモや機密情報は自動で除外</sys:String>
     <sys:String x:Key="Str_Memory_ResumeHelpOutTitle">focus.generated.md</sys:String>
     <sys:String x:Key="Str_Memory_ResumeHelpOutSub">bridge/ 内に生成される読み取り専用ファイル</sys:String>
-    <sys:String x:Key="Str_Memory_ResumeHelpClientsTitle">Claude Code / Copilot</sys:String>
+    <sys:String x:Key="Str_Memory_ResumeHelpClientsTitle">Claude Code / Copilot / Codex / Antigravity</sys:String>
     <sys:String x:Key="Str_Memory_ResumeHelpClientsSub">再開時にこの 1 ファイルだけを参照</sys:String>
     <sys:String x:Key="Str_Memory_ResumeHelpCompareTitle">current_focus.md との役割の違い</sys:String>
     <sys:String x:Key="Str_Memory_ResumeHelpCurrentFocusTitle">current_focus.md</sys:String>
@@ -425,12 +427,12 @@ GitHub Copilot</sys:String>
 - 扱い: 個人メモも含まれるため、外部 AI へはそのまま渡しません</sys:String>
     <sys:String x:Key="Str_Memory_ResumeHelpGeneratedTitle">focus.generated.md</sys:String>
     <sys:String x:Key="Str_Memory_ResumeHelpGeneratedBadge">自動生成・読み取り専用</sys:String>
-    <sys:String x:Key="Str_Memory_ResumeHelpGeneratedBody" xml:space="preserve">- 対象: 外部 AI (Claude Code / GitHub Copilot)
+    <sys:String x:Key="Str_Memory_ResumeHelpGeneratedBody" xml:space="preserve">- 対象: 外部 AI (Claude Code / GitHub Copilot / Codex / Antigravity)
 - 編集: Curia が自動再生成 (手動編集は不要)
 - 扱い: タスクの事実と承認済みハンドオフだけを安全に渡します</sys:String>
-    <sys:String x:Key="Str_Memory_ResumeHelpReadTitle">Claude Code / GitHub Copilot が読み込む仕組み</sys:String>
+    <sys:String x:Key="Str_Memory_ResumeHelpReadTitle">Claude Code / GitHub Copilot / Codex / Antigravity が読み込む仕組み</sys:String>
     <sys:String x:Key="Str_Memory_ResumeHelpStep1Title">1. 指示とスキルを配置</sys:String>
-    <sys:String x:Key="Str_Memory_ResumeHelpStep1Desc">CLAUDE.md / copilot-instructions.md と curia-resume スキルでパスを指定</sys:String>
+    <sys:String x:Key="Str_Memory_ResumeHelpStep1Desc">CLAUDE.md、copilot-instructions.md、AGENTS.override.md、.agents/rules と curia-resume スキルでパスを指定</sys:String>
     <sys:String x:Key="Str_Memory_ResumeHelpStep2Title">2. 読み取りを許可</sys:String>
     <sys:String x:Key="Str_Memory_ResumeHelpStep2Desc">bridge フォルダーの読み取りを許可 (--add-dir など)、または Curia MCP を登録</sys:String>
     <sys:String x:Key="Str_Memory_ResumeHelpStep3Title">3. 再開時に自動読込</sys:String>
@@ -463,7 +465,7 @@ GitHub Copilot</sys:String>
 
     <!-- 3. Setup instructions -->
     <sys:String x:Key="Str_Memory_SetupHelpTitle">AI ツール設定用の指示文</sys:String>
-    <sys:String x:Key="Str_Memory_SetupHelpSubtitle">Claude Code や GitHub Copilot に「どこから再開要約を読み、どこへ報告するか」を伝える設定スニペットです。</sys:String>
+    <sys:String x:Key="Str_Memory_SetupHelpSubtitle">Claude Code、GitHub Copilot、Codex、Antigravity に「どこから再開要約を読み、どこへ報告するか」を伝える設定スニペットです。</sys:String>
     <sys:String x:Key="Str_Memory_SetupHelpDiagramTitle">使い始めるまでの 3 ステップ</sys:String>
     <sys:String x:Key="Str_Memory_SetupHelpStep1Title">1. 指示とスキルを配置</sys:String>
     <sys:String x:Key="Str_Memory_SetupHelpStep1Desc">接続設定の「Save &amp; set up」を押すか、この指示文をコピーして追記</sys:String>
@@ -479,7 +481,7 @@ GitHub Copilot</sys:String>
     <sys:String x:Key="Str_Memory_SetupHelpSharedTitle">共有リポジトリの場合</sys:String>
     <sys:String x:Key="Str_Memory_SetupHelpSharedSub">個人パスは _ai-context/curia.local.md へ分離し、Git へコミットしない</sys:String>
     <sys:String x:Key="Str_Memory_SetupHelpTipTitle">既存ファイルがあるとき</sys:String>
-    <sys:String x:Key="Str_Memory_SetupHelpTipBody">自動インストールは既存の CLAUDE.md や copilot-instructions.md を上書きしません。既存ファイルがある場合は、右上の「コピー」から必要な部分を手動で統合してください。</sys:String>
+    <sys:String x:Key="Str_Memory_SetupHelpTipBody">自動インストールは既存の CLAUDE.md、copilot-instructions.md、AGENTS.md を上書きしません。既存ファイルがある場合は、右上の「コピー」から必要な部分を手動で統合してください。</sys:String>
 
     <!-- 4. Recent activity summary -->
     <sys:String x:Key="Str_Memory_ActivityHelpTitle">最近の活動サマリー</sys:String>
@@ -522,7 +524,7 @@ GitHub Copilot</sys:String>
     <sys:String x:Key="Str_Memory_RecIndexHelpSubtitle">AI が勝手に書き換えるメモではなく、「確認」タブであなたが承認した記憶だけから Curia が機械生成する目次です。</sys:String>
     <sys:String x:Key="Str_Memory_RecIndexFlowTitle">MEMORY.md が作られる流れ</sys:String>
     <sys:String x:Key="Str_Memory_RecIndexStep1Title">1. AI が候補を提出</sys:String>
-    <sys:String x:Key="Str_Memory_RecIndexStep1Desc">Claude Code / Copilot が curia-remember で判断や学びを提出 (この時点では未確定)</sys:String>
+    <sys:String x:Key="Str_Memory_RecIndexStep1Desc">Claude Code、Copilot、Codex、Antigravity が curia-remember で判断や学びを提出 (この時点では未確定)</sys:String>
     <sys:String x:Key="Str_Memory_RecIndexStep2Title">2. 「確認」タブで承認</sys:String>
     <sys:String x:Key="Str_Memory_RecIndexStep2Desc">Fact / Lesson / Preference / Decision に分類して承認すると ledger.json に確定</sys:String>
     <sys:String x:Key="Str_Memory_RecIndexStep3Title">3. 目次を機械生成</sys:String>

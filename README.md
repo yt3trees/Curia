@@ -7,15 +7,15 @@
 ![Platform](https://img.shields.io/badge/platform-Windows-0078D4?logo=windows)
 ![License](https://img.shields.io/badge/license-MIT-green)
 
-A Windows desktop app for managing multiple projects, maintaining shared context, and handing off work seamlessly between Claude Code and GitHub Copilot.
+A Windows desktop app for managing multiple projects, maintaining shared context, and handing off work seamlessly across Claude Code, GitHub Copilot, Codex, and Antigravity.
 
-## Continue Work Across Claude Code and GitHub Copilot
+## Continue Work Across Claude Code, GitHub Copilot, Codex, and Antigravity
 
-Switch AI tools without losing track of what was decided, what was verified, or what to check next. Curia acts as the project-scoped bridge between Claude Code and GitHub Copilot (VS Code Chat / CLI), keeping Asana tasks, local tasks, decision logs, and Memory as the source of truth.
+Switch AI tools without losing track of what was decided, what was verified, or what to check next. Curia acts as the project-scoped bridge across Claude Code, GitHub Copilot (VS Code Chat / CLI), Codex, and Antigravity, keeping Asana tasks, local tasks, decision logs, and Memory as the source of truth.
 
-1. Open `Memory` -> `AI Sharing` for a project or workstream, choose the local `Work root` (either the project root or a repository under `development/source/<repo>`), and configure what to share (task references, handoff intake, MCP or file bridge).
+1. Open `Memory` -> `AI Sharing` for a project or workstream, choose one or more local `Work root` folders (the project root and/or repositories under `development/source/<repo>`), and configure what to share (task references, handoff intake, MCP or file bridge).
 2. Click `Save & set up` to install the `curia-resume` and `curia-remember` skills and client instructions.
-   - When `Work root` is a Git repository (such as `development/source/<repo>`), Curia writes `CLAUDE.local.md`, `.github/instructions/curia.local.instructions.md`, and `.claude/skills/curia-*` and automatically registers them in `.git/info/exclude` so your repository and `.gitignore` stay clean.
+   - When a `Work root` is a Git repository (such as `development/source/<repo>`), Curia writes `CLAUDE.local.md`, `.github/instructions/curia.local.instructions.md`, `AGENTS.override.md`, `.agents/rules/curia.local.md`, `.claude/skills/curia-*`, and `.agents/skills/curia-*` and automatically registers them in `.git/info/exclude` so your repository and `.gitignore` stay clean.
 3. Click `Test connection` / `Copy test prompt` to verify both clients, then resume any session with "where did I leave off?" or hand off progress naturally during normal work.
 
 See the [setup, migration and recovery guide](docs/collaboration.md) and the [collaboration design overview (Japanese HTML)](docs/curia-collaboration-ja.html).
@@ -27,6 +27,7 @@ flowchart TD
     subgraph Clients ["AI Coding Clients"]
         CC["Claude Code<br>(Terminal)"]
         GH["GitHub Copilot<br>(VS Code Chat / CLI)"]
+        AG["Codex / Antigravity<br>(CLI / IDE)"]
     end
 
     subgraph Curia ["Curia (Tray Desktop App)"]
@@ -45,6 +46,7 @@ flowchart TD
 
     CC <-->|"Read resume snapshot<br>Submit handoffs & task proposals"| Bridge
     GH <-->|"Read resume snapshot<br>Submit handoffs & task proposals"| Bridge
+    AG <-->|"Read resume snapshot<br>Submit handoffs & task proposals"| Bridge
 
     Bridge <-->|"Verify scope, evidence<br>& permissions"| Sources
     UI <-->|"Manage & Approve"| Sources
@@ -70,11 +72,11 @@ Asana integration is completely optional; Curia works as a standalone context an
 | Editor | Syntax-highlighted Markdown editing (AvalonEdit) with diff view, AI-powered Focus updates, Decision Log generation, and Meeting Notes import |
 | Schedule | Weekly schedule view with ICS / Outlook calendar sync and upcoming event notifications |
 | Timeline | Review recent project activity and file changes in chronological order |
-| Memory | Claude Code x GitHub Copilot handoff hub: scoped resume snapshots, automatic handoff intake (MCP or file bridge), task change proposals, review/approval into Daily and Approved memory (Fact / Lesson / Preference / Decision), and clean Git repo setup via `.git/info/exclude` |
+| Memory | Claude Code / GitHub Copilot / Codex / Antigravity handoff hub: multi-root support per project, scoped resume snapshots, automatic handoff intake (MCP or file bridge), task change proposals, review/approval into Daily and Approved memory (Fact / Lesson / Preference / Decision), and clean Git repo setup via `.git/info/exclude` |
 | Wiki | LLM-powered project knowledge base: ingest sources, query across notes, and lint for consistency |
 | Git Repos | Recursively scan workspace roots for Git repositories and uncommitted changes |
 | Asana Sync | Sync Asana tasks to project and workstream Markdown files (`tasks.md`) |
-| Agent Hub | Manage reusable sub-agents, context rules, and skills, and deploy/undeploy per project, subfolder (`development/source/<repo>`), or global profile across Claude Code, GitHub Copilot, Codex CLI, and Gemini CLI (automatically excludes deployed skills/agents via `.git/info/exclude` inside Git repos) |
+| Agent Hub | Manage reusable sub-agents, context rules, and skills, and deploy/undeploy per project, subfolder (`development/source/<repo>`), or global profile across Claude Code, GitHub Copilot, Codex CLI, and Antigravity (automatically excludes deployed skills/agents via `.git/info/exclude` inside Git repos) |
 | Agent Chat | Built-in AI chat with project-aware context and tools |
 | Setup | Create, check, and archive projects, convert tiers (full/mini), and manage workstreams |
 | Settings | Global hotkey (`Ctrl+Shift+P`), workspace roots, LLM API / CLI providers, live English/Japanese language switch, and signed auto-updates |
@@ -126,7 +128,7 @@ Required config files are created automatically in `%USERPROFILE%\.curia\` when 
 ### 4. Optional: Set up Asana or LLM / AI features
 
 - Asana integration: see [Asana Setup](docs/asana-setup.md)
-- LLM / AI providers (OpenAI, Azure OpenAI, Claude Code CLI, Gemini CLI, Codex CLI, GitHub Copilot CLI): see [AI Features](docs/ai-features.md)
+- LLM / AI providers (OpenAI, Azure OpenAI, Claude Code CLI, Antigravity, Codex CLI, GitHub Copilot CLI): see [AI Features](docs/ai-features.md)
 
 ### 5. Create your first project and connect AI clients
 

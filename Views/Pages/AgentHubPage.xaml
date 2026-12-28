@@ -54,8 +54,8 @@
                                   AutomationProperties.Name="{Binding CodexAutomationName}"/>
                     <CheckBox Grid.Column="3" Style="{StaticResource DeployCheck}" IsChecked="{Binding IsCopilotDeployed}" ToolTip="{DynamicResource Str_AgentHub_CliCopilotFull}"
                                   AutomationProperties.Name="{Binding CopilotAutomationName}"/>
-                    <CheckBox Grid.Column="4" Style="{StaticResource DeployCheck}" IsChecked="{Binding IsGeminiDeployed}" ToolTip="{DynamicResource Str_AgentHub_CliGeminiCli}"
-                                  AutomationProperties.Name="{Binding GeminiAutomationName}"/>
+                    <CheckBox Grid.Column="4" Style="{StaticResource DeployCheck}" IsChecked="{Binding IsAntigravityDeployed}" ToolTip="{DynamicResource Str_AgentHub_CliAntigravityCli}"
+                                  AutomationProperties.Name="{Binding AntigravityAutomationName}"/>
                     <CheckBox Grid.Column="5" Style="{StaticResource DeployCheck}" IsThreeState="True" IsChecked="{Binding IsAllDeployed}"
                               ToolTip="{DynamicResource Str_AgentHub_AllFourTooltip}" AutomationProperties.Name="{Binding AllAutomationName}"/>
                 </Grid>
@@ -388,7 +388,7 @@
                                 <TextBlock Grid.Column="1" Style="{StaticResource ColumnHeaderText}" Text="{DynamicResource Str_AgentHub_CliClaude}" ToolTip="{DynamicResource Str_AgentHub_CliClaudeCode}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                 <TextBlock Grid.Column="2" Style="{StaticResource ColumnHeaderText}" Text="{DynamicResource Str_AgentHub_CliCodex}" ToolTip="{DynamicResource Str_AgentHub_CliCodexCli}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                 <TextBlock Grid.Column="3" Style="{StaticResource ColumnHeaderText}" Text="{DynamicResource Str_AgentHub_CliCopilot}" ToolTip="{DynamicResource Str_AgentHub_CliCopilotFull}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                                <TextBlock Grid.Column="4" Style="{StaticResource ColumnHeaderText}" Text="{DynamicResource Str_AgentHub_CliGemini}" ToolTip="{DynamicResource Str_AgentHub_CliGeminiCli}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                <TextBlock Grid.Column="4" Style="{StaticResource ColumnHeaderText}" Text="{DynamicResource Str_AgentHub_CliAntigravity}" ToolTip="{DynamicResource Str_AgentHub_CliAntigravityCli}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                 <TextBlock Grid.Column="5" Style="{StaticResource ColumnHeaderText}" Text="{DynamicResource Str_AgentHub_CliAll}" ToolTip="{DynamicResource Str_AgentHub_AllFourTooltip}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                             </Grid>
                             <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">

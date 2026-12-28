@@ -20,7 +20,7 @@ public class ConfigService
     {
         WriteIndented = true,
         PropertyNameCaseInsensitive = true,
-        Converters = { new JsonStringEnumConverter() }
+        Converters = { new CuriaEnumConverterFactory() }
     };
 
     public string ConfigDir { get; }
@@ -431,6 +431,8 @@ public class ConfigService
         settings.CaptureHotkey ??= new HotkeyConfig { Modifiers = "Ctrl+Shift", Key = "C" };
         settings.AsanaSync ??= new AsanaSyncConfig();
         settings.LlmParameters ??= [];
+        if (string.Equals(settings.LlmProvider, "gemini_cli", StringComparison.OrdinalIgnoreCase))
+            settings.LlmProvider = "antigravity";
         return settings;
     }
 
@@ -461,11 +463,11 @@ public class ConfigService
                 ClaudeBasePath = "%USERPROFILE%\\.claude",
                 CodexBasePath = "%USERPROFILE%\\.codex",
                 CopilotBasePath = "%USERPROFILE%",
-                GeminiBasePath = "%USERPROFILE%\\.gemini",
+                AntigravityBasePath = "%USERPROFILE%\\.gemini\\config",
                 ClaudeRuleFilePath = "%USERPROFILE%\\CLAUDE.md",
                 CodexRuleFilePath = "%USERPROFILE%\\AGENTS.md",
                 CopilotRuleFilePath = "%USERPROFILE%\\.github\\copilot-instructions.md",
-                GeminiRuleFilePath = "%USERPROFILE%\\GEMINI.md",
+                AntigravityRuleFilePath = "%USERPROFILE%\\.gemini\\config\\GEMINI.md",
                 UpdatedAt = DateTimeOffset.Now
             }
         ];
@@ -478,11 +480,11 @@ public class ConfigService
             profile.ClaudeBasePath = Environment.ExpandEnvironmentVariables(profile.ClaudeBasePath ?? "");
             profile.CodexBasePath = Environment.ExpandEnvironmentVariables(profile.CodexBasePath ?? "");
             profile.CopilotBasePath = Environment.ExpandEnvironmentVariables(profile.CopilotBasePath ?? "");
-            profile.GeminiBasePath = Environment.ExpandEnvironmentVariables(profile.GeminiBasePath ?? "");
+            profile.AntigravityBasePath = Environment.ExpandEnvironmentVariables(profile.AntigravityBasePath ?? "");
             profile.ClaudeRuleFilePath = Environment.ExpandEnvironmentVariables(profile.ClaudeRuleFilePath ?? "");
             profile.CodexRuleFilePath = Environment.ExpandEnvironmentVariables(profile.CodexRuleFilePath ?? "");
             profile.CopilotRuleFilePath = Environment.ExpandEnvironmentVariables(profile.CopilotRuleFilePath ?? "");
-            profile.GeminiRuleFilePath = Environment.ExpandEnvironmentVariables(profile.GeminiRuleFilePath ?? "");
+            profile.AntigravityRuleFilePath = Environment.ExpandEnvironmentVariables(profile.AntigravityRuleFilePath ?? "");
         }
     }
 }

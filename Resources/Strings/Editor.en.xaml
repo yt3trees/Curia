@@ -159,7 +159,7 @@
     <!-- ===== Memory page ===== -->
     <sys:String x:Key="Str_Memory_ExcludeFromMemory">Exclude from memory</sys:String>
     <sys:String x:Key="Str_Memory_KeepAsFollowUp">Keep as separate follow-up</sys:String>
-    <sys:String x:Key="Str_Memory_ConnectionTooltip">Configure Claude Code and GitHub Copilot connection</sys:String>
+    <sys:String x:Key="Str_Memory_ConnectionTooltip">Configure Claude Code, GitHub Copilot, Codex, and Antigravity connection</sys:String>
     <sys:String x:Key="Str_Memory_RefreshTooltip">Refresh memory and regenerate previews</sys:String>
     <sys:String x:Key="Str_Memory_RefreshAutomation">Refresh memory</sys:String>
     <sys:String x:Key="Str_Memory_Title">Memory</sys:String>
@@ -168,12 +168,12 @@
     <sys:String x:Key="Str_Memory_CloseConnectionTooltip">Close connection settings</sys:String>
     <sys:String x:Key="Str_Memory_AiConnection">AI Connection</sys:String>
     <sys:String x:Key="Str_Memory_Unsaved">Unsaved</sys:String>
-    <sys:String x:Key="Str_Memory_SharingMode">Sharing mode for Claude Code and GitHub Copilot</sys:String>
+    <sys:String x:Key="Str_Memory_SharingMode">Sharing mode for Claude Code, GitHub Copilot, Codex, and Antigravity</sys:String>
     <sys:String x:Key="Str_Memory_ReadOnly">Read-only</sys:String>
     <sys:String x:Key="Str_Memory_TwoWay">Two-way</sys:String>
     <sys:String x:Key="Str_Memory_SharingModeHint">Read-only shares task IDs, titles, status, priority, dates and versions. Two-way also receives and shares handoffs, next steps and evidence.</sys:String>
     <sys:String x:Key="Str_Memory_WorkRoot">Work root folder</sys:String>
-    <sys:String x:Key="Str_Memory_WorkRootTooltip">Folder opened in Claude Code or VS Code / Copilot</sys:String>
+    <sys:String x:Key="Str_Memory_WorkRootTooltip">Folder opened in Claude Code, Copilot, Codex, or Antigravity</sys:String>
     <sys:String x:Key="Str_Memory_WorkRootBrowse">Browse...</sys:String>
     <sys:String x:Key="Str_Memory_WorkRootProjectRoot">Project root</sys:String>
     <sys:String x:Key="Str_Memory_AdvancedOptions">Advanced options</sys:String>
@@ -193,7 +193,7 @@
     <sys:String x:Key="Str_Memory_FilterByCategory">Filter by category</sys:String>
     <sys:String x:Key="Str_Memory_Category">Category</sys:String>
     <sys:String x:Key="Str_Memory_AiPreviewChip">AI Preview</sys:String>
-    <sys:String x:Key="Str_Memory_AiPreviewTooltip">Show what Claude Code and Copilot receive on resume</sys:String>
+    <sys:String x:Key="Str_Memory_AiPreviewTooltip">Show what Claude Code, Copilot, Codex, and Antigravity receive on resume</sys:String>
     <sys:String x:Key="Str_Memory_OpenWiki">Open Wiki</sys:String>
     <sys:String x:Key="Str_Memory_OpenInEditor">Open in Editor</sys:String>
     <sys:String x:Key="Str_Memory_SearchPlaceholder">Search files or content...</sys:String>
@@ -201,7 +201,7 @@
     <sys:String x:Key="Str_Memory_NoFilesHint">Try clearing the search query or switching to All categories.</sys:String>
     <sys:String x:Key="Str_Memory_ClearFilter">Clear filter</sys:String>
     <sys:String x:Key="Str_Memory_NoHandoffsTitle">No handoffs to review.</sys:String>
-    <sys:String x:Key="Str_Memory_NoHandoffsHint">When Claude Code or GitHub Copilot submits a handoff note, it will appear here for approval or editing.</sys:String>
+    <sys:String x:Key="Str_Memory_NoHandoffsHint">When Claude Code, GitHub Copilot, Codex, or Antigravity submits a handoff note, it will appear here for approval or editing.</sys:String>
     <sys:String x:Key="Str_Memory_OpenConnectionSettings">Open connection settings</sys:String>
     <sys:String x:Key="Str_Memory_SelectHandoff">Select a handoff on the left to review its details.</sys:String>
     <sys:String x:Key="Str_Memory_SummaryEditable">Summary (editable before saving)</sys:String>
@@ -328,15 +328,15 @@
     <sys:String x:Key="Str_Memory_OpenInExplorerTooltip">Open in Explorer</sys:String>
     <sys:String x:Key="Str_Memory_CopiedStatus">Copied content to clipboard.</sys:String>
     <sys:String x:Key="Str_Memory_SelectFilePrompt">Select a file on the left to read its content.</sys:String>
-    <sys:String x:Key="Str_Memory_SharingBanner">Inspect the exact summary sent to Claude Code / GitHub Copilot on resume, what stays private, and setup instructions.</sys:String>
+    <sys:String x:Key="Str_Memory_SharingBanner">Inspect the exact summary sent to Claude Code, GitHub Copilot, Codex, or Antigravity on resume, what stays private, and setup instructions.</sys:String>
     <sys:String x:Key="Str_Memory_SharingOffTitle">AI sharing is turned off for this project.</sys:String>
-    <sys:String x:Key="Str_Memory_SharingOffHint">Turn on Read-only or Two-way mode in AI Connection settings to generate a resume summary for Claude Code or GitHub Copilot.</sys:String>
+    <sys:String x:Key="Str_Memory_SharingOffHint">Turn on Read-only or Two-way mode in AI Connection settings to generate a resume summary for Claude Code, GitHub Copilot, Codex, or Antigravity.</sys:String>
     <sys:String x:Key="Str_Memory_SharingResumeTitle">Resume summary sent to AI</sys:String>
-    <sys:String x:Key="Str_Memory_SharingResumeSub">What Claude Code &amp; Copilot read on startup (focus.generated.md)</sys:String>
+    <sys:String x:Key="Str_Memory_SharingResumeSub">What Claude Code, Copilot, Codex &amp; Antigravity read on startup (focus.generated.md)</sys:String>
     <sys:String x:Key="Str_Memory_SharingExclusionsTitle">Excluded from AI (privacy policy)</sys:String>
     <sys:String x:Key="Str_Memory_SharingExclusionsSub">Private notes and other projects are never shared</sys:String>
     <sys:String x:Key="Str_Memory_SharingSetupTitle">AI tool setup instructions</sys:String>
-    <sys:String x:Key="Str_Memory_SharingSetupSub">Snippet for CLAUDE.md or Copilot instructions</sys:String>
+    <sys:String x:Key="Str_Memory_SharingSetupSub">Snippet for CLAUDE.md, Copilot, Codex, or Antigravity instructions</sys:String>
     <sys:String x:Key="Str_Memory_SharingActivityTitle">Recent activity counts</sys:String>
     <sys:String x:Key="Str_Memory_SharingActivitySub">Local signals only, no inferred decisions</sys:String>
     <sys:String x:Key="Str_Memory_SharingCheckinsTitle">Personal check-ins</sys:String>
@@ -351,7 +351,7 @@
 
     <!-- ===== Memory help dialog ===== -->
     <sys:String x:Key="Str_Memory_HelpTitle">How Memory works</sys:String>
-    <sys:String x:Key="Str_Memory_HelpSubtitle">Understand how Curia connects your project notes with Claude Code and GitHub Copilot.</sys:String>
+    <sys:String x:Key="Str_Memory_HelpSubtitle">Understand how Curia connects your project notes with Claude Code, GitHub Copilot, Codex, and Antigravity.</sys:String>
     <sys:String x:Key="Str_Memory_HelpDiagramTitle">Data flow overview</sys:String>
     <sys:String x:Key="Str_Memory_HelpNode1Title">1. Project records</sys:String>
     <sys:String x:Key="Str_Memory_HelpNode1Items">current_focus.md / tasks.md
@@ -361,13 +361,15 @@ decision_log/ / daily/</sys:String>
     <sys:String x:Key="Str_Memory_HelpNode2Note">Filters &amp; safeguards</sys:String>
     <sys:String x:Key="Str_Memory_HelpNode3Title">2. External AI tools</sys:String>
     <sys:String x:Key="Str_Memory_HelpNode3Items">Claude Code
-GitHub Copilot</sys:String>
+GitHub Copilot
+Codex
+Antigravity</sys:String>
     <sys:String x:Key="Str_Memory_HelpNode3Note">Reads summary &amp; reports back</sys:String>
     <sys:String x:Key="Str_Memory_HelpFlowOut">AI sharing (outbound): Generates a compact resume summary. Private notes and other projects are automatically excluded.</sys:String>
     <sys:String x:Key="Str_Memory_HelpFlowIn">Review (inbound, Two-way mode): Handoffs and task changes from AI wait in Review until you approve them.</sys:String>
     <sys:String x:Key="Str_Memory_HelpTabsTitle">What each tab is for</sys:String>
     <sys:String x:Key="Str_Memory_HelpTab1Desc">Browse and search your project's actual Markdown files grouped by category. Decision logs collapse cleanly and show the newest items first.</sys:String>
-    <sys:String x:Key="Str_Memory_HelpTab2Desc">Check the exact resume summary passed to Claude Code / Copilot, what is excluded for privacy, and setup instructions.</sys:String>
+    <sys:String x:Key="Str_Memory_HelpTab2Desc">Check the exact resume summary passed to Claude Code, Copilot, Codex, or Antigravity, what is excluded for privacy, and setup instructions.</sys:String>
     <sys:String x:Key="Str_Memory_HelpTab3Desc">Approve, edit, or reject handoff notes, task proposals, and duplicate memory candidates submitted by AI tools.</sys:String>
     <sys:String x:Key="Str_Memory_HelpModesTitle">Connection modes</sys:String>
     <sys:String x:Key="Str_Memory_HelpModeOffDesc">No sharing with external AI tools. Use this page purely to browse your project records.</sys:String>
@@ -376,7 +378,7 @@ GitHub Copilot</sys:String>
     <sys:String x:Key="Str_Memory_HelpTipTitle">Quick tips</sys:String>
     <sys:String x:Key="Str_Memory_HelpTipBody">- When decision logs grow large, collapse the group header, use the search box, or filter by Decision logs.&#10;- Use "Open in Editor" on any editable file to modify it directly in Curia.</sys:String>
     <sys:String x:Key="Str_Memory_RecordsBanner">Source files for this project (Focus, Decisions, Daily). Curia generates a filtered resume summary from these for AI sharing.</sys:String>
-    <sys:String x:Key="Str_Memory_ReviewBanner">Incoming handoffs, task proposals, and duplicate candidates from Claude Code / Copilot. Nothing overwrites your project until you approve it.</sys:String>
+    <sys:String x:Key="Str_Memory_ReviewBanner">Incoming handoffs, task proposals, and duplicate candidates from Claude Code, Copilot, Codex, or Antigravity. Nothing overwrites your project until you approve it.</sys:String>
     <sys:String x:Key="Str_Memory_HelpClaudeSub">Terminal</sys:String>
     <sys:String x:Key="Str_Memory_HelpCopilotSub">VS Code Chat / CLI</sys:String>
     <sys:String x:Key="Str_Memory_HelpArrowOutLabel">Read resume summary (AI sharing)</sys:String>
@@ -393,7 +395,7 @@ GitHub Copilot</sys:String>
     <sys:String x:Key="Str_Memory_HelpStep1Title">1. curia-resume</sys:String>
     <sys:String x:Key="Str_Memory_HelpStep1Desc">AI reads the latest tasks and approved summary (AI sharing).</sys:String>
     <sys:String x:Key="Str_Memory_HelpStep2Title">2. Work in AI</sys:String>
-    <sys:String x:Key="Str_Memory_HelpStep2Desc">Continue coding or analysis in Claude Code or Copilot.</sys:String>
+    <sys:String x:Key="Str_Memory_HelpStep2Desc">Continue coding or analysis in Claude Code, Copilot, Codex, or Antigravity.</sys:String>
     <sys:String x:Key="Str_Memory_HelpStep3Title">3. curia-remember</sys:String>
     <sys:String x:Key="Str_Memory_HelpStep3Desc">AI submits only the delta, next step, or task proposal.</sys:String>
     <sys:String x:Key="Str_Memory_HelpStep4Title">4. Review &amp; apply</sys:String>
@@ -405,7 +407,7 @@ GitHub Copilot</sys:String>
 
     <!-- 1. Resume summary (focus.generated.md) -->
     <sys:String x:Key="Str_Memory_ResumeHelpTitle">Resume summary sent to AI (focus.generated.md)</sys:String>
-    <sys:String x:Key="Str_Memory_ResumeHelpSubtitle">An auto-generated, read-only handoff snapshot that Claude Code and GitHub Copilot read when resuming work.</sys:String>
+    <sys:String x:Key="Str_Memory_ResumeHelpSubtitle">An auto-generated, read-only handoff snapshot that Claude Code, GitHub Copilot, Codex, and Antigravity read when resuming work.</sys:String>
     <sys:String x:Key="Str_Memory_ResumeHelpFlowTitle">How it is generated and delivered</sys:String>
     <sys:String x:Key="Str_Memory_ResumeHelpSrcTasksTitle">Task source (tasks.md)</sys:String>
     <sys:String x:Key="Str_Memory_ResumeHelpSrcTasksSub">Task IDs, statuses, due dates, and recent deltas</sys:String>
@@ -415,7 +417,7 @@ GitHub Copilot</sys:String>
     <sys:String x:Key="Str_Memory_ResumeHelpCuriaSub">Refreshes on task edits, Asana sync, and every ~30s. Private notes and secrets are stripped.</sys:String>
     <sys:String x:Key="Str_Memory_ResumeHelpOutTitle">focus.generated.md</sys:String>
     <sys:String x:Key="Str_Memory_ResumeHelpOutSub">Read-only snapshot written under bridge/</sys:String>
-    <sys:String x:Key="Str_Memory_ResumeHelpClientsTitle">Claude Code / Copilot</sys:String>
+    <sys:String x:Key="Str_Memory_ResumeHelpClientsTitle">Claude Code / Copilot / Codex / Antigravity</sys:String>
     <sys:String x:Key="Str_Memory_ResumeHelpClientsSub">Reads only this single file on resume</sys:String>
     <sys:String x:Key="Str_Memory_ResumeHelpCompareTitle">How it differs from current_focus.md</sys:String>
     <sys:String x:Key="Str_Memory_ResumeHelpCurrentFocusTitle">current_focus.md</sys:String>
@@ -425,12 +427,12 @@ GitHub Copilot</sys:String>
 - Privacy: May contain personal notes, so it is never sent raw to external AI</sys:String>
     <sys:String x:Key="Str_Memory_ResumeHelpGeneratedTitle">focus.generated.md</sys:String>
     <sys:String x:Key="Str_Memory_ResumeHelpGeneratedBadge">Auto-generated &amp; read-only</sys:String>
-    <sys:String x:Key="Str_Memory_ResumeHelpGeneratedBody" xml:space="preserve">- Audience: External AI (Claude Code / GitHub Copilot)
+    <sys:String x:Key="Str_Memory_ResumeHelpGeneratedBody" xml:space="preserve">- Audience: External AI (Claude Code / GitHub Copilot / Codex / Antigravity)
 - Updates: Rebuilt automatically by Curia (no manual editing needed)
 - Privacy: Shares only task facts and approved handoffs</sys:String>
-    <sys:String x:Key="Str_Memory_ResumeHelpReadTitle">How Claude Code &amp; GitHub Copilot read it</sys:String>
+    <sys:String x:Key="Str_Memory_ResumeHelpReadTitle">How Claude Code, GitHub Copilot, Codex &amp; Antigravity read it</sys:String>
     <sys:String x:Key="Str_Memory_ResumeHelpStep1Title">1. Add instructions &amp; skill</sys:String>
-    <sys:String x:Key="Str_Memory_ResumeHelpStep1Desc">Point CLAUDE.md / copilot-instructions.md and the curia-resume skill to the snapshot path.</sys:String>
+    <sys:String x:Key="Str_Memory_ResumeHelpStep1Desc">Point CLAUDE.md, copilot-instructions.md, AGENTS.override.md, .agents/rules, and the curia-resume skill to the snapshot path.</sys:String>
     <sys:String x:Key="Str_Memory_ResumeHelpStep2Title">2. Allow read access</sys:String>
     <sys:String x:Key="Str_Memory_ResumeHelpStep2Desc">Grant read access to the bridge folder (e.g. --add-dir), or register Curia as a local MCP server.</sys:String>
     <sys:String x:Key="Str_Memory_ResumeHelpStep3Title">3. Resume in session</sys:String>
@@ -463,7 +465,7 @@ GitHub Copilot</sys:String>
 
     <!-- 3. Setup instructions -->
     <sys:String x:Key="Str_Memory_SetupHelpTitle">AI tool setup instructions</sys:String>
-    <sys:String x:Key="Str_Memory_SetupHelpSubtitle">The instruction snippet that tells Claude Code and GitHub Copilot where to read the resume snapshot and where to submit handoffs.</sys:String>
+    <sys:String x:Key="Str_Memory_SetupHelpSubtitle">The instruction snippet that tells Claude Code, GitHub Copilot, Codex, and Antigravity where to read the resume snapshot and where to submit handoffs.</sys:String>
     <sys:String x:Key="Str_Memory_SetupHelpDiagramTitle">3 steps to connect</sys:String>
     <sys:String x:Key="Str_Memory_SetupHelpStep1Title">1. Place instructions &amp; skills</sys:String>
     <sys:String x:Key="Str_Memory_SetupHelpStep1Desc">Click "Save &amp; set up" in connection settings, or copy this snippet manually.</sys:String>
@@ -479,7 +481,7 @@ GitHub Copilot</sys:String>
     <sys:String x:Key="Str_Memory_SetupHelpSharedTitle">Shared repositories</sys:String>
     <sys:String x:Key="Str_Memory_SetupHelpSharedSub">Local paths go into _ai-context/curia.local.md so personal paths are never committed</sys:String>
     <sys:String x:Key="Str_Memory_SetupHelpTipTitle">If instruction files already exist</sys:String>
-    <sys:String x:Key="Str_Memory_SetupHelpTipBody">Auto-install never overwrites existing CLAUDE.md or copilot-instructions.md files. Use "Copy" in the top-right to merge the snippet manually.</sys:String>
+    <sys:String x:Key="Str_Memory_SetupHelpTipBody">Auto-install never overwrites existing CLAUDE.md, copilot-instructions.md, or AGENTS.md files. Use "Copy" in the top-right to merge the snippet manually.</sys:String>
 
     <!-- 4. Recent activity summary -->
     <sys:String x:Key="Str_Memory_ActivityHelpTitle">Recent activity counts</sys:String>
@@ -522,7 +524,7 @@ GitHub Copilot</sys:String>
     <sys:String x:Key="Str_Memory_RecIndexHelpSubtitle">Not an AI scratchpad — Curia mechanically generates this index solely from entries you approved in the Review tab.</sys:String>
     <sys:String x:Key="Str_Memory_RecIndexFlowTitle">How MEMORY.md is generated</sys:String>
     <sys:String x:Key="Str_Memory_RecIndexStep1Title">1. AI submits a candidate</sys:String>
-    <sys:String x:Key="Str_Memory_RecIndexStep1Desc">Claude Code / Copilot submits a decision or lesson via curia-remember (pending approval).</sys:String>
+    <sys:String x:Key="Str_Memory_RecIndexStep1Desc">Claude Code, Copilot, Codex, or Antigravity submits a decision or lesson via curia-remember (pending approval).</sys:String>
     <sys:String x:Key="Str_Memory_RecIndexStep2Title">2. You approve in Review</sys:String>
     <sys:String x:Key="Str_Memory_RecIndexStep2Desc">Classify as Fact, Lesson, Preference, or Decision to commit it to ledger.json.</sys:String>
     <sys:String x:Key="Str_Memory_RecIndexStep3Title">3. Index is generated</sys:String>

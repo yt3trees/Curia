@@ -16,7 +16,7 @@ public class AgentHubService
     {
         WriteIndented = true,
         PropertyNameCaseInsensitive = true,
-        Converters = { new JsonStringEnumConverter() }
+        Converters = { new CuriaEnumConverterFactory() }
     };
 
     private static readonly string[] BuiltInSkillNames = ["curia-resume", "curia-remember"];
@@ -28,7 +28,7 @@ public class AgentHubService
     internal string CollaborationCliRoot(ProjectInfo project, string root, string cli)
     {
         var dir = new DirectoryInfo(Path.Combine(root, cli));
-        if (dir.LinkTarget == null || cli is not (".claude" or ".github") ||
+        if (dir.LinkTarget == null || cli is not (".claude" or ".github" or ".agents") ||
             !Path.GetFullPath(project.Path).Equals(Path.GetFullPath(root), StringComparison.OrdinalIgnoreCase))
             return CollaborationPaths.Child(root, cli);
 

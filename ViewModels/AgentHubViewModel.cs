@@ -29,15 +29,15 @@ public partial class DeployAgentItemViewModel : ObservableObject
     [ObservableProperty] private bool isClaudeDeployed;
     [ObservableProperty] private bool isCodexDeployed;
     [ObservableProperty] private bool isCopilotDeployed;
-    [ObservableProperty] private bool isGeminiDeployed;
+    [ObservableProperty] private bool isAntigravityDeployed;
 
-    public bool IsDeployed => IsClaudeDeployed || IsCodexDeployed || IsCopilotDeployed || IsGeminiDeployed;
+    public bool IsDeployed => IsClaudeDeployed || IsCodexDeployed || IsCopilotDeployed || IsAntigravityDeployed;
     public string IsDeployedLabel => IsDeployed ? "ON" : "--";
 
     public string ClaudeAutomationName => Loc.Format("Str_AgentHub_AutoNameForClaudeFormat", Name);
     public string CodexAutomationName => Loc.Format("Str_AgentHub_AutoNameForCodexFormat", Name);
     public string CopilotAutomationName => Loc.Format("Str_AgentHub_AutoNameForCopilotFormat", Name);
-    public string GeminiAutomationName => Loc.Format("Str_AgentHub_AutoNameForGeminiFormat", Name);
+    public string AntigravityAutomationName => Loc.Format("Str_AgentHub_AutoNameForAntigravityFormat", Name);
     public string AllAutomationName => Loc.Format("Str_AgentHub_AutoNameForAllFormat", Name);
 
     public void RefreshLocalizedTexts()
@@ -45,14 +45,14 @@ public partial class DeployAgentItemViewModel : ObservableObject
         OnPropertyChanged(nameof(ClaudeAutomationName));
         OnPropertyChanged(nameof(CodexAutomationName));
         OnPropertyChanged(nameof(CopilotAutomationName));
-        OnPropertyChanged(nameof(GeminiAutomationName));
+        OnPropertyChanged(nameof(AntigravityAutomationName));
         OnPropertyChanged(nameof(AllAutomationName));
     }
 
     public bool? IsAllDeployed
     {
-        get => IsClaudeDeployed && IsCodexDeployed && IsCopilotDeployed && IsGeminiDeployed ? true
-             : !IsClaudeDeployed && !IsCodexDeployed && !IsCopilotDeployed && !IsGeminiDeployed ? false
+        get => IsClaudeDeployed && IsCodexDeployed && IsCopilotDeployed && IsAntigravityDeployed ? true
+             : !IsClaudeDeployed && !IsCodexDeployed && !IsCopilotDeployed && !IsAntigravityDeployed ? false
              : (bool?)null;
         set
         {
@@ -60,7 +60,7 @@ public partial class DeployAgentItemViewModel : ObservableObject
             IsClaudeDeployed = deploy;
             IsCodexDeployed = deploy;
             IsCopilotDeployed = deploy;
-            IsGeminiDeployed = deploy;
+            IsAntigravityDeployed = deploy;
             OnPropertyChanged();
         }
     }
@@ -78,7 +78,7 @@ public partial class DeployAgentItemViewModel : ObservableObject
             case CliTarget.Claude: IsClaudeDeployed = deployed; break;
             case CliTarget.Codex: IsCodexDeployed = deployed; break;
             case CliTarget.Copilot: IsCopilotDeployed = deployed; break;
-            case CliTarget.Gemini: IsGeminiDeployed = deployed; break;
+            case CliTarget.Antigravity: IsAntigravityDeployed = deployed; break;
         }
         _suppressCallback = false;
         OnPropertyChanged(nameof(IsDeployed));
@@ -110,9 +110,9 @@ public partial class DeployAgentItemViewModel : ObservableObject
         OnPropertyChanged(nameof(IsAllDeployed));
     }
 
-    partial void OnIsGeminiDeployedChanged(bool value)
+    partial void OnIsAntigravityDeployedChanged(bool value)
     {
-        if (!_suppressCallback) OnCliToggled?.Invoke(this, CliTarget.Gemini, value);
+        if (!_suppressCallback) OnCliToggled?.Invoke(this, CliTarget.Antigravity, value);
         OnPropertyChanged(nameof(IsDeployed));
         OnPropertyChanged(nameof(IsDeployedLabel));
         OnPropertyChanged(nameof(IsAllDeployed));
@@ -131,15 +131,15 @@ public partial class DeployRuleItemViewModel : ObservableObject
     [ObservableProperty] private bool isClaudeDeployed;
     [ObservableProperty] private bool isCodexDeployed;
     [ObservableProperty] private bool isCopilotDeployed;
-    [ObservableProperty] private bool isGeminiDeployed;
+    [ObservableProperty] private bool isAntigravityDeployed;
 
-    public bool IsDeployed => IsClaudeDeployed || IsCodexDeployed || IsCopilotDeployed || IsGeminiDeployed;
+    public bool IsDeployed => IsClaudeDeployed || IsCodexDeployed || IsCopilotDeployed || IsAntigravityDeployed;
     public string IsDeployedLabel => IsDeployed ? "ON" : "--";
 
     public string ClaudeAutomationName => Loc.Format("Str_AgentHub_AutoNameForClaudeFormat", Name);
     public string CodexAutomationName => Loc.Format("Str_AgentHub_AutoNameForCodexFormat", Name);
     public string CopilotAutomationName => Loc.Format("Str_AgentHub_AutoNameForCopilotFormat", Name);
-    public string GeminiAutomationName => Loc.Format("Str_AgentHub_AutoNameForGeminiFormat", Name);
+    public string AntigravityAutomationName => Loc.Format("Str_AgentHub_AutoNameForAntigravityFormat", Name);
     public string AllAutomationName => Loc.Format("Str_AgentHub_AutoNameForAllFormat", Name);
 
     public void RefreshLocalizedTexts()
@@ -147,14 +147,14 @@ public partial class DeployRuleItemViewModel : ObservableObject
         OnPropertyChanged(nameof(ClaudeAutomationName));
         OnPropertyChanged(nameof(CodexAutomationName));
         OnPropertyChanged(nameof(CopilotAutomationName));
-        OnPropertyChanged(nameof(GeminiAutomationName));
+        OnPropertyChanged(nameof(AntigravityAutomationName));
         OnPropertyChanged(nameof(AllAutomationName));
     }
 
     public bool? IsAllDeployed
     {
-        get => IsClaudeDeployed && IsCodexDeployed && IsCopilotDeployed && IsGeminiDeployed ? true
-             : !IsClaudeDeployed && !IsCodexDeployed && !IsCopilotDeployed && !IsGeminiDeployed ? false
+        get => IsClaudeDeployed && IsCodexDeployed && IsCopilotDeployed && IsAntigravityDeployed ? true
+             : !IsClaudeDeployed && !IsCodexDeployed && !IsCopilotDeployed && !IsAntigravityDeployed ? false
              : (bool?)null;
         set
         {
@@ -162,7 +162,7 @@ public partial class DeployRuleItemViewModel : ObservableObject
             IsClaudeDeployed = deploy;
             IsCodexDeployed = deploy;
             IsCopilotDeployed = deploy;
-            IsGeminiDeployed = deploy;
+            IsAntigravityDeployed = deploy;
             OnPropertyChanged();
         }
     }
@@ -180,7 +180,7 @@ public partial class DeployRuleItemViewModel : ObservableObject
             case CliTarget.Claude: IsClaudeDeployed = deployed; break;
             case CliTarget.Codex: IsCodexDeployed = deployed; break;
             case CliTarget.Copilot: IsCopilotDeployed = deployed; break;
-            case CliTarget.Gemini: IsGeminiDeployed = deployed; break;
+            case CliTarget.Antigravity: IsAntigravityDeployed = deployed; break;
         }
         _suppressCallback = false;
         OnPropertyChanged(nameof(IsDeployed));
@@ -212,9 +212,9 @@ public partial class DeployRuleItemViewModel : ObservableObject
         OnPropertyChanged(nameof(IsAllDeployed));
     }
 
-    partial void OnIsGeminiDeployedChanged(bool value)
+    partial void OnIsAntigravityDeployedChanged(bool value)
     {
-        if (!_suppressCallback) OnCliToggled?.Invoke(this, CliTarget.Gemini, value);
+        if (!_suppressCallback) OnCliToggled?.Invoke(this, CliTarget.Antigravity, value);
         OnPropertyChanged(nameof(IsDeployed));
         OnPropertyChanged(nameof(IsDeployedLabel));
         OnPropertyChanged(nameof(IsAllDeployed));
@@ -234,15 +234,15 @@ public partial class DeploySkillItemViewModel : ObservableObject
     [ObservableProperty] private bool isClaudeDeployed;
     [ObservableProperty] private bool isCodexDeployed;
     [ObservableProperty] private bool isCopilotDeployed;
-    [ObservableProperty] private bool isGeminiDeployed;
+    [ObservableProperty] private bool isAntigravityDeployed;
 
-    public bool IsDeployed => IsClaudeDeployed || IsCodexDeployed || IsCopilotDeployed || IsGeminiDeployed;
+    public bool IsDeployed => IsClaudeDeployed || IsCodexDeployed || IsCopilotDeployed || IsAntigravityDeployed;
     public string IsDeployedLabel => IsDeployed ? "ON" : "--";
 
     public string ClaudeAutomationName => Loc.Format("Str_AgentHub_AutoNameForClaudeFormat", Name);
     public string CodexAutomationName => Loc.Format("Str_AgentHub_AutoNameForCodexFormat", Name);
     public string CopilotAutomationName => Loc.Format("Str_AgentHub_AutoNameForCopilotFormat", Name);
-    public string GeminiAutomationName => Loc.Format("Str_AgentHub_AutoNameForGeminiFormat", Name);
+    public string AntigravityAutomationName => Loc.Format("Str_AgentHub_AutoNameForAntigravityFormat", Name);
     public string AllAutomationName => Loc.Format("Str_AgentHub_AutoNameForAllFormat", Name);
 
     public void RefreshLocalizedTexts()
@@ -250,14 +250,14 @@ public partial class DeploySkillItemViewModel : ObservableObject
         OnPropertyChanged(nameof(ClaudeAutomationName));
         OnPropertyChanged(nameof(CodexAutomationName));
         OnPropertyChanged(nameof(CopilotAutomationName));
-        OnPropertyChanged(nameof(GeminiAutomationName));
+        OnPropertyChanged(nameof(AntigravityAutomationName));
         OnPropertyChanged(nameof(AllAutomationName));
     }
 
     public bool? IsAllDeployed
     {
-        get => IsClaudeDeployed && IsCodexDeployed && IsCopilotDeployed && IsGeminiDeployed ? true
-             : !IsClaudeDeployed && !IsCodexDeployed && !IsCopilotDeployed && !IsGeminiDeployed ? false
+        get => IsClaudeDeployed && IsCodexDeployed && IsCopilotDeployed && IsAntigravityDeployed ? true
+             : !IsClaudeDeployed && !IsCodexDeployed && !IsCopilotDeployed && !IsAntigravityDeployed ? false
              : (bool?)null;
         set
         {
@@ -265,7 +265,7 @@ public partial class DeploySkillItemViewModel : ObservableObject
             IsClaudeDeployed = deploy;
             IsCodexDeployed = deploy;
             IsCopilotDeployed = deploy;
-            IsGeminiDeployed = deploy;
+            IsAntigravityDeployed = deploy;
             OnPropertyChanged();
         }
     }
@@ -283,7 +283,7 @@ public partial class DeploySkillItemViewModel : ObservableObject
             case CliTarget.Claude: IsClaudeDeployed = deployed; break;
             case CliTarget.Codex: IsCodexDeployed = deployed; break;
             case CliTarget.Copilot: IsCopilotDeployed = deployed; break;
-            case CliTarget.Gemini: IsGeminiDeployed = deployed; break;
+            case CliTarget.Antigravity: IsAntigravityDeployed = deployed; break;
         }
         _suppressCallback = false;
         OnPropertyChanged(nameof(IsDeployed));
@@ -315,9 +315,9 @@ public partial class DeploySkillItemViewModel : ObservableObject
         OnPropertyChanged(nameof(IsAllDeployed));
     }
 
-    partial void OnIsGeminiDeployedChanged(bool value)
+    partial void OnIsAntigravityDeployedChanged(bool value)
     {
-        if (!_suppressCallback) OnCliToggled?.Invoke(this, CliTarget.Gemini, value);
+        if (!_suppressCallback) OnCliToggled?.Invoke(this, CliTarget.Antigravity, value);
         OnPropertyChanged(nameof(IsDeployed));
         OnPropertyChanged(nameof(IsDeployedLabel));
         OnPropertyChanged(nameof(IsAllDeployed));
@@ -929,23 +929,23 @@ public partial class AgentHubViewModel : ObservableObject
 
         var installs = new List<string>();
         var removes = new List<string>();
-        void Describe(string kind, string name, bool claude, bool codex, bool copilot, bool gemini)
+        void Describe(string kind, string name, bool claude, bool codex, bool copilot, bool antigravity)
         {
             (string Label, bool On)[] targets =
             [
                 (Loc.Get("Str_AgentHub_CliClaude"), claude),
                 (Loc.Get("Str_AgentHub_CliCodex"), codex),
                 (Loc.Get("Str_AgentHub_CliCopilot"), copilot),
-                (Loc.Get("Str_AgentHub_CliGemini"), gemini),
+                (Loc.Get("Str_AgentHub_CliAntigravity"), antigravity),
             ];
             var on = targets.Where(t => t.On).Select(t => t.Label).ToList();
             var off = targets.Where(t => !t.On).Select(t => t.Label).ToList();
             if (on.Count > 0) installs.Add(Loc.Format("Str_AgentHub_PlanLineFormat", name, kind, string.Join(", ", on)));
             if (off.Count > 0) removes.Add(Loc.Format("Str_AgentHub_PlanLineFormat", name, kind, string.Join(", ", off)));
         }
-        foreach (var i in agents) Describe(Loc.Get("Str_AgentHub_KindAgent"), i.Name, i.IsClaudeDeployed, i.IsCodexDeployed, i.IsCopilotDeployed, i.IsGeminiDeployed);
-        foreach (var i in rules) Describe(Loc.Get("Str_AgentHub_KindRule"), i.Name, i.IsClaudeDeployed, i.IsCodexDeployed, i.IsCopilotDeployed, i.IsGeminiDeployed);
-        foreach (var i in skills) Describe(Loc.Get("Str_AgentHub_KindSkill"), i.Name, i.IsClaudeDeployed, i.IsCodexDeployed, i.IsCopilotDeployed, i.IsGeminiDeployed);
+        foreach (var i in agents) Describe(Loc.Get("Str_AgentHub_KindAgent"), i.Name, i.IsClaudeDeployed, i.IsCodexDeployed, i.IsCopilotDeployed, i.IsAntigravityDeployed);
+        foreach (var i in rules) Describe(Loc.Get("Str_AgentHub_KindRule"), i.Name, i.IsClaudeDeployed, i.IsCodexDeployed, i.IsCopilotDeployed, i.IsAntigravityDeployed);
+        foreach (var i in skills) Describe(Loc.Get("Str_AgentHub_KindSkill"), i.Name, i.IsClaudeDeployed, i.IsCodexDeployed, i.IsCopilotDeployed, i.IsAntigravityDeployed);
 
         var subPath = TargetSubPath;
         IsRefreshing = true;
@@ -979,15 +979,15 @@ public partial class AgentHubViewModel : ObservableObject
         }
     }
 
-    private static bool IsOn(DeployAgentItemViewModel i, CliTarget cli) => IsOn(cli, i.IsClaudeDeployed, i.IsCodexDeployed, i.IsCopilotDeployed, i.IsGeminiDeployed);
-    private static bool IsOn(DeployRuleItemViewModel i, CliTarget cli) => IsOn(cli, i.IsClaudeDeployed, i.IsCodexDeployed, i.IsCopilotDeployed, i.IsGeminiDeployed);
-    private static bool IsOn(DeploySkillItemViewModel i, CliTarget cli) => IsOn(cli, i.IsClaudeDeployed, i.IsCodexDeployed, i.IsCopilotDeployed, i.IsGeminiDeployed);
-    private static bool IsOn(CliTarget cli, bool claude, bool codex, bool copilot, bool gemini) => cli switch
+    private static bool IsOn(DeployAgentItemViewModel i, CliTarget cli) => IsOn(cli, i.IsClaudeDeployed, i.IsCodexDeployed, i.IsCopilotDeployed, i.IsAntigravityDeployed);
+    private static bool IsOn(DeployRuleItemViewModel i, CliTarget cli) => IsOn(cli, i.IsClaudeDeployed, i.IsCodexDeployed, i.IsCopilotDeployed, i.IsAntigravityDeployed);
+    private static bool IsOn(DeploySkillItemViewModel i, CliTarget cli) => IsOn(cli, i.IsClaudeDeployed, i.IsCodexDeployed, i.IsCopilotDeployed, i.IsAntigravityDeployed);
+    private static bool IsOn(CliTarget cli, bool claude, bool codex, bool copilot, bool antigravity) => cli switch
     {
         CliTarget.Claude => claude,
         CliTarget.Codex => codex,
         CliTarget.Copilot => copilot,
-        _ => gemini,
+        _ => antigravity,
     };
 
     public async Task CopyToAllProjectsAsync(CopyToAllPlan plan)
@@ -1072,7 +1072,7 @@ public partial class AgentHubViewModel : ObservableObject
         string frontmatterClaude,
         string frontmatterCodex,
         string frontmatterCopilot,
-        string frontmatterGemini)
+        string frontmatterAntigravity)
     {
         var def = string.IsNullOrEmpty(existingId)
             ? new AgentDefinition { Name = name, Description = description }
@@ -1084,7 +1084,7 @@ public partial class AgentHubViewModel : ObservableObject
         def.FrontmatterClaude = frontmatterClaude;
         def.FrontmatterCodex = frontmatterCodex;
         def.FrontmatterCopilot = frontmatterCopilot;
-        def.FrontmatterGemini = frontmatterGemini;
+        def.FrontmatterAntigravity = frontmatterAntigravity;
         _agentHubService.SaveAgentDefinition(def, content);
 
         LoadLibrary();
@@ -1199,7 +1199,7 @@ public partial class AgentHubViewModel : ObservableObject
         var githubDir = Path.Combine(userProfile, ".github");
         var claudeDir = Path.Combine(userProfile, ".claude");
         var codexDir = Path.Combine(userProfile, ".codex");
-        var geminiDir = Path.Combine(userProfile, ".gemini");
+        var antigravityDir = Path.Combine(userProfile, ".gemini", "config");
         return new GlobalDeploymentProfile
         {
             Id = "personal",
@@ -1207,11 +1207,11 @@ public partial class AgentHubViewModel : ObservableObject
             ClaudeBasePath = claudeDir,
             CodexBasePath = codexDir,
             CopilotBasePath = userProfile,
-            GeminiBasePath = geminiDir,
+            AntigravityBasePath = antigravityDir,
             ClaudeRuleFilePath = Path.Combine(claudeDir, "CLAUDE.md"),
             CodexRuleFilePath = Path.Combine(codexDir, "AGENTS.md"),
             CopilotRuleFilePath = Path.Combine(githubDir, "copilot-instructions.md"),
-            GeminiRuleFilePath = Path.Combine(geminiDir, "GEMINI.md"),
+            AntigravityRuleFilePath = Path.Combine(antigravityDir, "GEMINI.md"),
             UpdatedAt = DateTimeOffset.Now
         };
     }

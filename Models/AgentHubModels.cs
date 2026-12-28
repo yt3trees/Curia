@@ -1,14 +1,51 @@
+using System.Text.Json;
 using System.Text.Json.Serialization;
 
 namespace Curia.Models;
 
-[JsonConverter(typeof(JsonStringEnumConverter))]
+[JsonConverter(typeof(CliTargetJsonConverter))]
 public enum CliTarget
 {
     Claude,
     Codex,
     Copilot,
-    Gemini
+    Antigravity
+}
+
+// Reads legacy "Gemini" values as Antigravity while writing the new name.
+public sealed class CliTargetJsonConverter : JsonConverter<CliTarget>
+{
+    public override CliTarget Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+    {
+        if (reader.TokenType == JsonTokenType.String)
+        {
+            var value = reader.GetString();
+            if (string.Equals(value, "Gemini", StringComparison.OrdinalIgnoreCase))
+                return CliTarget.Antigravity;
+            if (Enum.TryParse<CliTarget>(value, ignoreCase: true, out var parsed))
+                return parsed;
+        }
+        if (reader.TokenType == JsonTokenType.Number && reader.TryGetInt32(out var number) &&
+            Enum.IsDefined(typeof(CliTarget), number))
+            return (CliTarget)number;
+        throw new JsonException("Invalid CliTarget value.");
+    }
+
+    public override void Write(Utf8JsonWriter writer, CliTarget value, JsonSerializerOptions options)
+        => writer.WriteStringValue(value.ToString());
+}
+
+// Handles CliTarget aliases while keeping standard string serialization for other enums.
+public sealed class CuriaEnumConverterFactory : JsonConverterFactory
+{
+    private readonly JsonStringEnumConverter _fallback = new();
+
+    public override bool CanConvert(Type typeToConvert) => typeToConvert.IsEnum;
+
+    public override JsonConverter CreateConverter(Type typeToConvert, JsonSerializerOptions options) =>
+        typeToConvert == typeof(CliTarget)
+            ? new CliTargetJsonConverter()
+            : _fallback.CreateConverter(typeToConvert, options);
 }
 
 [JsonConverter(typeof(JsonStringEnumConverter))]
@@ -28,10 +65,23 @@ public class AgentDefinition
     public string FrontmatterClaude { get; set; } = "";
     public string FrontmatterCodex { get; set; } = "";
     public string FrontmatterCopilot { get; set; } = "";
-    public string FrontmatterGemini { get; set; } = "";
+    public string FrontmatterAntigravity { get; set; } = "";
     public string ContentFile { get; set; } = "";
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.Now;
     public DateTimeOffset UpdatedAt { get; set; } = DateTimeOffset.Now;
+
+    // Backward compatibility with saved definitions that used FrontmatterGemini.
+    [JsonPropertyName("FrontmatterGemini")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? LegacyFrontmatterGemini
+    {
+        get => null;
+        set
+        {
+            if (!string.IsNullOrWhiteSpace(value) && string.IsNullOrWhiteSpace(FrontmatterAntigravity))
+                FrontmatterAntigravity = value;
+        }
+    }
 }
 
 public class ContextRuleDefinition
@@ -96,14 +146,39 @@ public class GlobalDeploymentProfile
     public string ClaudeBasePath { get; set; } = "";
     public string CodexBasePath { get; set; } = "";
     public string CopilotBasePath { get; set; } = "";
-    public string GeminiBasePath { get; set; } = "";
+    public string AntigravityBasePath { get; set; } = "";
 
     public string ClaudeRuleFilePath { get; set; } = "";
     public string CodexRuleFilePath { get; set; } = "";
     public string CopilotRuleFilePath { get; set; } = "";
-    public string GeminiRuleFilePath { get; set; } = "";
+    public string AntigravityRuleFilePath { get; set; } = "";
 
     public DateTimeOffset UpdatedAt { get; set; } = DateTimeOffset.Now;
+
+    // Backward compatibility with saved profiles that used GeminiBasePath / GeminiRuleFilePath.
+    [JsonPropertyName("GeminiBasePath")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? LegacyGeminiBasePath
+    {
+        get => null;
+        set
+        {
+            if (!string.IsNullOrWhiteSpace(value) && string.IsNullOrWhiteSpace(AntigravityBasePath))
+                AntigravityBasePath = value;
+        }
+    }
+
+    [JsonPropertyName("GeminiRuleFilePath")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? LegacyGeminiRuleFilePath
+    {
+        get => null;
+        set
+        {
+            if (!string.IsNullOrWhiteSpace(value) && string.IsNullOrWhiteSpace(AntigravityRuleFilePath))
+                AntigravityRuleFilePath = value;
+        }
+    }
 }
 
 public class GlobalDeploymentProfilesConfig

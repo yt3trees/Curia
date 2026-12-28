@@ -314,7 +314,7 @@ public class ProjectDiscoveryService
                 RemoveJunctionInternal(Path.Combine(srcLocal, "shared"));
                 RemoveJunctionInternal(Path.Combine(srcLocal, "_ai-context", "obsidian_notes"));
                 RemoveJunctionInternal(Path.Combine(srcLocal, "_ai-context", "context"));
-                foreach (var cli in new[] { ".claude", ".codex", ".gemini", ".github" })
+                foreach (var cli in new[] { ".claude", ".codex", ".agents", ".github" })
                     RemoveJunctionInternal(Path.Combine(srcLocal, cli));
 
                 MoveFolderInternal(srcBox, dstBox, result.Logs);
@@ -326,7 +326,7 @@ public class ProjectDiscoveryService
                 CreateJunctionInternal(Path.Combine(dstLocal, "shared"), dstBox);
                 CreateJunctionInternal(Path.Combine(dstLocal, "_ai-context", "obsidian_notes"), dstObsidian);
                 CreateJunctionInternal(Path.Combine(dstLocal, "_ai-context", "context"), Path.Combine(dstObsidian, "ai-context"));
-                foreach (var cli in new[] { ".claude", ".codex", ".gemini", ".github" })
+                foreach (var cli in new[] { ".claude", ".codex", ".agents", ".github" })
                     CreateJunctionInternal(Path.Combine(dstLocal, cli), Path.Combine(dstBox, cli));
                 
                 result.Logs.Add($"Converted to {toTier}.");

@@ -66,7 +66,7 @@
                         <ui:Button.ContextMenu>
                             <ContextMenu>
                                 <MenuItem Header="Claude" Tag="claude" Click="OnWikiTermMenuAgent"/>
-                                <MenuItem Header="Gemini" Tag="gemini" Click="OnWikiTermMenuAgent"/>
+                                <MenuItem Header="Antigravity" Tag="agy" Click="OnWikiTermMenuAgent"/>
                                 <MenuItem Header="Codex" Tag="codex" Click="OnWikiTermMenuAgent"/>
                                 <MenuItem Header="Copilot" Tag="copilot" Click="OnWikiTermMenuAgent"/>
                             </ContextMenu>

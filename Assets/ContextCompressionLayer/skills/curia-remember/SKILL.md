@@ -1,11 +1,11 @@
 ---
 name: curia-remember
-description: Use before replying to a decision, reported result or new next step, including "今日はここまで", "確認しました" or "次は…" with new information. Submit a concise Curia handoff without waiting for an explicit request. Also use when asked to remember or hand off. Skip empty farewells, greetings, routine status updates, task-only operations and no-record requests.
+description: Use before replying to a decision, reported result or new next step, including "今日はここまで", "確認しました" or "次は…" with new information. Submit a concise Curia handoff without waiting for an explicit request. Works with Claude Code, GitHub Copilot, Codex, and Antigravity. Also use when asked to remember or hand off. Skip empty farewells, greetings, routine status updates, task-only operations and no-record requests.
 ---
 
 # Curia Remember
 
-Leave the next Claude Code or Copilot session only the delta it needs: what changed, why, what is actually known, and what remains. Act during normal work when a meaningful delta appears; do not wait for "remember" and do not interrupt the user's main task for recordkeeping.
+Leave the next Claude Code, GitHub Copilot, Codex, or Antigravity session only the delta it needs: what changed, why, what is actually known, and what remains. Act during normal work when a meaningful delta appears; do not wait for "remember" and do not interrupt the user's main task for recordkeeping.
 
 ## Authorization and activation
 
@@ -80,7 +80,7 @@ Field rules:
 - `schema`: the integer `1`.
 - `request_id`: the ID supplied by Curia instructions or the user if one is given; otherwise generate a new unique ID. It is also the filename stem. Use 1–80 ASCII letters, digits, hyphens or underscores with no path separators, no `..`, and no secret data. Never reuse an ID and never invent a task ID.
 - `kind`: always `handoff`.
-- `source`: exactly the active client: `claude_code`, `copilot_chat`, or `copilot_cli`. Do not guess; if it cannot be determined, do not write.
+- `source`: exactly the active client: `claude_code`, `copilot_chat`, `copilot_cli`, `codex_cli`, or `antigravity`. Do not guess; if it cannot be determined, do not write.
 - `scope`: exact `project` and `workstream` values from Curia instructions. Do not add or broaden fields.
 - `summary`: the concise delta. No greeting, transcript, or unsupported conclusion.
 - `verification`: exactly `verified`, `reported`, or `unverified`, using the definitions above.

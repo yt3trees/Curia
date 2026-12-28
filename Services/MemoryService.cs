@@ -184,7 +184,7 @@ public sealed partial class MemoryService(ConfigService config, ProjectDiscovery
     private static string[] Check(MemoryEvent e, MemoryScope scope, IReadOnlyList<string> roots)
     {
         if (e.Schema != 1 || !ValidId(e.RequestId) || e.Kind != "handoff" || e.Scope != scope ||
-            e.Source is not ("claude_code" or "copilot_cli" or "copilot_chat") ||
+            e.Source is not ("claude_code" or "copilot_cli" or "copilot_chat" or "codex_cli" or "antigravity") ||
             e.Verification is not ("reported" or "verified" or "unverified") ||
             !Safe(e.Summary, 600) || e.Next != null && !Safe(e.Next, 400) ||
             e.Evidence is not { Length: <= 8 } ||

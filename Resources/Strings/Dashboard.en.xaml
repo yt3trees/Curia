@@ -25,7 +25,7 @@
     <sys:String x:Key="Str_Dashboard_CreateTodayWorkFolder">Create today's work folder...</sys:String>
     <sys:String x:Key="Str_Dashboard_PinWorkFolderMenu">Pin a work folder...</sys:String>
     <sys:String x:Key="Str_Dashboard_AgentClaude">Claude</sys:String>
-    <sys:String x:Key="Str_Dashboard_AgentGemini">Gemini</sys:String>
+    <sys:String x:Key="Str_Dashboard_AgentAntigravity">Antigravity</sys:String>
     <sys:String x:Key="Str_Dashboard_AgentCodex">Codex</sys:String>
     <sys:String x:Key="Str_Dashboard_AgentCopilot">Copilot</sys:String>
     <sys:String x:Key="Str_Dashboard_ContextBriefing">Context briefing (AI)</sys:String>

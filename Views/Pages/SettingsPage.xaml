@@ -413,7 +413,7 @@
                                             <ComboBoxItem Tag="openai" Content="OpenAI"/>
                                             <ComboBoxItem Tag="azure_openai" Content="Azure OpenAI (Microsoft Foundry)"/>
                                             <ComboBoxItem Tag="claude_code" Content="Claude Code CLI (claude)"/>
-                                            <ComboBoxItem Tag="gemini_cli" Content="Gemini CLI (gemini)"/>
+                                            <ComboBoxItem Tag="antigravity" Content="Antigravity (agy)"/>
                                             <ComboBoxItem Tag="codex_cli" Content="Codex CLI (codex)"/>
                                             <ComboBoxItem Tag="github_copilot" Content="GitHub Copilot CLI (copilot)"/>
                                         </ComboBox>

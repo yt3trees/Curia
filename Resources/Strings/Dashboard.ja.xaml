@@ -25,7 +25,7 @@
     <sys:String x:Key="Str_Dashboard_CreateTodayWorkFolder">今日の作業フォルダーを作成...</sys:String>
     <sys:String x:Key="Str_Dashboard_PinWorkFolderMenu">作業フォルダーを固定...</sys:String>
     <sys:String x:Key="Str_Dashboard_AgentClaude">Claude</sys:String>
-    <sys:String x:Key="Str_Dashboard_AgentGemini">Gemini</sys:String>
+    <sys:String x:Key="Str_Dashboard_AgentAntigravity">Antigravity</sys:String>
     <sys:String x:Key="Str_Dashboard_AgentCodex">Codex</sys:String>
     <sys:String x:Key="Str_Dashboard_AgentCopilot">Copilot</sys:String>
     <sys:String x:Key="Str_Dashboard_ContextBriefing">コンテキストブリーフィング (AI)</sys:String>

@@ -153,8 +153,10 @@ public sealed partial class MemoryService
         var notes = new List<string>();
         var cliRoots = new[] { ".github", ".agents", ".claude" }.ToDictionary(
             cli => cli, cli => hub.CollaborationCliRoot(project, root, cli));
+        var agentsFile = CollaborationPaths.Child(root, "AGENTS.md");
         var managed = cliRoots.Any(pair => !string.Equals(pair.Value, Path.Combine(root, pair.Key), StringComparison.OrdinalIgnoreCase))
-            || File.Exists(CollaborationPaths.Child(root, "AGENTS.md")) && Directory.Exists(Path.Combine(root, "_ai-context"));
+            || File.Exists(agentsFile) && Directory.Exists(Path.Combine(root, "_ai-context"))
+                && File.ReadAllText(agentsFile).Contains("_ai-context/curia.local.md");
         var gitExclude = managed ? null : GitExcludeHelper.TryFind(root,
             string.IsNullOrWhiteSpace(project.Path) ? root : project.Path);
         string Resolve(string relative)
@@ -174,29 +176,42 @@ public sealed partial class MemoryService
         }
         foreach (var name in new[] { "curia-resume", "curia-remember" })
         {
-            if (new[] { ".github", ".agents" }.Any(dir =>
-                File.Exists(Resolve($"{dir}/skills/{name}/SKILL.md"))))
+            if (File.Exists(Resolve($".github/skills/{name}/SKILL.md")))
                 throw new IOException("Duplicate skill found. Review existing deployment: " + name);
             var builtIn = AgentHubService.ReadCclAssetText($"skills/{name}/SKILL.md") ?? throw new IOException("Missing bundled skill.");
             WriteOnce($".claude/skills/{name}/SKILL.md", builtIn);
+            WriteOnce($".agents/skills/{name}/SKILL.md", builtIn);
         }
         if (gitExclude is { } git)
         {
             const string copilotInstructionsPath = ".github/instructions/curia.local.instructions.md";
+            const string antigravityRulesPath = ".agents/rules/curia.local.md";
             var copilotInstructions = "---\napplyTo: \"**\"\n---\n\n" + instructions;
+            var antigravityRules = "---\ntrigger: always_on\n---\n\n" + instructions;
             WriteOnce("CLAUDE.local.md", instructions);
             WriteOnce(copilotInstructionsPath, copilotInstructions);
+            WriteOnce("AGENTS.override.md", instructions);
+            WriteOnce(antigravityRulesPath, antigravityRules);
             EnsureGitExcludes(git.GitRoot, git.ExcludePath, root,
-                ["CLAUDE.local.md", copilotInstructionsPath, ".claude/skills/curia-resume/", ".claude/skills/curia-remember/"]);
+            [
+                "CLAUDE.local.md", copilotInstructionsPath, "AGENTS.override.md", antigravityRulesPath,
+                ".claude/skills/curia-resume/", ".claude/skills/curia-remember/",
+                ".agents/skills/curia-resume/", ".agents/skills/curia-remember/"
+            ]);
         }
         else
         {
-            foreach (var path in new[] { "CLAUDE.md", ".github/copilot-instructions.md" })
+            foreach (var path in new[] { "CLAUDE.md", ".github/copilot-instructions.md", "AGENTS.md", ".agents/rules/curia.local.md" })
             {
                 if (managed && path == "CLAUDE.md" && File.Exists(Resolve(path)) &&
                     File.ReadAllText(Resolve(path)).Trim() == "@AGENTS.md" && File.Exists(Resolve("AGENTS.md")) &&
                     File.ReadAllText(Resolve("AGENTS.md")).Contains("_ai-context/curia.local.md")) continue;
-                WriteOnce(path, managed ? pointer : instructions);
+                if (managed && path == "AGENTS.md" && File.Exists(Resolve(path)) &&
+                    File.ReadAllText(Resolve(path)).Contains("_ai-context/curia.local.md")) continue;
+                var text = path == ".agents/rules/curia.local.md"
+                    ? "---\ntrigger: always_on\n---\n\n" + (managed ? pointer : instructions)
+                    : managed ? pointer : instructions;
+                WriteOnce(path, text);
             }
         }
         if (checkOnly) return notes.Count == 0

@@ -156,6 +156,14 @@ foreach (var scope in new[]{"today_queue","project"})
     Check(found.Content.Contains("12345") && found.Content.Contains(first.Row.Id), "get_tasks " + scope);
 }
 var hub = new AgentHubService(config);
+var legacyEnumJson = new JsonSerializerOptions { PropertyNameCaseInsensitive = true, Converters = { new CuriaEnumConverterFactory() } };
+Check(JsonSerializer.Deserialize<AgentHubState>("{\"AgentDeployments\":[{\"CliTargets\":[\"Gemini\"]}]}", legacyEnumJson)!
+        .AgentDeployments[0].CliTargets[0] == CliTarget.Antigravity,
+    "legacy Gemini enum alias");
+var legacyProfile = JsonSerializer.Deserialize<GlobalDeploymentProfile>(
+    "{\"GeminiBasePath\":\"x\",\"GeminiRuleFilePath\":\"y\"}", legacyEnumJson)!;
+Check(legacyProfile.AntigravityBasePath == "x" && legacyProfile.AntigravityRuleFilePath == "y",
+    "legacy Gemini profile alias");
 Console.WriteLine("Fixture: "+root);
 Console.WriteLine("Connection: "+snapshot.Folder);
 snapshot = memory.Refresh(project,"quote");
@@ -164,7 +172,11 @@ Check(MemoryService.Install(project,"quote",snapshot,hub,checkOnly:true).Contain
 var installed = MemoryService.Install(project,"quote",snapshot,hub);
 Check(MemoryService.Install(project,"quote",snapshot,hub,checkOnly:true).Contains("passed"), "local connection check");
 Check(File.ReadAllText(Path.Combine(demo,".claude/skills/curia-resume/SKILL.md")).Contains("curia-resume")
-    && File.Exists(Path.Combine(demo,".github/copilot-instructions.md")), "Agent Hub embedded deployment");
+    && File.Exists(Path.Combine(demo,".agents/skills/curia-resume/SKILL.md"))
+    && File.Exists(Path.Combine(demo,".agents/skills/curia-remember/SKILL.md"))
+    && File.Exists(Path.Combine(demo,".github/copilot-instructions.md"))
+    && File.Exists(Path.Combine(demo,"AGENTS.md"))
+    && File.Exists(Path.Combine(demo,".agents/rules/curia.local.md")), "Agent Hub embedded deployment");
 snapshot = memory.Refresh(project,"quote");
 var local = queue.ParseTasksFromProject(project).Single(t=>t.IsLocalOnly && t.WorkstreamId=="quote");
 var call = typeof(MemoryService).GetMethod("Call",BindingFlags.NonPublic|BindingFlags.Static)!;
@@ -379,16 +391,39 @@ Check(gitInstallCheck.Contains("Missing") &&
     !File.ReadAllText(gitInstallExclude).Contains("Curia local collaboration"),
     "non-managed Git checkOnly leaves files and exclude unchanged");
 var gitInstallMessage = MemoryService.Install(gitInstallProject, "", gitInstallSnapshot, hub);
+var gitAgentsRule = Path.Combine(gitInstallRoot, ".agents/rules/curia.local.md");
 Check(gitInstallMessage.Contains("excluded") &&
     File.Exists(Path.Combine(gitInstallRoot, "CLAUDE.local.md")) &&
     File.Exists(Path.Combine(gitInstallRoot, ".github/instructions/curia.local.instructions.md")) &&
+    File.Exists(Path.Combine(gitInstallRoot, "AGENTS.override.md")) &&
+    File.Exists(gitAgentsRule) && File.ReadAllText(gitAgentsRule).StartsWith("---\ntrigger: always_on\n---") &&
+    File.Exists(Path.Combine(gitInstallRoot, ".claude/skills/curia-resume/SKILL.md")) &&
+    File.Exists(Path.Combine(gitInstallRoot, ".claude/skills/curia-remember/SKILL.md")) &&
+    File.Exists(Path.Combine(gitInstallRoot, ".agents/skills/curia-resume/SKILL.md")) &&
+    File.Exists(Path.Combine(gitInstallRoot, ".agents/skills/curia-remember/SKILL.md")) &&
     !File.Exists(Path.Combine(gitInstallRoot, "CLAUDE.md")) &&
+    !File.Exists(Path.Combine(gitInstallRoot, "AGENTS.md")) &&
     File.ReadAllText(gitInstallExclude).StartsWith("# user\n/user-keep.txt") &&
-    HasAllExcludes(gitInstallExclude, "/claude.local.md", "/.github/instructions/curia.local.instructions.md",
-        "/.claude/skills/curia-resume/", "/.claude/skills/curia-remember/"),
+    HasAllExcludes(gitInstallExclude,
+        "/claude.local.md", "/.github/instructions/curia.local.instructions.md",
+        "/agents.override.md", "/.agents/rules/curia.local.md",
+        "/.claude/skills/curia-resume/", "/.claude/skills/curia-remember/",
+        "/.agents/skills/curia-resume/", "/.agents/skills/curia-remember/"),
     "non-managed Git install writes local files and excludes them");
 Check(MemoryService.Install(gitInstallProject, "", gitInstallSnapshot, hub, checkOnly: true).Contains("passed"),
     "non-managed Git checkOnly passes after install");
+var gitIntake = Path.Combine(memory.Folder(gitInstallProject, ""), "bridge/intake");
+Directory.CreateDirectory(gitIntake);
+File.WriteAllText(Path.Combine(gitIntake, "antigravity-handoff.json"),
+    JsonSerializer.Serialize(new MemoryEvent(1, "antigravity-handoff", "handoff", "antigravity",
+        new("GitDemo", ""), "Antigravity handoff accepted", "reported", []), json));
+File.WriteAllText(Path.Combine(gitIntake, "codex-handoff.json"),
+    JsonSerializer.Serialize(new MemoryEvent(1, "codex-handoff", "handoff", "codex_cli",
+        new("GitDemo", ""), "Codex handoff accepted", "reported", []), json));
+var gitSourceSnapshot = memory.Refresh(gitInstallProject, "");
+Check(gitSourceSnapshot.Entries.Any(e => e.Note.RequestId == "antigravity-handoff" && e.Note.Source == "antigravity")
+    && gitSourceSnapshot.Entries.Any(e => e.Note.RequestId == "codex-handoff" && e.Note.Source == "codex_cli"),
+    "antigravity and codex_cli handoffs accepted");
 var setup = new ContextCompressionLayerService(config);
 var created = await discovery.SetupProjectAsync("Managed","full","project",[]);
 var ccl = await setup.SetupForProjectAsync("Managed","full","project");
