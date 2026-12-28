@@ -1373,7 +1373,15 @@ public partial class MemoryViewModel : ObservableObject
             Ready = true;
         }
         catch (OperationCanceledException) { }
-        catch (Exception ex) { if (request == _generation) Status = ex.Message; }
+        catch (Exception ex)
+        {
+            if (request == _generation)
+            {
+                Status = ex.Message;
+                if (save != null) ConnectionReport = ex.Message;
+                if (!changed && Snapshot != null) Ready = wasReady;
+            }
+        }
         finally { if (_read == source) _read = null; }
     }
 
