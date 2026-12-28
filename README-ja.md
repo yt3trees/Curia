@@ -1,52 +1,53 @@
 # Curia
 
+[English README](README.md)
+
 ![.NET 9](https://img.shields.io/badge/.NET-9-512BD4?logo=dotnet)
 ![wpf-ui](https://img.shields.io/badge/wpf--ui-3.x-0078D4)
 ![Platform](https://img.shields.io/badge/platform-Windows-0078D4?logo=windows)
 ![License](https://img.shields.io/badge/license-MIT-green)
 
-プロジェクトの横断管理や複雑なコンテキストの維持を支援する、Windows向けデスクトップアプリです。
+複数プロジェクトの横断管理、コンテキストの蓄積、そして Claude Code と GitHub Copilot の間での作業引き継ぎを支援する Windows 向けデスクトップアプリです。
 
-### Claude Code と GitHub Copilot の間で作業を引き継ぐ
+## Claude Code と GitHub Copilot の間で作業を引き継ぐ
 
-**Memory → Connection and sharing** で案件と作業区分を選び、作業ルートを指定します。タスク参照の共有、記録の受付、引き継ぎ内容の共有はそれぞれ選択できます。保存後にプレビューを確認してスキルを配布してください。手書きの Focus や既存の指示は残ります。[導入・移行・復旧ガイド](docs/collaboration-ja.md)と[実装・試験記録](docs/collaboration-progress-ja.md)を参照してください。
+AI を切り替えても、前回の判断・検証結果・次に確認することを失わずに続きから始められます。Curia が案件・作業区分ごとの橋渡し役となり、Asana タスク・ローカルタスク・決定ログ・Memory を正本として管理します。
+
+1. `Memory` -> `AI Sharing` で案件と作業区分を選び、`Work root` (プロジェクトルート、または `development/source/<repo>` 配下のリポジトリ) と共有範囲 (タスク参照、引き継ぎ受付、MCP / ファイル方式) を設定します。
+2. `Save & set up` を押すと、`curia-resume` / `curia-remember` スキルとクライアント向け指示が配置されます。
+   - `Work root` が Git リポジトリ (`development/source/<repo>` など) の場合、`CLAUDE.local.md`・`.github/instructions/curia.local.instructions.md`・`.claude/skills/curia-*` を配置し、`.git/info/exclude` に自動で除外登録するため、リポジトリや `.gitignore` を汚しません。
+3. `Test connection` と `Copy test prompt` で両方の AI からの接続を確認したら、あとは普段の会話で「昨日の続き」と聞くだけで再開・引き継ぎできます。
+
+詳しくは[導入・移行・復旧ガイド](docs/collaboration-ja.md)、[実装・試験記録](docs/collaboration-progress-ja.md)、[連携設計の解説ページ (HTML)](docs/curia-collaboration-ja.html)を参照してください。
 
 ```mermaid
 flowchart TD
-    User("👤 ユーザー")
+    User("ユーザー")
 
-    %% Curia (コンテキスト管理)
-    subgraph PC ["✨ Curia"]
-        UI["🖥️ Dashboard / Editor<br>(UI層)"]
-        
-        subgraph MD ["📁 Context Files"]
-            F1["🎯 current_focus.md<br>現在の作業フォーカス"]
-            F2["⚖️ decision_log<br>意思決定ログ"]
-            F4["📓 Obsidian Vault<br>ナレッジ・調査メモ"]
-            F3["📋 tasks.md<br>タスク状況"]
-        end
-        
-        UI -->|管理・更新| MD
+    subgraph Clients ["AI コーディング環境"]
+        CC["Claude Code<br>(ターミナル)"]
+        GH["GitHub Copilot<br>(VS Code Chat / CLI)"]
     end
 
-    %% AIエージェントと対象ワークスペース
-    subgraph AI ["🤖 AI Agents"]
-        AgentList["💬 Claude Code / Codex CLI 等"]
+    subgraph Curia ["Curia (トレイ常駐アプリ)"]
+        Bridge["Memory & 引き継ぎ連携<br>(curia-resume / curia-remember / MCP)"]
+        UI["Dashboard / Editor / Memory / Wiki / Agent Hub"]
     end
 
-    Asana("🌐 Asana API")
-    Workspace("💻 Local Workspace<br>作業ファイル群 (ドキュメント・コード等)")
+    subgraph Sources ["正本データ"]
+        Asana["Asana・ローカルタスク<br>(tasks.md)"]
+        Context["コンテキスト・決定ログ<br>(current_focus.md / decision_log)"]
+        Knowledge["Memory・Wiki<br>(Obsidian Vault / 日誌・承認済み記憶)"]
+    end
 
-    %% ワークフロー
-    User -->|タスクの実行指示<br>結果のレビュー| AI
-    User -->|状況の言語化<br>方針の記録| UI
-    
-    Asana -.->|タスク同期| F3
-    UI -.->|"タスク追加 (Asana未使用時)"| F3
-    
-    MD <-->|【更新】 作業の区切りでフォーカスやコンテキストを自律更新<br>━━━━━━━━━━━━━━━━━━━━━━━━━<br>【読込】 プロジェクトの前提知識としてファイル群を読み込み| AI
-    
-    AI -->|コンテキストを維持した<br>自律的なファイル変更・作業| Workspace
+    User -->|"作業指示・確認"| Clients
+    User -->|"横断把握・承認"| UI
+
+    CC <-->|"再開情報を読む<br>引き継ぎ・タスク変更案を返す"| Bridge
+    GH <-->|"再開情報を読む<br>引き継ぎ・タスク変更案を返す"| Bridge
+
+    Bridge <-->|"案件・根拠・権限を照合"| Sources
+    UI <-->|"管理・承認・反映"| Sources
 ```
 
 https://github.com/user-attachments/assets/092f578e-d4bf-4b08-90dd-7b4d151ab0a7
@@ -55,25 +56,33 @@ https://github.com/user-attachments/assets/e4eb870c-c551-449f-8ca6-264e4f168ece
 
 ## こんな人向け
 
-- 複数プロジェクトを並行して進めている、または複雑な単一プロジェクトを長期管理している
-- AIエージェント(Claude Code等)に渡すコンテキストを日頃から整備したい
-- プロジェクト状態をDashboardで俯瞰しながら、`current_focus.md` と `decision_log` を中心に文脈を積み上げていきたい
+- 複数プロジェクトを並行して進めている、または複雑なプロジェクトを長期運用している
+- Claude Code と GitHub Copilot (VS Code Chat / CLI) を使い分けており、セッションやツールをまたいでスムーズに作業を引き継ぎたい
+- `current_focus.md`、`decision_log`、Memory、Wiki を整理しながら、トレイ常駐の Dashboard から全体を俯瞰したい
 
-Asana連携は任意です。タスクツールを使わなくてもコンテキストマネージャーとして単独で機能します。
+Asana 連携は任意です。タスク管理ツールを使わなくても、コンテキスト管理・AI 協業ツールとして単独で動作します。
 
 ## 主要機能
 
-| ページ | 何ができるか |
+| ページ | できること |
 |---|---|
-| Dashboard | プロジェクトヘルス、Today Queue、AI機能有効時はWhat's Nextによる優先アクション提案 |
-| Editor | コンテキスト用Markdown編集、AI機能有効時はフォーカス自動更新・意思決定ログ生成・会議メモ取り込み |
-| Timeline | 最近の変更履歴を時系列で確認 |
-| Wiki | ソースを取り込み LLM がナレッジベースを自動構築。Query で Wiki に質問、Lint で整合性チェック |
-| Git Repos | ワークスペース内のGitリポジトリを再帰スキャン |
-| Asana Sync | Asanaタスクをプロジェクト別/Workstream別Markdownに同期 |
-| Agent Hub | サブエージェント/コンテキストルールのライブラリ管理と、CLI別Deploy/Undeploy |
-| Setup | プロジェクト作成、構成チェック、Tier変換、Workstream管理 |
-| Settings | ホットキー、ワークスペースルート、LLM API設定 |
+| Dashboard | プロジェクトヘルス一覧、カードの並び替え、Today Queue、PC 間で共有できるピン留めフォルダ、バックグラウンド Focus 更新提案 (Proposal Inbox)、What's Next 提案 |
+| Editor | AvalonEdit による Markdown 編集、Diff 表示、AI によるフォーカス更新、意思決定ログ生成、会議メモの取り込み |
+| Schedule | 週間スケジュール表示、ICS / Outlook カレンダー連携、予定通知 |
+| Timeline | プロジェクトの最近の活動・変更履歴を時系列で確認 |
+| Memory | Claude Code x GitHub Copilot の引き継ぎハブ。案件別の再開スナップショット生成、引き継ぎの自動受付 (MCP / ファイル方式)、タスク変更案の承認、日誌と長期記憶 (Fact / Lesson / Preference / Decision) の管理、`.git/info/exclude` によるリポジトリ非汚染セットアップ |
+| Wiki | LLM を活用したプロジェクトナレッジベース。ソース取り込み、横断質問 (Query)、整合性チェック (Lint) |
+| Git Repos | ワークスペース内の Git リポジトリと未コミット変更を再帰スキャン |
+| Asana Sync | Asana タスクをプロジェクト別 / Workstream 別の `tasks.md` に同期 |
+| Agent Hub | サブエージェント・コンテキストルール・スキルのライブラリ管理と、プロジェクトルート / サブフォルダ (`development/source/<repo>` 等) / グローバルへの CLI 別 (Claude Code / GitHub Copilot / Codex CLI / Gemini CLI) デプロイ・解除 (Git リポジトリ内へのスキル・エージェント配置時は `.git/info/exclude` を自動管理) |
+| Agent Chat | プロジェクト文脈とツールを備えたアプリ内 AI チャット |
+| Setup | プロジェクト作成、構成チェック、アーカイブ、Tier 変換 (full / mini)、Workstream 管理 |
+| Settings | グローバルホットキー (`Ctrl+Shift+P`)、ワークスペースルート、LLM API / CLI プロバイダ設定、英語・日本語のリアルタイム切替、署名付き自動アップデート |
+
+その他の補助機能:
+- どこからでもメモやタスクを AI 分類して記録できる Global Quick Capture
+- システムトレイ常駐、ポモドーロタイマー、無操作アラート
+- プロジェクトやフォルダへ素早く移動できるコマンドパレット
 
 ## 画面イメージ
 
@@ -96,64 +105,60 @@ Asana連携は任意です。タスクツールを使わなくてもコンテキ
 ### 1. GitHub Releases からアプリをダウンロード
 
 - [最新の GitHub Release](https://github.com/yt3trees/Curia/releases) を開く
-- `.zip` ファイルをダウンロード
-- 任意のフォルダに展開(例: `C:\Tools\Curia\`)
+- `.zip` ファイルをダウンロードし、任意のフォルダに展開する (例: `C:\Tools\Curia\`)
 
 ### 2. `Curia.exe` を起動
 
-- `Curia.exe` をダブルクリック
-- Windows SmartScreen が出る場合は `詳細情報` -> `実行`
+- `Curia.exe` をダブルクリックする
+- Windows SmartScreen が表示された場合は `詳細情報` -> `実行` を選択する
+- 表示言語 (日本語 / 英語) は `Settings` からいつでも切り替えられます
 
 ### 3. 最初に設定する場所
 
-`Settings` で以下を設定して保存します。
-※Box等の同期アプリやObsidianを使わない場合は、PC上の任意のローカルフォルダを指定するだけで動作します。
+`Settings` で以下を設定して保存します (Box 等の同期ストレージや Obsidian を使わない場合は、PC 上の任意のローカルフォルダを指定すれば動作します)。
 
 - `Local Projects Root` (ローカル作業用の親フォルダ)
 - `Cloud Sync Root` (クラウド同期される共有フォルダの親)
-- `Obsidian Vault Root` (Obsidianの保管庫、またはただのメモ用フォルダの親)
+- `Obsidian Vault Root` (Obsidian の保管庫、またはメモ用フォルダの親)
 
-保存時に必要な設定ファイルは自動生成されます。
+保存時に必要な設定ファイルは `%USERPROFILE%\.curia\` に自動生成されます。
 
-### 4. Asana連携の初期設定(任意)
+### 4. Asana 連携・LLM / AI 機能の初期設定 (任意)
 
-詳細な設定手順は [Asana連携設定](docs/asana-setup-ja.md) を参照してください。
+- Asana 連携: [Asana 連携設定](docs/asana-setup-ja.md)
+- LLM / AI 機能 (OpenAI / Azure OpenAI / Claude Code CLI / Gemini CLI / Codex CLI / GitHub Copilot CLI): [AI 機能](docs/ai-features-ja.md)
 
-### 5. LLM / AI機能の初期設定(任意)
+### 5. 最初のプロジェクト作成と AI 連携
 
-OpenAI / Azure OpenAI / Claude Code CLI / Gemini CLI / Codex CLI / GitHub Copilot CLI に対応しています。詳細な設定手順は [AI機能](docs/ai-features-ja.md#setup-ja) を参照してください。
-
-### 6. 最初のプロジェクトを作成する
-
-1. `Setup` ページを開く
-2. `Project Name` にプロジェクト名を入力 (例: `TestProject`)
-3. `Setup Project` ボタンをクリック (フォルダ構成や必要な Markdown ファイルが一式自動生成されます)
-4. `Dashboard` に移動して、作成したプロジェクトを確認
-5. `Editor` で `current_focus.md` を開いて作業を開始
-
-これで準備は完了です。必要に応じて Asana Sync 等を設定してください。
+1. `Setup` ページで `Project Name` (例: `TestProject`) を入力し、`Setup Project` をクリックする
+2. `Dashboard` で作成されたプロジェクトを確認し、`Editor` で `current_focus.md` を編集する
+3. Claude Code と GitHub Copilot で作業を引き継ぐ場合は、`Memory` -> `AI Sharing` で `Work root` を設定し、`Save & set up` をクリックする
 
 ## 前提環境
 
-- Windows
+- Windows 10 / 11
 - Git
-- ソースからビルドする場合のみ .NET 9 SDK が必要(リリース版は自己完結型のため Runtime 不要)
+- ソースからビルドする場合のみ .NET 9 SDK が必要 (リリース版は自己完結型のためランタイム不要)
 
-技術スタック: .NET 9 + WPF, wpf-ui 3.x, AvalonEdit, CommunityToolkit.Mvvm
+技術スタック: .NET 9 + WPF, wpf-ui 3.x, AvalonEdit, CommunityToolkit.Mvvm, DiffPlex
 
 ## ドキュメント
 
+- [AI 連携の導入・移行・復旧ガイド](docs/collaboration-ja.md) - Claude Code と GitHub Copilot の接続、MCP / ファイル受付、復旧手順
+- [連携設計の解説ページ (HTML)](docs/curia-collaboration-ja.html) - 引き継ぎ体験・設計意図・構成図のまとめ
+- [実装・試験記録](docs/collaboration-progress-ja.md) - 実機確認の条件と結果
 - [日々のワークフロー](docs/daily-workflow-ja.md) - おすすめ運用フロー、主要コンテキストファイル、機能マップ
-- [AI機能](docs/ai-features-ja.md) - LLM設定、What's Next、Decision Log、会議メモ取り込み、Quick Capture
-- [Wiki機能](docs/wiki-features-ja.md) - プロジェクトナレッジベースの構築: ソース取り込み、質問応答、Lintによる品質チェック
-- [AIエージェント協業 & Agent Hub](docs/ai-agent-collaboration-ja.md) - Claude Code / Codex CLIとの連携、コンテキストファイルの運用、エージェント定義・ルールのライブラリ管理
+- [AI 機能](docs/ai-features-ja.md) - LLM 設定、What's Next、Decision Log、会議メモ取り込み、Quick Capture
+- [Wiki 機能](docs/wiki-features-ja.md) - プロジェクトナレッジベースの構築、質問応答、Lint による品質チェック
+- [AI エージェント協業 & Agent Hub](docs/ai-agent-collaboration-ja.md) - コンテキスト運用とエージェント・ルール・スキルのライブラリ管理
 - [画面ガイド](docs/ui-guide-ja.md) - 全ページのスクリーンショットと操作ガイド
-- [Asana連携設定](docs/asana-setup-ja.md) - 認証情報、同期設定、Asana Syncページのリファレンス
-- [フォルダ構成](docs/folder-layout-ja.md) - プロジェクトフォルダ構成、ジャンクション、Setupが生成するもの
+- [Asana 連携設定](docs/asana-setup-ja.md) - 認証情報、同期設定、Asana Sync ページのリファレンス
+- [フォルダ構成](docs/folder-layout-ja.md) - プロジェクトフォルダ構成、ジャンクション、Setup が生成するもの
 - [設定リファレンス](docs/configuration-ja.md) - 設定ファイル一覧、キーボードショートカット
+- [自動アップデート](docs/updates.md) - 署名付きアップデートの仕組み
 
 ## 補足
 
-- アプリはシステムトレイ常駐が基本です。
-- 通常の閉じる操作は最小化(終了しません)。
-- `Shift` を押しながら閉じると完全終了します。
+- システムトレイ常駐を前提に設計されており、`Ctrl+Shift+P` (設定変更可) でいつでも表示・非表示を切り替えられます。
+- 通常の閉じる操作では終了せずトレイに格納されます。
+- `Shift` キーを押しながら閉じると完全終了します。

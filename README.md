@@ -7,48 +7,47 @@
 ![Platform](https://img.shields.io/badge/platform-Windows-0078D4?logo=windows)
 ![License](https://img.shields.io/badge/license-MIT-green)
 
-A Windows desktop app for streamlining project management and context switching.
+A Windows desktop app for managing multiple projects, maintaining shared context, and handing off work seamlessly between Claude Code and GitHub Copilot.
 
-### Continue across Claude Code and GitHub Copilot
+## Continue Work Across Claude Code and GitHub Copilot
 
-Open **Memory → Connection and sharing** for one project or workstream. Choose its local work root, opt into sharing task references, and enable intake and handoff sharing separately. Save, preview the output, then install the skills and instructions. Review existing instructions manually. Allow the client to read only the generated resume and create files in its intake directory. Never commit local paths or memory. See the [setup, migration and recovery guide](docs/collaboration.md).
+Switch AI tools without losing track of what was decided, what was verified, or what to check next. Curia acts as the project-scoped bridge between Claude Code and GitHub Copilot (VS Code Chat / CLI), keeping Asana tasks, local tasks, decision logs, and Memory as the source of truth.
+
+1. Open `Memory` -> `AI Sharing` for a project or workstream, choose the local `Work root` (either the project root or a repository under `development/source/<repo>`), and configure what to share (task references, handoff intake, MCP or file bridge).
+2. Click `Save & set up` to install the `curia-resume` and `curia-remember` skills and client instructions.
+   - When `Work root` is a Git repository (such as `development/source/<repo>`), Curia writes `CLAUDE.local.md`, `.github/instructions/curia.local.instructions.md`, and `.claude/skills/curia-*` and automatically registers them in `.git/info/exclude` so your repository and `.gitignore` stay clean.
+3. Click `Test connection` / `Copy test prompt` to verify both clients, then resume any session with "where did I leave off?" or hand off progress naturally during normal work.
+
+See the [setup, migration and recovery guide](docs/collaboration.md) and the [collaboration design overview (Japanese HTML)](docs/curia-collaboration-ja.html).
 
 ```mermaid
 flowchart TD
-    User("👤 User")
+    User("User")
 
-    %% Core Application
-    subgraph PC ["✨ Curia"]
-        UI["🖥️ Dashboard / Editor<br>(UI Layer)"]
-        
-        subgraph MD ["📁 Context Files"]
-            F1["🎯 current_focus.md<br>Current Focus"]
-            F2["⚖️ decision_log<br>Decision Log"]
-            F4["📓 Obsidian Vault<br>Knowledge & Notes"]
-            F3["📋 tasks.md<br>Task Status"]
-        end
-        
-        UI -->|Manage & Update| MD
+    subgraph Clients ["AI Coding Clients"]
+        CC["Claude Code<br>(Terminal)"]
+        GH["GitHub Copilot<br>(VS Code Chat / CLI)"]
     end
 
-    %% AI Agents & Target
-    subgraph AI ["🤖 AI Agents"]
-        AgentList["💬 Claude Code / Codex CLI, etc."]
+    subgraph Curia ["Curia (Tray Desktop App)"]
+        Bridge["Memory & Collaboration Bridge<br>(curia-resume / curia-remember / MCP)"]
+        UI["Dashboard / Editor / Memory / Wiki / Agent Hub"]
     end
 
-    Asana("🌐 Asana API")
-    Workspace("💻 Local Workspace<br>Project Files (Code, Docs, etc.)")
+    subgraph Sources ["Sources of Truth"]
+        Asana["Asana & Local Tasks<br>(tasks.md)"]
+        Context["Context & Decisions<br>(current_focus.md / decision_log)"]
+        Knowledge["Memory & Wiki<br>(Obsidian Vault / Daily & Approved)"]
+    end
 
-    %% Relations
-    User -->|Instruct & Review| AI
-    User -->|Document context<br>& decisions| UI
-    
-    Asana -.->|Sync tasks| F3
-    UI -.->|"Add task (without Asana)"| F3
-    
-    MD <-->|【Write】 Autonomously update context after work<br>━━━━━━━━━━━━━━━━━━━━━━━━━<br>【Read】 Use files as project foundation| AI
-    
-    AI -->|Context-aware<br>autonomous work & edits| Workspace
+    User -->|"Work & Review"| Clients
+    User -->|"Overview & Approval"| UI
+
+    CC <-->|"Read resume snapshot<br>Submit handoffs & task proposals"| Bridge
+    GH <-->|"Read resume snapshot<br>Submit handoffs & task proposals"| Bridge
+
+    Bridge <-->|"Verify scope, evidence<br>& permissions"| Sources
+    UI <-->|"Manage & Approve"| Sources
 ```
 
 https://github.com/user-attachments/assets/092f578e-d4bf-4b08-90dd-7b4d151ab0a7
@@ -57,25 +56,33 @@ https://github.com/user-attachments/assets/e4eb870c-c551-449f-8ca6-264e4f168ece
 
 ## Who It Is For
 
-- People managing multiple active projects, or one complex long-term project
-- Users who want local folders primed for AI agent collaboration (Claude Code, Codex CLI, etc.)
-- Users who want to build up `current_focus.md` and `decision_log` as a persistent project memory, browsable from one Dashboard
+- Developers and leads managing multiple parallel projects, or a complex long-term project
+- Teams and individuals switching between Claude Code and GitHub Copilot (VS Code Chat / CLI) who want work to continue from where the previous session stopped
+- Users who want a structured local workspace with `current_focus.md`, `decision_log`, Memory, and Wiki browsable from one tray-first Dashboard
 
-Asana integration is completely optional — the app works great as a standalone context manager.
+Asana integration is completely optional; Curia works as a standalone context and AI collaboration manager.
 
 ## Core Features
 
 | Page | What You Can Do |
 |---|---|
-| Dashboard | Project health overview, Today Queue, AI-powered What's Next suggestions |
-| Editor | Markdown context editing with AI-powered focus updates, decision logging, and meeting notes import |
-| Timeline | Review recent project activity in chronological order |
-| Git Repos | Recursively scan workspace roots for repositories |
-| Asana Sync | Sync Asana tasks to project/workstream Markdown outputs |
-| Wiki | LLM-powered knowledge base: import sources, query, and lint for consistency |
-| Agent Hub | Manage reusable sub-agent/context-rule library and deploy per project, per CLI |
-| Setup | Create/check/archive projects, tier conversion, workstream management |
-| Settings | Hotkey, workspace roots, LLM API configuration |
+| Dashboard | Project health overview, drag/reorder cards, Today Queue, shared pinned folders, background AI Proposal Inbox, and What's Next suggestions |
+| Editor | Syntax-highlighted Markdown editing (AvalonEdit) with diff view, AI-powered Focus updates, Decision Log generation, and Meeting Notes import |
+| Schedule | Weekly schedule view with ICS / Outlook calendar sync and upcoming event notifications |
+| Timeline | Review recent project activity and file changes in chronological order |
+| Memory | Claude Code x GitHub Copilot handoff hub: scoped resume snapshots, automatic handoff intake (MCP or file bridge), task change proposals, review/approval into Daily and Approved memory (Fact / Lesson / Preference / Decision), and clean Git repo setup via `.git/info/exclude` |
+| Wiki | LLM-powered project knowledge base: ingest sources, query across notes, and lint for consistency |
+| Git Repos | Recursively scan workspace roots for Git repositories and uncommitted changes |
+| Asana Sync | Sync Asana tasks to project and workstream Markdown files (`tasks.md`) |
+| Agent Hub | Manage reusable sub-agents, context rules, and skills, and deploy/undeploy per project, subfolder (`development/source/<repo>`), or global profile across Claude Code, GitHub Copilot, Codex CLI, and Gemini CLI (automatically excludes deployed skills/agents via `.git/info/exclude` inside Git repos) |
+| Agent Chat | Built-in AI chat with project-aware context and tools |
+| Setup | Create, check, and archive projects, convert tiers (full/mini), and manage workstreams |
+| Settings | Global hotkey (`Ctrl+Shift+P`), workspace roots, LLM API / CLI providers, live English/Japanese language switch, and signed auto-updates |
+
+Additional productivity features:
+- Global Quick Capture for AI-classified notes and tasks from anywhere
+- System tray integration with Pomodoro timer and silence alerts
+- Command Palette for fast navigation across projects and folders
 
 ## Screenshots
 
@@ -95,67 +102,61 @@ See the [UI Guide](docs/ui-guide.md) for all pages and AI feature screenshots.
 
 ## Quick Start (5 Minutes)
 
-### 1. Download the app from GitHub Releases
+### 1. Download from GitHub Releases
 
 - Open the [latest GitHub Release](https://github.com/yt3trees/Curia/releases)
-- Download the `.zip` file
-- Extract it to any folder you want (for example, `C:\Tools\Curia\`)
+- Download the `.zip` archive and extract it to any folder (e.g., `C:\Tools\Curia\`)
 
 ### 2. Launch `Curia.exe`
 
 - Double-click `Curia.exe`
 - If Windows SmartScreen appears, click `More info` -> `Run anyway`
+- Switch between English and Japanese anytime in `Settings`
 
 ### 3. Configure required paths
 
-Open `Settings`, set these values, then save:
-*(Note: If you don't use Box/OneDrive or Obsidian, you can simply point these to any local folders on your PC.)*
+Open `Settings`, set these paths, and save (if you do not use Box/OneDrive or Obsidian, point them to any local folders):
 
-- `Local Projects Root` (parent folder for your local working projects)
-- `Cloud Sync Root` (parent folder synced by Box for shared project files)
-- `Obsidian Vault Root` (parent folder for your Obsidian vault, or just a general notes folder)
+- `Local Projects Root` (parent folder for local working projects)
+- `Cloud Sync Root` (parent folder for cloud-synced shared project files)
+- `Obsidian Vault Root` (parent folder for your Obsidian vault or general notes)
 
-Required config files are created automatically when you save.
+Required config files are created automatically in `%USERPROFILE%\.curia\` when you save.
 
-### 4. Optional: Set up Asana integration
+### 4. Optional: Set up Asana or LLM / AI features
 
-See [Asana Setup](docs/asana-setup.md) for full instructions.
+- Asana integration: see [Asana Setup](docs/asana-setup.md)
+- LLM / AI providers (OpenAI, Azure OpenAI, Claude Code CLI, Gemini CLI, Codex CLI, GitHub Copilot CLI): see [AI Features](docs/ai-features.md)
 
-### 5. Optional: Set up LLM / AI features
+### 5. Create your first project and connect AI clients
 
-Supports OpenAI, Azure OpenAI, Claude Code CLI, Gemini CLI, Codex CLI, and GitHub Copilot CLI. See [AI Features](docs/ai-features.md#setup-ja) for full setup instructions.
-
-### 6. Create Your First Project
-
-1. Open the `Setup` page
-2. Type your project name into `Project Name` (e.g., `TestProject`)
-3. Click `Setup Project` (this automatically creates the folder structure and required Markdown files)
-4. Go to `Dashboard` to see your new project
-5. Open `Editor` and start updating `current_focus.md`
-
-Your environment is now ready. Configure Asana Sync later if needed.
+1. Open `Setup`, enter a `Project Name` (e.g., `TestProject`), and click `Setup Project`.
+2. Open `Dashboard` to see the project and start editing `current_focus.md` in `Editor`.
+3. To share context across Claude Code and GitHub Copilot, open `Memory` -> `AI Sharing`, set the `Work root`, and click `Save & set up`.
 
 ## Requirements
 
-- Windows
+- Windows 10 / 11
 - Git
 - .NET 9 SDK is needed only when building from source (release builds are self-contained and require no runtime)
 
-Tech stack: .NET 9 + WPF, wpf-ui 3.x, AvalonEdit, CommunityToolkit.Mvvm
+Tech stack: .NET 9 + WPF, wpf-ui 3.x, AvalonEdit, CommunityToolkit.Mvvm, DiffPlex
 
 ## Documentation
 
-- [Daily Workflow](docs/daily-workflow.md) - Recommended daily flow, core context files, feature map
-- [AI Features](docs/ai-features.md) - LLM setup, What's Next, Decision Log, Meeting Notes import, Quick Capture
-- [Wiki Features](docs/wiki-features.md) - Building a project knowledge base: import sources, ask questions, lint for quality
-- [AI Agent Collaboration & Agent Hub](docs/ai-agent-collaboration.md) - Working with Claude Code / Codex CLI, context file conventions, and managing reusable agent definitions per project and CLI
-- [UI Guide](docs/ui-guide.md) - Screenshots and detailed operation guide for every page
-- [Asana Setup](docs/asana-setup.md) - Asana credentials, sync configuration, and Asana Sync page reference
+- [AI Collaboration Setup & Recovery](docs/collaboration.md) - Connecting Claude Code and GitHub Copilot, MCP / file intake, migration, and troubleshooting
+- [Daily Workflow](docs/daily-workflow.md) - Recommended daily flow, core context files, and feature map
+- [AI Features](docs/ai-features.md) - LLM setup, What's Next, Decision Log, Meeting Notes import, and Quick Capture
+- [Wiki Features](docs/wiki-features.md) - Building a project knowledge base: ingest, query, and lint
+- [AI Agent Collaboration & Agent Hub](docs/ai-agent-collaboration.md) - Context conventions and managing reusable agents, rules, and skills per project and CLI
+- [UI Guide](docs/ui-guide.md) - Screenshots and operation guide for each page
+- [Asana Setup](docs/asana-setup.md) - Credentials, sync settings, and Asana Sync reference
 - [Folder Layout](docs/folder-layout.md) - Project folder structure, junctions, and what Setup creates
-- [Configuration](docs/configuration.md) - Config file reference and keyboard shortcuts
+- [Configuration](docs/configuration.md) - Config files and keyboard shortcuts
+- [Auto-Updates](docs/updates.md) - Signed update download and verification details
 
 ## Notes
 
-- The app is designed for tray-first usage.
-- Normal window close minimizes instead of exiting.
+- Curia is designed for system tray usage; toggle visibility anytime with `Ctrl+Shift+P` (configurable).
+- Closing the window hides it to the tray instead of exiting.
 - Hold `Shift` while closing to fully quit.
