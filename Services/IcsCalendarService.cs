@@ -146,6 +146,7 @@ public class IcsCalendarService
         var weekEnd  = weekStart.AddDays(7);
         var calendar = Calendar.Load(icsContent);
         var events   = new List<OutlookEvent>();
+        if (calendar == null) return events.AsReadOnly();
 
         foreach (var vEvent in calendar.Events)
         {
@@ -174,7 +175,9 @@ public class IcsCalendarService
         DateTime weekStart, DateTime weekEnd,
         List<OutlookEvent> result)
     {
-        bool isAllDay = !vEvent.DtStart.HasTime;
+        var dtStart = vEvent.DtStart;
+        if (dtStart == null) return;
+        bool isAllDay = !dtStart.HasTime;
         // 終日イベントは End が翌日 00:00 なのでそのまま使う
         var end = endRaw ?? (isAllDay ? start.AddDays(1) : start.AddHours(1));
 
@@ -189,6 +192,8 @@ public class IcsCalendarService
         DateTime weekStart, DateTime weekEnd,
         List<OutlookEvent> result)
     {
+        var dtStart = vEvent.DtStart;
+        if (dtStart == null) return;
         // CalDateTime を TZID なし浮動時刻で生成して GetOccurrences を呼ぶ
         // TZID 付きイベントとの比較は ToLocal 後にフィルタする
         var calRangeStart = new CalDateTime(weekStart.Year, weekStart.Month, weekStart.Day, 0, 0, 0);
@@ -203,7 +208,7 @@ public class IcsCalendarService
             return;
         }
 
-        bool isAllDay = !vEvent.DtStart.HasTime;
+        bool isAllDay = !dtStart.HasTime;
 
         foreach (var occ in occs)
         {

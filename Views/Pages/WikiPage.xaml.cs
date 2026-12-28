@@ -397,7 +397,7 @@ public partial class WikiPage : WpfUserControl, INavigableView<WikiViewModel>
             {
                 inCode = !inCode;
                 if (inCode) codeTop = 8;
-                else if (codeTop == 0) doc.Blocks.LastBlock.Margin = new Thickness(0, 0, 0, 12);
+                else if (codeTop == 0 && doc.Blocks.LastBlock is { } lastBlock) lastBlock.Margin = new Thickness(0, 0, 0, 12);
                 continue;
             }
 

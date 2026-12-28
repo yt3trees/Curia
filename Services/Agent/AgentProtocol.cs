@@ -31,7 +31,7 @@ public static class AgentProtocol
             toolCall = new AgentToolCall
             {
                 Tool = tool,
-                Arguments = node?["arguments"] as JsonObject ?? new JsonObject(),
+                Arguments = node["arguments"] as JsonObject ?? new JsonObject(),
                 Reason = TryGetString(node, "reason", out var reason) ? reason : ""
             };
             return true;

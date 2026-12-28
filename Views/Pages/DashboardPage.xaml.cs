@@ -210,7 +210,7 @@ public partial class DashboardPage : WpfUserControl, INavigableView<DashboardVie
         return result;
     }
 
-    private static DateTime? _planMyDayShownToday;
+    private static DateTime? _planMyDayShownToday = null;
 
     private async void OnLoaded(object sender, RoutedEventArgs e)
     {
@@ -615,13 +615,13 @@ public partial class DashboardPage : WpfUserControl, INavigableView<DashboardVie
 
     private void OnWorkstreamTeamViewClick(object sender, RoutedEventArgs e)
     {
-        if (sender is not FrameworkElement { Tag: WorkstreamCardItem ws }) return;
+        if (sender is not FrameworkElement { Tag: WorkstreamCardItem ws } element) return;
         if (!ws.HasTeamView || ws.WorkstreamTeamView == null) return;
 
         // 親 ProjectCardViewModel を VisualTree から取得
-        var card = FindVisualParent<ItemsControl>(sender as DependencyObject)?
+        var card = FindVisualParent<ItemsControl>(element)?
             .DataContext as ProjectCardViewModel
-            ?? (FindVisualParent<Border>(sender as DependencyObject)?
+            ?? (FindVisualParent<Border>(element)?
                 .DataContext as ProjectCardViewModel);
         if (card == null) return;
 
