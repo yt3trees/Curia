@@ -965,7 +965,10 @@ Antigravity</sys:String>
     <sys:String x:Key="Str_Memory_DeliveryDescUnrelated">先頭の記録と、タスクも根拠も重ならないためです。承認すると渡る候補になります。</sys:String>
     <sys:String x:Key="Str_Memory_DeliveryDescOff">AI 接続がオフのためです。</sys:String>
     <sys:String x:Key="Str_Memory_OpenReceived">届いた記録を開く</sys:String>
-    <sys:String x:Key="Str_Memory_OverviewReadersTitle">次に読む AI</sys:String>
-    <sys:String x:Key="Str_Memory_OverviewReadersHint">どのツールで再開しても、同じ内容を読みます。</sys:String>
+    <sys:String x:Key="Str_Memory_OverviewReadersTitle">再開時に読む AI</sys:String>
+    <sys:String x:Key="Str_Memory_OverviewReadersHint">どのツールも、再開時に同じこのファイルを読みます。</sys:String>
     <sys:String x:Key="Str_Memory_ToolFlowCountFormat">受信 {0} 件</sys:String>
+    <sys:String x:Key="Str_Memory_OverviewSendersTitle">記録を送る AI</sys:String>
+    <sys:String x:Key="Str_Memory_ToolReaderReady">設定済み</sys:String>
+    <sys:String x:Key="Str_Memory_ToolReaderChecking">確認中</sys:String>
 </ResourceDictionary>

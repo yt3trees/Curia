@@ -965,7 +965,10 @@ Antigravity</sys:String>
     <sys:String x:Key="Str_Memory_DeliveryDescUnrelated">It shares no task or evidence with the first record. It can be shared once approved.</sys:String>
     <sys:String x:Key="Str_Memory_DeliveryDescOff">The AI connection is off.</sys:String>
     <sys:String x:Key="Str_Memory_OpenReceived">Open received records</sys:String>
-    <sys:String x:Key="Str_Memory_OverviewReadersTitle">Next AI session</sys:String>
-    <sys:String x:Key="Str_Memory_OverviewReadersHint">Every tool reads the same content when it resumes.</sys:String>
+    <sys:String x:Key="Str_Memory_OverviewReadersTitle">AI tools that read</sys:String>
+    <sys:String x:Key="Str_Memory_OverviewReadersHint">Every tool reads this same file when it resumes.</sys:String>
     <sys:String x:Key="Str_Memory_ToolFlowCountFormat">{0} received</sys:String>
+    <sys:String x:Key="Str_Memory_OverviewSendersTitle">AI tools that send</sys:String>
+    <sys:String x:Key="Str_Memory_ToolReaderReady">Set up</sys:String>
+    <sys:String x:Key="Str_Memory_ToolReaderChecking">Checking</sys:String>
 </ResourceDictionary>

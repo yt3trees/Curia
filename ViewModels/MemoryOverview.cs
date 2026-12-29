@@ -6,7 +6,7 @@ using Curia.Services;
 namespace Curia.ViewModels;
 
 /// <summary>State of one AI tool. Curia only sees what a tool sends, never whether it read the resume.</summary>
-public sealed record MemoryToolStatus(string Name, string Detail, string State, string StateLabel, string FlowLabel)
+public sealed record MemoryToolStatus(string Name, string Detail, string State, string StateLabel, string FlowLabel, string SetupLabel)
 {
     public bool HasReceived => State == "Received";
 }
@@ -36,6 +36,7 @@ public sealed record MemoryOverview(
     public bool HasDelivered => Delivered.Count > 0;
     public bool HasNoDelivered => Delivered.Count == 0;
     public bool HasTasks => Tasks.Count > 0;
+    public bool HasResumeContent => HasDelivered || HasTasks;
     public bool HasNoTasks => Tasks.Count == 0;
 
     private static string ToolName(string source) =>
@@ -97,6 +98,12 @@ public sealed record MemoryOverview(
             : ready == false ? "Setup" : data.Options.Intake ? "Unknown" : "ReadOnly";
         return new(name, detail, state, Loc.Get("Str_Memory_ToolState" + state),
             received.Count > 0 ? Loc.Format("Str_Memory_ToolFlowCountFormat", received.Count)
-            : Loc.Get(probe != null ? "Str_Memory_ToolStateReceived" : "Str_Memory_ToolNothingReceived"));
+            : Loc.Get(probe != null ? "Str_Memory_ToolStateReceived" : "Str_Memory_ToolNothingReceived"),
+            Loc.Get(ready switch
+            {
+                null => "Str_Memory_ToolReaderChecking",
+                true => "Str_Memory_ToolReaderReady",
+                false => "Str_Memory_ToolStateSetup"
+            }));
     }
 }
