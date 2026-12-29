@@ -615,6 +615,29 @@ public partial class AgentHubPage : WpfUserControl, INavigableView<AgentHubViewM
         }
     }
 
+    private void OnHelpClick(object sender, RoutedEventArgs e) => AgentHubHelpDialog.Show(Window.GetWindow(this));
+
+    private void OnImportSkillFolderClick(object sender, RoutedEventArgs e)
+    {
+        var dialog = new Microsoft.Win32.OpenFolderDialog
+        {
+            Title = Loc.Get("Str_AgentHub_SelectSkillFolderTitle"),
+            Multiselect = true
+        };
+        if (dialog.ShowDialog() != true) return;
+        try
+        {
+            var result = ViewModel.ImportSkillsFromDirectories(dialog.FolderNames);
+            ViewModel.StatusMessage = result.Errors.Count > 0
+                ? Loc.Format("Str_AgentHub_StatusImportWithErrorsFormat", result.ToStatusMessage(), string.Join("; ", result.Errors))
+                : Loc.Format("Str_AgentHub_StatusImportFromDirFormat", result.ToStatusMessage());
+        }
+        catch (Exception ex)
+        {
+            ViewModel.StatusMessage = Loc.Format("Str_AgentHub_StatusImportDirErrorFormat", ex.Message);
+        }
+    }
+
     private void OnImportLibraryZipClick(object sender, RoutedEventArgs e)
     {
         var dialog = new Win32OpenFileDialog

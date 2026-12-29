@@ -610,6 +610,13 @@ public class AgentHubService
 
         var result = new ImportDirectoryResult();
 
+        // A folder that is itself a skill: import only that skill.
+        if (File.Exists(Path.Combine(dirPath, "SKILL.md")))
+        {
+            ImportSkillSafely(dirPath, overwrite, result);
+            return result;
+        }
+
         // Agents
         var agentsMdDir = Directory.Exists(Path.Combine(dirPath, "agents"))
             ? Path.Combine(dirPath, "agents")
@@ -623,17 +630,55 @@ public class AgentHubService
         }
 
         // Skills
-        IEnumerable<string> skillDirs = Directory.Exists(Path.Combine(dirPath, "skills"))
-            ? Directory.GetDirectories(Path.Combine(dirPath, "skills"))
-            : Directory.GetDirectories(dirPath).Where(d => File.Exists(Path.Combine(d, "SKILL.md")));
-        foreach (var skillSrcDir in skillDirs)
+        foreach (var skillSrcDir in EnumerateSkillSourceDirs(dirPath))
+            ImportSkillSafely(skillSrcDir, overwrite, result);
+
+        return result;
+    }
+
+    /// <summary>
+    /// Imports skills only (never agents) from each picked folder. A folder that holds SKILL.md is one skill;
+    /// otherwise its skill subfolders are imported, looked up in &lt;folder&gt;/skills first, then directly under it.
+    /// </summary>
+    public ImportDirectoryResult ImportSkillsFromDirectories(IEnumerable<string> dirPaths, bool overwrite)
+    {
+        EnsureDir(AgentHubDir);
+        EnsureDir(SkillsDir);
+
+        var result = new ImportDirectoryResult();
+        foreach (var dirPath in dirPaths)
         {
-            if (!File.Exists(Path.Combine(skillSrcDir, "SKILL.md"))) continue;
-            try   { ImportSkillFromDirectory(skillSrcDir, overwrite, result); }
-            catch (Exception ex) { result.Errors.Add($"Skill '{Path.GetFileName(skillSrcDir)}': {ex.Message}"); }
+            if (File.Exists(Path.Combine(dirPath, "SKILL.md")))
+            {
+                ImportSkillSafely(dirPath, overwrite, result);
+                continue;
+            }
+
+            var skillSrcDirs = Directory.Exists(dirPath) ? EnumerateSkillSourceDirs(dirPath).ToList() : [];
+            if (skillSrcDirs.Count == 0)
+            {
+                result.Errors.Add($"'{dirPath}': no SKILL.md was found in this folder or its subfolders.");
+                continue;
+            }
+            foreach (var skillSrcDir in skillSrcDirs)
+                ImportSkillSafely(skillSrcDir, overwrite, result);
         }
 
         return result;
+    }
+
+    private static IEnumerable<string> EnumerateSkillSourceDirs(string dirPath)
+    {
+        IEnumerable<string> skillDirs = Directory.Exists(Path.Combine(dirPath, "skills"))
+            ? Directory.GetDirectories(Path.Combine(dirPath, "skills"))
+            : Directory.GetDirectories(dirPath);
+        return skillDirs.Where(d => File.Exists(Path.Combine(d, "SKILL.md")));
+    }
+
+    private void ImportSkillSafely(string skillSrcDir, bool overwrite, ImportDirectoryResult result)
+    {
+        try   { ImportSkillFromDirectory(skillSrcDir, overwrite, result); }
+        catch (Exception ex) { result.Errors.Add($"Skill '{Path.GetFileName(Path.TrimEndingDirectorySeparator(skillSrcDir))}': {ex.Message}"); }
     }
 
     private void ImportAgentFromMd(string mdPath, bool overwrite, ImportDirectoryResult result)

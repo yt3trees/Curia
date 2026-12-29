@@ -246,12 +246,12 @@ public class AgentDeploymentService
             {
                 if (target.ScopeType == DeploymentScopeType.Global)
                     throw new IOException("Use project-scoped Memory setup for Curia collaboration skills.");
-                var allowClaudeAntigravityPair = cli is CliTarget.Claude or CliTarget.Antigravity;
+                // Claude, Antigravity and Codex may coexist; Copilot stays exclusive with all others.
                 foreach (var otherCli in new[] { CliTarget.Claude, CliTarget.Copilot, CliTarget.Antigravity, CliTarget.Codex })
                 {
                     if (otherCli == cli) continue;
-                    if (allowClaudeAntigravityPair && otherCli is CliTarget.Claude or CliTarget.Antigravity) continue;
-                    if (File.Exists(Path.Combine(ResolveSkillWriteDir(target, otherCli, def.Id), "SKILL.md")))
+                    if (cli != CliTarget.Copilot && otherCli != CliTarget.Copilot) continue;
+                    if (IsSkillDeployed(target, def, otherCli))
                         throw new IOException("This Curia skill is already deployed in another discovery directory.");
                 }
                 if (Directory.Exists(targetSkillDir))
@@ -261,6 +261,7 @@ public class AgentDeploymentService
             UpdateGitExclude(target, targetSkillDir, isDirectory: true, add: true);
             Debug.WriteLine($"[SkillDeploy] '{def.Name}' → {targetSkillDir}");
             UpdateSkillState(target, def.Id, cli, deployed: true);
+            SyncSharedSkillStates(target, def, cli, deployed: true);
         }
         catch (Exception ex)
         {
@@ -275,26 +276,18 @@ public class AgentDeploymentService
     public void UndeploySkill(DeploymentTarget target, SkillDefinition def, CliTarget cli)
     {
         var (skillsBaseDir, targetSkillDir) = ResolveSkillWriteDirAndBase(target, cli, def.Id);
+        var legacy = ResolveLegacyCodexSkillDirAndBase(target, cli, def.Id);
         try
         {
-            if (Directory.Exists(targetSkillDir))
-            {
-                var physicalBase = ResolvePhysicalPath(skillsBaseDir);
-                var parentDir = Path.GetDirectoryName(targetSkillDir)
-                    ?? throw new InvalidOperationException("Invalid skill directory path.");
-                var physicalParent = ResolvePhysicalPath(parentDir);
-                if (!string.Equals(physicalParent, physicalBase, StringComparison.OrdinalIgnoreCase)
-                    || !AgentHubService.IsDirectChildPath(skillsBaseDir, targetSkillDir))
-                    throw new IOException($"Refusing to delete skill directory outside '{skillsBaseDir}'.");
-
-                if ((File.GetAttributes(targetSkillDir) & FileAttributes.ReparsePoint) != 0)
-                    throw new IOException($"Refusing recursive delete on reparse point: '{targetSkillDir}'.");
-
-                Directory.Delete(targetSkillDir, recursive: true);
-                Debug.WriteLine($"[SkillUndeploy] '{def.Name}' ← {targetSkillDir}");
-            }
+            DeleteSkillDirectory(skillsBaseDir, targetSkillDir, def.Name);
             UpdateGitExclude(target, targetSkillDir, isDirectory: true, add: false);
+            if (legacy is { } legacyDir)
+            {
+                DeleteSkillDirectory(legacyDir.BaseDir, legacyDir.SkillDir, def.Name);
+                UpdateGitExclude(target, legacyDir.SkillDir, isDirectory: true, add: false);
+            }
             UpdateSkillState(target, def.Id, cli, deployed: false);
+            SyncSharedSkillStates(target, def, cli, deployed: false);
         }
         catch (Exception ex)
         {
@@ -309,8 +302,72 @@ public class AgentDeploymentService
     public bool IsSkillDeployed(DeploymentTarget target, SkillDefinition def, CliTarget cli)
     {
         if (!AgentHubService.IsValidId(def.Id)) return false;
-        var skillDir = ResolveSkillWriteDir(target, cli, def.Id);
-        return Directory.Exists(skillDir) && File.Exists(Path.Combine(skillDir, "SKILL.md"));
+        if (HasSkillFile(ResolveSkillWriteDir(target, cli, def.Id))) return true;
+        var legacy = ResolveLegacyCodexSkillDirAndBase(target, cli, def.Id);
+        return legacy is { } legacyDir && HasSkillFile(legacyDir.SkillDir);
+    }
+
+    /// <summary>CLIs whose skill directory for this target is the same folder as the given CLI's (always includes it).</summary>
+    public List<CliTarget> GetSkillSharingClis(DeploymentTarget target, SkillDefinition def, CliTarget cli)
+    {
+        var dir = ResolveSkillWriteDir(target, cli, def.Id);
+        var result = new List<CliTarget>();
+        foreach (var other in Enum.GetValues<CliTarget>())
+        {
+            if (other == cli) { result.Add(other); continue; }
+            try
+            {
+                if (string.Equals(ResolveSkillWriteDir(target, other, def.Id), dir, StringComparison.OrdinalIgnoreCase))
+                    result.Add(other);
+            }
+            catch (Exception ex)
+            {
+                // A CLI with no configured global base path cannot share the directory.
+                Debug.WriteLine($"[SkillState] {other} not resolved: {ex.Message}");
+            }
+        }
+        return result;
+    }
+
+    private static bool HasSkillFile(string skillDir)
+        => Directory.Exists(skillDir) && File.Exists(Path.Combine(skillDir, "SKILL.md"));
+
+    private static void DeleteSkillDirectory(string skillsBaseDir, string targetSkillDir, string skillName)
+    {
+        if (!Directory.Exists(targetSkillDir)) return;
+        var physicalBase = ResolvePhysicalPath(skillsBaseDir);
+        var parentDir = Path.GetDirectoryName(targetSkillDir)
+            ?? throw new InvalidOperationException("Invalid skill directory path.");
+        var physicalParent = ResolvePhysicalPath(parentDir);
+        if (!string.Equals(physicalParent, physicalBase, StringComparison.OrdinalIgnoreCase)
+            || !AgentHubService.IsDirectChildPath(skillsBaseDir, targetSkillDir))
+            throw new IOException($"Refusing to delete skill directory outside '{skillsBaseDir}'.");
+
+        if ((File.GetAttributes(targetSkillDir) & FileAttributes.ReparsePoint) != 0)
+            throw new IOException($"Refusing recursive delete on reparse point: '{targetSkillDir}'.");
+
+        Directory.Delete(targetSkillDir, recursive: true);
+        Debug.WriteLine($"[SkillUndeploy] '{skillName}' ← {targetSkillDir}");
+    }
+
+    // Updates state for other CLIs that share the same skill directory (e.g. Codex and Antigravity at project scope).
+    private void SyncSharedSkillStates(DeploymentTarget target, SkillDefinition def, CliTarget cli, bool deployed)
+    {
+        foreach (var other in GetSkillSharingClis(target, def, cli))
+        {
+            if (other == cli) continue;
+            try
+            {
+                if (deployed)
+                    UpdateSkillState(target, def.Id, other, deployed: true);
+                else if (!IsSkillDeployed(target, def, other))
+                    UpdateSkillState(target, def.Id, other, deployed: false);
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine($"[SkillState] Skipped {other}: {ex.Message}");
+            }
+        }
     }
 
     public string ResolveSkillWriteDir(string projectPath, string targetSubPath, CliTarget cli, string skillName)
@@ -330,42 +387,58 @@ public class AgentDeploymentService
         if (!AgentHubService.IsValidId(skillName))
             throw new ArgumentException($"Invalid skill ID: '{skillName}'.", nameof(skillName));
 
-        string skillsBaseDir;
+        return BuildSkillDirPair(ResolveSkillsBaseDir(target, cli, legacy: false), skillName);
+    }
+
+    // Codex skills used to live in <target>/.codex/skills. Returns that legacy location, or null when it is not separate.
+    private (string BaseDir, string SkillDir)? ResolveLegacyCodexSkillDirAndBase(DeploymentTarget target, CliTarget cli, string skillName)
+    {
+        if (cli != CliTarget.Codex) return null;
+        var current = ResolveSkillWriteDirAndBase(target, cli, skillName);
+        var legacy = BuildSkillDirPair(ResolveSkillsBaseDir(target, cli, legacy: true), skillName);
+        return string.Equals(legacy.SkillDir, current.SkillDir, StringComparison.OrdinalIgnoreCase) ? null : legacy;
+    }
+
+    private string ResolveSkillsBaseDir(DeploymentTarget target, CliTarget cli, bool legacy)
+    {
         if (target.ScopeType == DeploymentScopeType.Global)
         {
             var profile = target.Profile ?? throw new InvalidOperationException("Global profile is required for global scope.");
             var basePath = GetBasePath(profile, cli);
             if (string.IsNullOrWhiteSpace(basePath))
                 throw new InvalidOperationException($"Base path for {cli} is not configured.");
-            skillsBaseDir = cli == CliTarget.Copilot
-                ? Path.Combine(basePath, ".copilot", "skills")
-                : Path.Combine(basePath, "skills");
-        }
-        else
-        {
-            var targetDir = GetTargetDirectory(target);
-
             if (cli == CliTarget.Copilot)
-            {
-                var githubDir = Path.Combine(targetDir, ".github");
-                var resolved = ResolveJunctionTarget(githubDir);
-                skillsBaseDir = Path.Combine(resolved ?? githubDir, "skills");
-            }
-            else
-            {
-                var cliDirName = cli switch
-                {
-                    CliTarget.Claude => ".claude",
-                    CliTarget.Codex => ".codex",
-                    CliTarget.Antigravity => ".agents",
-                    _ => ".claude"
-                };
-                var localCliDir = Path.Combine(targetDir, cliDirName);
-                var resolved = ResolveJunctionTarget(localCliDir);
-                skillsBaseDir = Path.Combine(resolved ?? localCliDir, "skills");
-            }
+                return Path.Combine(basePath, ".copilot", "skills");
+            var trimmed = basePath.TrimEnd('\\', '/');
+            if (cli == CliTarget.Codex && !legacy
+                && string.Equals(Path.GetFileName(trimmed), ".codex", StringComparison.OrdinalIgnoreCase))
+                return Path.Combine(Path.GetDirectoryName(trimmed) ?? trimmed, ".agents", "skills");
+            return Path.Combine(basePath, "skills");
         }
 
+        var targetDir = GetTargetDirectory(target);
+
+        if (cli == CliTarget.Copilot)
+        {
+            var githubDir = Path.Combine(targetDir, ".github");
+            var resolved = ResolveJunctionTarget(githubDir);
+            return Path.Combine(resolved ?? githubDir, "skills");
+        }
+
+        var cliDirName = cli switch
+        {
+            CliTarget.Claude => ".claude",
+            CliTarget.Codex => legacy ? ".codex" : ".agents",
+            CliTarget.Antigravity => ".agents",
+            _ => ".claude"
+        };
+        var localCliDir = Path.Combine(targetDir, cliDirName);
+        var resolvedCliDir = ResolveJunctionTarget(localCliDir);
+        return Path.Combine(resolvedCliDir ?? localCliDir, "skills");
+    }
+
+    private static (string BaseDir, string SkillDir) BuildSkillDirPair(string skillsBaseDir, string skillName)
+    {
         var fullBaseDir = Path.GetFullPath(skillsBaseDir);
         var fullSkillDir = Path.GetFullPath(Path.Combine(fullBaseDir, skillName));
         if (!AgentHubService.IsDirectChildPath(fullBaseDir, fullSkillDir))

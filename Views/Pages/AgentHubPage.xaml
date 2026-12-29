@@ -77,6 +77,7 @@
                            AutomationProperties.Name="{DynamicResource Str_AgentHub_Import}">
                     <ui:Button.ContextMenu>
                         <ContextMenu>
+                            <MenuItem Header="{DynamicResource Str_AgentHub_ImportSkillFolder}" Click="OnImportSkillFolderClick"/>
                             <MenuItem Header="{DynamicResource Str_AgentHub_ImportFromFolder}" Click="OnImportFromDirectoryClick"/>
                             <MenuItem Header="{DynamicResource Str_AgentHub_ImportFromZip}" Click="OnImportLibraryZipClick"/>
                         </ContextMenu>
@@ -95,6 +96,10 @@
                            IsEnabled="{Binding IsRefreshing, Converter={StaticResource InverseBoolConverter}}"
                            ToolTip="{DynamicResource Str_AgentHub_ReloadLibrary}" AutomationProperties.Name="{DynamicResource Str_AgentHub_ReloadLibrary}">
                     <ui:SymbolIcon Symbol="ArrowClockwise20" FontSize="20" Foreground="{DynamicResource AppSubtext0}"/>
+                </ui:Button>
+                <ui:Button Style="{StaticResource IconButton}" Margin="8,0,0,0" Click="OnHelpClick"
+                           ToolTip="{DynamicResource Str_AgentHub_Help}" AutomationProperties.Name="{DynamicResource Str_AgentHub_Help}">
+                    <ui:SymbolIcon Symbol="QuestionCircle20" FontSize="20" Foreground="{DynamicResource AppSubtext0}"/>
                 </ui:Button>
             </StackPanel>
             <TextBlock Text="{DynamicResource Str_AgentHub_Title}" FontSize="22" FontWeight="Bold" LineHeight="28" TextTrimming="CharacterEllipsis"
@@ -373,6 +378,8 @@
                         <TextBlock Text="{Binding DeployHint}" FontSize="12" LineHeight="16" TextWrapping="Wrap" VerticalAlignment="Center"
                                    Foreground="{DynamicResource AppSubtext0}"/>
                     </DockPanel>
+                    <TextBlock DockPanel.Dock="Bottom" Text="{Binding SkillSharingNote}" FontSize="12" LineHeight="16" TextWrapping="Wrap"
+                               Margin="0,8,0,0" Foreground="{DynamicResource AppSubtext0}"/>
                     <Border Style="{StaticResource Card}" Padding="0,8">
                         <DockPanel>
                             <Grid DockPanel.Dock="Top" Height="32" Margin="16,0,8,0">

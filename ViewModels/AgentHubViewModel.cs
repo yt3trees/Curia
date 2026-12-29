@@ -408,6 +408,11 @@ public partial class AgentHubViewModel : ObservableObject
     public bool IsFolderScopeSelected => SelectedScopeType == DeploymentScopeType.Folder;
     public bool CanCopyToAllProjects => IsProjectScopeSelected && !IsRefreshing;
 
+    /// <summary>インストール表の下に常に出す、スキルの共有フォルダーの説明。表はどのタブでも全種類を表示するため、タブに関係なく出す。</summary>
+    public string SkillSharingNote => SelectedScopeType == DeploymentScopeType.Global
+        ? Loc.Get("Str_AgentHub_SkillSharedNoteGlobal")
+        : Loc.Get("Str_AgentHub_SkillSharedNoteProject");
+
     /// <summary>表の下に出す、チェックの働きの説明。</summary>
     public string DeployHint
     {
@@ -455,6 +460,7 @@ public partial class AgentHubViewModel : ObservableObject
         OnPropertyChanged(nameof(RulesTabLabel));
         OnPropertyChanged(nameof(SkillsTabLabel));
         OnPropertyChanged(nameof(DeployHint));
+        OnPropertyChanged(nameof(SkillSharingNote));
         var previousScope = ScopeStatusLabel;
         ScopeStatusLabel = BuildScopeStatusLabel();
         if (StatusMessage == previousScope) StatusMessage = ScopeStatusLabel;
@@ -566,6 +572,7 @@ public partial class AgentHubViewModel : ObservableObject
         OnPropertyChanged(nameof(IsGlobalScopeSelected));
         OnPropertyChanged(nameof(IsFolderScopeSelected));
         OnPropertyChanged(nameof(CanCopyToAllProjects));
+        OnPropertyChanged(nameof(SkillSharingNote));
         ScopeStatusLabel = BuildScopeStatusLabel();
         StatusMessage = ScopeStatusLabel;
         QueueDeploymentRefresh(includeTargetCandidates: true);
@@ -810,18 +817,55 @@ public partial class AgentHubViewModel : ObservableObject
             if (enabled)
             {
                 _deploymentService.DeploySkill(target, item.Definition, cli);
-                StatusMessage = Loc.Format("Str_AgentHub_StatusInstalledSkillFormat", ScopeStatusLabel, item.Name, cli);
+                StatusMessage = Loc.Format("Str_AgentHub_StatusInstalledSkillFormat", ScopeStatusLabel, item.Name, SkillSharingLabel(item, target, cli, removed: false));
             }
             else
             {
                 _deploymentService.UndeploySkill(target, item.Definition, cli);
-                StatusMessage = Loc.Format("Str_AgentHub_StatusRemovedSkillFormat", ScopeStatusLabel, item.Name, cli);
+                StatusMessage = Loc.Format("Str_AgentHub_StatusRemovedSkillFormat", ScopeStatusLabel, item.Name, SkillSharingLabel(item, target, cli, removed: true));
             }
+            // Shared directories (Codex and Antigravity) can change other boxes too, so read every CLI from disk.
+            if (!TryRefreshSkillDeployedFlags(item, target)) item.SetDeployedState(cli, enabled);
         }
         catch (Exception ex)
         {
             StatusMessage = Loc.Format("Str_AgentHub_StatusErrorFormat", ex.Message);
-            item.SetDeployedState(cli, !enabled);
+            if (!TryRefreshSkillDeployedFlags(item, target)) item.SetDeployedState(cli, !enabled);
+        }
+    }
+
+    // Names the CLIs that share the skill directory, e.g. "Codex, Antigravity". After a removal, a sharing CLI is named
+    // only when it no longer has the skill (the clicked CLI is always named).
+    private string SkillSharingLabel(DeploySkillItemViewModel item, AgentDeploymentService.DeploymentTarget target, CliTarget cli, bool removed)
+    {
+        try
+        {
+            var names = _deploymentService.GetSkillSharingClis(target, item.Definition, cli)
+                .Where(c => c == cli || !removed || !_deploymentService.IsSkillDeployed(target, item.Definition, c));
+            return string.Join(", ", names);
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine($"[SkillSharing] Label fallback: {ex.Message}");
+            return cli.ToString();
+        }
+    }
+
+    private bool TryRefreshSkillDeployedFlags(DeploySkillItemViewModel item, AgentDeploymentService.DeploymentTarget target)
+    {
+        try
+        {
+            var states = Enum.GetValues<CliTarget>()
+                .Select(c => (Cli: c, Deployed: _deploymentService.IsSkillDeployed(target, item.Definition, c)))
+                .ToList();
+            foreach (var (c, deployed) in states)
+                item.SetDeployedState(c, deployed);
+            return true;
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine($"[SkillRefresh] Failed: {ex.Message}");
+            return false;
         }
     }
 
@@ -945,7 +989,7 @@ public partial class AgentHubViewModel : ObservableObject
         }
         foreach (var i in agents) Describe(Loc.Get("Str_AgentHub_KindAgent"), i.Name, i.IsClaudeDeployed, i.IsCodexDeployed, i.IsCopilotDeployed, i.IsAntigravityDeployed);
         foreach (var i in rules) Describe(Loc.Get("Str_AgentHub_KindRule"), i.Name, i.IsClaudeDeployed, i.IsCodexDeployed, i.IsCopilotDeployed, i.IsAntigravityDeployed);
-        foreach (var i in skills) Describe(Loc.Get("Str_AgentHub_KindSkill"), i.Name, i.IsClaudeDeployed, i.IsCodexDeployed, i.IsCopilotDeployed, i.IsAntigravityDeployed);
+        foreach (var i in skills) Describe(Loc.Get("Str_AgentHub_KindSkill"), i.Name, i.IsClaudeDeployed, i.IsCodexDeployed || i.IsAntigravityDeployed, i.IsCopilotDeployed, i.IsCodexDeployed || i.IsAntigravityDeployed);
 
         var subPath = TargetSubPath;
         IsRefreshing = true;
@@ -981,7 +1025,10 @@ public partial class AgentHubViewModel : ObservableObject
 
     private static bool IsOn(DeployAgentItemViewModel i, CliTarget cli) => IsOn(cli, i.IsClaudeDeployed, i.IsCodexDeployed, i.IsCopilotDeployed, i.IsAntigravityDeployed);
     private static bool IsOn(DeployRuleItemViewModel i, CliTarget cli) => IsOn(cli, i.IsClaudeDeployed, i.IsCodexDeployed, i.IsCopilotDeployed, i.IsAntigravityDeployed);
-    private static bool IsOn(DeploySkillItemViewModel i, CliTarget cli) => IsOn(cli, i.IsClaudeDeployed, i.IsCodexDeployed, i.IsCopilotDeployed, i.IsAntigravityDeployed);
+    // Codex and Antigravity share one skill directory, so either box counts as on.
+    private static bool IsOn(DeploySkillItemViewModel i, CliTarget cli) => cli is CliTarget.Codex or CliTarget.Antigravity
+        ? i.IsCodexDeployed || i.IsAntigravityDeployed
+        : IsOn(cli, i.IsClaudeDeployed, i.IsCodexDeployed, i.IsCopilotDeployed, i.IsAntigravityDeployed);
     private static bool IsOn(CliTarget cli, bool claude, bool codex, bool copilot, bool antigravity) => cli switch
     {
         CliTarget.Claude => claude,
@@ -1055,6 +1102,15 @@ public partial class AgentHubViewModel : ObservableObject
     {
         var result = _agentHubService.ImportFromDirectory(dirPath, overwrite: false);
         LoadLibrary();
+        QueueDeploymentRefresh(includeTargetCandidates: true);
+        return result;
+    }
+
+    public ImportDirectoryResult ImportSkillsFromDirectories(IEnumerable<string> dirPaths)
+    {
+        var result = _agentHubService.ImportSkillsFromDirectories(dirPaths, overwrite: false);
+        LoadLibrary();
+        if (result.SkillsImported > 0) SelectedLibraryTab = LibraryTab.Skills;
         QueueDeploymentRefresh(includeTargetCandidates: true);
         return result;
     }

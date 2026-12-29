@@ -88,7 +88,9 @@ https://github.com/user-attachments/assets/d97fde00-32ae-4220-90e0-9a25c34de40a
 - Includes status sync, target subfolder deployment, batch deploy to all projects, library ZIP import/export, and AI Builder (enabled only when AI Features is on).
 - AI Builder generates either an Agent or a Context Rule definition from a free-text prompt; Ctrl+Enter triggers Generate, and Name/Description are auto-filled by the AI.
 - Each row in the deployment matrix has an `All` checkbox to toggle all CLI targets at once.
-- Library import is ZIP-only; saved `.md` files include YAML frontmatter so they are directly usable without deploying.
+- Agent Hub installs skills to `.claude/skills` (Claude), `.agents/skills` (a shared folder: the Codex and Antigravity checkboxes change together, and Copilot CLI reads it too), and `.github/skills` (Copilot). At global scope the folders are `~/.claude/skills` (Claude), `~/.agents/skills` (Codex), `~/.copilot/skills` (Copilot), and `~/.gemini/config/skills` (Antigravity). Antigravity also reads `~/.agents/skills`, but at global scope the Codex and Antigravity checkboxes do not change together.
+- The ? button at the right of the Agent Hub toolbar shows a table of where each tool's skills are installed (project and global) and what else each tool reads.
+- Library import accepts ZIP files, folders containing agents and/or skills, and skill folders (each containing `SKILL.md`); saved `.md` files include YAML frontmatter so they are directly usable without deploying.
 
 ## Skill Deployment
 
