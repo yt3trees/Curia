@@ -1,6 +1,6 @@
 ---
 name: curia-remember
-description: Use before replying to a decision, reported result or new next step, including "今日はここまで", "確認しました" or "次は…" with new information. Submit a concise Curia handoff without waiting for an explicit request. Works with Claude Code, GitHub Copilot, Codex, and Antigravity. Also use when asked to remember or hand off. Skip empty farewells, greetings, routine status updates, task-only operations and no-record requests.
+description: Use before replying to a decision, reported result or new next step, including "今日はここまで", "確認しました" or "次は…" with new information. Submit a concise Curia handoff without waiting for an explicit request. Works with Claude Code, GitHub Copilot, Codex, and Antigravity. Also use when asked to remember or hand off, or to forget or stop sharing a record, and when a record in the resume is finished, outdated or wrong. Skip empty farewells, greetings, routine status updates, task-only operations and no-record requests.
 ---
 
 # Curia Remember
@@ -79,7 +79,7 @@ Field rules:
 
 - `schema`: the integer `1`.
 - `request_id`: the ID supplied by Curia instructions or the user if one is given; otherwise generate a new unique ID. It is also the filename stem. Use 1–80 ASCII letters, digits, hyphens or underscores with no path separators, no `..`, and no secret data. Never reuse an ID and never invent a task ID.
-- `kind`: always `handoff`.
+- `kind`: `handoff`, or `hold` to take a record out of the resume (see below).
 - `source`: exactly the active client: `claude_code`, `copilot_chat`, `copilot_cli`, `codex_cli`, or `antigravity`. Do not guess; if it cannot be determined, do not write.
 - `scope`: exact `project` and `workstream` values from Curia instructions. Do not add or broaden fields.
 - `summary`: the concise delta. No greeting, transcript, or unsupported conclusion.
@@ -90,6 +90,32 @@ Field rules:
 - When advancing the exact pending Next step, include `follow_up` (prior request ID) and `expected_version` (its integer version). Match its task exactly, or if it had no task, cite at least one common supporting file. Include the remaining next step for partial progress. Omit next only for an observed, evidence-backed verification resolving that step. Preserve the reason briefly in the summary. Do not use follow_up for unrelated work, contradictions, corrections or policy changes. Submit meaningful progress and test results without waiting for a reminder.
 - Only when the user explicitly retracts or corrects a prior claim, provide supersedes (original request ID) and expected_version (integer) from the authorized snapshot. When unavailable leave the original unchanged and ask for review. A new test result or progress on a previously planned step is a separate handoff. Omit supersedes for follow-ups. A failed check does not revoke the earlier design decision.
 - If the snapshot has no matching project, workstream and enabled intake permission, stop. Do not add other fields.
+
+## Take a record out of the resume
+
+A record that no longer helps the next session can be taken out. Curia keeps the record, only stops listing it in the resume, and the user can turn it back on.
+
+- Do it when the user asks to forget or stop sharing a record, or when you have established that a record in the snapshot is finished, outdated or wrong and nothing remains to be done. Being unrelated to the current task is not a reason. If you are unsure, leave it in or ask.
+- Do not use it when a `follow_up` handoff applies. That already replaces the earlier record.
+- Only for a record listed in the authorized snapshot. Use the same authorization, permission and route checks, and submit one request per record.
+- Set `kind` to `hold`, `follow_up` to the ID of the record, `expected_version` to its integer version, and `summary` to a short reason in the user's language. Use `reported` when the user said so and `verified` when you checked it. Set `evidence` to `[]` and omit `next`, `task` and `supersedes`.
+- If the record appears again in a later snapshot, the user turned it back on. Do not submit it again.
+- Tell the user in one short sentence which record you asked to take out and why. It is pending until Curia reads it. You cannot delete or exclude records permanently; the user does that in Curia.
+
+```json
+{
+  "schema": 1,
+  "request_id": "hold-unique-request-id",
+  "kind": "hold",
+  "source": "claude_code",
+  "scope": { "project": "exact authorized project", "workstream": "exact authorized workstream" },
+  "summary": "short reason",
+  "verification": "reported",
+  "evidence": [],
+  "follow_up": "ID of the record in the snapshot",
+  "expected_version": 1
+}
+```
 
 ## Reporting status
 

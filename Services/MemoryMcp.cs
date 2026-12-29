@@ -178,6 +178,7 @@ public sealed partial class MemoryService
     {
         var ledger = Load(CollaborationPaths.Child(folder, "ledger.json"), new Ledger());
         var state = ledger.LastProbe?.StartsWith(requestId + " · ", StringComparison.Ordinal) == true ? "Received" :
+            ledger.Entries.Any(e => e.Held && e.HeldBy?.RequestId == requestId) ? "Held" :
             ledger.Entries.FirstOrDefault(e => e.Note.RequestId == requestId)?.State ??
             (ledger.Receipts.ContainsKey(requestId) ? "Duplicate" : "Pending");
         return JsonSerializer.Serialize(new { State = state, RequestId = requestId });

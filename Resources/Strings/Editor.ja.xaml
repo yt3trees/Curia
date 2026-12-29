@@ -415,7 +415,7 @@ Antigravity</sys:String>
     <sys:String x:Key="Str_Memory_HelpNode3Note">要約を参照し、結果を報告</sys:String>
     <sys:String x:Key="Str_Memory_HelpTabsTitle">4つのタブの使い分け</sys:String>
     <sys:String x:Key="Str_Memory_HelpTab1Desc">プロジェクトの Markdown ファイルや意思決定ログをカテゴリ別に閲覧・検索できます。AI に渡るのは tasks.md のタスクだけです。</sys:String>
-    <sys:String x:Key="Str_Memory_HelpTab2Desc">AI が次に読む記録の一覧です。渡したくない記録はスイッチでオフにします。記録は残り、いつでも戻せます。最初に見る画面です。</sys:String>
+    <sys:String x:Key="Str_Memory_HelpTab2Desc">AI が再開時に読む記録の一覧です。渡したくない記録はスイッチでオフにします。AI ツールが、終わった記録などをオフにすることもあります。記録は残り、いつでも戻せます。最初に見る画面です。</sys:String>
     <sys:String x:Key="Str_Memory_HelpTab3Desc">あなたの判断が必要な記録です。承認か却下をすると一覧から消えます。タスク提案と重複もここで扱います。</sys:String>
     <sys:String x:Key="Str_Memory_HelpModesTitle">右上の接続モードの違い</sys:String>
     <sys:String x:Key="Str_Memory_HelpModeOffDesc">外部 AI とは連携しません。この画面はプロジェクト記録の閲覧専用として使えます。</sys:String>
@@ -907,9 +907,7 @@ Antigravity</sys:String>
     <sys:String x:Key="Str_Memory_OverviewLastReceivedFormat">最終 {0}</sys:String>
     <sys:String x:Key="Str_Memory_OverviewNothingReceived">まだ届いていません</sys:String>
     <sys:String x:Key="Str_Memory_OverviewIntakeOff">受け取らない設定です</sys:String>
-    <sys:String x:Key="Str_Memory_OverviewPending">あなたの確認待ち</sys:String>
-    <sys:String x:Key="Str_Memory_OverviewHandledFormat">承認 {0}・自動受付 {1}・終了 {2}</sys:String>
-    <sys:String x:Key="Str_Memory_OverviewDelivered">次回 AI に渡す記録</sys:String>
+    <sys:String x:Key="Str_Memory_OverviewDelivered">読む記録</sys:String>
     <sys:String x:Key="Str_Memory_OverviewTasksFormat">ほかにタスク {0} 件</sys:String>
     <sys:String x:Key="Str_Memory_OverviewToolsTitle">ツール別の状態</sys:String>
     <sys:String x:Key="Str_Memory_OverviewToolsHint">Curia が確認できるのは、AI から届いた記録だけです。AI が要約を読んだかどうかは分かりません。未確認のツールは、下の設定の「Copy test prompt」で確かめられます。</sys:String>
@@ -923,7 +921,7 @@ Antigravity</sys:String>
     <sys:String x:Key="Str_Memory_ToolStateSetup">設定が必要</sys:String>
     <sys:String x:Key="Str_Memory_ToolStateUnknown">未確認</sys:String>
     <sys:String x:Key="Str_Memory_ToolStateReadOnly">受信オフ</sys:String>
-    <sys:String x:Key="Str_Memory_DeliveryYes">次回 AI に渡す</sys:String>
+    <sys:String x:Key="Str_Memory_DeliveryYes">AI が再開時に読む</sys:String>
     <sys:String x:Key="Str_Memory_DeliveryNo">今回は入りません</sys:String>
     <sys:String x:Key="Str_Memory_DeliveryDescFocus">「次のステップ」がある記録のうち最も新しいため、先頭で渡ります。次のステップがある記録がなければ、最新の記録が渡ります。</sys:String>
     <sys:String x:Key="Str_Memory_DeliveryDescRelated">承認済み、または先頭の記録と同じタスクや根拠を持つため、一緒に渡ります。</sys:String>
@@ -936,10 +934,10 @@ Antigravity</sys:String>
     <sys:String x:Key="Str_Memory_DeliveryDescLimit">関連する記録ですが、一度に渡せる上限 (4 件、または文字数) を超えたためです。ほかの記録をオフにすると入ることがあります。</sys:String>
     <sys:String x:Key="Str_Memory_DeliveryDescUnrelated">先頭の記録と、タスクも根拠も重ならないためです。承認すると渡る候補になります。</sys:String>
     <sys:String x:Key="Str_Memory_DeliveryDescOff">AI 接続がオフのためです。</sys:String>
-    <sys:String x:Key="Str_Memory_OverviewReadersTitle">再開時に読む AI</sys:String>
-    <sys:String x:Key="Str_Memory_OverviewReadersHint">どのツールも、再開時に同じこのファイルを読みます。</sys:String>
+    <sys:String x:Key="Str_Memory_OverviewReadersTitle">AI が再開時に読む</sys:String>
+    <sys:String x:Key="Str_Memory_OverviewReadersHint">どのツールも同じこのファイルを読みます。</sys:String>
     <sys:String x:Key="Str_Memory_ToolFlowCountFormat">受信 {0} 件</sys:String>
-    <sys:String x:Key="Str_Memory_OverviewSendersTitle">記録を送る AI</sys:String>
+    <sys:String x:Key="Str_Memory_OverviewSendersTitle">AI が記録を送る</sys:String>
     <sys:String x:Key="Str_Memory_ToolReaderReady">設定済み</sys:String>
     <sys:String x:Key="Str_Memory_ToolReaderChecking">確認中</sys:String>
     <sys:String x:Key="Str_Memory_Connection">接続</sys:String>
@@ -952,11 +950,11 @@ Antigravity</sys:String>
     <sys:String x:Key="Str_Memory_NoticeHandoffsOff">記録の共有がオフのため、スイッチがオンでも AI に渡りません。接続の設定で「双方向」を選ぶと渡せます。</sys:String>
     <sys:String x:Key="Str_Memory_NoticeSetupFormat">{0} の設定ファイルが足りないか、内容が違います。記録を読めないことがあるため、接続の設定で保存し直してください。</sys:String>
     <sys:String x:Key="Str_Memory_ListSeparator">、</sys:String>
-    <sys:String x:Key="Str_Memory_ShareHeadlineNone">次回、渡す記録はありません</sys:String>
-    <sys:String x:Key="Str_Memory_ShareHeadlineOne">次回、1 件を渡します</sys:String>
-    <sys:String x:Key="Str_Memory_ShareHeadlineFormat">次回、{0} 件を渡します</sys:String>
-    <sys:String x:Key="Str_Memory_ShareSubline">AI が作業を再開するときに読みます。どの AI ツールも同じ内容です。</sys:String>
-    <sys:String x:Key="Str_Memory_ShareSublineTasksFormat">AI が作業を再開するときに読みます。未完了のタスク {0} 件も一緒に渡します。</sys:String>
+    <sys:String x:Key="Str_Memory_ShareHeadlineNone">AI が再開時に読む記録はありません</sys:String>
+    <sys:String x:Key="Str_Memory_ShareHeadlineOne">AI が再開時に 1 件を読みます</sys:String>
+    <sys:String x:Key="Str_Memory_ShareHeadlineFormat">AI が再開時に {0} 件を読みます</sys:String>
+    <sys:String x:Key="Str_Memory_ShareSubline">どの AI ツールも同じ内容を読みます。</sys:String>
+    <sys:String x:Key="Str_Memory_ShareSublineTasksFormat">未完了のタスク {0} 件も一緒に読みます。どの AI ツールも同じ内容です。</sys:String>
     <sys:String x:Key="Str_Memory_ShareSwitch">AI に渡す</sys:String>
     <sys:String x:Key="Str_Memory_BackToRecords">記録に戻る</sys:String>
     <sys:String x:Key="Str_Memory_HistoryTab">履歴</sys:String>
@@ -967,5 +965,8 @@ Antigravity</sys:String>
     <sys:String x:Key="Str_Memory_ExcludeBodyFormat" xml:space="preserve">「{0}」&#10;&#10;AI に渡らなくなり、元には戻せません。内容は「履歴」で確認できます。渡すのをやめるだけなら、除外せずに一覧のスイッチをオフにしてください。</sys:String>
     <sys:String x:Key="Str_Memory_DeliveryHeld">渡さない (記録は残ります)</sys:String>
     <sys:String x:Key="Str_Memory_HelpTab4Desc">却下、除外、置き換えで終わった記録です。見るだけで、AI には渡りません。</sys:String>
+    <sys:String x:Key="Str_Memory_DeliveryHeldByAi">AI が外した (記録は残ります)</sys:String>
+    <sys:String x:Key="Str_Memory_DeliveryDescHeldByAi">スイッチをオンにすると、渡す候補に戻ります。あなたが戻した記録は、AI がもう一度外すことはできません。</sys:String>
+    <sys:String x:Key="Str_Memory_HeldByFormat">{0} が外しました。理由: {1}</sys:String>
     <sys:String x:Key="Str_Memory_DeliveryDescHeld">スイッチをオフにしたためです。オンにすると、渡す候補に戻ります。</sys:String>
 </ResourceDictionary>

@@ -15,8 +15,13 @@ public sealed record MemoryEntry(
     string[] EvidenceVersions, string? Category = null, string? Correction = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] DateTimeOffset? Closed = null,
     // The user took the record out of the resume. Its state is kept, so this can be undone.
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool Held = false)
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool Held = false,
+    // The request of the AI tool that took it out. Null when the user did.
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] MemoryEvent? HeldBy = null,
+    // The user turned it back on after an AI tool took it out, so AI tools cannot take it out again.
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool Keep = false)
 {
+    [JsonIgnore] public bool IsHeldByAi => Held && HeldBy != null;
     /// <summary>Why this record is or is not in the generated resume. Set on snapshots only, never saved.</summary>
     [JsonIgnore] public string Delivery { get; init; } = "";
     [JsonIgnore] public bool IsDelivered => Delivery is "Focus" or "Related";

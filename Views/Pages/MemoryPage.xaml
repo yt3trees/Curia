@@ -130,6 +130,7 @@
                 <DataTrigger Binding="{Binding Delivery}" Value="Limit"><Setter Property="Text" Value="{DynamicResource Str_Memory_DeliveryDescLimit}"/></DataTrigger>
                 <DataTrigger Binding="{Binding Delivery}" Value="Unrelated"><Setter Property="Text" Value="{DynamicResource Str_Memory_DeliveryDescUnrelated}"/></DataTrigger>
                 <DataTrigger Binding="{Binding Delivery}" Value="Off"><Setter Property="Text" Value="{DynamicResource Str_Memory_DeliveryDescOff}"/></DataTrigger>
+                <DataTrigger Binding="{Binding IsHeldByAi}" Value="True"><Setter Property="Text" Value="{DynamicResource Str_Memory_DeliveryDescHeldByAi}"/></DataTrigger>
             </Style.Triggers>
         </Style>
 
@@ -156,6 +157,9 @@
                             <Style.Triggers>
                                 <DataTrigger Binding="{Binding Held}" Value="True">
                                     <Setter Property="Text" Value="{DynamicResource Str_Memory_DeliveryHeld}"/>
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding IsHeldByAi}" Value="True">
+                                    <Setter Property="Text" Value="{DynamicResource Str_Memory_DeliveryHeldByAi}"/>
                                 </DataTrigger>
                                 <DataTrigger Binding="{Binding IsDelivered}" Value="True">
                                     <Setter Property="Text" Value="{DynamicResource Str_Memory_DeliveryYes}"/>
@@ -226,6 +230,35 @@
                            LineHeight="20" MaxHeight="40" Foreground="{DynamicResource AppText}"/>
             </StackPanel>
         </DataTemplate>
+
+        <!-- A count in the connection diagram. Click it to open the tab that lists those records -->
+        <Style x:Key="CountLinkRow" TargetType="Button">
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Foreground" Value="{DynamicResource AppText}"/>
+            <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRingInside}"/>
+            <Setter Property="AutomationProperties.HelpText" Value="{Binding Tag, RelativeSource={RelativeSource Self}}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd" CornerRadius="8" Background="Transparent" MinHeight="32" Padding="8,0,4,0">
+                            <DockPanel VerticalAlignment="Center">
+                                <ui:SymbolIcon DockPanel.Dock="Right" Symbol="ChevronRight16" FontSize="16" Margin="4,0,0,0"
+                                               VerticalAlignment="Center" Foreground="{DynamicResource AppBlue}"/>
+                                <TextBlock DockPanel.Dock="Right" Text="{TemplateBinding Tag}" FontWeight="SemiBold" Margin="8,0,0,0"
+                                           VerticalAlignment="Center" Foreground="{DynamicResource AppBlue}"/>
+                                <TextBlock Text="{TemplateBinding Content}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
+                                           Foreground="{TemplateBinding Foreground}"/>
+                            </DockPanel>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource AppGhostHover}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
 
         <Style x:Key="EntryListStyle" TargetType="ListBox" BasedOn="{StaticResource PickList}">
             <Setter Property="ItemTemplate" Value="{StaticResource EntryRow}"/>
@@ -510,11 +543,12 @@
                                     <TextBlock Text="{DynamicResource Str_Memory_OverviewReceived}" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource AppText}"/>
                                 </DockPanel>
                                 <TextBlock Text="{Binding Overview.ReceivedDetail}" Style="{StaticResource FieldHint}" TextWrapping="Wrap"/>
-                                <DockPanel Margin="0,8,0,0">
-                                    <TextBlock DockPanel.Dock="Right" Text="{Binding Overview.PendingCount}" FontWeight="SemiBold" Foreground="{DynamicResource AppText}"/>
-                                    <TextBlock Text="{DynamicResource Str_Memory_OverviewPending}" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource AppText}"/>
-                                </DockPanel>
-                                <TextBlock Text="{Binding Overview.PendingDetail}" Style="{StaticResource FieldHint}" TextWrapping="Wrap"/>
+                                <Button Style="{StaticResource CountLinkRow}" Content="{DynamicResource Str_Memory_Review}" Tag="{Binding Overview.PendingCount}" Margin="-8,8,-8,0"
+                                        Command="{Binding SelectSectionCommand}" CommandParameter="Review"/>
+                                <Button Style="{StaticResource CountLinkRow}" Content="{DynamicResource Str_Memory_SharingTab}" Tag="{Binding Overview.AcceptedCount}" Margin="-8,0"
+                                        Command="{Binding SelectSectionCommand}" CommandParameter="Sharing"/>
+                                <Button Style="{StaticResource CountLinkRow}" Content="{DynamicResource Str_Memory_HistoryTab}" Tag="{Binding Overview.HistoryCount}" Margin="-8,0"
+                                        Command="{Binding SelectSectionCommand}" CommandParameter="History"/>
                             </StackPanel>
                         </Border>
 
@@ -551,10 +585,8 @@
                             <StackPanel VerticalAlignment="Center">
                                 <TextBlock Text="{DynamicResource Str_Memory_OverviewReadersTitle}" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource AppText}"/>
                                 <TextBlock Text="focus.generated.md" FontFamily="Consolas" TextTrimming="CharacterEllipsis" Margin="0,4,0,0" Foreground="{DynamicResource AppText}"/>
-                                <DockPanel Margin="0,12,0,0">
-                                    <TextBlock DockPanel.Dock="Right" Text="{Binding Overview.DeliveredCount}" FontWeight="SemiBold" Foreground="{DynamicResource AppText}"/>
-                                    <TextBlock Text="{DynamicResource Str_Memory_OverviewDelivered}" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource AppText}"/>
-                                </DockPanel>
+                                <Button Style="{StaticResource CountLinkRow}" Content="{DynamicResource Str_Memory_OverviewDelivered}" Tag="{Binding Overview.DeliveredCount}" Margin="-8,4,-8,0"
+                                        Command="{Binding SelectSectionCommand}" CommandParameter="Sharing"/>
                                 <TextBlock Text="{Binding Overview.DeliveredDetail}" Style="{StaticResource FieldHint}"/>
                                 <TextBlock Text="{DynamicResource Str_Memory_OverviewReadersHint}" Style="{StaticResource FieldHint}" TextWrapping="Wrap" Margin="0,12,0,0"/>
                                 <ItemsControl ItemsSource="{Binding Overview.Tools}" Focusable="False" Margin="0,4,0,0">
@@ -1227,6 +1259,9 @@
                                                 <StackPanel>
                                                     <ContentPresenter Content="{Binding Entry}" ContentTemplate="{StaticResource DeliveryTemplate}"/>
                                                     <TextBlock DataContext="{Binding Entry}" Style="{StaticResource DeliveryReasonText}" Margin="0,4,0,0"/>
+                                                    <TextBlock Text="{Binding HeldByText}" FontSize="14" LineHeight="20" TextWrapping="Wrap" Margin="0,8,0,0"
+                                                               Foreground="{DynamicResource AppText}"
+                                                               Visibility="{Binding HeldByText, Converter={StaticResource NullOrEmptyToVisConverter}}"/>
                                                 </StackPanel>
                                             </Border>
 

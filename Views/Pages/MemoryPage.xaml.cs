@@ -90,25 +90,8 @@ public partial class MemoryPage : System.Windows.Controls.UserControl
     private async void OnShareSwitchClick(object sender, RoutedEventArgs e)
     {
         if (sender is not ToggleButton { DataContext: MemoryEntry entry } toggle) return;
-        var hadFocus = toggle.IsKeyboardFocusWithin;
         await _vm.SetSharedAsync(entry.Note.RequestId, toggle.IsChecked == true);
         toggle.GetBindingExpression(ToggleButton.IsCheckedProperty)?.UpdateTarget();
-        // The rows were replaced, so give the focus back to the same switch.
-        if (!hadFocus || !EntryList.IsVisible) return;
-        EntryList.UpdateLayout();
-        if (_vm.VisibleEntries.FirstOrDefault(x => x.Note.RequestId == entry.Note.RequestId) is { } row &&
-            EntryList.ItemContainerGenerator.ContainerFromItem(row) is ListBoxItem item)
-            FindToggle(item)?.Focus();
-    }
-
-    private static ToggleButton? FindToggle(DependencyObject parent)
-    {
-        for (var i = 0; i < System.Windows.Media.VisualTreeHelper.GetChildrenCount(parent); i++)
-        {
-            var child = System.Windows.Media.VisualTreeHelper.GetChild(parent, i);
-            if ((child as ToggleButton ?? FindToggle(child)) is { } found) return found;
-        }
-        return null;
     }
 
     private void OnExcludeClick(object sender, RoutedEventArgs e)

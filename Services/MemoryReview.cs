@@ -24,6 +24,21 @@ public sealed record MemorySetupCheck(IReadOnlySet<string> Missing, string? Erro
 
 public sealed partial class MemoryService
 {
+    /// <summary>Hashes of the curia-* skills bundled with earlier versions. Add the old one when a skill changes.</summary>
+    private static readonly HashSet<string> EarlierSkills =
+    [
+        "C452786640E96C91B910B7C1C685396DF647CFD63B157CD81C511CFAAF20497C",
+        "D7608C443BAE156C0A97CEED6E31E8C4E02348F280997BBFDC74527C3398320F",
+        "338A81380A5ACB0B7AA93E516E25F8AD1F4D040E3940CB24D1F65481BEFF5030",
+        "2E131CBCD52CC7195FFB358CB0682EC035A7F4AABC53D0D88A40E616424DF09D"
+    ];
+
+    /// <summary>True for a bundled skill of an earlier version that nobody edited, so it is safe to update.</summary>
+    internal static bool IsEarlierSkill(string text) => EarlierSkills.Contains(SkillHash(text));
+
+    private static string SkillHash(string text) => Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(
+        Encoding.UTF8.GetBytes(text.TrimStart('\uFEFF').ReplaceLineEndings("\n").Trim())));
+
     private static string Describe(MemoryEntry e) =>
         $"- {e.Note.RequestId} v{e.Version} · {e.Received:O} · {e.Note.Source} · {e.Note.Verification} · {e.Category ?? e.State}\n" +
         $"  {e.Text}\n" + (e.Correction == null && e.Note.Next != null ? $"  Next: {e.Note.Next}\n" : "") +
@@ -59,7 +74,11 @@ public sealed partial class MemoryService
             case "Hold": case "Unhold":
                 if (entry.State is not ("Daily" or "Approved")) throw new IOException("Choose an accepted record.");
                 // Not a new version: the content is the same, only the sharing changes.
-                ledger.Entries[ledger.Entries.IndexOf(entry)] = entry with { Held = action == "Hold" };
+                ledger.Entries[ledger.Entries.IndexOf(entry)] = entry with
+                {
+                    Held = action == "Hold", HeldBy = null,
+                    Keep = action == "Unhold" && (entry.Keep || entry.HeldBy != null)
+                };
                 break;
             case "Reject": Replace(entry, "Rejected"); break;
             case "Correct":
@@ -225,8 +244,8 @@ public sealed partial class MemoryService
             if (File.Exists(Resolve($".github/skills/{name}/SKILL.md")))
                 throw new IOException("Duplicate skill found. Review existing deployment: " + name);
             var builtIn = AgentHubService.ReadCclAssetText($"skills/{name}/SKILL.md") ?? throw new IOException("Missing bundled skill.");
-            WriteOnce($".claude/skills/{name}/SKILL.md", builtIn);
-            WriteOnce($".agents/skills/{name}/SKILL.md", builtIn);
+            WriteOnce($".claude/skills/{name}/SKILL.md", builtIn, isSkill: true);
+            WriteOnce($".agents/skills/{name}/SKILL.md", builtIn, isSkill: true);
         }
         if (gitExclude is { } git)
         {
@@ -271,11 +290,17 @@ public sealed partial class MemoryService
                 : "Installed. Review local paths before committing.")
             : "Existing files unchanged. Compare with instructions: " + string.Join(", ", notes);
 
-        void WriteOnce(string relative, string text)
+        void WriteOnce(string relative, string text, bool isSkill = false)
         {
             var target = Resolve(relative);
             if (File.Exists(target))
             {
+                // An earlier bundled skill nobody edited is brought up to date. Edited files are left alone.
+                if (isSkill && !checkOnly && IsEarlierSkill(File.ReadAllText(target)))
+                {
+                    Save(target, text);
+                    return;
+                }
                 if (!File.ReadAllText(target).Trim().ReplaceLineEndings().Contains(text.Trim().ReplaceLineEndings(), StringComparison.Ordinal)) notes.Add(relative);
                 return;
             }

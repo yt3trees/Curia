@@ -14,7 +14,7 @@ public sealed record MemoryToolStatus(string Name, string Detail, string State, 
 
 /// <summary>Read-only facts for the connection view, rebuilt whenever the snapshot changes.</summary>
 public sealed record MemoryOverview(
-    string ReceivedCount, string ReceivedDetail, string PendingCount, string PendingDetail,
+    string ReceivedCount, string ReceivedDetail, string PendingCount, string AcceptedCount, string HistoryCount,
     string DeliveredCount, string DeliveredDetail, bool HasResumeContent, IReadOnlyList<MemoryToolStatus> Tools)
 {
     private static readonly (string Key, string Name, string[] Sources)[] KnownTools =
@@ -24,6 +24,9 @@ public sealed record MemoryOverview(
         ("codex", "Codex", ["codex_cli"]),
         ("antigravity", "Antigravity", ["antigravity"])
     ];
+
+    internal static string ToolName(string source) =>
+        KnownTools.FirstOrDefault(t => t.Sources.Contains(source)).Name ?? source;
 
     private static string Time(DateTimeOffset value) => value.LocalDateTime.ToString("yyyy/MM/dd HH:mm", CultureInfo.InvariantCulture);
 
@@ -35,9 +38,9 @@ public sealed record MemoryOverview(
             entries.Count == 0 ? Loc.Get(data.Options.Intake ? "Str_Memory_OverviewNothingReceived" : "Str_Memory_OverviewIntakeOff")
                 : Loc.Format("Str_Memory_OverviewLastReceivedFormat", Time(entries.Max(e => e.Received))),
             Loc.Format("Str_Memory_OverviewCountFormat", pending),
-            Loc.Format("Str_Memory_OverviewHandledFormat",
-                entries.Count(e => e.State == "Approved"), entries.Count(e => e.State == "Daily"),
-                entries.Count(e => e.State is "Rejected" or "Excluded" or "Superseded")),
+            // Together with the pending ones these add up to the received count.
+            Loc.Format("Str_Memory_OverviewCountFormat", entries.Count(e => e.State is "Daily" or "Approved")),
+            Loc.Format("Str_Memory_OverviewCountFormat", entries.Count(e => e.State is "Rejected" or "Excluded" or "Superseded")),
             Loc.Format("Str_Memory_OverviewCountFormat", data.Delivered.Count),
             Loc.Format("Str_Memory_OverviewTasksFormat", data.SharedTasks.Count),
             data.Delivered.Count > 0 || data.SharedTasks.Count > 0,

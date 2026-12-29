@@ -14,12 +14,13 @@
 ## 普段の使い方
 
 - 同じ作業ルートで「昨日の続き」と伝えます。再開情報は次の一手、関連記録最大3件、未完了タスク最大6件に絞ります。MCP の list_tasks は別途先頭100件まで返します。
-- 新しい curia-remember は、前回の次の一手に対する続報に follow_up と expected_version を付けます。同じタスクまたはタスクなしで共通の根拠がある場合に照合し、次の一手を更新します。完了には根拠付きの検証結果が必要です。訂正や競合は Review に残ります。既存のスキルは上書きしないため、差分がある場合は [curia-remember](../Assets/ContextCompressionLayer/skills/curia-remember/SKILL.md) と [curia-resume](../Assets/ContextCompressionLayer/skills/curia-resume/SKILL.md) を確認して統合してください。
+- 新しい curia-remember は、前回の次の一手に対する続報に follow_up と expected_version を付けます。同じタスクまたはタスクなしで共通の根拠がある場合に照合し、次の一手を更新します。完了には根拠付きの検証結果が必要です。訂正や競合は Review に残ります。手を加えていない以前の版のスキルは Save & set up で更新します。編集済みのスキルは上書きしないため、差分がある場合は [curia-remember](../Assets/ContextCompressionLayer/skills/curia-remember/SKILL.md) と [curia-resume](../Assets/ContextCompressionLayer/skills/curia-resume/SKILL.md) を確認して統合してください。
 
 
 - Curia をトレイで起動したままにします。起動、再アクティブ化、タスク変更、同期、約30秒ごとの再確認で反映します。停止中は過去の情報が残ります。生成時刻と最終同期時刻は別です。
 - 方針決定、検証、中断時にエージェントが自発的に提出します。強制終了や選択漏れで会話だけの内容が失われる場合があります。必要なら /curia-remember を使います。書き込み成功は取り込み待ちを意味します。
 - Handoffs and review で Fact、Lesson、Preference、Decision に分類して承認します。Correct は確認待ちに戻します。Keep as follow-up は訂正扱いになった追試を別件として残します。Reject と Exclude は再生成から除外し、原稿と履歴を保持します。根拠が変わると Stale になり、新しい根拠で再提出が必要です。
+- AI に渡す記録は Memory の「AI に渡す記録」のスイッチで選びます。AI ツールも、終わった記録や誤った記録を理由付きで外せます (kind が hold の提出)。記録は残り、スイッチで戻せます。戻した記録を AI が再び外すことはできません。
 - Dashboard の Check again on (private) は指定日までタスクを非表示にし、締切を変えません。Change due date は正本を変更します。Memory の Activity は個人用の再確認日や案件の活動件数です。
 - Dashboard のハイライトには最新の Resume と確認待ちの Needs review が表示されます。クリックすると該当する Memory の範囲を開きます。
 - Workstream の Close、Dry Run を外した Archive や Convert Tier は、対象範囲の Memory 接続を無効にします。再開や移動後は Memory から再接続します。

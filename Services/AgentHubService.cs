@@ -433,8 +433,10 @@ public class AgentHubService
             EnsureDir(skillDir);
 
             var skillFiles = ReadEmbeddedSkillFiles(skillName);
-            if (skillName.StartsWith("curia-") && File.Exists(Path.Combine(skillDir, "SKILL.md")))
-                continue; // Never replace an existing local copy without review.
+            var existingSkill = Path.Combine(skillDir, "SKILL.md");
+            if (skillName.StartsWith("curia-") && File.Exists(existingSkill) &&
+                !MemoryService.IsEarlierSkill(File.ReadAllText(existingSkill)))
+                continue; // Never replace an edited local copy without review.
             foreach (var (relativePath, content) in skillFiles)
             {
                 var targetPath = Path.Combine(skillDir,

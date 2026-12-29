@@ -45,6 +45,7 @@ public partial class MemoryViewModel : ObservableObject
         OnPropertyChanged(nameof(DuplicatesTabLabel));
         OnPropertyChanged(nameof(ProposalSelectionHint));
         OnPropertyChanged(nameof(SupersedesText));
+        OnPropertyChanged(nameof(HeldByText));
         OnPropertyChanged(nameof(ConsolidationReasonLine));
         OnPropertyChanged(nameof(ProposalPreview));
         OnPropertyChanged(nameof(ConsolidationPreview));
@@ -86,8 +87,15 @@ public partial class MemoryViewModel : ObservableObject
     [ObservableProperty] private bool shareHandoffs;
     [ObservableProperty] private bool tasks;
     [ObservableProperty] private bool mcpHandoffs;
-    [ObservableProperty] private MemoryEntry? entry;
-    [ObservableProperty] private List<MemoryEntry> visibleEntries = [];
+    private MemoryEntry? _entry;
+    private bool _replacingRows;
+    public MemoryEntry? Entry
+    {
+        get => _entry;
+        // The list clears its selection while the selected row is replaced. Keep the record open until the new one is set.
+        set { if (!_replacingRows && SetProperty(ref _entry, value)) OnEntryChanged(value); }
+    }
+    [ObservableProperty] private System.Collections.ObjectModel.ObservableCollection<MemoryEntry> visibleEntries = [];
     [ObservableProperty] private string handoffFilter = "Accepted";
     [ObservableProperty] private string entryError = "";
     [ObservableProperty] private string correction = "";
@@ -263,6 +271,9 @@ public partial class MemoryViewModel : ObservableObject
     }
 
     public bool CanKeepAsFollowUp => Ready && Entry?.State == "Review" && Entry.Note.Supersedes != null;
+    /// <summary>Which AI tool took the record out, and why.</summary>
+    public string HeldByText => Entry is { IsHeldByAi: true, HeldBy: { } by }
+        ? Loc.Format("Str_Memory_HeldByFormat", MemoryOverview.ToolName(by.Source), by.Summary) : "";
     public bool HasEntryEvidence => (Entry?.Note.Evidence.Length ?? 0) > 0;
     public bool HasEntryNext => !string.IsNullOrWhiteSpace(Entry?.Note.Next);
     public bool HasEntrySupersedes => !string.IsNullOrWhiteSpace(Entry?.Note.Supersedes);
@@ -328,16 +339,24 @@ public partial class MemoryViewModel : ObservableObject
     /// <summary>Turns sharing of one record on or off. The list keeps its order, so the row does not move away.</summary>
     public async Task SetSharedAsync(string id, bool shared)
     {
-        if (!Ready || Snapshot?.Entries.FirstOrDefault(e => e.Note.RequestId == id) is not { } target) return;
-        // Show why it is or is not shared, unless an edit of another record would be lost.
-        if (!IsEntryDirty) Entry = VisibleEntries.FirstOrDefault(e => e.Note.RequestId == id) ?? Entry;
-        await ReloadAsync(false, action: shared ? "Unhold" : "Hold", target: target);
+        // Switches clicked in quick succession are saved one after another.
+        await _sharing.WaitAsync();
+        try
+        {
+            if (!Ready || Snapshot?.Entries.FirstOrDefault(e => e.Note.RequestId == id) is not { } target) return;
+            // Show why it is or is not shared, unless an edit of another record would be lost.
+            if (!IsEntryDirty) Entry = VisibleEntries.FirstOrDefault(e => e.Note.RequestId == id) ?? Entry;
+            await ReloadAsync(false, action: shared ? "Unhold" : "Hold", target: target);
+        }
+        finally { _sharing.Release(); }
     }
+
+    private readonly SemaphoreSlim _sharing = new(1, 1);
 
     private void RebuildOverview()
     {
         Overview = Snapshot is { Options.Enabled: true } data
-            ? MemoryOverview.Build(data, _setupCheck, ReviewBadgeCount) : null;
+            ? MemoryOverview.Build(data, _setupCheck, PendingHandoffCount) : null;
         foreach (var name in new[] { nameof(ConnectionState), nameof(ConnectionNotice), nameof(ConnectionBadgeLabel),
             nameof(ConnectionBadgeTooltip), nameof(ShareHeadline), nameof(ShareSubline) })
             OnPropertyChanged(name);
@@ -453,8 +472,27 @@ public partial class MemoryViewModel : ObservableObject
                 : list.OrderBy(e => e.Delivery == "Focus" ? 0 : e.IsDelivered ? 1 : e.Held ? 3 : 2);
         }
         else list = list.OrderBy(_ => 0);
-        VisibleEntries = ((IOrderedEnumerable<MemoryEntry>)list).ThenByDescending(e => e.Received).ToList();
+        var rows = ((IOrderedEnumerable<MemoryEntry>)list).ThenByDescending(e => e.Received).ToList();
+        if (!rows.Select(e => e.Note.RequestId).SequenceEqual(VisibleEntries.Select(e => e.Note.RequestId)))
+        {
+            VisibleEntries = [.. rows];
+            return;
+        }
+        // Same records: replace only the rows that changed, so the list does not flash or lose its scroll position.
+        _replacingRows = true;
+        try
+        {
+            for (var i = 0; i < rows.Count; i++)
+                if (!SameRow(VisibleEntries[i], rows[i])) VisibleEntries[i] = rows[i];
+        }
+        finally { _replacingRows = false; }
+        NotifyHandoffListChanged();
     }
+
+    private static bool SameRow(MemoryEntry a, MemoryEntry b) =>
+        a.Version == b.Version && a.State == b.State && a.Held == b.Held && a.HeldBy?.RequestId == b.HeldBy?.RequestId && a.Delivery == b.Delivery &&
+        a.Category == b.Category && a.Correction == b.Correction && a.Received == b.Received && a.Closed == b.Closed &&
+        a.EvidenceVersions.SequenceEqual(b.EvidenceVersions);
 
     /// <summary>Keeps the same record selected while it is listed, otherwise moves on to the one below it.</summary>
     private void SelectEntry(string? id, IReadOnlyList<string> previousOrder)
@@ -472,7 +510,7 @@ public partial class MemoryViewModel : ObservableObject
         SelectEntry(null, []);
     }
 
-    partial void OnVisibleEntriesChanged(List<MemoryEntry> value) => NotifyHandoffListChanged();
+    partial void OnVisibleEntriesChanged(System.Collections.ObjectModel.ObservableCollection<MemoryEntry> value) => NotifyHandoffListChanged();
 
     private void NotifyHandoffListChanged()
     {
@@ -855,7 +893,7 @@ public partial class MemoryViewModel : ObservableObject
 
     partial void OnSelectedApproveCategoryChanged(ApproveCategoryOption? value) => OnPropertyChanged(nameof(ApproveOutcome));
 
-    partial void OnEntryChanged(MemoryEntry? value)
+    private void OnEntryChanged(MemoryEntry? value)
     {
         Correction = value?.Text ?? "";
         EntryError = "";
@@ -865,6 +903,7 @@ public partial class MemoryViewModel : ObservableObject
         OnPropertyChanged(nameof(IsEntryRejectable));
         OnPropertyChanged(nameof(IsEntryApproved));
         OnPropertyChanged(nameof(HasEntryMenu));
+        OnPropertyChanged(nameof(HeldByText));
         OnPropertyChanged(nameof(IsEntryDirty));
         OnPropertyChanged(nameof(EntryCategoryLabel));
         OnPropertyChanged(nameof(ApproveOutcome));
@@ -1632,7 +1671,7 @@ public partial class MemoryViewModel : ObservableObject
 
     public void AutoRefresh()
     {
-        if (Ready && !HasReviewInteraction && Snapshot?.Options.Enabled == true) _ = ReloadAsync(false, passive: true);
+        if (Ready && _sharing.CurrentCount > 0 && !HasReviewInteraction && Snapshot?.Options.Enabled == true) _ = ReloadAsync(false, passive: true);
     }
 
     private async Task ReloadAsync(bool changed, MemoryOptions? save = null, string action = "", bool passive = false, MemoryEntry? target = null)
@@ -1648,7 +1687,9 @@ public partial class MemoryViewModel : ObservableObject
         var text = Correction;
         var order = changed ? [] : VisibleEntries.Select(e => e.Note.RequestId).ToList();
         var wasReady = Ready;
-        Ready = false;
+        // Background refreshes and share switches must not disable the page, show a status line or touch the settings form.
+        var quiet = passive || target != null;
+        if (!quiet) Ready = false;
         if (changed || save != null) { ConnectionReport = ""; _probeId = null; }
         if (changed)
         {
@@ -1664,8 +1705,10 @@ public partial class MemoryViewModel : ObservableObject
         try
         {
             if (p == null) { Status = Loc.Get("Str_Memory_NoVisibleProject"); return; }
-            if (!passive) Status = Loc.Get("Str_Memory_Reading");
-            var data = await Task.Run(() => _service.Refresh(p, id, save, action == "" ? null : selected, action, text), ct);
+            if (!quiet) Status = Loc.Get("Str_Memory_Reading");
+            var data = await Task.Run(() => _service.Refresh(p, id, save, action == "" ? null : selected, action, text),
+                // Once started, a change is always saved, even when a newer read replaces this one.
+                action == "" ? ct : CancellationToken.None);
             if (request != _generation) return;
             var pending = await Task.Run(() => MemoryService.Proposals(data), ct);
             if (request != _generation) return;
@@ -1673,11 +1716,11 @@ public partial class MemoryViewModel : ObservableObject
             if (request != _generation) return;
             var items = await Task.Run(() => _catalog.ReadAsync(p, id, data, ct), ct);
             if (request != _generation) return;
-            // The setup files rarely change and can be on a network drive, so passive refreshes reuse the result.
-            var setup = !data.Options.Enabled ? null : passive && _setupCheck != null ? _setupCheck
+            // The setup files rarely change and can be on a network drive, so quiet refreshes reuse the result.
+            var setup = !data.Options.Enabled ? null : quiet && _setupCheck != null ? _setupCheck
                 : await Task.Run(() => MemoryService.CheckSetup(p, id, data, _hub), ct);
             if (request != _generation) return;
-            if (passive && HasReviewInteraction) { Ready = wasReady; return; }
+            if (passive && HasReviewInteraction) return;
             // The list drops its selection when the records are replaced, so remember it.
             var openEntry = Entry;
             var draft = (action == "" || target != null) && IsEntryDirty ? Correction : null;
@@ -1692,7 +1735,7 @@ public partial class MemoryViewModel : ObservableObject
             }
             if (!Proposals.SequenceEqual(pending)) Proposals = pending;
             if (!SameCandidateList(ConsolidationCandidates, candidates)) ConsolidationCandidates = candidates;
-            if (!passive)
+            if (!quiet)
             {
                 var o = data.Options;
                 _additionalRoots = o.AdditionalRoots?.ToList() ?? [];
@@ -1712,7 +1755,7 @@ public partial class MemoryViewModel : ObservableObject
             Status = data.IntakeErrors.Count > 0
                 ? Loc.Format("Str_Memory_IntakeErrorsFormat", data.IntakeErrors.Count, string.Join(", ", data.IntakeErrors.Take(3)))
                 : items.Count == 0 ? Loc.Get("Str_Memory_NoFilesYet") : "";
-            Ready = true;
+            if (!quiet) Ready = true;
             if (action != "" && target == null) EntryAdvanced?.Invoke();
         }
         catch (OperationCanceledException) { }
@@ -1723,7 +1766,7 @@ public partial class MemoryViewModel : ObservableObject
                 Status = ex.Message;
                 if (action != "" && target == null) EntryError = ex.Message;
                 if (save != null) ConnectionReport = ex.Message;
-                if (!changed && Snapshot != null) Ready = wasReady;
+                if (!quiet && !changed && Snapshot != null) Ready = wasReady;
             }
         }
         finally { if (_read == source) _read = null; }

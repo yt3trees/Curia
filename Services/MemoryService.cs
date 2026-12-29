@@ -191,14 +191,16 @@ public sealed partial class MemoryService(ConfigService config, ProjectDiscovery
 
     private static string[] Check(MemoryEvent e, MemoryScope scope, IReadOnlyList<string> roots)
     {
-        if (e.Schema != 1 || !ValidId(e.RequestId) || e.Kind != "handoff" || e.Scope != scope ||
+        if (e.Schema != 1 || !ValidId(e.RequestId) || e.Kind is not ("handoff" or "hold") || e.Scope != scope ||
             e.Source is not ("claude_code" or "copilot_cli" or "copilot_chat" or "codex_cli" or "antigravity") ||
             e.Verification is not ("reported" or "verified" or "unverified") ||
             !Safe(e.Summary, 600) || e.Next != null && !Safe(e.Next, 400) ||
             e.Evidence is not { Length: <= 8 } ||
             e.Task != null && (e.Task.Source is not ("local" or "asana") || !ValidId(e.Task.Id)) ||
             e.FollowUp != null && (!ValidId(e.FollowUp) || e.ExpectedVersion is not > 0 || e.Supersedes != null) ||
-            e.Supersedes != null && (!ValidId(e.Supersedes) || e.ExpectedVersion is not > 0))
+            e.Supersedes != null && (!ValidId(e.Supersedes) || e.ExpectedVersion is not > 0) ||
+            // A hold only names one record and says why. It carries no content of its own.
+            e.Kind == "hold" && (e.FollowUp == null || e.Next != null || e.Task != null || e.Evidence.Length > 0))
             throw new InvalidDataException("Invalid or out-of-scope handoff.");
         return e.Evidence.Select(relative =>
         {
@@ -277,6 +279,19 @@ public sealed partial class MemoryService(ConfigService config, ProjectDiscovery
                 if (id.StartsWith("probe-", StringComparison.Ordinal) && note.Summary == "Curia connection test")
                 {
                     ledger.LastProbe = $"{id} · {note.Source} · {DateTimeOffset.Now:g}";
+                    ledger.Receipts.Add(id, hash);
+                    continue;
+                }
+                if (note.Kind == "hold")
+                {
+                    var target = ledger.Entries.SingleOrDefault(e => e.Note.RequestId == note.FollowUp)
+                        ?? throw new InvalidDataException("Unknown record.");
+                    // Closed, waiting and already held records are not shared anyway. The user's own choice wins.
+                    if (target is { State: "Daily" or "Approved", Held: false, Keep: false })
+                    {
+                        if (target.Version != note.ExpectedVersion) throw new InvalidDataException("Record changed.");
+                        ledger.Entries[ledger.Entries.IndexOf(target)] = target with { Held = true, HeldBy = note };
+                    }
                     ledger.Receipts.Add(id, hash);
                     continue;
                 }

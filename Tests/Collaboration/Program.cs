@@ -153,7 +153,29 @@ memory.Refresh(project,"quote",selected:heldFocus.Entries.Single(e => e.Note.Req
 var shared = memory.Refresh(project,"quote",selected:held.Entries.First(),action:"Unhold");
 Check(shared.Resume == reviewed.Resume || shared.Resume[shared.Resume.IndexOf('\n')..] == reviewed.Resume[reviewed.Resume.IndexOf('\n')..], "share again restores the resume");
 Check(!File.ReadAllText(Path.Combine(snapshot.Folder,"ledger.json")).Contains("\"held\""), "held flag saved only while used");
-var excluded = shared.Entries.First();
+var takenOut = shared.Entries.First();
+MemorySnapshot AiHold(string holdId, int version, string recordId)
+{
+    var request = new MemoryEvent(1, holdId, "hold", "claude_code", takenOut.Note.Scope, "The user finished this", "reported", [],
+        ExpectedVersion: version, FollowUp: recordId);
+    File.WriteAllText(Path.Combine(snapshot.Folder,"bridge/intake",holdId+".json"), JsonSerializer.Serialize(request, json));
+    return memory.Refresh(project,"quote");
+}
+MemoryEntry Taken(MemorySnapshot s) => s.Entries.Single(e => e.Note.RequestId == takenOut.Note.RequestId);
+var countBefore = shared.Entries.Count;
+var changedHold = AiHold("ai-hold-old", takenOut.Version + 1, takenOut.Note.RequestId);
+Check(!Taken(changedHold).Held && changedHold.IntakeErrors.Count > shared.IntakeErrors.Count, "AI cannot take out a changed record");
+File.Delete(Path.Combine(snapshot.Folder,"bridge/intake/ai-hold-old.json"));
+var unknownHold = AiHold("ai-hold-unknown", 1, "no-such-record");
+Check(unknownHold.IntakeErrors.Count > shared.IntakeErrors.Count, "AI cannot take out an unknown record");
+File.Delete(Path.Combine(snapshot.Folder,"bridge/intake/ai-hold-unknown.json"));
+var aiHeld = AiHold("ai-hold-1", takenOut.Version, takenOut.Note.RequestId);
+Check(Taken(aiHeld) is { IsHeldByAi: true, Delivery: "Held", State: "Approved", HeldBy.Summary: "The user finished this" } &&
+    !aiHeld.Resume.Contains(takenOut.Text) && aiHeld.Entries.Count == countBefore, "AI takes a record out and it is kept with the reason");
+var restored = memory.Refresh(project,"quote",selected:Taken(aiHeld),action:"Unhold");
+Check(Taken(restored) is { Held: false, HeldBy: null, Keep: true } && restored.Resume.Contains(takenOut.Text), "user turns the record back on");
+Check(!Taken(AiHold("ai-hold-2", takenOut.Version, takenOut.Note.RequestId)).Held, "AI cannot take out what the user turned back on");
+var excluded = Taken(memory.Refresh(project,"quote"));
 memory.Refresh(project,"quote",selected:excluded,action:"Exclude");
 Check(!memory.Refresh(project,"quote").Resume.Contains(excluded.Text), "exclusion survives regeneration");
 Check(memory.Refresh(project,"quote").Entries.First().Delivery == "Closed", "excluded record explains why it is not shared");
@@ -196,6 +218,32 @@ var before = MemoryService.CheckSetup(project,"quote",snapshot,hub);
 Check(tools.All(t => !before.Ready(t)) && !File.Exists(Path.Combine(demo,"CLAUDE.md")), "setup check per tool before install");
 var installed = MemoryService.Install(project,"quote",snapshot,hub);
 Check(MemoryService.Install(project,"quote",snapshot,hub,checkOnly:true).Contains("passed"), "local connection check");
+var skillPath = Path.Combine(snapshot.Options.Root,".claude/skills/curia-remember/SKILL.md");
+var currentSkill = File.ReadAllText(skillPath);
+using (var git = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("git",
+    "show d2ce2ae:./Assets/ContextCompressionLayer/skills/curia-remember/SKILL.md")
+    { RedirectStandardOutput = true, StandardOutputEncoding = System.Text.Encoding.UTF8 })!)
+{
+    var earlier = git.StandardOutput.ReadToEnd();
+    git.WaitForExit();
+    File.WriteAllText(skillPath, earlier);
+    Check(git.ExitCode == 0 && MemoryService.Install(project,"quote",snapshot,hub,checkOnly:true).Contains("Missing") &&
+        File.ReadAllText(skillPath) == earlier, "check reports an earlier skill without changing it");
+    MemoryService.Install(project,"quote",snapshot,hub);
+    Check(File.ReadAllText(skillPath) == currentSkill, "setup updates an unedited earlier skill");
+    File.WriteAllText(skillPath, earlier + "\nMy own rule");
+    MemoryService.Install(project,"quote",snapshot,hub);
+    Check(File.ReadAllText(skillPath).EndsWith("My own rule"), "setup keeps an edited skill");
+    File.WriteAllText(skillPath, currentSkill);
+    var hubSkill = Path.Combine(hub.SkillsDir,"curia-remember/SKILL.md");
+    File.WriteAllText(hubSkill, earlier);
+    hub.EnsureBuiltInSkills(collaborationOnly: true);
+    var hubUpdated = File.ReadAllText(hubSkill).Trim() == currentSkill.Trim();
+    File.WriteAllText(hubSkill, earlier + "\nMy own rule");
+    hub.EnsureBuiltInSkills(collaborationOnly: true);
+    Check(hubUpdated && File.ReadAllText(hubSkill).EndsWith("My own rule"), "Agent Hub updates only an unedited earlier skill");
+    File.WriteAllText(hubSkill, currentSkill);
+}
 var after = MemoryService.CheckSetup(project,"quote",snapshot,hub);
 Check(tools.All(after.Ready) && !(after with { Missing = new HashSet<string> { "AGENTS.md" } }).Ready("codex") &&
     (after with { Missing = new HashSet<string> { "AGENTS.md" } }).Ready("claude"), "setup check per tool after install");

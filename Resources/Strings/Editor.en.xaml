@@ -415,7 +415,7 @@ Antigravity</sys:String>
     <sys:String x:Key="Str_Memory_HelpNode3Note">Reads summary &amp; reports back</sys:String>
     <sys:String x:Key="Str_Memory_HelpTabsTitle">What each tab is for</sys:String>
     <sys:String x:Key="Str_Memory_HelpTab1Desc">Browse and search the project's Markdown files by category. Only tasks in tasks.md are shared with AI.</sys:String>
-    <sys:String x:Key="Str_Memory_HelpTab2Desc">The records AI reads next. Turn a switch off to stop sharing a record; it is kept and you can turn it back on. Start here.</sys:String>
+    <sys:String x:Key="Str_Memory_HelpTab2Desc">The records AI reads on resume. Turn a switch off to stop sharing a record. AI tools can also turn off records that are finished or wrong. The record is kept and you can turn it back on. Start here.</sys:String>
     <sys:String x:Key="Str_Memory_HelpTab3Desc">Records that need your decision. They leave the list once you approve or reject them. Task proposals and duplicates are here too.</sys:String>
     <sys:String x:Key="Str_Memory_HelpModesTitle">Connection modes</sys:String>
     <sys:String x:Key="Str_Memory_HelpModeOffDesc">No sharing with external AI tools. Use this page purely to browse your project records.</sys:String>
@@ -907,9 +907,7 @@ Antigravity</sys:String>
     <sys:String x:Key="Str_Memory_OverviewLastReceivedFormat">Last {0}</sys:String>
     <sys:String x:Key="Str_Memory_OverviewNothingReceived">Nothing received yet</sys:String>
     <sys:String x:Key="Str_Memory_OverviewIntakeOff">Receiving is off</sys:String>
-    <sys:String x:Key="Str_Memory_OverviewPending">Waiting for you</sys:String>
-    <sys:String x:Key="Str_Memory_OverviewHandledFormat">Approved {0} · Auto-accepted {1} · Closed {2}</sys:String>
-    <sys:String x:Key="Str_Memory_OverviewDelivered">Records AI reads next</sys:String>
+    <sys:String x:Key="Str_Memory_OverviewDelivered">Records</sys:String>
     <sys:String x:Key="Str_Memory_OverviewTasksFormat">Plus {0} tasks</sys:String>
     <sys:String x:Key="Str_Memory_OverviewToolsTitle">Status by tool</sys:String>
     <sys:String x:Key="Str_Memory_OverviewToolsHint">Curia only sees what an AI tool sends, not whether it read the summary. Use "Copy test prompt" in the settings below to check an unconfirmed tool.</sys:String>
@@ -923,7 +921,7 @@ Antigravity</sys:String>
     <sys:String x:Key="Str_Memory_ToolStateSetup">Needs setup</sys:String>
     <sys:String x:Key="Str_Memory_ToolStateUnknown">Unconfirmed</sys:String>
     <sys:String x:Key="Str_Memory_ToolStateReadOnly">Receiving off</sys:String>
-    <sys:String x:Key="Str_Memory_DeliveryYes">Shared next time</sys:String>
+    <sys:String x:Key="Str_Memory_DeliveryYes">AI reads this on resume</sys:String>
     <sys:String x:Key="Str_Memory_DeliveryNo">Not included this time</sys:String>
     <sys:String x:Key="Str_Memory_DeliveryDescFocus">Shared first because it is the newest record with a next step, or the newest record when none has one.</sys:String>
     <sys:String x:Key="Str_Memory_DeliveryDescRelated">Shared because it is approved, or has the same task or evidence as the first record.</sys:String>
@@ -936,10 +934,10 @@ Antigravity</sys:String>
     <sys:String x:Key="Str_Memory_DeliveryDescLimit">It is related, but the limit (4 records, or the length) was reached. Turning off another record may make room.</sys:String>
     <sys:String x:Key="Str_Memory_DeliveryDescUnrelated">It shares no task or evidence with the first record. It can be shared once approved.</sys:String>
     <sys:String x:Key="Str_Memory_DeliveryDescOff">The AI connection is off.</sys:String>
-    <sys:String x:Key="Str_Memory_OverviewReadersTitle">AI tools that read</sys:String>
-    <sys:String x:Key="Str_Memory_OverviewReadersHint">Every tool reads this same file when it resumes.</sys:String>
+    <sys:String x:Key="Str_Memory_OverviewReadersTitle">AI reads on resume</sys:String>
+    <sys:String x:Key="Str_Memory_OverviewReadersHint">Every tool reads this same file.</sys:String>
     <sys:String x:Key="Str_Memory_ToolFlowCountFormat">{0} received</sys:String>
-    <sys:String x:Key="Str_Memory_OverviewSendersTitle">AI tools that send</sys:String>
+    <sys:String x:Key="Str_Memory_OverviewSendersTitle">AI sends records</sys:String>
     <sys:String x:Key="Str_Memory_ToolReaderReady">Set up</sys:String>
     <sys:String x:Key="Str_Memory_ToolReaderChecking">Checking</sys:String>
     <sys:String x:Key="Str_Memory_Connection">Connection</sys:String>
@@ -952,11 +950,11 @@ Antigravity</sys:String>
     <sys:String x:Key="Str_Memory_NoticeHandoffsOff">Sharing of records is off, so none are shared even when the switch is on. Choose Two-way in the connection settings.</sys:String>
     <sys:String x:Key="Str_Memory_NoticeSetupFormat">Setup files for {0} are missing or different, so records may not be read. Save the connection settings again.</sys:String>
     <sys:String x:Key="Str_Memory_ListSeparator" xml:space="preserve">, </sys:String>
-    <sys:String x:Key="Str_Memory_ShareHeadlineNone">No records will be shared next time</sys:String>
-    <sys:String x:Key="Str_Memory_ShareHeadlineOne">1 record will be shared next time</sys:String>
-    <sys:String x:Key="Str_Memory_ShareHeadlineFormat">{0} records will be shared next time</sys:String>
-    <sys:String x:Key="Str_Memory_ShareSubline">AI tools read this when they resume work. Every tool gets the same content.</sys:String>
-    <sys:String x:Key="Str_Memory_ShareSublineTasksFormat">AI tools read this when they resume work, together with {0} open tasks.</sys:String>
+    <sys:String x:Key="Str_Memory_ShareHeadlineNone">No records for AI to read on resume</sys:String>
+    <sys:String x:Key="Str_Memory_ShareHeadlineOne">AI reads 1 record on resume</sys:String>
+    <sys:String x:Key="Str_Memory_ShareHeadlineFormat">AI reads {0} records on resume</sys:String>
+    <sys:String x:Key="Str_Memory_ShareSubline">Every AI tool reads the same content.</sys:String>
+    <sys:String x:Key="Str_Memory_ShareSublineTasksFormat">{0} open tasks are included. Every AI tool reads the same content.</sys:String>
     <sys:String x:Key="Str_Memory_ShareSwitch">Share with AI</sys:String>
     <sys:String x:Key="Str_Memory_BackToRecords">Back to records</sys:String>
     <sys:String x:Key="Str_Memory_HistoryTab">History</sys:String>
@@ -967,5 +965,8 @@ Antigravity</sys:String>
     <sys:String x:Key="Str_Memory_ExcludeBodyFormat" xml:space="preserve">"{0}"&#10;&#10;It will no longer be shared with AI, and this cannot be undone. You can still read it under History. To only stop sharing it, turn off its switch in the list instead.</sys:String>
     <sys:String x:Key="Str_Memory_DeliveryHeld">Not shared (the record is kept)</sys:String>
     <sys:String x:Key="Str_Memory_HelpTab4Desc">Records that were rejected, excluded or replaced. For reference only; not shared with AI.</sys:String>
+    <sys:String x:Key="Str_Memory_DeliveryHeldByAi">Taken out by AI (the record is kept)</sys:String>
+    <sys:String x:Key="Str_Memory_DeliveryDescHeldByAi">Turn its switch on to make it available again. AI tools cannot take out a record you turned back on.</sys:String>
+    <sys:String x:Key="Str_Memory_HeldByFormat">Taken out by {0}. Reason: {1}</sys:String>
     <sys:String x:Key="Str_Memory_DeliveryDescHeld">You turned its switch off. Turn it on to make it available again.</sys:String>
 </ResourceDictionary>
