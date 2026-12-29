@@ -188,7 +188,7 @@
         <Style x:Key="MemoryNoteButton" TargetType="ui:Button" BasedOn="{StaticResource SecondaryButton}">
             <Setter Property="Height" Value="NaN" />
             <Setter Property="Margin" Value="12,0,12,8" />
-            <Setter Property="Padding" Value="12,8" />
+            <Setter Property="Padding" Value="8" />
             <Setter Property="Background" Value="{DynamicResource AppSurface1}" />
             <Setter Property="HorizontalAlignment" Value="Stretch" />
             <Setter Property="HorizontalContentAlignment" Value="Stretch" />
@@ -816,7 +816,7 @@
 
                     <ScrollViewer x:Name="TodayScroll" Grid.Row="1"
                                   VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
-                        <StackPanel>
+                        <StackPanel Margin="0,8,0,0">
                             <!-- Memory: resume point and items waiting for review -->
                             <ItemsControl ItemsSource="{Binding MemoryHighlights}" Focusable="False">
                                 <ItemsControl.ItemTemplate>
