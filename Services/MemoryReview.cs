@@ -5,6 +5,23 @@ using Curia.Models;
 
 namespace Curia.Services;
 
+public sealed record MemorySetupCheck(IReadOnlySet<string> Missing, string? Error)
+{
+    public bool Ready(string tool)
+    {
+        bool Lacks(string prefix) => Missing.Any(m => m.StartsWith(prefix, StringComparison.Ordinal));
+        if (Error != null || Lacks("_ai-context/")) return false;
+        return tool switch
+        {
+            "claude" => !Lacks("CLAUDE") && !Lacks(".claude/"),
+            // Copilot reads skills from either folder.
+            "copilot" => !Lacks(".github/") && !(Lacks(".claude/skills") && Lacks(".agents/skills")),
+            "codex" => !Lacks("AGENTS") && !Lacks(".agents/skills"),
+            _ => !Lacks(".agents/")
+        };
+    }
+}
+
 public sealed partial class MemoryService
 {
     private static string Describe(MemoryEntry e) =>
@@ -153,9 +170,28 @@ public sealed partial class MemoryService
         return string.Join("\n", reports);
     }
 
-    private static string InstallSingleRoot(ProjectInfo project, string ws, MemorySnapshot snapshot, AgentHubService hub, string root, bool checkOnly)
+    /// <summary>Setup files that are missing or differ, per AI tool. Reads local files only, so a tool with no
+    /// problem here may still be unable to open the resume.</summary>
+    public static MemorySetupCheck CheckSetup(ProjectInfo project, string ws, MemorySnapshot snapshot, AgentHubService hub)
     {
-        var notes = new List<string>();
+        var missing = new HashSet<string>();
+        try
+        {
+            foreach (var root in snapshot.Options.AllRoots())
+            {
+                var notes = new List<string>();
+                try { InstallSingleRoot(project, ws, snapshot, hub, root, checkOnly: true, notes); }
+                finally { missing.UnionWith(notes); }
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return new(missing, ex.Message); }
+        return new(missing, null);
+    }
+
+    private static string InstallSingleRoot(ProjectInfo project, string ws, MemorySnapshot snapshot, AgentHubService hub, string root, bool checkOnly,
+        List<string>? collected = null)
+    {
+        var notes = collected ?? [];
         var cliRoots = new[] { ".github", ".agents", ".claude" }.ToDictionary(
             cli => cli, cli => hub.CollaborationCliRoot(project, root, cli));
         var agentsFile = CollaborationPaths.Child(root, "AGENTS.md");

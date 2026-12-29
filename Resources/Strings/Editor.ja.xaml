@@ -222,7 +222,7 @@
     <sys:String x:Key="Str_Memory_ApproveDecision">決定</sys:String>
     <sys:String x:Key="Str_Memory_ApproveDecisionDesc">選んだ方針とその理由</sys:String>
     <sys:String x:Key="Str_Memory_EntryStateDaily">自動で受付済み</sys:String>
-    <sys:String x:Key="Str_Memory_EntryStateDailyDesc">問題がなかったため自動で受け付けた記録です。共有設定がオンなら、承認前でも AI が読む要約に使われます。承認は必須ではありません。残しておきたい内容だけ承認してください。</sys:String>
+    <sys:String x:Key="Str_Memory_EntryStateDailyDesc">問題がなかったため自動で受け付けた記録です。共有設定がオンなら、承認前でも AI に渡る候補になります。承認は必須ではありません。残したいものだけ承認してください。</sys:String>
     <sys:String x:Key="Str_Memory_EntryStateReview">要確認</sys:String>
     <sys:String x:Key="Str_Memory_EntryStateReviewDesc">既存の記録と重なる、未検証、根拠がない、または要約を編集したなどの理由で確認待ちです。承認するまで AI には渡りません。</sys:String>
     <sys:String x:Key="Str_Memory_EntryStateStale">根拠が変更済み</sys:String>
@@ -289,8 +289,8 @@
 
     <!-- ===== Memory view model ===== -->
     <sys:String x:Key="Str_Memory_ConnectionOff">接続オフ</sys:String>
-    <sys:String x:Key="Str_Memory_Review">確認</sys:String>
-    <sys:String x:Key="Str_Memory_ReviewWithCountFormat">確認 ({0})</sys:String>
+    <sys:String x:Key="Str_Memory_Review">届いた記録</sys:String>
+    <sys:String x:Key="Str_Memory_ReviewWithCountFormat">届いた記録 (未確認 {0})</sys:String>
     <sys:String x:Key="Str_Memory_Handoffs">ハンドオフ</sys:String>
     <sys:String x:Key="Str_Memory_HandoffsWithCountFormat">ハンドオフ ({0})</sys:String>
     <sys:String x:Key="Str_Memory_TaskProposals">タスク提案</sys:String>
@@ -340,7 +340,6 @@
     <sys:String x:Key="Str_Memory_NoVisibleProject">表示できるプロジェクトがありません。</sys:String>
     <sys:String x:Key="Str_Memory_Reading">メモリーを読み込み中…</sys:String>
     <sys:String x:Key="Str_Memory_NoFilesYet">メモリー ファイルはまだ作成されていません。</sys:String>
-    <sys:String x:Key="Str_Memory_StatusNoteFormat">{0} · {1}</sys:String>
     <sys:String x:Key="Str_Memory_PreviewSummaryOneFormat">プレビュー · 対象: {0} · 保留中の変更 {1} 件</sys:String>
     <sys:String x:Key="Str_Memory_PreviewSummaryManyFormat">プレビュー · 対象: {0} · 保留中の変更 {1} 件</sys:String>
     <sys:String x:Key="Str_Memory_ItemLabelFormat">{0}: {1}</sys:String>
@@ -355,8 +354,8 @@
     <!-- ===== Memory redesigned UI & help ===== -->
     <sys:String x:Key="Str_Memory_HelpTooltip">メモリーの仕組みと使い方 (図解ヘルプ)</sys:String>
     <sys:String x:Key="Str_Memory_HelpAutomation">メモリーのヘルプを開く</sys:String>
-    <sys:String x:Key="Str_Memory_RecordsTab">プロジェクト記録</sys:String>
-    <sys:String x:Key="Str_Memory_SharingTab">AI 共有</sys:String>
+    <sys:String x:Key="Str_Memory_RecordsTab">ファイル</sys:String>
+    <sys:String x:Key="Str_Memory_SharingTab">つながり</sys:String>
     <sys:String x:Key="Str_Memory_CategoryAll">すべてのカテゴリ</sys:String>
     <sys:String x:Key="Str_Memory_CategoryCore">基本ファイル</sys:String>
     <sys:String x:Key="Str_Memory_CategoryDecisions">意思決定ログ</sys:String>
@@ -387,13 +386,13 @@
     <sys:String x:Key="Str_Memory_OpenInExplorerTooltip">エクスプローラーで開く</sys:String>
     <sys:String x:Key="Str_Memory_CopiedStatus">内容をクリップボードにコピーしました。</sys:String>
     <sys:String x:Key="Str_Memory_SelectFilePrompt">左の一覧からファイルを選ぶと内容を表示します。</sys:String>
-    <sys:String x:Key="Str_Memory_SharingBanner">Claude Code、GitHub Copilot、Codex、Antigravity が作業を再開するときに渡される要約、プライバシー保護で除外される項目、設定手順を確認できます。</sys:String>
+    <sys:String x:Key="Str_Memory_SharingBanner">AI との受け渡しの現状です。次に AI が読む内容と、どのツールから記録が届いたかを確認できます。</sys:String>
     <sys:String x:Key="Str_Memory_SharingOffTitle">このプロジェクトの AI 共有はオフです。</sys:String>
     <sys:String x:Key="Str_Memory_SharingOffHint">右上の接続設定から「読み取り専用」または「双方向」を有効にすると、Claude Code、GitHub Copilot、Codex、Antigravity 向けの再開要約が生成されます。</sys:String>
     <sys:String x:Key="Str_Memory_SharingResumeTitle">AI に渡す再開要約</sys:String>
-    <sys:String x:Key="Str_Memory_SharingResumeSub">Claude Code / Copilot / Codex / Antigravity が起動時に読み込む内容 (focus.generated.md)</sys:String>
+    <sys:String x:Key="Str_Memory_SharingResumeSub">Claude Code / Copilot / Codex / Antigravity が再開時に読む原文 (focus.generated.md)</sys:String>
     <sys:String x:Key="Str_Memory_SharingExclusionsTitle">AI に渡さない項目 (除外ルール)</sys:String>
-    <sys:String x:Key="Str_Memory_SharingExclusionsSub">個人メモや他プロジェクトは自動で除外されます</sys:String>
+    <sys:String x:Key="Str_Memory_SharingExclusionsSub">個人メモ、自分で書いたファイル、他プロジェクトは渡しません</sys:String>
     <sys:String x:Key="Str_Memory_SharingSetupTitle">AI ツール設定用の指示文</sys:String>
     <sys:String x:Key="Str_Memory_SharingSetupSub">CLAUDE.md、Copilot、Codex、Antigravity の指示に追加する設定ガイド</sys:String>
     <sys:String x:Key="Str_Memory_SharingActivityTitle">最近の活動サマリー</sys:String>
@@ -401,16 +400,16 @@
     <sys:String x:Key="Str_Memory_SharingCheckinsTitle">個人の確認リマインダー</sys:String>
     <sys:String x:Key="Str_Memory_SharingCheckinsSub">ローカル専用のリマインダー (AI には送信されません)</sys:String>
     <sys:String x:Key="Str_Memory_ExclusionsAlwaysHeader">AI ツールに常に渡さない項目:</sys:String>
-    <sys:String x:Key="Str_Memory_ExclusionsAlwaysBody">- 個人の確認リマインダー (Check-ins)&#10;- キャプチャ ログやチャット会話履歴&#10;- 生の current_focus.md や非公開の変更履歴&#10;- 他のプロジェクトや他のワークストリームの情報</sys:String>
+    <sys:String x:Key="Str_Memory_ExclusionsAlwaysBody" xml:space="preserve">- 個人の確認リマインダー (Check-ins)&#10;- キャプチャ ログやチャット会話履歴&#10;- current_focus.md、概要、課題、自分で書いた意思決定ログ&#10;- 非公開の変更履歴&#10;- 他のプロジェクトや他のワークストリームの情報</sys:String>
     <sys:String x:Key="Str_Memory_ExclusionsCurrentHeader">現在の共有設定:</sys:String>
     <sys:String x:Key="Str_Memory_ExclusionsTitlesOn">- タスクのタイトル: 含める</sys:String>
     <sys:String x:Key="Str_Memory_ExclusionsTitlesOff">- タスクのタイトル: 除外 (ID と日付のみ共有)</sys:String>
-    <sys:String x:Key="Str_Memory_ExclusionsHandoffsOn">- 日次・承認済みハンドオフ: 含める (最近の記録と一定範囲の過去知識)</sys:String>
-    <sys:String x:Key="Str_Memory_ExclusionsHandoffsOff">- 日次・承認済みハンドオフ: 除外</sys:String>
+    <sys:String x:Key="Str_Memory_ExclusionsHandoffsOn">- 自動受付・承認済みの記録: 含める (前回の続きと、関連する記録を最大 3 件)</sys:String>
+    <sys:String x:Key="Str_Memory_ExclusionsHandoffsOff">- 自動受付・承認済みの記録: 除外</sys:String>
 
     <!-- ===== Memory help dialog ===== -->
     <sys:String x:Key="Str_Memory_HelpTitle">メモリーの仕組みと使い方</sys:String>
-    <sys:String x:Key="Str_Memory_HelpSubtitle">Curia のプロジェクト記録と、Claude Code / GitHub Copilot / Codex / Antigravity の連携の流れをまとめています。</sys:String>
+    <sys:String x:Key="Str_Memory_HelpSubtitle">Curia と Claude Code / GitHub Copilot / Codex / Antigravity の間で、何が渡り、何が渡らないかをまとめています。</sys:String>
     <sys:String x:Key="Str_Memory_HelpDiagramTitle">全体像 (データの流れ)</sys:String>
     <sys:String x:Key="Str_Memory_HelpNode1Title">1. プロジェクト記録</sys:String>
     <sys:String x:Key="Str_Memory_HelpNode1Items">current_focus.md / tasks.md
@@ -424,41 +423,39 @@ GitHub Copilot
 Codex
 Antigravity</sys:String>
     <sys:String x:Key="Str_Memory_HelpNode3Note">要約を参照し、結果を報告</sys:String>
-    <sys:String x:Key="Str_Memory_HelpFlowOut">AI 共有 (Curia → AI): 再開に必要な要約だけを自動生成して渡します。個人メモや他プロジェクトは自動で除外されます。</sys:String>
-    <sys:String x:Key="Str_Memory_HelpFlowIn">確認 (AI → Curia・双方向時): AI からの作業報告 (ハンドオフ) やタスク提案は自動で上書きされず、「確認」タブであなたが承認してから反映されます。</sys:String>
     <sys:String x:Key="Str_Memory_HelpTabsTitle">3つのタブの使い分け</sys:String>
-    <sys:String x:Key="Str_Memory_HelpTab1Desc">プロジェクトの Markdown ファイルや意思決定ログをカテゴリ別に閲覧・検索できます。件数が増えても折りたたみや最新表示で迷わず探せます。</sys:String>
-    <sys:String x:Key="Str_Memory_HelpTab2Desc">Claude Code、Copilot、Codex、Antigravity に実際に渡される要約と、プライバシー保護で除外される内容、設定手順を確認できます。</sys:String>
-    <sys:String x:Key="Str_Memory_HelpTab3Desc">AI ツールから届いたハンドオフ、タスク提案、重複メモリーの統合候補を確認して承認または却下します。</sys:String>
+    <sys:String x:Key="Str_Memory_HelpTab1Desc">プロジェクトの Markdown ファイルや意思決定ログをカテゴリ別に閲覧・検索できます。AI に渡るのは tasks.md のタスクだけです。</sys:String>
+    <sys:String x:Key="Str_Memory_HelpTab2Desc">次に AI が読む内容、ツール別の受信状況、渡していないものを確認できます。最初に見る画面です。</sys:String>
+    <sys:String x:Key="Str_Memory_HelpTab3Desc">AI から届いた記録を承認または却下します。各記録に、次回 AI に渡るかどうかと理由が出ます。タスク提案と重複もここで扱います。</sys:String>
     <sys:String x:Key="Str_Memory_HelpModesTitle">右上の接続モードの違い</sys:String>
     <sys:String x:Key="Str_Memory_HelpModeOffDesc">外部 AI とは連携しません。この画面はプロジェクト記録の閲覧専用として使えます。</sys:String>
     <sys:String x:Key="Str_Memory_HelpModeReadOnlyDesc">AI に再開用の要約だけを渡します。AI からの報告やタスク提案は受け取りません。</sys:String>
-    <sys:String x:Key="Str_Memory_HelpModeTwoWayDesc">要約を共有しつつ、AI からの作業報告 (ハンドオフ) やタスク提案も「確認」タブで受け取ります。</sys:String>
+    <sys:String x:Key="Str_Memory_HelpModeTwoWayDesc">要約を渡し、AI からの記録やタスク提案も「届いた記録」タブで受け取ります。設定が有効という意味で、実際に届いているかは「つながり」タブで確認できます。</sys:String>
     <sys:String x:Key="Str_Memory_HelpTipTitle">使いこなしのヒント</sys:String>
-    <sys:String x:Key="Str_Memory_HelpTipBody">- 意思決定ログが増えてきたら、グループ見出しをクリックして折りたたむか、検索欄・カテゴリ絞り込みで目的の記録をすぐ見つけられます。&#10;- 「編集可能」と表示されたファイルは、右上の「エディターで開く」からそのまま編集できます。</sys:String>
-    <sys:String x:Key="Str_Memory_RecordsBanner">この案件の原本ファイル (フォーカス・意思決定・日次など)。ここから必要な情報だけを抽出し、「AI 共有」経由で外部 AI に渡します。</sys:String>
-    <sys:String x:Key="Str_Memory_ReviewBanner">Claude Code / Copilot / Codex / Antigravity から届いた作業メモやタスク変更案。ここであなたが承認するまで、原本や Asana は自動で書き換わりません。</sys:String>
+    <sys:String x:Key="Str_Memory_HelpTipBody" xml:space="preserve">- 意思決定ログが増えてきたら、グループ見出しをクリックして折りたたむか、検索欄・カテゴリ絞り込みで目的の記録をすぐ見つけられます。&#10;- 「編集可能」と表示されたファイルは、右上の「エディターで開く」からそのまま編集できます。</sys:String>
+    <sys:String x:Key="Str_Memory_RecordsBanner">このプロジェクトのファイル一覧です。このうち AI に渡るのは tasks.md の未完了タスクだけです。フォーカス、概要、課題、自分で書いた意思決定ログは渡りません。</sys:String>
+    <sys:String x:Key="Str_Memory_ReviewBanner">AI から届いた記録とタスク変更案です。問題のない記録は自動で受け付け、承認前でも AI に渡ることがあります。Asana、tasks.md、自分で書いたファイルは、承認するまで変わりません。</sys:String>
     <sys:String x:Key="Str_Memory_HelpClaudeSub">ターミナル</sys:String>
     <sys:String x:Key="Str_Memory_HelpCopilotSub">VS Code Chat / CLI</sys:String>
-    <sys:String x:Key="Str_Memory_HelpArrowOutLabel">再開要約を読む (AI 共有)</sys:String>
-    <sys:String x:Key="Str_Memory_HelpArrowInLabel">作業メモ・変更案を返す (確認)</sys:String>
+    <sys:String x:Key="Str_Memory_HelpArrowOutLabel">再開要約を読む</sys:String>
+    <sys:String x:Key="Str_Memory_HelpArrowInLabel">作業の記録・タスク変更案を返す</sys:String>
     <sys:String x:Key="Str_Memory_HelpHubTitle">Curia メモリー ｜ 案件ごとの引き継ぎハブ</sys:String>
     <sys:String x:Key="Str_Memory_HelpHubSub">対象を照合 ・ 根拠を確認 ・ 公開範囲を制御</sys:String>
-    <sys:String x:Key="Str_Memory_HelpSource1Title">タスク正本</sys:String>
-    <sys:String x:Key="Str_Memory_HelpSource1Sub">Asana / tasks.md</sys:String>
-    <sys:String x:Key="Str_Memory_HelpSource2Title">基本コンテキスト</sys:String>
-    <sys:String x:Key="Str_Memory_HelpSource2Sub">Focus / 概要 / 課題</sys:String>
-    <sys:String x:Key="Str_Memory_HelpSource3Title">決定ログ・日次・索引</sys:String>
-    <sys:String x:Key="Str_Memory_HelpSource3Sub">decision_log / daily / MEMORY</sys:String>
+    <sys:String x:Key="Str_Memory_HelpSource1Title">渡る: タスク</sys:String>
+    <sys:String x:Key="Str_Memory_HelpSource1Sub">tasks.md の未完了分</sys:String>
+    <sys:String x:Key="Str_Memory_HelpSource2Title">渡る: 届いた記録</sys:String>
+    <sys:String x:Key="Str_Memory_HelpSource2Sub">自動受付と承認済みの一部</sys:String>
+    <sys:String x:Key="Str_Memory_HelpSource3Title">渡らない: 自分のファイル</sys:String>
+    <sys:String x:Key="Str_Memory_HelpSource3Sub">Focus / 概要 / 課題 / 決定ログ</sys:String>
     <sys:String x:Key="Str_Memory_HelpFlowTitle">AI 間の引き継ぎ 4 ステップ</sys:String>
     <sys:String x:Key="Str_Memory_HelpStep1Title">1. curia-resume</sys:String>
-    <sys:String x:Key="Str_Memory_HelpStep1Desc">再開時に最新タスクと要約を読む (AI 共有)</sys:String>
+    <sys:String x:Key="Str_Memory_HelpStep1Desc">再開時に、最新のタスクと届いた記録の要約を読む</sys:String>
     <sys:String x:Key="Str_Memory_HelpStep2Title">2. AI で作業</sys:String>
     <sys:String x:Key="Str_Memory_HelpStep2Desc">Claude Code、Copilot、Codex、Antigravity で実装・調査を進める</sys:String>
     <sys:String x:Key="Str_Memory_HelpStep3Title">3. curia-remember</sys:String>
     <sys:String x:Key="Str_Memory_HelpStep3Desc">差分・未検証点・タスク案を Curia へ提出</sys:String>
-    <sys:String x:Key="Str_Memory_HelpStep4Title">4. 確認して反映</sys:String>
-    <sys:String x:Key="Str_Memory_HelpStep4Desc">「確認」タブで承認すると正本と次の要約を更新</sys:String>
+    <sys:String x:Key="Str_Memory_HelpStep4Title">4. 自動受付または確認</sys:String>
+    <sys:String x:Key="Str_Memory_HelpStep4Desc">問題のない記録は自動で次の要約へ。重複などは確認待ちになり、タスク変更は承認後に反映</sys:String>
 
     <!-- ===== Memory AI Sharing item help dialogs ===== -->
     <sys:String x:Key="Str_Memory_SharingItemHelpTooltip">この項目の詳しい仕組みと図解を見る</sys:String>
@@ -470,8 +467,8 @@ Antigravity</sys:String>
     <sys:String x:Key="Str_Memory_ResumeHelpFlowTitle">どう作られて、どこへ渡るか</sys:String>
     <sys:String x:Key="Str_Memory_ResumeHelpSrcTasksTitle">タスク正本 (tasks.md)</sys:String>
     <sys:String x:Key="Str_Memory_ResumeHelpSrcTasksSub">タスク ID・状態・期限・直近の変化</sys:String>
-    <sys:String x:Key="Str_Memory_ResumeHelpSrcHandoffsTitle">承認済みハンドオフ</sys:String>
-    <sys:String x:Key="Str_Memory_ResumeHelpSrcHandoffsSub">「確認」タブで承認した作業メモ・知見</sys:String>
+    <sys:String x:Key="Str_Memory_ResumeHelpSrcHandoffsTitle">届いた記録 (自動受付・承認済み)</sys:String>
+    <sys:String x:Key="Str_Memory_ResumeHelpSrcHandoffsSub">前回の続きと、関連する記録を最大 3 件</sys:String>
     <sys:String x:Key="Str_Memory_ResumeHelpCuriaTitle">Curia が自動生成</sys:String>
     <sys:String x:Key="Str_Memory_ResumeHelpCuriaSub">タスク更新・Asana 同期・約 30 秒ごとに自動更新。個人メモや機密情報は自動で除外</sys:String>
     <sys:String x:Key="Str_Memory_ResumeHelpOutTitle">focus.generated.md</sys:String>
@@ -488,7 +485,7 @@ Antigravity</sys:String>
     <sys:String x:Key="Str_Memory_ResumeHelpGeneratedBadge">自動生成・読み取り専用</sys:String>
     <sys:String x:Key="Str_Memory_ResumeHelpGeneratedBody" xml:space="preserve">- 対象: 外部 AI (Claude Code / GitHub Copilot / Codex / Antigravity)
 - 編集: Curia が自動再生成 (手動編集は不要)
-- 扱い: タスクの事実と承認済みハンドオフだけを安全に渡します</sys:String>
+- 扱い: タスクの事実と、届いた記録 (自動受付・承認済み) だけを渡します</sys:String>
     <sys:String x:Key="Str_Memory_ResumeHelpReadTitle">Claude Code / GitHub Copilot / Codex / Antigravity が読み込む仕組み</sys:String>
     <sys:String x:Key="Str_Memory_ResumeHelpStep1Title">1. 指示とスキルを配置</sys:String>
     <sys:String x:Key="Str_Memory_ResumeHelpStep1Desc">CLAUDE.md、copilot-instructions.md、AGENTS.override.md、.agents/rules と curia-resume スキルでパスを指定</sys:String>
@@ -505,9 +502,9 @@ Antigravity</sys:String>
     <sys:String x:Key="Str_Memory_ExclusionsHelpSubtitle">外部 AI に情報が漏れないように Curia が自動で遮断する項目と、設定で切り替えられる範囲です。</sys:String>
     <sys:String x:Key="Str_Memory_ExclusionsHelpDiagramTitle">プライバシー境界の仕組み</sys:String>
     <sys:String x:Key="Str_Memory_ExclusionsHelpAllowedSrcTitle">共有対象のデータ</sys:String>
-    <sys:String x:Key="Str_Memory_ExclusionsHelpAllowedSrcSub">タスク ID・期限・状態 (+ 設定時のみタイトル・承認済みハンドオフ)</sys:String>
+    <sys:String x:Key="Str_Memory_ExclusionsHelpAllowedSrcSub">タスク ID・期限・状態 (+ 設定時のみタイトル、自動受付・承認済みの記録)</sys:String>
     <sys:String x:Key="Str_Memory_ExclusionsHelpBlockedSrcTitle">常に除外されるデータ</sys:String>
-    <sys:String x:Key="Str_Memory_ExclusionsHelpBlockedSrcSub">確認リマインダー・Capture ログ・会話履歴・生の current_focus.md・他案件・機密文字列</sys:String>
+    <sys:String x:Key="Str_Memory_ExclusionsHelpBlockedSrcSub">確認リマインダー・Capture ログ・会話履歴・current_focus.md・概要・課題・自分の意思決定ログ・他案件・機密文字列</sys:String>
     <sys:String x:Key="Str_Memory_ExclusionsHelpFilterTitle">除外フィルター</sys:String>
     <sys:String x:Key="Str_Memory_ExclusionsHelpFilterSub">設定と機密パターンで自動仕分け</sys:String>
     <sys:String x:Key="Str_Memory_ExclusionsHelpOutSharedTitle">外部 AI に渡る</sys:String>
@@ -517,7 +514,7 @@ Antigravity</sys:String>
     <sys:String x:Key="Str_Memory_ExclusionsHelpOptionsTitle">接続設定で切り替えられる項目</sys:String>
     <sys:String x:Key="Str_Memory_ExclusionsHelpOpt1Title">タスクのタイトル</sys:String>
     <sys:String x:Key="Str_Memory_ExclusionsHelpOpt1Desc">オフにするとタスク ID・状態・期限だけを渡し、タスク本文のタイトルは伏せます。</sys:String>
-    <sys:String x:Key="Str_Memory_ExclusionsHelpOpt2Title">日次・承認済みハンドオフ</sys:String>
+    <sys:String x:Key="Str_Memory_ExclusionsHelpOpt2Title">自動受付・承認済みの記録</sys:String>
     <sys:String x:Key="Str_Memory_ExclusionsHelpOpt2Desc">オフにすると過去の引き継ぎメモを含めず、タスク一覧のみを外部 AI へ渡します。</sys:String>
     <sys:String x:Key="Str_Memory_ExclusionsHelpTipTitle">設定の変更場所</sys:String>
     <sys:String x:Key="Str_Memory_ExclusionsHelpTipBody">右上の接続ボタン →「詳細オプション」から、タスクのタイトルやハンドオフの共有オン/オフを案件ごとに切り替えられます。</sys:String>
@@ -558,7 +555,7 @@ Antigravity</sys:String>
     <sys:String x:Key="Str_Memory_ActivityHelpPoint1Title">外部 AI には渡らない</sys:String>
     <sys:String x:Key="Str_Memory_ActivityHelpPoint1Desc">focus.generated.md には出力されません。PC 上で確認するためのローカル専用情報です。</sys:String>
     <sys:String x:Key="Str_Memory_ActivityHelpPoint2Title">推測された決定は含まない</sys:String>
-    <sys:String x:Key="Str_Memory_ActivityHelpPoint2Desc">事実としての件数だけを表示します。重要な判断は「確認」タブで承認して記録します。</sys:String>
+    <sys:String x:Key="Str_Memory_ActivityHelpPoint2Desc">事実としての件数だけを表示します。重要な判断は「届いた記録」タブで承認して記録します。</sys:String>
     <sys:String x:Key="Str_Memory_ActivityHelpTipTitle">どんなときに役立つか</sys:String>
     <sys:String x:Key="Str_Memory_ActivityHelpTipBody">未コミットファイルや直近の作業フォルダーが増えているのにタスクや Focus が古いままになっていないか、ひと目で確認できます。</sys:String>
 
@@ -580,11 +577,11 @@ Antigravity</sys:String>
     <!-- ===== Memory Project Records item help dialogs ===== -->
     <!-- Record 1: MEMORY.md (Index) -->
     <sys:String x:Key="Str_Memory_RecIndexHelpTitle">MEMORY.md (自動生成される目次)</sys:String>
-    <sys:String x:Key="Str_Memory_RecIndexHelpSubtitle">AI が勝手に書き換えるメモではなく、「確認」タブであなたが承認した記憶だけから Curia が機械生成する目次です。</sys:String>
+    <sys:String x:Key="Str_Memory_RecIndexHelpSubtitle">AI が勝手に書き換えるメモではなく、「届いた記録」タブであなたが承認した記憶だけから Curia が機械生成する目次です。</sys:String>
     <sys:String x:Key="Str_Memory_RecIndexFlowTitle">MEMORY.md が作られる流れ</sys:String>
     <sys:String x:Key="Str_Memory_RecIndexStep1Title">1. AI が候補を提出</sys:String>
     <sys:String x:Key="Str_Memory_RecIndexStep1Desc">Claude Code、Copilot、Codex、Antigravity が curia-remember で判断や学びを提出 (この時点では未確定)</sys:String>
-    <sys:String x:Key="Str_Memory_RecIndexStep2Title">2. 「確認」タブで承認</sys:String>
+    <sys:String x:Key="Str_Memory_RecIndexStep2Title">2. 「届いた記録」タブで承認</sys:String>
     <sys:String x:Key="Str_Memory_RecIndexStep2Desc">事実 / 教訓 / 好み / 決定に分類して承認すると ledger.json に確定</sys:String>
     <sys:String x:Key="Str_Memory_RecIndexStep3Title">3. 目次を機械生成</sys:String>
     <sys:String x:Key="Str_Memory_RecIndexStep3Desc">Curia がカテゴリ別ファイルとリンク一覧 (MEMORY.md) を自動再生成</sys:String>
@@ -598,9 +595,9 @@ Antigravity</sys:String>
     <sys:String x:Key="Str_Memory_RecIndexCuriaBadge">承認後に機械生成</sys:String>
     <sys:String x:Key="Str_Memory_RecIndexCuriaBody" xml:space="preserve">- あなたが承認した項目だけを Curia が機械的に一覧化
 - 根拠が変わると Stale として検知され、古い記憶を防止
-- 手動編集は不要 (直接触らず「確認」タブから管理)</sys:String>
+- 手動編集は不要 (直接触らず「届いた記録」タブから管理)</sys:String>
     <sys:String x:Key="Str_Memory_RecIndexTipTitle">最初は「# Approved memory」だけ表示されます</sys:String>
-    <sys:String x:Key="Str_Memory_RecIndexTipBody">まだ承認済みの項目がないときは見出しだけになります。「確認」タブでハンドオフを承認すると、ここへ自動的にリンク付きで蓄積されます。</sys:String>
+    <sys:String x:Key="Str_Memory_RecIndexTipBody">まだ承認済みの項目がないときは見出しだけになります。「届いた記録」タブでハンドオフを承認すると、ここへ自動的にリンク付きで蓄積されます。</sys:String>
 
     <!-- Record 2: current_focus.md -->
     <sys:String x:Key="Str_Memory_RecFocusHelpTitle">current_focus.md (現在のフォーカス)</sys:String>
@@ -626,13 +623,13 @@ Antigravity</sys:String>
     <sys:String x:Key="Str_Memory_RecDailyHelpSubtitle">タスクの変化や承認済みの引き継ぎ記録を、日付別 (daily/) やカテゴリ別 (memory/) に整理したファイルです。</sys:String>
     <sys:String x:Key="Str_Memory_RecDailyFlowTitle">自動生成の仕組み</sys:String>
     <sys:String x:Key="Str_Memory_RecDailySrcTitle">承認済み記録・タスク変化</sys:String>
-    <sys:String x:Key="Str_Memory_RecDailySrcSub">確認タブでの承認結果とタスクの更新差分</sys:String>
+    <sys:String x:Key="Str_Memory_RecDailySrcSub">「届いた記録」タブでの承認結果とタスクの更新差分</sys:String>
     <sys:String x:Key="Str_Memory_RecDailyMidTitle">ledger.json</sys:String>
     <sys:String x:Key="Str_Memory_RecDailyMidSub">Curia が管理する構造化データ</sys:String>
     <sys:String x:Key="Str_Memory_RecDailyOutTitle">daily/ ・ memory/</sys:String>
     <sys:String x:Key="Str_Memory_RecDailyOutSub">日付別ログと、事実 (Fact) / 教訓 (Lesson) / 好み (Preference) ごとの Markdown を生成</sys:String>
     <sys:String x:Key="Str_Memory_RecDailyTipTitle">読み取り専用ファイルについて</sys:String>
-    <sys:String x:Key="Str_Memory_RecDailyTipBody">「自動生成 (読み取り専用)」と表示されるファイルは Curia が再生成するため直接編集しないでください。内容の訂正や除外は「確認」タブから行います。</sys:String>
+    <sys:String x:Key="Str_Memory_RecDailyTipBody">「自動生成 (読み取り専用)」と表示されるファイルは Curia が再生成するため直接編集しないでください。内容の訂正や除外は「届いた記録」タブから行います。</sys:String>
 
     <!-- Record 5: Decision logs -->
     <sys:String x:Key="Str_Memory_RecDecisionHelpTitle">意思決定ログ (decision_log/)</sys:String>
@@ -911,4 +908,60 @@ Antigravity</sys:String>
     <sys:String x:Key="Str_GitRepos_PathNotFound">(パスが見つかりません)</sys:String>
     <sys:String x:Key="Str_GitRepos_NoCommits">(コミットなし)</sys:String>
     <sys:String x:Key="Str_GitRepos_GitLogTitle">Git ログ</sys:String>
+
+    <!-- ===== Memory connections view ===== -->
+    <sys:String x:Key="Str_Memory_BackToOverview">つながりに戻る</sys:String>
+    <sys:String x:Key="Str_Memory_ShowRawResume">原文を見る</sys:String>
+    <sys:String x:Key="Str_Memory_ShowLocalDetails">ローカルの詳細を見る</sys:String>
+    <sys:String x:Key="Str_Memory_OpenRecord">記録を開く</sys:String>
+    <sys:String x:Key="Str_Memory_ConnectionReceivedTooltip">AI からの受信実績があります。クリックすると接続設定を開きます。</sys:String>
+    <sys:String x:Key="Str_Memory_ConnectionUnconfirmedTooltip">設定は有効ですが、AI からはまだ何も届いていません。クリックすると接続設定を開きます。</sys:String>
+    <sys:String x:Key="Str_Memory_IntakeErrorsFormat">取り込めなかったファイルが {0} 件あります: {1}</sys:String>
+    <sys:String x:Key="Str_Memory_OverviewCountFormat">{0} 件</sys:String>
+    <sys:String x:Key="Str_Memory_OverviewReceived">AI から届いた記録</sys:String>
+    <sys:String x:Key="Str_Memory_OverviewLastReceivedFormat">最終 {0}</sys:String>
+    <sys:String x:Key="Str_Memory_OverviewNothingReceived">まだ届いていません</sys:String>
+    <sys:String x:Key="Str_Memory_OverviewIntakeOff">受け取らない設定です</sys:String>
+    <sys:String x:Key="Str_Memory_OverviewPending">あなたの確認待ち</sys:String>
+    <sys:String x:Key="Str_Memory_OverviewHandledFormat">承認 {0}・自動受付 {1}・終了 {2}</sys:String>
+    <sys:String x:Key="Str_Memory_OverviewDelivered">次回 AI に渡す記録</sys:String>
+    <sys:String x:Key="Str_Memory_OverviewTasksFormat">ほかにタスク {0} 件</sys:String>
+    <sys:String x:Key="Str_Memory_OverviewResumeTitle">「昨日の続き」で AI が読む内容</sys:String>
+    <sys:String x:Key="Str_Memory_OverviewUpdatedFormat">内容の最終更新 {0}・どの AI も同じ内容を読みます</sys:String>
+    <sys:String x:Key="Str_Memory_OverviewNoDelivered">渡す記録はありません。記録が届いて受け付けられると、ここに表示されます。</sys:String>
+    <sys:String x:Key="Str_Memory_OverviewTasksTitle">未完了のタスク (tasks.md)</sys:String>
+    <sys:String x:Key="Str_Memory_OverviewNoTasks">渡すタスクはありません。</sys:String>
+    <sys:String x:Key="Str_Memory_OverviewTaskInProgress">進行中</sys:String>
+    <sys:String x:Key="Str_Memory_OverviewTaskDueFormat">期限 {0}</sys:String>
+    <sys:String x:Key="Str_Memory_OverviewMoreTasksFormat">ほか {0} 件は渡りません (最大 6 件)</sys:String>
+    <sys:String x:Key="Str_Memory_OverviewWithheldTitle">渡していないもの</sys:String>
+    <sys:String x:Key="Str_Memory_OverviewWithheldFiles">current_focus.md、概要、課題、自分で書いた意思決定ログ</sys:String>
+    <sys:String x:Key="Str_Memory_OverviewWithheldFormat">届いた記録のうち {0} 件。理由は「届いた記録」の各記録で確認できます。</sys:String>
+    <sys:String x:Key="Str_Memory_OverviewToolsTitle">ツール別の状態</sys:String>
+    <sys:String x:Key="Str_Memory_OverviewToolsHint">Curia が確認できるのは、AI から届いた記録だけです。AI が要約を読んだかどうかは分かりません。未確認のツールは、接続設定の「Copy test prompt」で確かめられます。</sys:String>
+    <sys:String x:Key="Str_Memory_ToolSetupReady">設定ファイルあり</sys:String>
+    <sys:String x:Key="Str_Memory_ToolSetupMissing">設定ファイルが不足、または内容が違う</sys:String>
+    <sys:String x:Key="Str_Memory_ToolSetupChecking">設定ファイルを確認中</sys:String>
+    <sys:String x:Key="Str_Memory_ToolReceivedFormat">受信 {0} 件・最終 {1}</sys:String>
+    <sys:String x:Key="Str_Memory_ToolProbeFormat">接続テストを受信 {0}</sys:String>
+    <sys:String x:Key="Str_Memory_ToolNothingReceived">受信なし</sys:String>
+    <sys:String x:Key="Str_Memory_ToolStateReceived">受信実績あり</sys:String>
+    <sys:String x:Key="Str_Memory_ToolStateSetup">設定が必要</sys:String>
+    <sys:String x:Key="Str_Memory_ToolStateUnknown">未確認</sys:String>
+    <sys:String x:Key="Str_Memory_ToolStateReadOnly">受信オフ</sys:String>
+    <sys:String x:Key="Str_Memory_DeliveryYes">次回 AI に渡る</sys:String>
+    <sys:String x:Key="Str_Memory_DeliveryNo">AI に渡らない</sys:String>
+    <sys:String x:Key="Str_Memory_DeliveryFocus">前回の続き</sys:String>
+    <sys:String x:Key="Str_Memory_DeliveryRelated">関連する記録</sys:String>
+    <sys:String x:Key="Str_Memory_DeliveryDescFocus">「次のステップ」がある記録のうち最も新しいため、先頭で渡ります。次のステップがある記録がなければ、最新の記録が渡ります。</sys:String>
+    <sys:String x:Key="Str_Memory_DeliveryDescRelated">承認済み、または先頭の記録と同じタスクや根拠を持つため、一緒に渡ります。</sys:String>
+    <sys:String x:Key="Str_Memory_DeliveryDescClosed">却下、除外、または置き換えで終わった記録のためです。</sys:String>
+    <sys:String x:Key="Str_Memory_DeliveryDescReview">確認待ちのためです。承認すると渡る候補になります。</sys:String>
+    <sys:String x:Key="Str_Memory_DeliveryDescStale">根拠のファイルが後から変わったか、見つからないためです。承認済みだった記録も外れます。</sys:String>
+    <sys:String x:Key="Str_Memory_DeliveryDescHandoffsOff">接続設定で、届いた記録の共有がオフになっているためです。</sys:String>
+    <sys:String x:Key="Str_Memory_DeliveryDescAdvanced">この続きにあたる新しい記録があるためです。</sys:String>
+    <sys:String x:Key="Str_Memory_DeliveryDescTaskDone">対象のタスクが完了しているためです。</sys:String>
+    <sys:String x:Key="Str_Memory_DeliveryDescLimit">関連する記録ですが、渡せる件数か文字数の上限を超えたためです。</sys:String>
+    <sys:String x:Key="Str_Memory_DeliveryDescUnrelated">先頭の記録と、タスクも根拠も重ならないためです。承認すると渡る候補になります。</sys:String>
+    <sys:String x:Key="Str_Memory_DeliveryDescOff">AI 接続がオフのためです。</sys:String>
 </ResourceDictionary>

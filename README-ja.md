@@ -13,7 +13,7 @@
 
 AI を切り替えても、前回の判断・検証結果・次に確認することを失わずに続きから始められます。Curia が案件・作業区分ごとの橋渡し役となり、Asana タスク・ローカルタスク・決定ログ・Memory を正本として管理します。
 
-1. `Memory` -> `AI Sharing` で案件と作業区分を選び、1つ以上の `Work root` (プロジェクトルートや `development/source/<repo>` 配下の複数リポジトリ) と共有範囲 (タスク参照、引き継ぎ受付、MCP / ファイル方式) を設定します。
+1. `Memory` で案件と作業区分を選び、右上の接続ボタンから、1つ以上の `Work root` (プロジェクトルートや `development/source/<repo>` 配下の複数リポジトリ) と共有範囲 (タスク参照、引き継ぎ受付、MCP / ファイル方式) を設定します。
 2. `Save & set up` を押すと、`curia-resume` / `curia-remember` スキルと各クライアント向け指示が配置されます。
    - `Work root` が Git リポジトリ (`development/source/<repo>` など) の場合、`CLAUDE.local.md`・`.github/instructions/curia.local.instructions.md`・`AGENTS.override.md`・`.agents/rules/curia.local.md`・`.claude/skills/curia-*`・`.agents/skills/curia-*` を配置し、`.git/info/exclude` に自動で除外登録するため、リポジトリや `.gitignore` を汚しません。
 3. `Test connection` と `Copy test prompt` で両方の AI からの接続を確認したら、あとは普段の会話で「昨日の続き」と聞くだけで再開・引き継ぎできます。
@@ -134,7 +134,7 @@ Asana 連携は任意です。タスク管理ツールを使わなくても、�
 
 1. `Setup` ページで `Project Name` (例: `TestProject`) を入力し、`Setup Project` をクリックする
 2. `Dashboard` で作成されたプロジェクトを確認し、`Editor` で `current_focus.md` を編集する
-3. Claude Code と GitHub Copilot で作業を引き継ぐ場合は、`Memory` -> `AI Sharing` で `Work root` を設定し、`Save & set up` をクリックする
+3. Claude Code と GitHub Copilot で作業を引き継ぐ場合は、`Memory` 右上の接続ボタンで `Work root` を設定し、`Save & set up` をクリックする
 
 ## 前提環境
 

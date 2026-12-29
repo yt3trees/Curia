@@ -126,15 +126,26 @@ Send("secret","password=invalid");
 File.WriteAllText(Path.Combine(intake,"partial.json"),"{");
 var a = memory.Refresh(project,"quote");
 Check(a.Entries.Count == 7 && !a.Resume.Contains("Private"), "7 events, duplicate, scope, incomplete JSON, path, secret");
+// The reason shown for each record must match what is really written to the resume.
+void CheckDelivery(MemorySnapshot s, string label) => Check(
+    s.Entries.All(e => e.Delivery != "" && e.IsDelivered == s.Resume.Contains("- " + e.Note.RequestId + " v")) &&
+    s.Delivered.Select(e => e.Note.RequestId).SequenceEqual(s.Entries.Where(e => e.IsDelivered)
+        .OrderBy(e => s.Resume.IndexOf("- " + e.Note.RequestId + " v", StringComparison.Ordinal)).Select(e => e.Note.RequestId)), label);
+CheckDelivery(a, "delivery reasons match resume");
+Check(a.Delivered.Single().Delivery == "Focus" && a.Entries.Count(e => e.Delivery == "Unrelated") == 6 && a.IntakeErrors.Count > 0 &&
+    !File.ReadAllText(Path.Combine(snapshot.Folder,"ledger.json")).Contains("delivery"), "resume point, unrelated records and unsaved reasons");
 Send("id0","Conflict");
 using var restarted = Create();
 var b = restarted.Refresh(project,"quote");
 Check(b.Entries.Count == 7 && !b.Resume.Contains("Conflict"), "restart and ID conflict");
 var reviewed = restarted.Refresh(project,"quote",selected:b.Entries.First(),action:"Fact");
 Check(File.ReadAllText(Path.Combine(snapshot.Folder,"MEMORY.md")).Contains("Fact"), "approve and reindex");
+CheckDelivery(reviewed, "delivery reasons after approval");
+Check(reviewed.Entries.First().Delivery == "Related", "approved record joins the resume");
 var excluded = reviewed.Entries.First();
 memory.Refresh(project,"quote",selected:excluded,action:"Exclude");
 Check(!memory.Refresh(project,"quote").Resume.Contains(excluded.Text), "exclusion survives regeneration");
+Check(memory.Refresh(project,"quote").Entries.First().Delivery == "Closed", "excluded record explains why it is not shared");
 Check(File.ReadAllText(project.Workstreams.Single(w=>w.Id=="quote").FocusFile!) == original, "handwritten focus unchanged");
 var path = paths.Tasks(project, "quote");
 var write = typeof(AsanaSyncService).GetMethod("WriteSnapshot", BindingFlags.Static|BindingFlags.NonPublic)!;
@@ -169,8 +180,14 @@ Console.WriteLine("Connection: "+snapshot.Folder);
 snapshot = memory.Refresh(project,"quote");
 Check(MemoryService.Install(project,"quote",snapshot,hub,checkOnly:true).Contains("Missing") &&
     !File.Exists(Path.Combine(demo,"CLAUDE.md")), "diagnostics do not install files");
+string[] tools = ["claude", "copilot", "codex", "antigravity"];
+var before = MemoryService.CheckSetup(project,"quote",snapshot,hub);
+Check(tools.All(t => !before.Ready(t)) && !File.Exists(Path.Combine(demo,"CLAUDE.md")), "setup check per tool before install");
 var installed = MemoryService.Install(project,"quote",snapshot,hub);
 Check(MemoryService.Install(project,"quote",snapshot,hub,checkOnly:true).Contains("passed"), "local connection check");
+var after = MemoryService.CheckSetup(project,"quote",snapshot,hub);
+Check(tools.All(after.Ready) && !(after with { Missing = new HashSet<string> { "AGENTS.md" } }).Ready("codex") &&
+    (after with { Missing = new HashSet<string> { "AGENTS.md" } }).Ready("claude"), "setup check per tool after install");
 Check(File.ReadAllText(Path.Combine(demo,".claude/skills/curia-resume/SKILL.md")).Contains("curia-resume")
     && File.Exists(Path.Combine(demo,".agents/skills/curia-resume/SKILL.md"))
     && File.Exists(Path.Combine(demo,".agents/skills/curia-remember/SKILL.md"))

@@ -115,6 +115,56 @@
             </Border>
         </DataTemplate>
 
+        <!-- Whether the record is in the resume AI tools read next, and why -->
+        <Style x:Key="DeliveryReasonText" TargetType="TextBlock" BasedOn="{StaticResource FieldHint}">
+            <Setter Property="TextWrapping" Value="Wrap"/>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding Delivery}" Value="Focus"><Setter Property="Text" Value="{DynamicResource Str_Memory_DeliveryDescFocus}"/></DataTrigger>
+                <DataTrigger Binding="{Binding Delivery}" Value="Related"><Setter Property="Text" Value="{DynamicResource Str_Memory_DeliveryDescRelated}"/></DataTrigger>
+                <DataTrigger Binding="{Binding Delivery}" Value="Closed"><Setter Property="Text" Value="{DynamicResource Str_Memory_DeliveryDescClosed}"/></DataTrigger>
+                <DataTrigger Binding="{Binding Delivery}" Value="Review"><Setter Property="Text" Value="{DynamicResource Str_Memory_DeliveryDescReview}"/></DataTrigger>
+                <DataTrigger Binding="{Binding Delivery}" Value="Stale"><Setter Property="Text" Value="{DynamicResource Str_Memory_DeliveryDescStale}"/></DataTrigger>
+                <DataTrigger Binding="{Binding Delivery}" Value="HandoffsOff"><Setter Property="Text" Value="{DynamicResource Str_Memory_DeliveryDescHandoffsOff}"/></DataTrigger>
+                <DataTrigger Binding="{Binding Delivery}" Value="Advanced"><Setter Property="Text" Value="{DynamicResource Str_Memory_DeliveryDescAdvanced}"/></DataTrigger>
+                <DataTrigger Binding="{Binding Delivery}" Value="TaskDone"><Setter Property="Text" Value="{DynamicResource Str_Memory_DeliveryDescTaskDone}"/></DataTrigger>
+                <DataTrigger Binding="{Binding Delivery}" Value="Limit"><Setter Property="Text" Value="{DynamicResource Str_Memory_DeliveryDescLimit}"/></DataTrigger>
+                <DataTrigger Binding="{Binding Delivery}" Value="Unrelated"><Setter Property="Text" Value="{DynamicResource Str_Memory_DeliveryDescUnrelated}"/></DataTrigger>
+                <DataTrigger Binding="{Binding Delivery}" Value="Off"><Setter Property="Text" Value="{DynamicResource Str_Memory_DeliveryDescOff}"/></DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <DataTemplate x:Key="DeliveryTemplate">
+            <StackPanel Orientation="Horizontal">
+                <ui:SymbolIcon FontSize="14" Margin="0,0,4,0" VerticalAlignment="Center">
+                    <ui:SymbolIcon.Style>
+                        <Style TargetType="ui:SymbolIcon">
+                            <Setter Property="Symbol" Value="EyeOff16"/>
+                            <Setter Property="Foreground" Value="{DynamicResource AppSubtext0}"/>
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsDelivered}" Value="True">
+                                    <Setter Property="Symbol" Value="Share16"/>
+                                    <Setter Property="Foreground" Value="{DynamicResource AppBlue}"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </ui:SymbolIcon.Style>
+                </ui:SymbolIcon>
+                <TextBlock VerticalAlignment="Center">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock" BasedOn="{StaticResource FieldHint}">
+                            <Setter Property="Text" Value="{DynamicResource Str_Memory_DeliveryNo}"/>
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsDelivered}" Value="True">
+                                    <Setter Property="Text" Value="{DynamicResource Str_Memory_DeliveryYes}"/>
+                                    <Setter Property="Foreground" Value="{DynamicResource AppText}"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
+            </StackPanel>
+        </DataTemplate>
+
         <Style x:Key="EntrySourceText" TargetType="TextBlock" BasedOn="{StaticResource FieldHint}">
             <Setter Property="Text" Value="{Binding Note.Source}"/>
             <Style.Triggers>
@@ -283,14 +333,14 @@
             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="16,0,0,0">
                 <ui:Button Style="{StaticResource SecondaryButton}"
                            Command="{Binding ToggleConnectionCommand}"
-                           ToolTip="{DynamicResource Str_Memory_ConnectionTooltip}">
+                           ToolTip="{Binding ConnectionBadgeTooltip}">
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                         <Ellipse Width="8" Height="8" Margin="0,0,8,0" VerticalAlignment="Center">
                             <Ellipse.Style>
                                 <Style TargetType="Ellipse">
                                     <Setter Property="Fill" Value="{DynamicResource AppOverlay0}"/>
                                     <Style.Triggers>
-                                        <DataTrigger Binding="{Binding IsConnectionEnabled}" Value="True">
+                                        <DataTrigger Binding="{Binding HasReceived}" Value="True">
                                             <Setter Property="Fill" Value="{DynamicResource AppGreen}"/>
                                         </DataTrigger>
                                     </Style.Triggers>
@@ -462,6 +512,13 @@
                 </DockPanel>
                 <TextBlock Style="{StaticResource FieldHint}" TextWrapping="Wrap" Margin="0,6,0,0"
                            Text="{Binding ConnectionReport}"/>
+                <WrapPanel Margin="0,8,0,0"
+                           Visibility="{Binding IsConnectionEnabled, Converter={StaticResource BooleanToVisibilityConverter}}">
+                    <ui:Button Style="{StaticResource TextButton}" Content="{DynamicResource Str_Memory_SharingExclusionsTitle}" Margin="0,0,8,0"
+                               Command="{Binding ShowSharingDetailCommand}" CommandParameter="Exclusions"/>
+                    <ui:Button Style="{StaticResource TextButton}" Content="{DynamicResource Str_Memory_SharingSetupTitle}"
+                               Command="{Binding ShowSharingDetailCommand}" CommandParameter="Project instructions"/>
+                </WrapPanel>
 
                 <!-- Advanced options (hidden by default) -->
                 <Border Style="{StaticResource CardInner}" Margin="0,12,0,0"
@@ -490,19 +547,19 @@
             </StackPanel>
         </Border>
 
-        <!-- ===== 3. Top-level 3-tab section switcher (Records / AI Sharing / Review) ===== -->
+        <!-- ===== 3. Top-level 3-tab section switcher (Connections / Received / Files) ===== -->
         <DockPanel Grid.Row="2" Margin="24,0,24,12" LastChildFill="False">
             <Border DockPanel.Dock="Left" Style="{StaticResource SegmentTrack}">
                 <StackPanel Orientation="Horizontal">
-                    <ToggleButton Style="{StaticResource SegmentItem}" Content="{DynamicResource Str_Memory_RecordsTab}"
-                                  IsChecked="{Binding IsFilesSection, Mode=OneWay}"
-                                  Command="{Binding SelectSectionCommand}" CommandParameter="Files"/>
                     <ToggleButton Style="{StaticResource SegmentItem}" Content="{DynamicResource Str_Memory_SharingTab}"
                                   IsChecked="{Binding IsSharingSection, Mode=OneWay}"
                                   Command="{Binding SelectSectionCommand}" CommandParameter="Sharing"/>
                     <ToggleButton Style="{StaticResource SegmentItem}" Content="{Binding ReviewSectionLabel}"
                                   IsChecked="{Binding IsReviewSection, Mode=OneWay}"
                                   Command="{Binding SelectSectionCommand}" CommandParameter="Review"/>
+                    <ToggleButton Style="{StaticResource SegmentItem}" Content="{DynamicResource Str_Memory_RecordsTab}"
+                                  IsChecked="{Binding IsFilesSection, Mode=OneWay}"
+                                  Command="{Binding SelectSectionCommand}" CommandParameter="Files"/>
                 </StackPanel>
             </Border>
 
@@ -690,7 +747,7 @@
                 </Grid>
             </Grid>
 
-            <!-- ===== SECTION B: AI Sharing (What AI Sees / Exclusions / Setup) ===== -->
+            <!-- ===== SECTION B: Connections (overview, then the raw files behind it) ===== -->
             <Grid Visibility="{Binding IsSharingSection, Converter={StaticResource BooleanToVisibilityConverter}}">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto"/>
@@ -699,6 +756,9 @@
 
                 <!-- 1-line role explanation -->
                 <DockPanel Grid.Row="0" Margin="0,0,0,12">
+                    <ui:Button DockPanel.Dock="Right" Style="{StaticResource SecondaryButton}" Margin="16,0,0,0"
+                               Content="{DynamicResource Str_Memory_BackToOverview}" Command="{Binding CloseSharingDetailCommand}"
+                               Visibility="{Binding IsSharingDetail, Converter={StaticResource BooleanToVisibilityConverter}}"/>
                     <ui:SymbolIcon DockPanel.Dock="Left" Symbol="Share20" FontSize="15"
                                    Foreground="{DynamicResource AppBlue}" Margin="0,1,8,0" VerticalAlignment="Top"/>
                     <TextBlock Text="{DynamicResource Str_Memory_SharingBanner}"
@@ -707,7 +767,7 @@
 
                 <!-- Empty state when AI sharing is off -->
                 <Border Grid.Row="1" Style="{StaticResource Card}"
-                        Visibility="{Binding HasNoSharingItems, Converter={StaticResource BooleanToVisibilityConverter}}">
+                        Visibility="{Binding IsSharingOffVisible, Converter={StaticResource BooleanToVisibilityConverter}}">
                     <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" MaxWidth="460">
                         <TextBlock Text="{DynamicResource Str_Memory_SharingOffTitle}" FontSize="16" FontWeight="SemiBold"
                                    HorizontalAlignment="Center" Foreground="{DynamicResource AppText}"/>
@@ -716,11 +776,176 @@
                                    TextAlignment="Center" TextWrapping="Wrap" Margin="0,8,0,16"/>
                         <ui:Button Style="{StaticResource PrimaryButton}" Content="{DynamicResource Str_Memory_OpenConnectionSettings}"
                                    HorizontalAlignment="Center" Command="{Binding ToggleConnectionCommand}"/>
+                        <ui:Button Style="{StaticResource TextButton}" Content="{DynamicResource Str_Memory_ShowLocalDetails}"
+                                   HorizontalAlignment="Center" Margin="0,8,0,0" Command="{Binding ShowSharingDetailCommand}"
+                                   Visibility="{Binding HasSharingItems, Converter={StaticResource BooleanToVisibilityConverter}}"/>
                     </StackPanel>
                 </Border>
 
-                <!-- 2-pane AI Sharing viewer -->
-                <Grid Grid.Row="1" Visibility="{Binding HasSharingItems, Converter={StaticResource BooleanToVisibilityConverter}}">
+                <!-- B1. Connections at a glance -->
+                <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False"
+                              Visibility="{Binding IsOverviewVisible, Converter={StaticResource BooleanToVisibilityConverter}}">
+                    <StackPanel>
+                        <Grid Margin="0,0,0,16">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="32"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="32"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <Grid Grid.Column="0">
+                                <Border Style="{StaticResource Card}">
+                                    <StackPanel>
+                                        <TextBlock Text="{DynamicResource Str_Memory_OverviewReceived}" Style="{StaticResource FieldHint}"/>
+                                        <TextBlock Text="{Binding Overview.ReceivedCount}" FontSize="22" LineHeight="28" FontWeight="SemiBold" Margin="0,4"
+                                                   Foreground="{DynamicResource AppText}"/>
+                                        <TextBlock Text="{Binding Overview.ReceivedDetail}" Style="{StaticResource FieldHint}" TextWrapping="Wrap"/>
+                                    </StackPanel>
+                                </Border>
+                            </Grid>
+                            <ui:SymbolIcon Grid.Column="1" Symbol="ArrowRight20" FontSize="18" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                           Foreground="{DynamicResource AppSubtext0}"/>
+                            <Grid Grid.Column="2">
+                                <Border Style="{StaticResource Card}">
+                                    <StackPanel>
+                                        <TextBlock Text="{DynamicResource Str_Memory_OverviewPending}" Style="{StaticResource FieldHint}"/>
+                                        <TextBlock Text="{Binding Overview.PendingCount}" FontSize="22" LineHeight="28" FontWeight="SemiBold" Margin="0,4"
+                                                   Foreground="{DynamicResource AppText}"/>
+                                        <TextBlock Text="{Binding Overview.PendingDetail}" Style="{StaticResource FieldHint}" TextWrapping="Wrap"/>
+                                    </StackPanel>
+                                </Border>
+                            </Grid>
+                            <ui:SymbolIcon Grid.Column="3" Symbol="ArrowRight20" FontSize="18" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                           Foreground="{DynamicResource AppSubtext0}"/>
+                            <Grid Grid.Column="4">
+                                <Border Style="{StaticResource Card}">
+                                    <StackPanel>
+                                        <TextBlock Text="{DynamicResource Str_Memory_OverviewDelivered}" Style="{StaticResource FieldHint}"/>
+                                        <TextBlock Text="{Binding Overview.DeliveredCount}" FontSize="22" LineHeight="28" FontWeight="SemiBold" Margin="0,4"
+                                                   Foreground="{DynamicResource AppText}"/>
+                                        <TextBlock Text="{Binding Overview.DeliveredDetail}" Style="{StaticResource FieldHint}" TextWrapping="Wrap"/>
+                                    </StackPanel>
+                                </Border>
+                            </Grid>
+                        </Grid>
+
+                        <Border Style="{StaticResource Card}" Margin="0,0,0,16">
+                            <StackPanel>
+                                <DockPanel Margin="0,0,0,4">
+                                    <ui:Button DockPanel.Dock="Right" Style="{StaticResource SecondaryButton}" Content="{DynamicResource Str_Memory_ShowRawResume}"
+                                               Command="{Binding ShowSharingDetailCommand}" CommandParameter="Claude Code + Copilot"/>
+                                    <TextBlock Text="{DynamicResource Str_Memory_OverviewResumeTitle}" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center" Foreground="{DynamicResource AppText}"/>
+                                </DockPanel>
+                                <TextBlock Style="{StaticResource FieldHint}" Margin="0,0,0,12" Text="{Binding Overview.UpdatedText}"/>
+                                <TextBlock Style="{StaticResource FieldHint}" Margin="0,0,0,12" TextWrapping="Wrap" Text="{DynamicResource Str_Memory_OverviewNoDelivered}"
+                                           Visibility="{Binding Overview.HasNoDelivered, Converter={StaticResource BooleanToVisibilityConverter}}"/>
+                                <ItemsControl ItemsSource="{Binding Overview.Delivered}" Focusable="False">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Border BorderBrush="{DynamicResource AppBorderSubtle}" BorderThickness="0,1,0,0" Padding="0,12">
+                                                <DockPanel>
+                                                    <ui:Button DockPanel.Dock="Right" Style="{StaticResource TextButton}" Content="{DynamicResource Str_Memory_OpenRecord}"
+                                                               Margin="16,0,0,0" VerticalAlignment="Top"
+                                                               Command="{Binding DataContext.OpenDeliveredEntryCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                               CommandParameter="{Binding RequestId}"/>
+                                                    <StackPanel>
+                                                        <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+                                                            <Border Style="{StaticResource BadgeInfo}" Margin="0,0,8,0">
+                                                                <TextBlock Text="{Binding Reason}" Style="{StaticResource BadgeText}"/>
+                                                            </Border>
+                                                            <TextBlock Text="{Binding Meta}" Style="{StaticResource FieldHint}" VerticalAlignment="Center"/>
+                                                        </StackPanel>
+                                                        <TextBlock Text="{Binding Text}" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" LineHeight="20" MaxHeight="40"
+                                                                   ToolTip="{Binding Text}" Foreground="{DynamicResource AppText}"/>
+                                                        <TextBlock Style="{StaticResource FieldHint}" TextWrapping="Wrap" Margin="0,4,0,0"
+                                                                   Visibility="{Binding HasNext, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                                            <Run Text="{DynamicResource Str_Memory_NextStep}" FontWeight="SemiBold"/><Run Text=": "/><Run Text="{Binding Next, Mode=OneWay}"/>
+                                                        </TextBlock>
+                                                    </StackPanel>
+                                                </DockPanel>
+                                            </Border>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+
+                                <Border BorderBrush="{DynamicResource AppBorderSubtle}" BorderThickness="0,1,0,0" Padding="0,12">
+                                    <StackPanel>
+                                        <TextBlock Text="{DynamicResource Str_Memory_OverviewTasksTitle}" Style="{StaticResource FieldLabel}" Margin="0,0,0,4"/>
+                                        <TextBlock Style="{StaticResource FieldHint}" Text="{DynamicResource Str_Memory_OverviewNoTasks}"
+                                                   Visibility="{Binding Overview.HasNoTasks, Converter={StaticResource BooleanToVisibilityConverter}}"/>
+                                        <ItemsControl ItemsSource="{Binding Overview.Tasks}" Focusable="False">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <DockPanel Margin="0,4">
+                                                        <TextBlock DockPanel.Dock="Right" Text="{Binding Detail}" Style="{StaticResource FieldHint}" Margin="16,0,0,0"/>
+                                                        <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource AppText}"/>
+                                                    </DockPanel>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                        <TextBlock Style="{StaticResource FieldHint}" Margin="0,4,0,0" Text="{Binding Overview.MoreTasks}"
+                                                   Visibility="{Binding Overview.MoreTasks, Converter={StaticResource NullOrEmptyToVisConverter}}"/>
+                                    </StackPanel>
+                                </Border>
+
+                                <Border BorderBrush="{DynamicResource AppBorderSubtle}" BorderThickness="0,1,0,0" Padding="0,12">
+                                    <StackPanel>
+                                        <TextBlock Text="{DynamicResource Str_Memory_OverviewWithheldTitle}" Style="{StaticResource FieldLabel}" Margin="0,0,0,4"/>
+                                        <TextBlock Style="{StaticResource FieldHint}" TextWrapping="Wrap" Text="{DynamicResource Str_Memory_OverviewWithheldFiles}"/>
+                                        <TextBlock Style="{StaticResource FieldHint}" TextWrapping="Wrap" Margin="0,4,0,0" Text="{Binding Overview.WithheldText}"
+                                                   Visibility="{Binding Overview.WithheldText, Converter={StaticResource NullOrEmptyToVisConverter}}"/>
+                                    </StackPanel>
+                                </Border>
+                            </StackPanel>
+                        </Border>
+
+                        <Border Style="{StaticResource Card}">
+                            <StackPanel>
+                                <DockPanel Margin="0,0,0,4">
+                                    <ui:Button DockPanel.Dock="Right" Style="{StaticResource SecondaryButton}" Content="{DynamicResource Str_Memory_OpenConnectionSettings}"
+                                               Command="{Binding ToggleConnectionCommand}"/>
+                                    <TextBlock Text="{DynamicResource Str_Memory_OverviewToolsTitle}" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center" Foreground="{DynamicResource AppText}"/>
+                                </DockPanel>
+                                <TextBlock Style="{StaticResource FieldHint}" Margin="0,0,0,12" TextWrapping="Wrap" Text="{DynamicResource Str_Memory_OverviewToolsHint}"/>
+                                <ItemsControl ItemsSource="{Binding Overview.Tools}" Focusable="False">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Border BorderBrush="{DynamicResource AppBorderSubtle}" BorderThickness="0,1,0,0" Padding="0,12">
+                                                <DockPanel>
+                                                    <Border DockPanel.Dock="Right" Margin="16,0,0,0" VerticalAlignment="Center">
+                                                        <Border.Style>
+                                                            <Style TargetType="Border" BasedOn="{StaticResource Badge}">
+                                                                <Style.Triggers>
+                                                                    <DataTrigger Binding="{Binding State}" Value="Received">
+                                                                        <Setter Property="Background" Value="{DynamicResource SoftGreenBg}"/>
+                                                                        <Setter Property="BorderBrush" Value="{DynamicResource SoftGreenBorder}"/>
+                                                                    </DataTrigger>
+                                                                    <DataTrigger Binding="{Binding State}" Value="Setup">
+                                                                        <Setter Property="Background" Value="{DynamicResource SoftYellowBg}"/>
+                                                                        <Setter Property="BorderBrush" Value="{DynamicResource SoftYellowBorder}"/>
+                                                                    </DataTrigger>
+                                                                </Style.Triggers>
+                                                            </Style>
+                                                        </Border.Style>
+                                                        <TextBlock Text="{Binding StateLabel}" Style="{StaticResource BadgeText}"/>
+                                                    </Border>
+                                                    <StackPanel>
+                                                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" Foreground="{DynamicResource AppText}"/>
+                                                        <TextBlock Text="{Binding Detail}" Style="{StaticResource FieldHint}" TextWrapping="Wrap" Margin="0,2,0,0"/>
+                                                    </StackPanel>
+                                                </DockPanel>
+                                            </Border>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </ScrollViewer>
+
+                <!-- B2. Raw files, exclusion rules and setup text -->
+                <Grid Grid.Row="1" Visibility="{Binding IsSharingDetail, Converter={StaticResource BooleanToVisibilityConverter}}">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="340" MinWidth="240"/>
                         <ColumnDefinition Width="16"/>
@@ -881,6 +1106,7 @@
                                                 </DockPanel>
                                                 <TextBlock Text="{Binding Text}" TextWrapping="Wrap" TextTrimming="CharacterEllipsis"
                                                            LineHeight="20" MaxHeight="40" Foreground="{DynamicResource AppText}"/>
+                                                <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource DeliveryTemplate}" Margin="0,8,0,0"/>
                                             </StackPanel>
                                         </DataTemplate>
                                     </ListBox.ItemTemplate>
@@ -967,7 +1193,13 @@
                                                     <TextBlock Style="{StaticResource EntryVerificationText}" Margin="0" VerticalAlignment="Center"/>
                                                 </StackPanel>
                                             </StackPanel>
-                                            <TextBlock DataContext="{Binding Entry}" Style="{StaticResource EntryStateDescription}" Margin="0,8,0,16"/>
+                                            <TextBlock DataContext="{Binding Entry}" Style="{StaticResource EntryStateDescription}" Margin="0,8,0,12"/>
+                                            <Border Style="{StaticResource CardInner}" Margin="0,0,0,16">
+                                                <StackPanel>
+                                                    <ContentPresenter Content="{Binding Entry}" ContentTemplate="{StaticResource DeliveryTemplate}"/>
+                                                    <TextBlock DataContext="{Binding Entry}" Style="{StaticResource DeliveryReasonText}" Margin="0,4,0,0"/>
+                                                </StackPanel>
+                                            </Border>
 
                                             <StackPanel Visibility="{Binding IsEntryOpen, Converter={StaticResource BooleanToVisibilityConverter}}" Margin="0,0,0,16">
                                                 <TextBlock Text="{DynamicResource Str_Memory_SummaryEditable}" Style="{StaticResource FieldLabel}"/>

@@ -13,7 +13,7 @@ A Windows desktop app for managing multiple projects, maintaining shared context
 
 Switch AI tools without losing track of what was decided, what was verified, or what to check next. Curia acts as the project-scoped bridge across Claude Code, GitHub Copilot (VS Code Chat / CLI), Codex, and Antigravity, keeping Asana tasks, local tasks, decision logs, and Memory as the source of truth.
 
-1. Open `Memory` -> `AI Sharing` for a project or workstream, choose one or more local `Work root` folders (the project root and/or repositories under `development/source/<repo>`), and configure what to share (task references, handoff intake, MCP or file bridge).
+1. Open `Memory` for a project or workstream, click the connection button in the top-right corner, choose one or more local `Work root` folders (the project root and/or repositories under `development/source/<repo>`), and configure what to share (task references, handoff intake, MCP or file bridge).
 2. Click `Save & set up` to install the `curia-resume` and `curia-remember` skills and client instructions.
    - When a `Work root` is a Git repository (such as `development/source/<repo>`), Curia writes `CLAUDE.local.md`, `.github/instructions/curia.local.instructions.md`, `AGENTS.override.md`, `.agents/rules/curia.local.md`, `.claude/skills/curia-*`, and `.agents/skills/curia-*` and automatically registers them in `.git/info/exclude` so your repository and `.gitignore` stay clean.
 3. Click `Test connection` / `Copy test prompt` to verify both clients, then resume any session with "where did I leave off?" or hand off progress naturally during normal work.
@@ -134,7 +134,7 @@ Required config files are created automatically in `%USERPROFILE%\.curia\` when 
 
 1. Open `Setup`, enter a `Project Name` (e.g., `TestProject`), and click `Setup Project`.
 2. Open `Dashboard` to see the project and start editing `current_focus.md` in `Editor`.
-3. To share context across Claude Code and GitHub Copilot, open `Memory` -> `AI Sharing`, set the `Work root`, and click `Save & set up`.
+3. To share context across Claude Code and GitHub Copilot, open `Memory`, click the connection button in the top-right corner, set the `Work root`, and click `Save & set up`.
 
 ## Requirements
 

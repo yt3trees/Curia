@@ -55,6 +55,7 @@ public partial class MemoryViewModel : ObservableObject
         OnPropertyChanged(nameof(EntryCategoryLabel));
         Filter();
         RebuildSharingItems();
+        RebuildOverview();
         RebuildWorkRootCandidates(Project);
         ProposalPreview?.RefreshAllLocalizedTexts();
         ConsolidationPreview?.RefreshLocalizedTexts();
@@ -105,7 +106,10 @@ public partial class MemoryViewModel : ObservableObject
     [ObservableProperty] private bool consolidationBusy;
 
     // Simplified navigation & settings state
-    [ObservableProperty] private string selectedSection = "Files";
+    [ObservableProperty] private string selectedSection = "Sharing";
+    [ObservableProperty] private bool isSharingDetail;
+    [ObservableProperty] private MemoryOverview? overview;
+    private MemorySetupCheck? _setupCheck;
     [ObservableProperty] private string selectedReviewKind = "Handoffs";
     [ObservableProperty] private bool isConnectionOpen;
     [ObservableProperty] private bool showAdvancedConnection;
@@ -115,6 +119,13 @@ public partial class MemoryViewModel : ObservableObject
     public bool IsFilesSection => SelectedSection == "Files";
     public bool IsSharingSection => SelectedSection == "Sharing";
     public bool IsReviewSection => SelectedSection == "Review";
+    public bool IsConnectionOff => Snapshot is { Options.Enabled: false };
+    public bool IsOverviewVisible => !IsSharingDetail && IsConnectionEnabled;
+    public bool IsSharingOffVisible => !IsSharingDetail && IsConnectionOff;
+    /// <summary>The mode is only a setting. This is true once an AI tool actually sent something.</summary>
+    public bool HasReceived => IsConnectionEnabled && (Snapshot!.Entries.Count > 0 || Snapshot.LastProbe != null);
+    public string ConnectionBadgeTooltip => Loc.Get(!IsConnectionEnabled ? "Str_Memory_ConnectionTooltip"
+        : HasReceived ? "Str_Memory_ConnectionReceivedTooltip" : "Str_Memory_ConnectionUnconfirmedTooltip");
     public bool IsHandoffsReview => SelectedReviewKind == "Handoffs";
     public bool IsProposalsReview => SelectedReviewKind == "Proposals";
     public bool IsDuplicatesReview => SelectedReviewKind == "Duplicates";
@@ -270,9 +281,49 @@ public partial class MemoryViewModel : ObservableObject
     {
         if (section is not ("Files" or "Sharing" or "Review")) return;
         SelectedSection = section;
+        IsSharingDetail = false;
+        // Clicking the selected segment must not clear it.
+        OnSelectedSectionChanged(section);
         if (section != "Review") return;
         HandoffFilter = "Inbox";
         AutoSelectNonEmptyReviewKind();
+    }
+
+    /// <summary>Shows the raw resume, the exclusion rules or the setup text behind the connections view.</summary>
+    [RelayCommand]
+    private void ShowSharingDetail(string? name)
+    {
+        SelectedSection = "Sharing";
+        IsSharingDetail = true;
+        SelectedSharingItem = SharingItems.FirstOrDefault(i => i.Source.Name == name) ?? SelectedSharingItem;
+    }
+
+    [RelayCommand]
+    private void CloseSharingDetail() => IsSharingDetail = false;
+
+    [RelayCommand]
+    private void OpenDeliveredEntry(string? id)
+    {
+        if (Snapshot?.Entries.FirstOrDefault(e => e.Note.RequestId == id) is not { } target) return;
+        SelectedSection = "Review";
+        SelectedReviewKind = "Handoffs";
+        HandoffFilter = FilterOf(target);
+        Entry = VisibleEntries.FirstOrDefault(e => e.Note.RequestId == id);
+    }
+
+    private void RebuildOverview()
+    {
+        Overview = Snapshot is { Options.Enabled: true } data
+            ? MemoryOverview.Build(data, _setupCheck, ReviewBadgeCount) : null;
+        foreach (var name in new[] { nameof(IsConnectionOff), nameof(IsOverviewVisible), nameof(IsSharingOffVisible),
+            nameof(HasReceived), nameof(ConnectionBadgeTooltip) })
+            OnPropertyChanged(name);
+    }
+
+    partial void OnIsSharingDetailChanged(bool value)
+    {
+        OnPropertyChanged(nameof(IsOverviewVisible));
+        OnPropertyChanged(nameof(IsSharingOffVisible));
     }
 
     [RelayCommand]
@@ -770,6 +821,7 @@ public partial class MemoryViewModel : ObservableObject
         OnPropertyChanged(nameof(ConnectionBadgeLabel));
         OnPropertyChanged(nameof(HasUnsavedConnection));
         NotifyReviewCountsChanged();
+        RebuildOverview();
         RebuildVisibleEntries();
     }
 
@@ -1488,12 +1540,6 @@ public partial class MemoryViewModel : ObservableObject
         SelectedFileItem = next;
     }
 
-    private static string CleanStatus(string? raw)
-    {
-        if (string.IsNullOrWhiteSpace(raw)) return "";
-        return raw.TrimStart(' ', '·', '\t').Trim();
-    }
-
     [RelayCommand] private Task RefreshAsync() => ReloadAsync(false);
     [RelayCommand] private Task SaveAsync() => ReloadAsync(false,
         new(Root, Enabled, Intake, ShareTitles, ShareHandoffs, Tasks, Intake && McpHandoffs,
@@ -1516,6 +1562,8 @@ public partial class MemoryViewModel : ObservableObject
         {
             var installed = MemoryService.Install(project, stream, Snapshot, _hub);
             ConnectionReport = installed + "\n" + MemoryService.Install(project, stream, Snapshot, _hub, checkOnly: true);
+            _setupCheck = MemoryService.CheckSetup(project, stream, Snapshot, _hub);
+            RebuildOverview();
         }
         catch (Exception ex) { ConnectionReport = ex.Message; }
     }
@@ -1581,7 +1629,7 @@ public partial class MemoryViewModel : ObservableObject
             _scopeGeneration++;
             _all = []; Files = []; File = null; FileGroups = []; SelectedFileItem = null;
             SharingItems = []; SelectedSharingItem = null;
-            Entry = null; Snapshot = null; Proposals = []; Proposal = null;
+            Entry = null; _setupCheck = null; Snapshot = null; Proposals = []; Proposal = null;
             ClearReviewState();
             Query = ""; Kind = "All"; SelectedCategory = CategoryOptions.FirstOrDefault(); _additionalRoots = []; Root = "";
             RebuildWorkRootCandidates(p);
@@ -1599,10 +1647,15 @@ public partial class MemoryViewModel : ObservableObject
             if (request != _generation) return;
             var items = await Task.Run(() => _catalog.ReadAsync(p, id, data, ct), ct);
             if (request != _generation) return;
+            // The setup files rarely change and can be on a network drive, so passive refreshes reuse the result.
+            var setup = !data.Options.Enabled ? null : passive && _setupCheck != null ? _setupCheck
+                : await Task.Run(() => MemoryService.CheckSetup(p, id, data, _hub), ct);
+            if (request != _generation) return;
             if (passive && HasReviewInteraction) { Ready = wasReady; return; }
             // The list drops its selection when the records are replaced, so remember it.
             var openEntry = Entry;
             var draft = action == "" && IsEntryDirty ? Correction : null;
+            _setupCheck = setup;
             Snapshot = data;
             if (_probeId != null && data.LastProbe?.StartsWith(_probeId + " · ", StringComparison.Ordinal) == true)
             {
@@ -1622,14 +1675,15 @@ public partial class MemoryViewModel : ObservableObject
             }
             _all = items;
             RebuildSharingItems();
+            // Proposals and duplicates are part of the pending count.
+            RebuildOverview();
             Filter();
             SelectEntry(openEntry?.Note.RequestId, order);
             if (draft != null && IsEntryOpen && Entry!.Note.RequestId == openEntry!.Note.RequestId && Entry.Version == openEntry.Version)
                 Correction = draft;
-            var cleaned = CleanStatus(data.Status);
-            Status = items.Count == 0
-                ? Loc.Format("Str_Memory_StatusNoteFormat", cleaned, Loc.Get("Str_Memory_NoFilesYet"))
-                : cleaned;
+            Status = data.IntakeErrors.Count > 0
+                ? Loc.Format("Str_Memory_IntakeErrorsFormat", data.IntakeErrors.Count, string.Join(", ", data.IntakeErrors.Take(3)))
+                : items.Count == 0 ? Loc.Get("Str_Memory_NoFilesYet") : "";
             Ready = true;
             if (action != "") EntryAdvanced?.Invoke();
         }

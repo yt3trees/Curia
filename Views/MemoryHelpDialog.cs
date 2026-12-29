@@ -393,9 +393,9 @@ public static class MemoryHelpDialog
 
         var tabs = new[]
         {
-            (Loc.Get("Str_Memory_RecordsTab"), Loc.Get("Str_Memory_HelpTab1Desc"), SymbolRegular.FolderOpen20),
             (Loc.Get("Str_Memory_SharingTab"), Loc.Get("Str_Memory_HelpTab2Desc"), SymbolRegular.Share20),
             (Loc.Get("Str_Memory_Review"), Loc.Get("Str_Memory_HelpTab3Desc"), SymbolRegular.CheckmarkSquare20),
+            (Loc.Get("Str_Memory_RecordsTab"), Loc.Get("Str_Memory_HelpTab1Desc"), SymbolRegular.FolderOpen20),
         };
 
         for (int i = 0; i < tabs.Length; i++)

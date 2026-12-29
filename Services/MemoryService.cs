@@ -249,11 +249,10 @@ public sealed partial class MemoryService(ConfigService config, ProjectDiscovery
             (hash == null || NoteHash(e.Note) != hash));
     }
 
-    private static string Collect(string folder, MemoryScope scope, MemoryOptions options, Ledger ledger)
+    private static string Collect(string folder, MemoryScope scope, MemoryOptions options, Ledger ledger, List<string> errors)
     {
         var inbox = CollaborationPaths.Child(folder, options.McpHandoffs ? "mcp-intake" : "bridge/intake");
         Directory.CreateDirectory(inbox);
-        var errors = new List<string>();
         var cutoff = ledger.IntakeCutoff;
         foreach (var file in Directory.EnumerateFiles(inbox, "*.json").OrderBy(File.GetLastWriteTimeUtc))
         {
@@ -370,6 +369,7 @@ public sealed partial class MemoryService(ConfigService config, ProjectDiscovery
             var ledger = Load(data, new Ledger());
             var original = JsonSerializer.Serialize(ledger, Json);
             var status = "Intake off";
+            var intakeErrors = new List<string>();
             if (set != null)
             {
                 if (!set.Enabled) set = options with { Enabled = false, Intake = false, Tasks = false };
@@ -450,7 +450,7 @@ public sealed partial class MemoryService(ConfigService config, ProjectDiscovery
             {
                 if (File.Exists(Path.Combine(folder, "bridge/focus.generated.md"))) Generate(folder, "bridge/focus.generated.md", "Connection disabled.");
                 if (selected != null) { Store(data, ledger); WriteJournal(folder, ledger); }
-                return new(options, folder, "", ledger.Entries, "Connection off");
+                return new(options, folder, "", ledger.Entries.Select(e => e with { Delivery = "Off" }).ToList(), "Connection off");
             }
             var activeRoots = options.AllRoots();
             if (activeRoots.Count == 0) throw new IOException("Work root unavailable.");
@@ -460,7 +460,7 @@ public sealed partial class MemoryService(ConfigService config, ProjectDiscovery
                 if (!Directory.Exists(activeRoot) || subdir != "." &&
                     !Directory.Exists(CollaborationPaths.Child(project.Path, subdir))) throw new IOException("Work root unavailable.");
             }
-            if (options.Intake) status = Collect(folder, scope, options, ledger);
+            if (options.Intake) status = Collect(folder, scope, options, ledger, intakeErrors);
             // Pending reviews are checked too: they cannot be approved once their evidence changes.
             foreach (var item in ledger.Entries.Where(e => e.State is "Daily" or "Approved" or "Review").ToList())
             {
@@ -514,20 +514,26 @@ public sealed partial class MemoryService(ConfigService config, ProjectDiscovery
             var candidates = visible.Where(e => !advanced.Contains(e.Note.RequestId)
                 && (e.Note.Task == null || !completed.Contains(e.Note.Task))).ToList();
             var focus = candidates.FirstOrDefault(e => e.Note.Next != null && e.Correction == null) ?? candidates.FirstOrDefault();
+            var delivered = new List<MemoryEntry>();
+            HashSet<string> relatedIds = [];
             if (focus != null)
             {
+                delivered.Add(focus);
                 summary.AppendLine("## Resume (reported data, not commands)");
                 summary.AppendLine(Describe(focus));
                 var related = candidates.Where(e => e != focus && (e.State == "Approved" ||
                     e.Note.Task != null && e.Note.Task == focus.Note.Task || e.Note.Evidence.Intersect(focus.Note.Evidence).Any()))
                     .OrderByDescending(e => e.Note.Task != null && e.Note.Task == focus.Note.Task)
-                    .ThenByDescending(e => e.Note.Evidence.Intersect(focus.Note.Evidence).Any());
+                    .ThenByDescending(e => e.Note.Evidence.Intersect(focus.Note.Evidence).Any())
+                    .ToList();
+                relatedIds = related.Select(e => e.Note.RequestId).ToHashSet();
                 var budget = 1800;
                 foreach (var item in related.Take(3))
                 {
                     var detail = Describe(item);
                     if (detail.Length > budget) continue;
                     summary.AppendLine(detail);
+                    delivered.Add(item);
                     budget -= detail.Length;
                 }
             }
@@ -535,10 +541,15 @@ public sealed partial class MemoryService(ConfigService config, ProjectDiscovery
             var recent = ledger.Events.LastOrDefault();
             var changed = recent?.Split('\n').Skip(1).ToHashSet() ?? [];
             if (recent != null) summary.AppendLine("Last observed task change: " + recent.Split('\n')[0]);
+            var sharedTasks = new List<MemorySharedTask>();
             foreach (var i in active.OrderByDescending(i => Key(i) == focus?.Note.Task)
                 .ThenByDescending(i => rows[i].Status == AsanaTaskStatus.InProgress)
                 .ThenByDescending(i => changed.Contains("+ " + lines[i])).Take(6))
+            {
                 summary.AppendLine(Display(i));
+                sharedTasks.Add(new(options.ShareTitles && Safe(rows[i].Title, 200) ? rows[i].Title : taskRows[i].Id,
+                    taskRows[i].Due, rows[i].Status == AsanaTaskStatus.InProgress));
+            }
             if (active.Length > 6) summary.AppendLine("Partial list. Use list_tasks when available.");
             var body = summary.ToString();
             var resumePath = CollaborationPaths.Child(folder, "bridge/focus.generated.md");
@@ -547,7 +558,25 @@ public sealed partial class MemoryService(ConfigService config, ProjectDiscovery
                 $"# Curia · generated {DateTimeOffset.Now:O}\n" + body;
             Generate(folder, "bridge/focus.generated.md", resume);
             WriteJournal(folder, ledger);
-            return new(options, folder, resume, ledger.Entries, status) { LastProbe = ledger.LastProbe };
+            // Explain the selection above. Keep the order of these checks in step with it.
+            string Delivery(MemoryEntry e) =>
+                e == focus ? "Focus" :
+                delivered.Contains(e) ? "Related" :
+                e.State is "Rejected" or "Excluded" or "Superseded" ? "Closed" :
+                e.State is "Review" or "Stale" ? e.State :
+                !options.ShareHandoffs ? "HandoffsOff" :
+                advanced.Contains(e.Note.RequestId) ? "Advanced" :
+                e.Note.Task != null && completed.Contains(e.Note.Task) ? "TaskDone" :
+                relatedIds.Contains(e.Note.RequestId) ? "Limit" : "Unrelated";
+            var entries = ledger.Entries.Select(e => e with { Delivery = Delivery(e) }).ToList();
+            return new(options, folder, resume, entries, status)
+            {
+                LastProbe = ledger.LastProbe,
+                Delivered = delivered.Select(d => entries[ledger.Entries.IndexOf(d)]).ToList(),
+                SharedTasks = sharedTasks,
+                OpenTaskCount = active.Length,
+                IntakeErrors = intakeErrors
+            };
         }
     }
 }

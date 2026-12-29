@@ -15,6 +15,9 @@ public sealed record MemoryEntry(
     string[] EvidenceVersions, string? Category = null, string? Correction = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] DateTimeOffset? Closed = null)
 {
+    /// <summary>Why this record is or is not in the generated resume. Set on snapshots only, never saved.</summary>
+    [JsonIgnore] public string Delivery { get; init; } = "";
+    [JsonIgnore] public bool IsDelivered => Delivery is "Focus" or "Related";
     [JsonIgnore] public string Text => Correction ?? Note.Summary;
     [JsonIgnore] public string Label => $"{State} · {Note.Source} · {Text}";
 }
@@ -39,8 +42,15 @@ public sealed record MemoryOptions(string Root, bool Enabled = false, bool Intak
         return list;
     }
 }
+/// <summary>A task line of the resume. Title is the task ID when titles are not shared.</summary>
+public sealed record MemorySharedTask(string Title, string Due, bool InProgress);
 public sealed record MemorySnapshot(MemoryOptions Options, string Folder, string Resume,
     IReadOnlyList<MemoryEntry> Entries, string Status)
 {
     public string? LastProbe { get; init; }
+    /// <summary>Records in the resume, in the order AI tools read them.</summary>
+    public IReadOnlyList<MemoryEntry> Delivered { get; init; } = [];
+    public IReadOnlyList<MemorySharedTask> SharedTasks { get; init; } = [];
+    public int OpenTaskCount { get; init; }
+    public IReadOnlyList<string> IntakeErrors { get; init; } = [];
 }
