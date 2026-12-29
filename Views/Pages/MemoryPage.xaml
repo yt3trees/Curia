@@ -9,7 +9,7 @@
                      DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}">
             <MenuItem Header="{DynamicResource Str_Memory_ExcludeFromMemory}"
                       Command="{Binding ReviewCommand}" CommandParameter="Exclude"
-                      IsEnabled="{Binding CanActOnEntry}"/>
+                      IsEnabled="{Binding Ready}"/>
             <MenuItem Header="{DynamicResource Str_Memory_KeepAsFollowUp}"
                       Command="{Binding ReviewCommand}" CommandParameter="Follow-up"
                       IsEnabled="{Binding CanKeepAsFollowUp}"/>
@@ -29,15 +29,100 @@
             </Style.Triggers>
         </Style>
 
-        <Style x:Key="EntryStateBadge" TargetType="Border" BasedOn="{StaticResource BadgeInfo}">
+        <!-- Color, icon and text together tell the states apart -->
+        <Style x:Key="EntryStateBadge" TargetType="Border" BasedOn="{StaticResource Badge}">
             <Style.Triggers>
-                <DataTrigger Binding="{Binding State}" Value="Daily"><Setter Property="ToolTip" Value="{DynamicResource Str_Memory_EntryStateDailyDesc}"/></DataTrigger>
-                <DataTrigger Binding="{Binding State}" Value="Review"><Setter Property="ToolTip" Value="{DynamicResource Str_Memory_EntryStateReviewDesc}"/></DataTrigger>
-                <DataTrigger Binding="{Binding State}" Value="Stale"><Setter Property="ToolTip" Value="{DynamicResource Str_Memory_EntryStateStaleDesc}"/></DataTrigger>
-                <DataTrigger Binding="{Binding State}" Value="Approved"><Setter Property="ToolTip" Value="{DynamicResource Str_Memory_EntryStateApprovedDesc}"/></DataTrigger>
-                <DataTrigger Binding="{Binding State}" Value="Excluded"><Setter Property="ToolTip" Value="{DynamicResource Str_Memory_EntryStateExcludedDesc}"/></DataTrigger>
-                <DataTrigger Binding="{Binding State}" Value="Rejected"><Setter Property="ToolTip" Value="{DynamicResource Str_Memory_EntryStateRejectedDesc}"/></DataTrigger>
-                <DataTrigger Binding="{Binding State}" Value="Superseded"><Setter Property="ToolTip" Value="{DynamicResource Str_Memory_EntryStateSupersededDesc}"/></DataTrigger>
+                <DataTrigger Binding="{Binding State}" Value="Daily">
+                    <Setter Property="Background" Value="{DynamicResource SoftNeutralBg}"/>
+                    <Setter Property="BorderBrush" Value="{DynamicResource SoftNeutralBorder}"/>
+                    <Setter Property="ToolTip" Value="{DynamicResource Str_Memory_EntryStateDailyDesc}"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding State}" Value="Review">
+                    <Setter Property="Background" Value="{DynamicResource SoftBlueBg}"/>
+                    <Setter Property="BorderBrush" Value="{DynamicResource SoftBlueBorder}"/>
+                    <Setter Property="ToolTip" Value="{DynamicResource Str_Memory_EntryStateReviewDesc}"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding State}" Value="Stale">
+                    <Setter Property="Background" Value="{DynamicResource SoftYellowBg}"/>
+                    <Setter Property="BorderBrush" Value="{DynamicResource SoftYellowBorder}"/>
+                    <Setter Property="ToolTip" Value="{DynamicResource Str_Memory_EntryStateStaleDesc}"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding State}" Value="Approved">
+                    <Setter Property="Background" Value="{DynamicResource SoftGreenBg}"/>
+                    <Setter Property="BorderBrush" Value="{DynamicResource SoftGreenBorder}"/>
+                    <Setter Property="ToolTip" Value="{DynamicResource Str_Memory_EntryStateApprovedDesc}"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding State}" Value="Excluded">
+                    <Setter Property="Background" Value="{DynamicResource SoftNeutralBg}"/>
+                    <Setter Property="BorderBrush" Value="{DynamicResource SoftNeutralBorder}"/>
+                    <Setter Property="ToolTip" Value="{DynamicResource Str_Memory_EntryStateExcludedDesc}"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding State}" Value="Rejected">
+                    <Setter Property="Background" Value="{DynamicResource SoftRedBg}"/>
+                    <Setter Property="BorderBrush" Value="{DynamicResource SoftRedBorder}"/>
+                    <Setter Property="ToolTip" Value="{DynamicResource Str_Memory_EntryStateRejectedDesc}"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding State}" Value="Superseded">
+                    <Setter Property="Background" Value="{DynamicResource SoftNeutralBg}"/>
+                    <Setter Property="BorderBrush" Value="{DynamicResource SoftNeutralBorder}"/>
+                    <Setter Property="ToolTip" Value="{DynamicResource Str_Memory_EntryStateSupersededDesc}"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <Style x:Key="EntryStateIcon" TargetType="ui:SymbolIcon">
+            <Setter Property="FontSize" Value="16"/>
+            <Setter Property="Margin" Value="0,0,4,0"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding State}" Value="Daily">
+                    <Setter Property="Symbol" Value="ArrowDownload16"/>
+                    <Setter Property="Foreground" Value="{DynamicResource AppSubtext0}"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding State}" Value="Review">
+                    <Setter Property="Symbol" Value="Eye16"/>
+                    <Setter Property="Foreground" Value="{DynamicResource AppBlue}"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding State}" Value="Stale">
+                    <Setter Property="Symbol" Value="Warning16"/>
+                    <Setter Property="Foreground" Value="{DynamicResource AppYellow}"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding State}" Value="Approved">
+                    <Setter Property="Symbol" Value="CheckmarkCircle16"/>
+                    <Setter Property="Foreground" Value="{DynamicResource AppGreen}"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding State}" Value="Excluded">
+                    <Setter Property="Symbol" Value="SubtractCircle16"/>
+                    <Setter Property="Foreground" Value="{DynamicResource AppSubtext0}"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding State}" Value="Rejected">
+                    <Setter Property="Symbol" Value="DismissCircle16"/>
+                    <Setter Property="Foreground" Value="{DynamicResource AppRed}"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding State}" Value="Superseded">
+                    <Setter Property="Symbol" Value="ArrowSwap16"/>
+                    <Setter Property="Foreground" Value="{DynamicResource AppSubtext0}"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <DataTemplate x:Key="EntryStateTemplate">
+            <Border Style="{StaticResource EntryStateBadge}" HorizontalAlignment="Left">
+                <StackPanel Orientation="Horizontal">
+                    <ui:SymbolIcon Style="{StaticResource EntryStateIcon}"/>
+                    <TextBlock Style="{StaticResource EntryStateText}"/>
+                </StackPanel>
+            </Border>
+        </DataTemplate>
+
+        <Style x:Key="EntrySourceText" TargetType="TextBlock" BasedOn="{StaticResource FieldHint}">
+            <Setter Property="Text" Value="{Binding Note.Source}"/>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding Note.Source}" Value="claude_code"><Setter Property="Text" Value="Claude Code"/></DataTrigger>
+                <DataTrigger Binding="{Binding Note.Source}" Value="copilot_cli"><Setter Property="Text" Value="Copilot CLI"/></DataTrigger>
+                <DataTrigger Binding="{Binding Note.Source}" Value="copilot_chat"><Setter Property="Text" Value="Copilot Chat"/></DataTrigger>
+                <DataTrigger Binding="{Binding Note.Source}" Value="codex_cli"><Setter Property="Text" Value="Codex CLI"/></DataTrigger>
+                <DataTrigger Binding="{Binding Note.Source}" Value="antigravity"><Setter Property="Text" Value="Antigravity"/></DataTrigger>
             </Style.Triggers>
         </Style>
 
@@ -598,7 +683,7 @@
                                     </StackPanel>
                                 </DockPanel>
 
-                                <controls:MarkdownView Markdown="{Binding SelectedFileItem.Body}"/>
+                                <controls:MarkdownView x:Name="RecordView" Markdown="{Binding SelectedFileItem.Body}"/>
                             </DockPanel>
                         </Grid>
                     </Border>
@@ -756,87 +841,110 @@
 
                     <Grid Visibility="{Binding HasHandoffEntries, Converter={StaticResource BooleanToVisibilityConverter}}">
                         <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="340" MinWidth="240"/>
+                            <ColumnDefinition Width="360" MinWidth="240"/>
                             <ColumnDefinition Width="16"/>
                             <ColumnDefinition Width="*"/>
                         </Grid.ColumnDefinitions>
 
                         <Border Grid.Column="0" Style="{StaticResource Card}" Padding="8">
-                            <ListBox Style="{StaticResource PickList}" ItemContainerStyle="{StaticResource FlexiblePickRow}"
-                                     ItemsSource="{Binding Snapshot.Entries}" SelectedItem="{Binding Entry}"
-                                     ScrollViewer.HorizontalScrollBarVisibility="Disabled">
-                                <ListBox.ItemTemplate>
-                                    <DataTemplate>
-                                        <StackPanel>
-                                            <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
-                                                <Border Style="{StaticResource EntryStateBadge}" Margin="0,0,8,0">
-                                                    <TextBlock Style="{StaticResource EntryStateText}"/>
-                                                </Border>
-                                                <TextBlock Text="{Binding Note.Source}" Style="{StaticResource FieldHint}"
-                                                           VerticalAlignment="Center"/>
+                            <DockPanel>
+                                <Border DockPanel.Dock="Top" Style="{StaticResource SegmentTrack}" Margin="4,4,4,8">
+                                    <StackPanel Orientation="Horizontal">
+                                        <ToggleButton Style="{StaticResource SegmentItem}" Content="{Binding InboxFilterLabel}"
+                                                      IsChecked="{Binding IsInboxFilter, Mode=OneWay}"
+                                                      Command="{Binding SelectHandoffFilterCommand}" CommandParameter="Inbox"/>
+                                        <ToggleButton Style="{StaticResource SegmentItem}" Content="{Binding AcceptedFilterLabel}"
+                                                      IsChecked="{Binding IsAcceptedFilter, Mode=OneWay}"
+                                                      Command="{Binding SelectHandoffFilterCommand}" CommandParameter="Accepted"/>
+                                        <ToggleButton Style="{StaticResource SegmentItem}" Content="{Binding DoneFilterLabel}"
+                                                      IsChecked="{Binding IsDoneFilter, Mode=OneWay}"
+                                                      Command="{Binding SelectHandoffFilterCommand}" CommandParameter="Done"/>
+                                    </StackPanel>
+                                </Border>
+                                <ui:Button DockPanel.Dock="Bottom" Style="{StaticResource TextButton}" Margin="4,8,4,4"
+                                           HorizontalAlignment="Stretch" Content="{Binding RejectAllStaleLabel}"
+                                           Click="OnRejectAllStaleClick" IsEnabled="{Binding Ready}"
+                                           Visibility="{Binding CanRejectAllStale, Converter={StaticResource BooleanToVisibilityConverter}}"/>
+                                <ListBox x:Name="EntryList" Style="{StaticResource PickList}" ItemContainerStyle="{StaticResource FlexiblePickRow}"
+                                         ItemsSource="{Binding VisibleEntries}" SelectedItem="{Binding Entry}"
+                                         Padding="0" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                                    <ListBox.ItemTemplate>
+                                        <DataTemplate>
+                                            <StackPanel>
+                                                <DockPanel Margin="0,0,0,8">
+                                                    <TextBlock DockPanel.Dock="Right" Text="{Binding Received, StringFormat=MM/dd HH:mm}"
+                                                               Style="{StaticResource FieldHint}" Margin="8,0,0,0" VerticalAlignment="Center"/>
+                                                    <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource EntryStateTemplate}"/>
+                                                </DockPanel>
+                                                <TextBlock Text="{Binding Text}" TextWrapping="Wrap" TextTrimming="CharacterEllipsis"
+                                                           LineHeight="20" MaxHeight="40" Foreground="{DynamicResource AppText}"/>
                                             </StackPanel>
-                                            <TextBlock Text="{Binding Text}" TextTrimming="CharacterEllipsis"
-                                                       Foreground="{DynamicResource AppText}"/>
-                                        </StackPanel>
-                                    </DataTemplate>
-                                </ListBox.ItemTemplate>
-                            </ListBox>
+                                        </DataTemplate>
+                                    </ListBox.ItemTemplate>
+                                </ListBox>
+                            </DockPanel>
                         </Border>
 
                         <Border Grid.Column="2" Style="{StaticResource Card}" Padding="16">
                             <Grid>
-                                <TextBlock Text="{DynamicResource Str_Memory_SelectHandoff}"
-                                           Style="{StaticResource FieldHint}" HorizontalAlignment="Center" VerticalAlignment="Center"
-                                           Visibility="{Binding HasSelectedEntry, Converter={StaticResource InverseBoolToVisConverter}}"/>
+                                <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" MaxWidth="440"
+                                            Visibility="{Binding HasNoVisibleEntries, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                    <TextBlock Text="{Binding EmptyFilterTitle}" FontSize="17" FontWeight="SemiBold"
+                                               HorizontalAlignment="Center" Foreground="{DynamicResource AppText}"/>
+                                    <TextBlock Text="{Binding EmptyFilterHint}" Style="{StaticResource FieldHint}"
+                                               HorizontalAlignment="Center" TextAlignment="Center" Margin="0,8,0,0"/>
+                                </StackPanel>
 
                                 <DockPanel Visibility="{Binding HasSelectedEntry, Converter={StaticResource BooleanToVisibilityConverter}}">
-                                    <StackPanel DockPanel.Dock="Bottom" Margin="0,16,0,0">
-                                        <TextBlock Text="{DynamicResource Str_Memory_SummaryEditable}" Style="{StaticResource FieldLabel}" Margin="0,0,0,4"/>
-                                        <TextBox Style="{StaticResource MultilineTextBox}"
-                                                 Text="{Binding Correction, UpdateSourceTrigger=PropertyChanged}"
-                                                 MaxLength="600" MinHeight="72" MaxHeight="140"/>
-                                        <DockPanel Margin="0,12,0,0">
-                                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                                    <!-- Actions that apply to this state only -->
+                                    <StackPanel DockPanel.Dock="Bottom" Margin="0,16,0,0" PreviewMouseLeftButtonDown="OnEntryActionsMouseDown"
+                                                Visibility="{Binding HasEntryActions, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                        <TextBlock Text="{Binding EntryError}" FontSize="14" LineHeight="20" TextWrapping="Wrap"
+                                                   Foreground="{DynamicResource AppRed}" Margin="0,0,0,8"
+                                                   AutomationProperties.LiveSetting="Assertive"
+                                                   Visibility="{Binding EntryError, Converter={StaticResource NullOrEmptyToVisConverter}}"/>
+                                        <DockPanel IsEnabled="{Binding Ready}">
+                                            <ui:Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Margin="8,0,0,0"
+                                                       ContextMenu="{StaticResource EntryMoreMenu}" Click="OnEntryMoreClick"
+                                                       Visibility="{Binding IsEntryOpen, Converter={StaticResource BooleanToVisibilityConverter}}"
+                                                       ToolTip="{DynamicResource Str_Memory_MoreActions}" AutomationProperties.Name="{DynamicResource Str_Memory_MoreActions}">
+                                                <ui:SymbolIcon Symbol="MoreHorizontal20" FontSize="18"/>
+                                            </ui:Button>
+                                            <ui:Button DockPanel.Dock="Right" Style="{StaticResource TextButton}" Content="{DynamicResource Str_Memory_SaveEdit}"
+                                                       Margin="8,0,0,0" Command="{Binding ReviewCommand}" CommandParameter="Correct"
+                                                       Visibility="{Binding IsEntryDirty, Converter={StaticResource BooleanToVisibilityConverter}}"/>
+                                            <StackPanel Orientation="Horizontal">
+                                                <StackPanel Orientation="Horizontal" Visibility="{Binding IsEntryOpen, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                                    <ComboBox Style="{StaticResource InputComboBox}" MinWidth="124" Margin="0,0,8,0"
+                                                              ItemsSource="{Binding ApproveCategories}"
+                                                              SelectedItem="{Binding SelectedApproveCategory}"
+                                                              TextSearch.TextPath="Label"
+                                                              ToolTip="{DynamicResource Str_Memory_MemoryCategory}" AutomationProperties.Name="{DynamicResource Str_Memory_ApproveCategory}">
+                                                        <ComboBox.ItemTemplate>
+                                                            <DataTemplate>
+                                                                <StackPanel>
+                                                                    <TextBlock Text="{Binding Label}"/>
+                                                                    <TextBlock x:Name="Description" Text="{Binding Description}"
+                                                                               Style="{StaticResource FieldHint}" Margin="0,2,0,0"/>
+                                                                </StackPanel>
+                                                                <DataTemplate.Triggers>
+                                                                    <!-- Show the description only in the open list, not in the closed box -->
+                                                                    <DataTrigger Binding="{Binding RelativeSource={RelativeSource AncestorType=ComboBoxItem}}" Value="{x:Null}">
+                                                                        <Setter TargetName="Description" Property="Visibility" Value="Collapsed"/>
+                                                                    </DataTrigger>
+                                                                </DataTemplate.Triggers>
+                                                            </DataTemplate>
+                                                        </ComboBox.ItemTemplate>
+                                                    </ComboBox>
+                                                    <ui:Button Style="{StaticResource SecondaryButton}" Content="{DynamicResource Str_Memory_Approve}" Margin="0,0,8,0"
+                                                               Command="{Binding ApproveEntryCommand}"/>
+                                                </StackPanel>
                                                 <ui:Button Style="{StaticResource SecondaryButton}" Content="{DynamicResource Str_Memory_Reject}"
                                                            Command="{Binding ReviewCommand}" CommandParameter="Reject"
-                                                           IsEnabled="{Binding CanActOnEntry}"/>
-                                                <ui:Button Style="{StaticResource IconButton}" Margin="8,0,0,0"
-                                                           ContextMenu="{StaticResource EntryMoreMenu}"
-                                                           Click="OnEntryMoreClick"
-                                                           IsEnabled="{Binding CanActOnEntry}"
-                                                           ToolTip="{DynamicResource Str_Memory_MoreActions}" AutomationProperties.Name="{DynamicResource Str_Memory_MoreActions}">
-                                                    <ui:SymbolIcon Symbol="MoreHorizontal20" FontSize="18"/>
-                                                </ui:Button>
-                                            </StackPanel>
-                                            <StackPanel Orientation="Horizontal">
-                                                <ComboBox Style="{StaticResource InputComboBox}" MinWidth="124" Margin="0,0,8,0"
-                                                          ItemsSource="{Binding ApproveCategories}"
-                                                          SelectedItem="{Binding SelectedApproveCategory}"
-                                                          IsEnabled="{Binding CanApproveEntry}"
-                                                          TextSearch.TextPath="Label"
-                                                          ToolTip="{DynamicResource Str_Memory_MemoryCategory}" AutomationProperties.Name="{DynamicResource Str_Memory_ApproveCategory}">
-                                                    <ComboBox.ItemTemplate>
-                                                        <DataTemplate>
-                                                            <StackPanel>
-                                                                <TextBlock Text="{Binding Label}"/>
-                                                                <TextBlock x:Name="Description" Text="{Binding Description}"
-                                                                           Style="{StaticResource FieldHint}" Margin="0,2,0,0"/>
-                                                            </StackPanel>
-                                                            <DataTemplate.Triggers>
-                                                                <!-- Show the description only in the open list, not in the closed box -->
-                                                                <DataTrigger Binding="{Binding RelativeSource={RelativeSource AncestorType=ComboBoxItem}}" Value="{x:Null}">
-                                                                    <Setter TargetName="Description" Property="Visibility" Value="Collapsed"/>
-                                                                </DataTrigger>
-                                                            </DataTemplate.Triggers>
-                                                        </DataTemplate>
-                                                    </ComboBox.ItemTemplate>
-                                                </ComboBox>
-                                                <ui:Button Style="{StaticResource PrimaryButton}" Content="{DynamicResource Str_Memory_Approve}"
-                                                           Command="{Binding ApproveEntryCommand}"
-                                                           IsEnabled="{Binding CanApproveEntry}"/>
-                                                <ui:Button Style="{StaticResource SecondaryButton}" Content="{DynamicResource Str_Memory_SaveEdit}" Margin="8,0,0,0"
-                                                           Command="{Binding ReviewCommand}" CommandParameter="Correct"
-                                                           IsEnabled="{Binding CanActOnEntry}"/>
+                                                           Visibility="{Binding IsEntryRejectable, Converter={StaticResource BooleanToVisibilityConverter}}"/>
+                                                <ui:Button Style="{StaticResource SecondaryButton}" Content="{DynamicResource Str_Memory_ExcludeFromMemory}"
+                                                           Command="{Binding ReviewCommand}" CommandParameter="Exclude"
+                                                           Visibility="{Binding IsEntryApproved, Converter={StaticResource BooleanToVisibilityConverter}}"/>
                                             </StackPanel>
                                         </DockPanel>
                                         <TextBlock Text="{Binding ApproveOutcome}" Style="{StaticResource FieldHint}" Margin="0,8,0,0"
@@ -844,18 +952,33 @@
                                     </StackPanel>
 
                                     <ScrollViewer VerticalScrollBarVisibility="Auto">
-                                        <StackPanel>
-                                            <StackPanel DataContext="{Binding Entry}" Orientation="Horizontal">
-                                                <Border Style="{StaticResource BadgeInfo}" Margin="0,0,8,0">
-                                                    <TextBlock Style="{StaticResource EntryStateText}"/>
-                                                </Border>
-                                                <TextBlock Text="{Binding Note.RequestId}" Style="{StaticResource FieldHint}"
-                                                           VerticalAlignment="Center" Margin="0,0,12,0"/>
-                                                <TextBlock Style="{StaticResource EntryVerificationText}"
-                                                           VerticalAlignment="Center"/>
+                                        <StackPanel Margin="0,0,16,0">
+                                            <StackPanel Orientation="Horizontal">
+                                                <ContentPresenter Content="{Binding Entry}" ContentTemplate="{StaticResource EntryStateTemplate}" Margin="0,0,8,0"/>
+                                                <TextBlock Text="{Binding EntryCategoryLabel}" Style="{StaticResource FieldHint}" Margin="0,0,16,0" VerticalAlignment="Center"
+                                                           Visibility="{Binding EntryCategoryLabel, Converter={StaticResource NullOrEmptyToVisConverter}}"/>
+                                                <StackPanel DataContext="{Binding Entry}" Orientation="Horizontal">
+                                                    <TextBlock Style="{StaticResource EntrySourceText}" Margin="0,0,16,0" VerticalAlignment="Center"/>
+                                                    <TextBlock Text="{Binding Received, StringFormat=yyyy/MM/dd HH:mm}" Style="{StaticResource FieldHint}"
+                                                               Margin="0,0,16,0" VerticalAlignment="Center"/>
+                                                    <TextBlock Style="{StaticResource EntryVerificationText}" Margin="0" VerticalAlignment="Center"/>
+                                                </StackPanel>
                                             </StackPanel>
-                                            <TextBlock DataContext="{Binding Entry}" Style="{StaticResource EntryStateDescription}"
-                                                       Margin="0,8,0,12"/>
+                                            <TextBlock DataContext="{Binding Entry}" Style="{StaticResource EntryStateDescription}" Margin="0,8,0,16"/>
+
+                                            <StackPanel Visibility="{Binding IsEntryOpen, Converter={StaticResource BooleanToVisibilityConverter}}" Margin="0,0,0,16">
+                                                <TextBlock Text="{DynamicResource Str_Memory_SummaryEditable}" Style="{StaticResource FieldLabel}"/>
+                                                <TextBox Style="{StaticResource MultilineTextBox}" AcceptsReturn="False" TextWrapping="Wrap"
+                                                         Text="{Binding Correction, UpdateSourceTrigger=PropertyChanged}" Padding="8"
+                                                         TextBlock.LineHeight="24" FontSize="15" MaxLength="600" MinHeight="72"
+                                                         AutomationProperties.Name="{DynamicResource Str_Memory_Summary}"/>
+                                            </StackPanel>
+                                            <StackPanel Visibility="{Binding IsEntryLocked, Converter={StaticResource BooleanToVisibilityConverter}}" Margin="0,0,0,16">
+                                                <TextBlock Text="{DynamicResource Str_Memory_Summary}" Style="{StaticResource FieldLabel}"/>
+                                                <TextBlock Text="{Binding Entry.Text}" TextWrapping="Wrap" FontSize="15" LineHeight="24"
+                                                           Foreground="{DynamicResource AppText}"/>
+                                            </StackPanel>
+
                                             <TextBlock Text="{Binding SupersedesText}"
                                                        Style="{StaticResource FieldHint}" Margin="0,0,0,8"
                                                        Visibility="{Binding HasEntrySupersedes, Converter={StaticResource BooleanToVisibilityConverter}}"/>
@@ -882,6 +1005,7 @@
                                                     </ItemsControl>
                                                 </StackPanel>
                                             </Border>
+                                            <TextBlock Text="{Binding Entry.Note.RequestId}" Style="{StaticResource FieldHint}" Margin="0,8,0,0"/>
                                         </StackPanel>
                                     </ScrollViewer>
                                 </DockPanel>

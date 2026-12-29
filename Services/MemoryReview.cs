@@ -41,12 +41,15 @@ public sealed partial class MemoryService
             case "Exclude": Replace(entry, "Excluded"); break;
             case "Reject": Replace(entry, "Rejected"); break;
             case "Correct":
-                if (!Safe(correction, 600)) throw new IOException("Enter a short correction without secrets.");
+                if (!Safe(correction, 600)) throw new IOException(Loc.Get("Str_Memory_CorrectionInvalid"));
                 // Editing the summary does not refresh the evidence, so a stale record stays stale.
                 Replace(entry, entry.State == "Stale" ? "Stale" : "Review", text: correction);
                 break;
             case "Fact": case "Lesson": case "Preference": case "Decision":
                 if (entry.State == "Stale") throw new IOException(Loc.Get("Str_Memory_ApproveBlockedStale"));
+                // Approve what is on screen, including an edit that was not saved separately.
+                var edited = correction != null && correction != entry.Text ? correction : null;
+                if (edited != null && !Safe(edited, 600)) throw new IOException(Loc.Get("Str_Memory_CorrectionInvalid"));
                 if (entry.Note.Supersedes is { } previous && entry.State != "Approved")
                 {
                     var old = ledger.Entries.SingleOrDefault(e => e.Note.RequestId == previous);
@@ -54,7 +57,7 @@ public sealed partial class MemoryService
                         throw new IOException("Correction conflict. Check the original version.");
                     Replace(old, "Superseded");
                 }
-                Replace(entry, "Approved", action);
+                Replace(entry, "Approved", action, edited);
                 break;
             default: throw new IOException("Unknown review action.");
         }

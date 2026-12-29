@@ -26,11 +26,17 @@ public partial class MarkdownView : System.Windows.Controls.UserControl
         set => SetValue(MarkdownProperty, value);
     }
 
+    /// <summary>Raised for links that are not web addresses, such as a relative file path.</summary>
+    public event Action<string>? FileLinkClicked;
+
     public MarkdownView()
     {
         InitializeComponent();
         CommandBindings.Add(new System.Windows.Input.CommandBinding(Markdig.Wpf.Commands.Hyperlink,
             (_, e) => OpenLink(e.Parameter as string)));
+        // The pages live in a Frame, which would try to load the link as an app page and crash.
+        AddHandler(Hyperlink.RequestNavigateEvent,
+            new System.Windows.Navigation.RequestNavigateEventHandler((_, e) => e.Handled = true));
     }
 
     private static MarkdownPipeline CreatePipeline()
@@ -95,9 +101,14 @@ public partial class MarkdownView : System.Windows.Controls.UserControl
         }
     }
 
-    private static void OpenLink(string? url)
+    private void OpenLink(string? url)
     {
-        if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) || uri.Scheme is not ("http" or "https")) return;
+        if (string.IsNullOrWhiteSpace(url)) return;
+        if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) || uri.Scheme is not ("http" or "https"))
+        {
+            FileLinkClicked?.Invoke(url);
+            return;
+        }
         try { Process.Start(new ProcessStartInfo(uri.AbsoluteUri) { UseShellExecute = true }); }
         catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException)
         {

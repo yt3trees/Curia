@@ -4,6 +4,7 @@ using System.Windows.Controls.Primitives;
 using Curia.Helpers;
 using Curia.Services;
 using Curia.ViewModels;
+using Curia.Views.Controls;
 
 namespace Curia.Views.Pages;
 
@@ -26,6 +27,9 @@ public partial class MemoryPage : System.Windows.Controls.UserControl
             try { ProposalList.UnselectAll(); }
             finally { _syncingSelection = false; }
         };
+        RecordView.FileLinkClicked += vm.OpenRecordLink;
+        vm.EntryAdvanced = FocusSelectedEntry;
+        EntryList.SelectionChanged += (_, _) => { if (EntryList.SelectedItem is { } item) EntryList.ScrollIntoView(item); };
         Loaded += async (_, _) => { if (vm.Project == null) await vm.OpenAsync(); };
         memory.Refreshed += () => Dispatcher.InvokeAsync(() => { if (IsVisible) vm.AutoRefresh(); });
     }
@@ -59,6 +63,26 @@ public partial class MemoryPage : System.Windows.Controls.UserControl
     {
         if (_vm.SelectedFileItem?.Source is not { } source) return;
         MemorySharingHelpDialog.ShowRecord(Window.GetWindow(this), source);
+    }
+
+    private void FocusSelectedEntry()
+    {
+        if (!EntryList.IsVisible || EntryList.SelectedItem == null) return;
+        EntryList.UpdateLayout();
+        (EntryList.ItemContainerGenerator.ContainerFromItem(EntryList.SelectedItem) as ListBoxItem)?.Focus();
+    }
+
+    private async void OnRejectAllStaleClick(object sender, RoutedEventArgs e)
+    {
+        if (!AppDialog.Confirm(Window.GetWindow(this), _vm.RejectAllStaleTitle,
+                Loc.Get("Str_Memory_RejectAllStaleBody"), Loc.Get("Str_Memory_Reject"), isDelete: false)) return;
+        await _vm.RejectAllStaleAsync();
+    }
+
+    /// <summary>The next record opens in the same place, so a double click must not decide on it too.</summary>
+    private void OnEntryActionsMouseDown(object sender, System.Windows.Input.MouseButtonEventArgs e)
+    {
+        if (e.ClickCount > 1) e.Handled = true;
     }
 
     private void OnEntryMoreClick(object sender, RoutedEventArgs e)

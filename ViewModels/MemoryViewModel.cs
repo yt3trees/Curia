@@ -50,6 +50,9 @@ public partial class MemoryViewModel : ObservableObject
         OnPropertyChanged(nameof(ConsolidationPreview));
         RebuildCategoryOptions();
         RebuildApproveCategories();
+        NotifyHandoffListChanged();
+        OnPropertyChanged(nameof(ApproveOutcome));
+        OnPropertyChanged(nameof(EntryCategoryLabel));
         Filter();
         RebuildSharingItems();
         RebuildWorkRootCandidates(Project);
@@ -83,6 +86,9 @@ public partial class MemoryViewModel : ObservableObject
     [ObservableProperty] private bool tasks;
     [ObservableProperty] private bool mcpHandoffs;
     [ObservableProperty] private MemoryEntry? entry;
+    [ObservableProperty] private List<MemoryEntry> visibleEntries = [];
+    [ObservableProperty] private string handoffFilter = "Inbox";
+    [ObservableProperty] private string entryError = "";
     [ObservableProperty] private string correction = "";
     [ObservableProperty] private MemorySnapshot? snapshot;
     [ObservableProperty] private bool ready;
@@ -168,9 +174,7 @@ public partial class MemoryViewModel : ObservableObject
         : Loc.Get("Str_Memory_Review");
     public string HandoffsTabLabel => PendingHandoffCount > 0
         ? Loc.Format("Str_Memory_HandoffsWithCountFormat", PendingHandoffCount)
-        : HandoffCount > 0
-            ? Loc.Format("Str_Memory_HandoffsWithCountFormat", HandoffCount)
-            : Loc.Get("Str_Memory_Handoffs");
+        : Loc.Get("Str_Memory_Handoffs");
     public string ProposalsTabLabel => PendingProposalCount > 0
         ? Loc.Format("Str_Memory_TaskProposalsWithCountFormat", PendingProposalCount)
         : Loc.Get("Str_Memory_TaskProposals");
@@ -181,18 +185,39 @@ public partial class MemoryViewModel : ObservableObject
     public bool HasHandoffEntries => HandoffCount > 0;
     public bool HasNoHandoffEntries => HandoffCount == 0;
     public bool HasSelectedEntry => Entry != null;
-    public bool CanActOnEntry => Ready && Entry != null && Entry.State is not ("Excluded" or "Rejected" or "Superseded");
+    public bool HasVisibleEntries => VisibleEntries.Count > 0;
+    public bool HasNoVisibleEntries => VisibleEntries.Count == 0;
 
-    public bool CanApproveEntry => CanActOnEntry && Entry?.State != "Stale";
+    public bool IsInboxFilter => HandoffFilter == "Inbox";
+    public bool IsAcceptedFilter => HandoffFilter == "Accepted";
+    public bool IsDoneFilter => HandoffFilter == "Done";
+    public string InboxFilterLabel => FilterLabel("Str_Memory_FilterInbox", "Inbox");
+    public string AcceptedFilterLabel => FilterLabel("Str_Memory_FilterAccepted", "Accepted");
+    public string DoneFilterLabel => FilterLabel("Str_Memory_FilterDone", "Done");
+    public string EmptyFilterTitle => Loc.Get($"Str_Memory_Empty{HandoffFilter}Title");
+    public string EmptyFilterHint => Loc.Get($"Str_Memory_Empty{HandoffFilter}Hint");
 
-    /// <summary>What approving the selected handoff changes, or why it cannot be approved. Shown below the Approve button.</summary>
+    private int StaleCount => Snapshot?.Entries.Count(e => e.State == "Stale") ?? 0;
+    public bool CanRejectAllStale => IsInboxFilter && StaleCount > 1;
+    public string RejectAllStaleLabel => Loc.Format("Str_Memory_RejectAllStaleFormat", StaleCount);
+    public string RejectAllStaleTitle => Loc.Format("Str_Memory_RejectAllStaleTitleFormat", StaleCount);
+
+    // Which actions apply depends only on the state. Ready disables them while a change is being saved.
+    public bool IsEntryOpen => Entry?.State is "Review" or "Daily";
+    public bool IsEntryLocked => Entry != null && !IsEntryOpen;
+    public bool IsEntryRejectable => IsEntryOpen || Entry?.State == "Stale";
+    public bool IsEntryApproved => Entry?.State == "Approved";
+    public bool HasEntryActions => IsEntryRejectable || IsEntryApproved;
+    public bool IsEntryDirty => IsEntryOpen && Correction != Entry!.Text;
+    public string EntryCategoryLabel => IsEntryApproved
+        ? ApproveCategories.FirstOrDefault(c => c.Key == Entry!.Category)?.Label ?? "" : "";
+
+    /// <summary>What approving the selected handoff changes. For other states the description at the top is enough.</summary>
     public string ApproveOutcome
     {
         get
         {
-            if (Entry?.State == "Stale") return Loc.Get("Str_Memory_ApproveBlockedStale");
-            // Closed entries cannot be approved. The state description explains why.
-            if (Entry == null || Entry.State is "Excluded" or "Rejected" or "Superseded") return "";
+            if (!IsEntryOpen) return "";
             var category = SelectedApproveCategory?.Key ?? "Fact";
             var file = category == "Decision" ? "decision_log/approved.md" : "memory/" + category + ".md";
             var shared = Snapshot?.Options is { Enabled: true, ShareHandoffs: true };
@@ -201,7 +226,7 @@ public partial class MemoryViewModel : ObservableObject
         }
     }
 
-    public bool CanKeepAsFollowUp => CanActOnEntry && Entry?.State == "Review" && Entry.Note.Supersedes != null;
+    public bool CanKeepAsFollowUp => Ready && Entry?.State == "Review" && Entry.Note.Supersedes != null;
     public bool HasEntryEvidence => (Entry?.Note.Evidence.Length ?? 0) > 0;
     public bool HasEntryNext => !string.IsNullOrWhiteSpace(Entry?.Note.Next);
     public bool HasEntrySupersedes => !string.IsNullOrWhiteSpace(Entry?.Note.Supersedes);
@@ -236,13 +261,17 @@ public partial class MemoryViewModel : ObservableObject
         : Loc.Format("Str_Memory_ReasonFormat", ConsolidationCandidate.Reason);
 
     public Action? ClearProposalSelection;
+    /// <summary>Raised after a handoff was handled, so the page can move the keyboard focus to the next one.</summary>
+    public Action? EntryAdvanced;
 
     [RelayCommand]
     private void SelectSection(string section)
     {
         if (section is not ("Files" or "Sharing" or "Review")) return;
         SelectedSection = section;
-        if (section == "Review") AutoSelectNonEmptyReviewKind();
+        if (section != "Review") return;
+        HandoffFilter = "Inbox";
+        AutoSelectNonEmptyReviewKind();
     }
 
     [RelayCommand]
@@ -251,6 +280,30 @@ public partial class MemoryViewModel : ObservableObject
         if (item == null) return;
         SelectedFileItem = item;
         File = item.Source;
+    }
+
+    /// <summary>Opens a relative link of the shown file when it points to another record on this page.</summary>
+    public void OpenRecordLink(string link)
+    {
+        var relative = Uri.UnescapeDataString(link.Split('#')[0]);
+        if (relative == "" || Path.GetDirectoryName(SelectedFileItem?.Source.FilePath) is not { } folder) return;
+        string target;
+        try { target = Path.GetFullPath(Path.Combine(folder, relative)); }
+        catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException) { target = ""; }
+        // Stored paths can mix both kinds of slashes.
+        bool IsTarget(MemoryFile f) => target != "" && f.FilePath != null &&
+            string.Equals(Path.GetFullPath(f.FilePath), target, StringComparison.OrdinalIgnoreCase);
+        MemoryFileItem? Find() => FileGroups.SelectMany(g => g.Items).FirstOrDefault(i => IsTarget(i.Source));
+        if (Find() == null && _all.Any(IsTarget))
+            ClearSearch();
+        if (Find() is { } item)
+        {
+            var group = FileGroups.First(g => g.Items.Contains(item));
+            group.IsExpanded = true;
+            if (!group.VisibleItems.Contains(item)) group.IsShowingAll = true;
+            SelectFileItem(item);
+        }
+        else Status = Loc.Format("Str_Memory_LinkNotFoundFormat", relative);
     }
 
     [RelayCommand]
@@ -305,6 +358,79 @@ public partial class MemoryViewModel : ObservableObject
     {
         if (reviewKind is not ("Handoffs" or "Proposals" or "Duplicates")) return;
         SelectedReviewKind = reviewKind;
+    }
+
+    [RelayCommand]
+    private void SelectHandoffFilter(string filter)
+    {
+        if (filter is not ("Inbox" or "Accepted" or "Done")) return;
+        HandoffFilter = filter;
+        // Clicking the selected segment must not clear it.
+        NotifyHandoffListChanged();
+    }
+
+    private static string FilterOf(MemoryEntry e) => e.State switch
+    {
+        "Review" or "Stale" => "Inbox",
+        "Daily" => "Accepted",
+        _ => "Done"
+    };
+
+    private string FilterLabel(string key, string filter)
+    {
+        var count = Snapshot?.Entries.Count(e => FilterOf(e) == filter) ?? 0;
+        return count > 0 ? $"{Loc.Get(key)} ({count})" : Loc.Get(key);
+    }
+
+    private void RebuildVisibleEntries() => VisibleEntries = Snapshot?.Entries
+        .Where(e => FilterOf(e) == HandoffFilter).OrderByDescending(e => e.Received).ToList() ?? [];
+
+    /// <summary>Keeps the same record selected while it is listed, otherwise moves on to the one below it.</summary>
+    private void SelectEntry(string? id, IReadOnlyList<string> previousOrder)
+    {
+        var index = id == null ? -1 : previousOrder.ToList().IndexOf(id);
+        var candidates = new[] { id }.Concat(index < 0 ? []
+            : previousOrder.Skip(index + 1).Concat(previousOrder.Take(index).Reverse()));
+        Entry = candidates.Select(c => VisibleEntries.FirstOrDefault(e => e.Note.RequestId == c))
+            .FirstOrDefault(e => e != null) ?? VisibleEntries.FirstOrDefault();
+    }
+
+    partial void OnHandoffFilterChanged(string value)
+    {
+        RebuildVisibleEntries();
+        SelectEntry(null, []);
+    }
+
+    partial void OnVisibleEntriesChanged(List<MemoryEntry> value) => NotifyHandoffListChanged();
+
+    private void NotifyHandoffListChanged()
+    {
+        foreach (var name in new[] { nameof(HasVisibleEntries), nameof(HasNoVisibleEntries), nameof(IsInboxFilter),
+            nameof(IsAcceptedFilter), nameof(IsDoneFilter), nameof(InboxFilterLabel), nameof(AcceptedFilterLabel),
+            nameof(DoneFilterLabel), nameof(EmptyFilterTitle), nameof(EmptyFilterHint), nameof(CanRejectAllStale),
+            nameof(RejectAllStaleLabel) })
+            OnPropertyChanged(name);
+    }
+
+    /// <summary>Rejects every pending record whose evidence changed. The page asks for confirmation first.</summary>
+    public async Task RejectAllStaleAsync()
+    {
+        var current = Project;
+        var id = Id;
+        if (current == null || !Ready || Snapshot == null) return;
+        var stale = Snapshot.Entries.Where(e => e.State == "Stale").ToList();
+        var scopeGen = _scopeGeneration;
+        var error = "";
+        Ready = false;
+        try
+        {
+            await Task.Run(() => { foreach (var e in stale) _service.Refresh(current, id, null, e, "Reject"); });
+        }
+        catch (Exception ex) { error = ex.Message; }
+        if (_scopeGeneration != scopeGen || Project != current || Id != id) return;
+        Ready = true;
+        await ReloadAsync(false);
+        if (error != "" && _scopeGeneration == scopeGen) EntryError = error;
     }
 
     [RelayCommand]
@@ -643,17 +769,26 @@ public partial class MemoryViewModel : ObservableObject
         OnPropertyChanged(nameof(ConnectionBadgeLabel));
         OnPropertyChanged(nameof(HasUnsavedConnection));
         NotifyReviewCountsChanged();
+        RebuildVisibleEntries();
     }
+
+    partial void OnCorrectionChanged(string value) => OnPropertyChanged(nameof(IsEntryDirty));
 
     partial void OnSelectedApproveCategoryChanged(ApproveCategoryOption? value) => OnPropertyChanged(nameof(ApproveOutcome));
 
     partial void OnEntryChanged(MemoryEntry? value)
     {
         Correction = value?.Text ?? "";
+        EntryError = "";
         OnPropertyChanged(nameof(HasSelectedEntry));
+        OnPropertyChanged(nameof(IsEntryOpen));
+        OnPropertyChanged(nameof(IsEntryLocked));
+        OnPropertyChanged(nameof(IsEntryRejectable));
+        OnPropertyChanged(nameof(IsEntryApproved));
+        OnPropertyChanged(nameof(HasEntryActions));
+        OnPropertyChanged(nameof(IsEntryDirty));
+        OnPropertyChanged(nameof(EntryCategoryLabel));
         OnPropertyChanged(nameof(ApproveOutcome));
-        OnPropertyChanged(nameof(CanActOnEntry));
-        OnPropertyChanged(nameof(CanApproveEntry));
         OnPropertyChanged(nameof(CanKeepAsFollowUp));
         OnPropertyChanged(nameof(HasEntryEvidence));
         OnPropertyChanged(nameof(HasEntryNext));
@@ -733,8 +868,6 @@ public partial class MemoryViewModel : ObservableObject
         OnPropertyChanged(nameof(CanBulkDecide));
         OnPropertyChanged(nameof(CanPreviewConsolidation));
         OnPropertyChanged(nameof(CanConfirmConsolidation));
-        OnPropertyChanged(nameof(CanActOnEntry));
-        OnPropertyChanged(nameof(CanApproveEntry));
         OnPropertyChanged(nameof(CanKeepAsFollowUp));
     }
 
@@ -755,16 +888,17 @@ public partial class MemoryViewModel : ObservableObject
 
     private void AutoSelectNonEmptyReviewKind()
     {
+        // Go where something is waiting. Without pending work, keep the current tab.
         bool currentHasItems = SelectedReviewKind switch
         {
-            "Handoffs" => HandoffCount > 0,
-            "Proposals" => Proposals.Count > 0,
+            "Handoffs" => PendingHandoffCount > 0,
+            "Proposals" => PendingProposalCount > 0,
             "Duplicates" => ConsolidationCandidates.Count > 0,
             _ => false
         };
         if (currentHasItems) return;
-        if (PendingHandoffCount > 0 || HandoffCount > 0) SelectedReviewKind = "Handoffs";
-        else if (PendingProposalCount > 0 || Proposals.Count > 0) SelectedReviewKind = "Proposals";
+        if (PendingHandoffCount > 0) SelectedReviewKind = "Handoffs";
+        else if (PendingProposalCount > 0) SelectedReviewKind = "Proposals";
         else if (ConsolidationCount > 0) SelectedReviewKind = "Duplicates";
     }
 
@@ -1049,7 +1183,7 @@ public partial class MemoryViewModel : ObservableObject
         a.Count == b.Count && a.Zip(b).All(pair => SameCandidate(pair.First, pair.Second));
 
     private bool HasReviewInteraction =>
-        Entry != null || Proposal != null || SelectedProposals.Count > 0 || ProposalPreview != null ||
+        IsEntryDirty || Proposal != null || SelectedProposals.Count > 0 || ProposalPreview != null ||
         BulkBusy || ConsolidationCandidate != null || ConsolidationPreview != null ||
         !string.IsNullOrEmpty(MergedText) || ConsolidationBusy;
 
@@ -1437,6 +1571,7 @@ public partial class MemoryViewModel : ObservableObject
         var id = Id;
         var selected = Entry;
         var text = Correction;
+        var order = changed ? [] : VisibleEntries.Select(e => e.Note.RequestId).ToList();
         var wasReady = Ready;
         Ready = false;
         if (changed || save != null) { ConnectionReport = ""; _probeId = null; }
@@ -1464,6 +1599,9 @@ public partial class MemoryViewModel : ObservableObject
             var items = await Task.Run(() => _catalog.ReadAsync(p, id, data, ct), ct);
             if (request != _generation) return;
             if (passive && HasReviewInteraction) { Ready = wasReady; return; }
+            // The list drops its selection when the records are replaced, so remember it.
+            var openEntry = Entry;
+            var draft = action == "" && IsEntryDirty ? Correction : null;
             Snapshot = data;
             if (_probeId != null && data.LastProbe?.StartsWith(_probeId + " · ", StringComparison.Ordinal) == true)
             {
@@ -1484,12 +1622,15 @@ public partial class MemoryViewModel : ObservableObject
             _all = items;
             RebuildSharingItems();
             Filter();
-            Entry = null;
+            SelectEntry(openEntry?.Note.RequestId, order);
+            if (draft != null && IsEntryOpen && Entry!.Note.RequestId == openEntry!.Note.RequestId && Entry.Version == openEntry.Version)
+                Correction = draft;
             var cleaned = CleanStatus(data.Status);
             Status = items.Count == 0
                 ? Loc.Format("Str_Memory_StatusNoteFormat", cleaned, Loc.Get("Str_Memory_NoFilesYet"))
                 : cleaned;
             Ready = true;
+            if (action != "") EntryAdvanced?.Invoke();
         }
         catch (OperationCanceledException) { }
         catch (Exception ex)
@@ -1497,6 +1638,7 @@ public partial class MemoryViewModel : ObservableObject
             if (request == _generation)
             {
                 Status = ex.Message;
+                if (action != "") EntryError = ex.Message;
                 if (save != null) ConnectionReport = ex.Message;
                 if (!changed && Snapshot != null) Ready = wasReady;
             }
@@ -1609,6 +1751,7 @@ public sealed partial class MemoryFileGroup : ObservableObject
     public string Key { get; }
     public string Title { get; }
     public int TotalCount => _allItems.Count;
+    public IReadOnlyList<MemoryFileItem> Items => _allItems;
 
     [ObservableProperty] private bool isExpanded;
     [ObservableProperty] private bool isShowingAll;
