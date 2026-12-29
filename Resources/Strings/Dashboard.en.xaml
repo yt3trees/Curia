@@ -507,4 +507,7 @@
     <sys:String x:Key="Str_Schedule_DoubleClickTaskHint">Double-click a task to add it.</sys:String>
     <sys:String x:Key="Str_Schedule_AddAllDayBlockFormat">Add all-day block ({0})</sys:String>
     <sys:String x:Key="Str_Schedule_AssignTaskFormat">Assign task ({0} – {1})</sys:String>
+    <sys:String x:Key="Str_Dashboard_MemoryResume">Resume</sys:String>
+    <sys:String x:Key="Str_Dashboard_MemoryReview">Needs review</sys:String>
+    <sys:String x:Key="Str_Dashboard_MemoryRefreshFailed">Refresh failed</sys:String>
 </ResourceDictionary>

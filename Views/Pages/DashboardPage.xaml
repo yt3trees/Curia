@@ -185,6 +185,15 @@
         </Style>
 
         <!-- ===== One line that sums up proposals or alerts. Press to open the list under it ===== -->
+        <Style x:Key="MemoryNoteButton" TargetType="ui:Button" BasedOn="{StaticResource SecondaryButton}">
+            <Setter Property="Height" Value="NaN" />
+            <Setter Property="Margin" Value="12,0,12,8" />
+            <Setter Property="Padding" Value="12,8" />
+            <Setter Property="Background" Value="{DynamicResource AppSurface1}" />
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        </Style>
+
         <Style x:Key="NoteToggle" TargetType="ToggleButton">
             <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}" />
             <Setter Property="Height" Value="32" />
@@ -808,13 +817,48 @@
                     <ScrollViewer x:Name="TodayScroll" Grid.Row="1"
                                   VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
                         <StackPanel>
-                            <ItemsControl ItemsSource="{Binding MemoryHighlights}" Margin="16,0,12,0">
+                            <!-- Memory: resume point and items waiting for review -->
+                            <ItemsControl ItemsSource="{Binding MemoryHighlights}" Focusable="False">
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>
-                                        <ui:Button Style="{StaticResource TextButton}" Padding="6,4" HorizontalAlignment="Stretch"
-                                                   ToolTip="{Binding Details}" Click="OnMemoryHighlightClick" Tag="{Binding}">
-                                            <TextBlock Text="{Binding Text}" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource AppText}" />
+                                        <ui:Button Style="{StaticResource MemoryNoteButton}" ToolTip="{Binding Details}"
+                                                   AutomationProperties.Name="{Binding Text}"
+                                                   Click="OnMemoryHighlightClick" Tag="{Binding}">
+                                            <DockPanel>
+                                                <ui:SymbolIcon x:Name="KindIcon" Symbol="History20" FontSize="20" Margin="0,0,8,0"
+                                                               VerticalAlignment="Top" Foreground="{DynamicResource AppBlue}" />
+                                                <StackPanel>
+                                                    <DockPanel>
+                                                        <TextBlock x:Name="Kind" DockPanel.Dock="Left" Text="{DynamicResource Str_Dashboard_MemoryResume}"
+                                                                   FontSize="14" FontWeight="SemiBold" LineHeight="20" Foreground="{DynamicResource AppText}" />
+                                                        <TextBlock x:Name="Count" DockPanel.Dock="Right" Text="{Binding Count}" Margin="8,0,0,0"
+                                                                   FontSize="12" VerticalAlignment="Center" Visibility="Collapsed"
+                                                                   Foreground="{DynamicResource AppSubtext0}" />
+                                                        <TextBlock Text="{Binding Scope}" Margin="8,0,0,0" FontSize="12" VerticalAlignment="Center"
+                                                                   TextTrimming="CharacterEllipsis" Foreground="{DynamicResource AppSubtext0}" />
+                                                    </DockPanel>
+                                                    <TextBlock x:Name="Body" Text="{Binding Body}" FontSize="12" LineHeight="16" Margin="0,4,0,0"
+                                                               TextWrapping="Wrap" MaxHeight="32" TextTrimming="CharacterEllipsis"
+                                                               Foreground="{DynamicResource AppSubtext0}" />
+                                                </StackPanel>
+                                            </DockPanel>
                                         </ui:Button>
+                                        <DataTemplate.Triggers>
+                                            <DataTrigger Binding="{Binding Review}" Value="True">
+                                                <Setter TargetName="KindIcon" Property="Symbol" Value="ClipboardTaskListLtr20" />
+                                                <Setter TargetName="KindIcon" Property="Foreground" Value="{DynamicResource AppYellow}" />
+                                                <Setter TargetName="Kind" Property="Text" Value="{DynamicResource Str_Dashboard_MemoryReview}" />
+                                                <Setter TargetName="Count" Property="Visibility" Value="Visible" />
+                                                <Setter TargetName="Body" Property="Visibility" Value="Collapsed" />
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding Failed}" Value="True">
+                                                <Setter TargetName="KindIcon" Property="Symbol" Value="ErrorCircle20" />
+                                                <Setter TargetName="KindIcon" Property="Foreground" Value="{DynamicResource AppRed}" />
+                                                <Setter TargetName="Count" Property="Visibility" Value="Collapsed" />
+                                                <Setter TargetName="Body" Property="Visibility" Value="Visible" />
+                                                <Setter TargetName="Body" Property="Text" Value="{DynamicResource Str_Dashboard_MemoryRefreshFailed}" />
+                                            </DataTrigger>
+                                        </DataTemplate.Triggers>
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>
