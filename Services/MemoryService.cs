@@ -3,6 +3,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
+using Curia.Helpers;
 using Curia.Models;
 
 namespace Curia.Services;
@@ -116,7 +117,7 @@ public sealed partial class MemoryService(ConfigService config, ProjectDiscovery
                     var scope = p.DisplayName + (id == "" ? "" : " / " + id);
                     var last = snapshot.Entries.LastOrDefault(e => e.State is "Daily" or "Approved");
                     if (last != null)
-                        highlights.Add(new(p, id, $"Resume · {scope} · {last.Text}", Describe(last), last.Received, false) { Scope = scope, Body = last.Text });
+                        highlights.Add(new(p, id, $"Resume · {scope} · {last.Text}", Describe(last), last.Received, false) { Scope = scope, Body = last.Correction == null && last.Note.Next is { } next ? Loc.Format("Str_Dashboard_MemoryNextFormat", next) : last.Text });
                     var count = snapshot.Entries.Count(e => e.State is "Review" or "Stale") +
                         Proposals(snapshot).Count(r => r.State is "Pending" or "Check outcome" or "Sync pending" or "Applying");
                     if (count > 0)

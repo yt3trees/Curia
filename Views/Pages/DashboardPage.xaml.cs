@@ -377,7 +377,7 @@ public partial class DashboardPage : WpfUserControl, INavigableView<DashboardVie
     private void OnMemoryHighlightClick(object sender, RoutedEventArgs e)
     {
         if (sender is FrameworkElement { Tag: Curia.Services.MemoryHighlight item } && Window.GetWindow(this) is MainWindow window)
-            window.NavigateToMemory(item.Project, item.Stream);
+            window.NavigateToMemory(item.Project, item.Stream, item.Review ? "Review" : "Sharing");
     }
 
     private void OnMemoryClick(object sender, RoutedEventArgs e)

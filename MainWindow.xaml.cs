@@ -484,10 +484,10 @@ public partial class MainWindow : FluentWindow
     /// <summary>
     /// DashboardPage からEditorPageへ遷移し、指定プロジェクトを選択する。
     /// </summary>
-    public void NavigateToMemory(ProjectInfo project, string? ws = null)
+    public void NavigateToMemory(ProjectInfo project, string? ws = null, string? section = null)
     {
         RootNavigation.Navigate(typeof(MemoryPage));
-        Dispatcher.InvokeAsync(() => _serviceProvider.GetRequiredService<MemoryViewModel>().OpenAsync(project, ws));
+        Dispatcher.InvokeAsync(() => _serviceProvider.GetRequiredService<MemoryViewModel>().OpenAsync(project, ws, section));
     }
 
     internal void ShowErrorToast(string message)

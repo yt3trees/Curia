@@ -370,9 +370,11 @@ public partial class MemoryViewModel : ObservableObject
     public Action<ProjectInfo,string>? OpenEditor;
     public Action<ProjectInfo>? OpenWiki;
 
-    public async Task OpenAsync(ProjectInfo? target = null, string? ws = null)
+    public async Task OpenAsync(ProjectInfo? target = null, string? ws = null, string? section = null)
     {
         var request = ++_generation;
+        // Switch the tab first so it survives a newer open request (page Loaded).
+        if (section != null) SelectSectionCommand.Execute(section);
         try
         {
             var all = await _discovery.GetProjectInfoListAsync();
@@ -383,7 +385,10 @@ public partial class MemoryViewModel : ObservableObject
             Projects = all.Where(p => !hidden.Contains(p.HiddenKey)).ToList();
             Project = Projects.FirstOrDefault(p => p.Path == key) ?? (target == null ? Projects.FirstOrDefault() : null);
             _switching = false;
-            SelectProject(ws);
+            var loading = SelectProject(ws);
+            await loading;
+            // Review counts are only known after loading.
+            if (section == "Review" && IsReviewSection) AutoSelectNonEmptyReviewKind();
         }
         catch (Exception ex) { if (request == _generation) Status = ex.Message; }
     }
@@ -392,10 +397,10 @@ public partial class MemoryViewModel : ObservableObject
     {
         OnPropertyChanged(nameof(CanOpenEditor));
         RebuildWorkRootCandidates(value);
-        if (!_switching) SelectProject();
+        if (!_switching) _ = SelectProject();
     }
 
-    private void SelectProject(string? ws = null)
+    private Task SelectProject(string? ws = null)
     {
         _switching = true;
         Streams = ["(Project)", .. Project?.Workstreams.Where(w => !w.IsClosed).Select(w => w.Id) ?? []];
@@ -406,7 +411,7 @@ public partial class MemoryViewModel : ObservableObject
         }
         Stream = Streams.Contains(ws) ? ws! : Streams[0];
         _switching = false;
-        _ = ReloadAsync(true);
+        return ReloadAsync(true);
     }
 
     partial void OnStreamsChanged(string[] value) => OnPropertyChanged(nameof(HasWorkstreams));

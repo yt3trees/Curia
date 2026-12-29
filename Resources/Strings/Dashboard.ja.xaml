@@ -508,6 +508,7 @@
     <sys:String x:Key="Str_Schedule_AddAllDayBlockFormat">終日の予定を追加 ({0})</sys:String>
     <sys:String x:Key="Str_Schedule_AssignTaskFormat">タスクを割り当て ({0} – {1})</sys:String>
     <sys:String x:Key="Str_Dashboard_MemoryResume">前回の続き</sys:String>
+    <sys:String x:Key="Str_Dashboard_MemoryNextFormat">次: {0}</sys:String>
     <sys:String x:Key="Str_Dashboard_MemoryReview">要確認</sys:String>
     <sys:String x:Key="Str_Dashboard_MemoryRefreshFailed">更新に失敗しました</sys:String>
 </ResourceDictionary>
