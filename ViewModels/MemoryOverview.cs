@@ -40,7 +40,7 @@ public sealed record MemoryOverview(
             Loc.Format("Str_Memory_OverviewCountFormat", pending),
             // Together with the pending ones these add up to the received count.
             Loc.Format("Str_Memory_OverviewCountFormat", entries.Count(e => e.State is "Daily" or "Approved")),
-            Loc.Format("Str_Memory_OverviewCountFormat", entries.Count(e => e.State is "Rejected" or "Excluded" or "Superseded")),
+            Loc.Format("Str_Memory_OverviewCountFormat", entries.Count(e => e.State is "Rejected" or "Excluded" or "Superseded" or "Stale")),
             Loc.Format("Str_Memory_OverviewCountFormat", data.Delivered.Count),
             Loc.Format("Str_Memory_OverviewTasksFormat", data.SharedTasks.Count),
             data.Delivered.Count > 0 || data.SharedTasks.Count > 0,

@@ -602,46 +602,6 @@
                             </StackPanel>
                         </Border>
                     </Grid>
-
-                    <Border Style="{StaticResource Card}" Margin="0,0,0,16">
-                        <StackPanel>
-                            <DockPanel Margin="0,0,0,4">
-                                <TextBlock Text="{DynamicResource Str_Memory_OverviewToolsTitle}" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center" Foreground="{DynamicResource AppText}"/>
-                            </DockPanel>
-                            <TextBlock Style="{StaticResource FieldHint}" Margin="0,0,0,12" TextWrapping="Wrap" Text="{DynamicResource Str_Memory_OverviewToolsHint}"/>
-                            <ItemsControl ItemsSource="{Binding Overview.Tools}" Focusable="False">
-                                <ItemsControl.ItemTemplate>
-                                    <DataTemplate>
-                                        <Border BorderBrush="{DynamicResource AppBorderSubtle}" BorderThickness="0,1,0,0" Padding="0,12">
-                                            <DockPanel>
-                                                <Border DockPanel.Dock="Right" Margin="16,0,0,0" VerticalAlignment="Center">
-                                                    <Border.Style>
-                                                        <Style TargetType="Border" BasedOn="{StaticResource Badge}">
-                                                            <Style.Triggers>
-                                                                <DataTrigger Binding="{Binding State}" Value="Received">
-                                                                    <Setter Property="Background" Value="{DynamicResource SoftGreenBg}"/>
-                                                                    <Setter Property="BorderBrush" Value="{DynamicResource SoftGreenBorder}"/>
-                                                                </DataTrigger>
-                                                                <DataTrigger Binding="{Binding State}" Value="Setup">
-                                                                    <Setter Property="Background" Value="{DynamicResource SoftYellowBg}"/>
-                                                                    <Setter Property="BorderBrush" Value="{DynamicResource SoftYellowBorder}"/>
-                                                                </DataTrigger>
-                                                            </Style.Triggers>
-                                                        </Style>
-                                                    </Border.Style>
-                                                    <TextBlock Text="{Binding StateLabel}" Style="{StaticResource BadgeText}"/>
-                                                </Border>
-                                                <StackPanel>
-                                                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold" Foreground="{DynamicResource AppText}"/>
-                                                    <TextBlock Text="{Binding Detail}" Style="{StaticResource FieldHint}" TextWrapping="Wrap" Margin="0,2,0,0"/>
-                                                </StackPanel>
-                                            </DockPanel>
-                                        </Border>
-                                    </DataTemplate>
-                                </ItemsControl.ItemTemplate>
-                            </ItemsControl>
-                        </StackPanel>
-                    </Border>
                 </StackPanel>
 
                 <Border Style="{StaticResource Card}">
@@ -796,6 +756,46 @@
                                          Text="{Binding Snapshot.Folder, Mode=OneWay}"/>
                             </StackPanel>
                         </Border>
+                    </StackPanel>
+                </Border>
+
+                <Border Style="{StaticResource Card}" Margin="0,16,0,0" Visibility="{Binding IsConnectionEnabled, Converter={StaticResource BooleanToVisibilityConverter}}">
+                    <StackPanel>
+                        <DockPanel Margin="0,0,0,4">
+                            <TextBlock Text="{DynamicResource Str_Memory_OverviewToolsTitle}" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center" Foreground="{DynamicResource AppText}"/>
+                        </DockPanel>
+                        <TextBlock Style="{StaticResource FieldHint}" Margin="0,0,0,12" TextWrapping="Wrap" Text="{DynamicResource Str_Memory_OverviewToolsHint}"/>
+                        <ItemsControl ItemsSource="{Binding Overview.Tools}" Focusable="False">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border BorderBrush="{DynamicResource AppBorderSubtle}" BorderThickness="0,1,0,0" Padding="0,12">
+                                        <DockPanel>
+                                            <Border DockPanel.Dock="Right" Margin="16,0,0,0" VerticalAlignment="Center">
+                                                <Border.Style>
+                                                    <Style TargetType="Border" BasedOn="{StaticResource Badge}">
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding State}" Value="Received">
+                                                                <Setter Property="Background" Value="{DynamicResource SoftGreenBg}"/>
+                                                                <Setter Property="BorderBrush" Value="{DynamicResource SoftGreenBorder}"/>
+                                                            </DataTrigger>
+                                                            <DataTrigger Binding="{Binding State}" Value="Setup">
+                                                                <Setter Property="Background" Value="{DynamicResource SoftYellowBg}"/>
+                                                                <Setter Property="BorderBrush" Value="{DynamicResource SoftYellowBorder}"/>
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </Border.Style>
+                                                <TextBlock Text="{Binding StateLabel}" Style="{StaticResource BadgeText}"/>
+                                            </Border>
+                                            <StackPanel>
+                                                <TextBlock Text="{Binding Name}" FontWeight="SemiBold" Foreground="{DynamicResource AppText}"/>
+                                                <TextBlock Text="{Binding Detail}" Style="{StaticResource FieldHint}" TextWrapping="Wrap" Margin="0,2,0,0"/>
+                                            </StackPanel>
+                                        </DockPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
                     </StackPanel>
                 </Border>
             </StackPanel>
@@ -1169,10 +1169,6 @@
 
                         <Border Grid.Column="0" Style="{StaticResource Card}" Padding="8">
                             <DockPanel>
-                                <ui:Button DockPanel.Dock="Bottom" Style="{StaticResource TextButton}" Margin="4,8,4,4"
-                                           HorizontalAlignment="Stretch" Content="{Binding RejectAllStaleLabel}"
-                                           Click="OnRejectAllStaleClick" IsEnabled="{Binding Ready}"
-                                           Visibility="{Binding CanRejectAllStale, Converter={StaticResource BooleanToVisibilityConverter}}"/>
                                 <TextBlock DockPanel.Dock="Bottom" Style="{StaticResource FieldHint}" Margin="12,8,12,4" TextWrapping="Wrap"
                                            Text="{Binding ClosedRetentionHint}"
                                            Visibility="{Binding IsHistorySection, Converter={StaticResource BooleanToVisibilityConverter}}"/>
@@ -1191,7 +1187,7 @@
                                                Visibility="{Binding EntryError, Converter={StaticResource NullOrEmptyToVisConverter}}"/>
                                     <!-- Actions that apply to this state only -->
                                     <StackPanel DockPanel.Dock="Bottom" Margin="0,16,0,0" PreviewMouseLeftButtonDown="OnEntryActionsMouseDown"
-                                                Visibility="{Binding IsEntryRejectable, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                                Visibility="{Binding IsEntryOpen, Converter={StaticResource BooleanToVisibilityConverter}}">
                                         <DockPanel IsEnabled="{Binding Ready}">
                                             <ui:Button DockPanel.Dock="Right" Style="{StaticResource TextButton}" Content="{DynamicResource Str_Memory_SaveEdit}"
                                                        Margin="8,0,0,0" Command="{Binding ReviewCommand}" CommandParameter="Correct"
@@ -1224,7 +1220,7 @@
                                                 </StackPanel>
                                                 <ui:Button Style="{StaticResource SecondaryButton}" Content="{DynamicResource Str_Memory_Reject}" Margin="0,0,8,0"
                                                            Command="{Binding ReviewCommand}" CommandParameter="Reject"
-                                                           Visibility="{Binding IsEntryRejectable, Converter={StaticResource BooleanToVisibilityConverter}}"/>
+                                                           Visibility="{Binding IsEntryOpen, Converter={StaticResource BooleanToVisibilityConverter}}"/>
                                             </StackPanel>
                                         </DockPanel>
                                         <TextBlock Text="{Binding ApproveOutcome}" Style="{StaticResource FieldHint}" Margin="0,8,0,0"

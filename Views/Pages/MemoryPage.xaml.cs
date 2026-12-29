@@ -73,13 +73,6 @@ public partial class MemoryPage : System.Windows.Controls.UserControl
         (EntryList.ItemContainerGenerator.ContainerFromItem(EntryList.SelectedItem) as ListBoxItem)?.Focus();
     }
 
-    private async void OnRejectAllStaleClick(object sender, RoutedEventArgs e)
-    {
-        if (!AppDialog.Confirm(Window.GetWindow(this), _vm.RejectAllStaleTitle,
-                Loc.Get("Str_Memory_RejectAllStaleBody"), Loc.Get("Str_Memory_Reject"), isDelete: false)) return;
-        await _vm.RejectAllStaleAsync();
-    }
-
     /// <summary>The next record opens in the same place, so a double click must not decide on it too.</summary>
     private void OnEntryActionsMouseDown(object sender, System.Windows.Input.MouseButtonEventArgs e)
     {

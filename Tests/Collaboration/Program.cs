@@ -303,7 +303,7 @@ Send("verified","Verified condition",evidence:["evidence.md"]);
 memory.Refresh(project,"quote");
 File.AppendAllText(evidence," changed");
 var stale = memory.Refresh(project,"quote");
-Check(stale.Entries.Single(e=>e.Note.RequestId=="verified").State=="Stale" && !stale.Resume.Contains("Verified condition"), "stale evidence withheld");
+Check(stale.Entries.Single(e=>e.Note.RequestId=="verified").State=="Stale" && stale.Entries.Single(e=>e.Note.RequestId=="verified").Closed != null && !stale.Resume.Contains("Verified condition"), "stale evidence withheld and closed");
 var edited = stale.Entries.First(e=>e.State=="Daily");
 var corrected = memory.Refresh(project,"quote",selected:edited,action:"Correct",correction:"Corrected entry");
 var promoted = memory.Refresh(project,"quote",selected:corrected.Entries.First(e=>e.Note.RequestId==edited.Note.RequestId),action:"Lesson");

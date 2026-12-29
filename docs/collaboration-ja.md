@@ -19,7 +19,7 @@
 
 - Curia をトレイで起動したままにします。起動、再アクティブ化、タスク変更、同期、約30秒ごとの再確認で反映します。停止中は過去の情報が残ります。生成時刻と最終同期時刻は別です。
 - 方針決定、検証、中断時にエージェントが自発的に提出します。強制終了や選択漏れで会話だけの内容が失われる場合があります。必要なら /curia-remember を使います。書き込み成功は取り込み待ちを意味します。
-- Handoffs and review で Fact、Lesson、Preference、Decision に分類して承認します。Correct は確認待ちに戻します。Keep as follow-up は訂正扱いになった追試を別件として残します。Reject と Exclude は再生成から除外し、原稿と履歴を保持します。根拠が変わると Stale になり、新しい根拠で再提出が必要です。
+- Handoffs and review で Fact、Lesson、Preference、Decision に分類して承認します。Correct は確認待ちに戻します。Keep as follow-up は訂正扱いになった追試を別件として残します。Reject と Exclude は再生成から除外し、原稿と履歴を保持します。根拠が変わると Stale になり、確認待ちには出さず履歴に移します。まだ必要なら新しい根拠で再提出します。
 - AI に渡す記録は Memory の「AI に渡す記録」のスイッチで選びます。AI ツールも、終わった記録や誤った記録を理由付きで外せます (kind が hold の提出)。記録は残り、スイッチで戻せます。戻した記録を AI が再び外すことはできません。
 - Dashboard の Check again on (private) は指定日までタスクを非表示にし、締切を変えません。Change due date は正本を変更します。Memory の Activity は個人用の再確認日や案件の活動件数です。
 - Dashboard のハイライトには最新の Resume と確認待ちの Needs review が表示されます。クリックすると該当する Memory の範囲を開きます。

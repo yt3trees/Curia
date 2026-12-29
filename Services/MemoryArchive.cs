@@ -24,7 +24,7 @@ public sealed partial class MemoryService
     {
         // Records closed since the last refresh, or before this date was kept, start counting now.
         for (var i = 0; i < ledger.Entries.Count; i++)
-            if (ledger.Entries[i] is { State: "Rejected" or "Excluded" or "Superseded", Closed: null } closed)
+            if (ledger.Entries[i] is { State: "Rejected" or "Excluded" or "Superseded" or "Stale", Closed: null } closed)
                 ledger.Entries[i] = closed with { Closed = now };
 
         var months = ledger.Entries.Where(e => e.Closed is { } at && at < now.AddDays(-ClosedRetentionDays))

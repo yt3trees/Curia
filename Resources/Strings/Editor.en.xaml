@@ -222,7 +222,7 @@
     <sys:String x:Key="Str_Memory_EntryStateReview">Needs review</sys:String>
     <sys:String x:Key="Str_Memory_EntryStateReviewDesc">Waiting for you because it overlaps an existing record, is unverified, has no evidence, or its summary was edited. Not shared with AI until approved.</sys:String>
     <sys:String x:Key="Str_Memory_EntryStateStale">Evidence changed</sys:String>
-    <sys:String x:Key="Str_Memory_EntryStateStaleDesc">An evidence file changed later or is missing, so this may be outdated. It cannot be approved and is not shared with AI. Ask the AI to submit it again, or reject it.</sys:String>
+    <sys:String x:Key="Str_Memory_EntryStateStaleDesc">An evidence file was edited or removed after this was submitted. It may be outdated, so it is not shared with AI. You do not need to do anything. If it still matters, ask the AI to submit it again.</sys:String>
     <sys:String x:Key="Str_Memory_EntryStateApproved">Approved</sys:String>
     <sys:String x:Key="Str_Memory_EntryStateApprovedDesc">Approved and listed under its category.</sys:String>
     <sys:String x:Key="Str_Memory_EntryStateExcluded">Excluded</sys:String>
@@ -243,7 +243,7 @@
     <sys:String x:Key="Str_Memory_ProposalStateFailed">Failed</sys:String>
     <sys:String x:Key="Str_Memory_ProposalStateRejected">Rejected</sys:String>
     <sys:String x:Key="Str_Memory_ProposalStateExpired">Expired</sys:String>
-    <sys:String x:Key="Str_Memory_ApproveBlockedStale">Cannot approve: an evidence file changed later or is missing. Reject it, or ask the AI to submit it again.</sys:String>
+    <sys:String x:Key="Str_Memory_ApproveBlockedStale">Cannot approve: an evidence file changed later or is missing. If it still matters, ask the AI to submit it again.</sys:String>
     <sys:String x:Key="Str_Memory_ApproveEvidenceChanged">Not approved: an evidence file changed or is missing. Refresh to see the current state.</sys:String>
     <sys:String x:Key="Str_Memory_CorrectionInvalid">The summary was not saved. Use up to 600 characters without line breaks or secrets.</sys:String>
     <sys:String x:Key="Str_Memory_EmptyInboxTitle">Nothing to review</sys:String>
@@ -253,9 +253,6 @@
     <sys:String x:Key="Str_Memory_EmptyDoneTitle">No history yet</sys:String>
     <sys:String x:Key="Str_Memory_EmptyDoneHint">Records move here after you reject or exclude them.</sys:String>
     <sys:String x:Key="Str_Memory_ClosedRetentionFormat">Rejected, excluded and superseded records move to a monthly history file (history/closed-yyyy-MM.md) after {0} days. Approved records stay.</sys:String>
-    <sys:String x:Key="Str_Memory_RejectAllStaleFormat">Reject all {0} with changed evidence</sys:String>
-    <sys:String x:Key="Str_Memory_RejectAllStaleTitleFormat">Reject {0} records with changed evidence?</sys:String>
-    <sys:String x:Key="Str_Memory_RejectAllStaleBody">Rejected records are not shared with AI and cannot return to review. You can still read them under History.</sys:String>
     <sys:String x:Key="Str_Memory_Summary">Summary</sys:String>
     <sys:String x:Key="Str_Memory_LinkNotFoundFormat">The linked file is not on this page: {0}</sys:String>
     <sys:String x:Key="Str_Memory_ApproveOutcomeFormat">Approving lists this in {0} and the MEMORY.md index. Your own decision logs and tasks do not change.</sys:String>
@@ -910,7 +907,7 @@ Antigravity</sys:String>
     <sys:String x:Key="Str_Memory_OverviewDelivered">Records</sys:String>
     <sys:String x:Key="Str_Memory_OverviewTasksFormat">Plus {0} tasks</sys:String>
     <sys:String x:Key="Str_Memory_OverviewToolsTitle">Status by tool</sys:String>
-    <sys:String x:Key="Str_Memory_OverviewToolsHint">Curia only sees what an AI tool sends, not whether it read the summary. Use "Copy test prompt" in the settings below to check an unconfirmed tool.</sys:String>
+    <sys:String x:Key="Str_Memory_OverviewToolsHint">Curia only sees what an AI tool sends, not whether it read the summary. Use "Copy test prompt" in the settings above to check an unconfirmed tool.</sys:String>
     <sys:String x:Key="Str_Memory_ToolSetupReady">Setup files in place</sys:String>
     <sys:String x:Key="Str_Memory_ToolSetupMissing">Setup files missing or different</sys:String>
     <sys:String x:Key="Str_Memory_ToolSetupChecking">Checking setup files</sys:String>
@@ -958,13 +955,13 @@ Antigravity</sys:String>
     <sys:String x:Key="Str_Memory_ShareSwitch">Share with AI</sys:String>
     <sys:String x:Key="Str_Memory_BackToRecords">Back to records</sys:String>
     <sys:String x:Key="Str_Memory_HistoryTab">History</sys:String>
-    <sys:String x:Key="Str_Memory_HistoryBanner">Records that were rejected, excluded or replaced. They are not shared with AI.</sys:String>
+    <sys:String x:Key="Str_Memory_HistoryBanner">Records that were rejected, excluded or replaced, and records whose evidence changed. They are not shared with AI.</sys:String>
     <sys:String x:Key="Str_Memory_ExcludeMenu">Exclude from memory…</sys:String>
     <sys:String x:Key="Str_Memory_Exclude">Exclude</sys:String>
     <sys:String x:Key="Str_Memory_ExcludeTitle">Exclude this record from memory?</sys:String>
     <sys:String x:Key="Str_Memory_ExcludeBodyFormat" xml:space="preserve">"{0}"&#10;&#10;It will no longer be shared with AI, and this cannot be undone. You can still read it under History. To only stop sharing it, turn off its switch in the list instead.</sys:String>
     <sys:String x:Key="Str_Memory_DeliveryHeld">Not shared (the record is kept)</sys:String>
-    <sys:String x:Key="Str_Memory_HelpTab4Desc">Records that were rejected, excluded or replaced. For reference only; not shared with AI.</sys:String>
+    <sys:String x:Key="Str_Memory_HelpTab4Desc">Records that were rejected, excluded or replaced, and records whose evidence changed. For reference only; not shared with AI.</sys:String>
     <sys:String x:Key="Str_Memory_DeliveryHeldByAi">Taken out by AI (the record is kept)</sys:String>
     <sys:String x:Key="Str_Memory_DeliveryDescHeldByAi">Turn its switch on to make it available again. AI tools cannot take out a record you turned back on.</sys:String>
     <sys:String x:Key="Str_Memory_HeldByFormat">Taken out by {0}. Reason: {1}</sys:String>

@@ -211,7 +211,7 @@ public partial class MemoryViewModel : ObservableObject
     public bool HasWorkstreams => Streams.Length > 1;
 
     public int HandoffCount => Snapshot?.Entries.Count ?? 0;
-    public int PendingHandoffCount => Snapshot?.Entries.Count(e => e.State is "Review" or "Stale") ?? 0;
+    public int PendingHandoffCount => Snapshot?.Entries.Count(e => e.State == "Review") ?? 0;
     public int PendingProposalCount => Proposals.Count(p => p.State is "Pending" or "Check outcome" or "Sync pending" or "Applying");
     public int ConsolidationCount => ConsolidationCandidates.Count;
     public int ReviewBadgeCount => PendingHandoffCount + PendingProposalCount + ConsolidationCount;
@@ -240,15 +240,10 @@ public partial class MemoryViewModel : ObservableObject
     public string EmptyFilterHint => Loc.Get($"Str_Memory_Empty{HandoffFilter}Hint");
 
     public string ClosedRetentionHint => Loc.Format("Str_Memory_ClosedRetentionFormat", MemoryService.ClosedRetentionDays);
-    private int StaleCount => Snapshot?.Entries.Count(e => e.State == "Stale") ?? 0;
-    public bool CanRejectAllStale => IsInboxFilter && StaleCount > 1;
-    public string RejectAllStaleLabel => Loc.Format("Str_Memory_RejectAllStaleFormat", StaleCount);
-    public string RejectAllStaleTitle => Loc.Format("Str_Memory_RejectAllStaleTitleFormat", StaleCount);
 
     // Which actions apply depends only on the state. Ready disables them while a change is being saved.
     public bool IsEntryOpen => Entry?.State is "Review" or "Daily";
     public bool IsEntryLocked => Entry != null && !IsEntryOpen;
-    public bool IsEntryRejectable => IsEntryOpen || Entry?.State == "Stale";
     public bool IsEntryApproved => Entry?.State == "Approved";
     /// <summary>Excluding is rarely needed and cannot be undone, so it is in the menu.</summary>
     public bool HasEntryMenu => IsEntryOpen || IsEntryApproved;
@@ -456,8 +451,9 @@ public partial class MemoryViewModel : ObservableObject
 
     private static string FilterOf(MemoryEntry e) => e.State switch
     {
-        "Review" or "Stale" => "Inbox",
+        "Review" => "Inbox",
         "Daily" or "Approved" => "Accepted",
+        // Stale is here too: there is nothing left to decide once the evidence changed.
         _ => "Done"
     };
 
@@ -515,30 +511,8 @@ public partial class MemoryViewModel : ObservableObject
     private void NotifyHandoffListChanged()
     {
         foreach (var name in new[] { nameof(HasVisibleEntries), nameof(HasNoVisibleEntries), nameof(IsInboxFilter),
-            nameof(EmptyFilterTitle), nameof(EmptyFilterHint), nameof(CanRejectAllStale),
-            nameof(RejectAllStaleLabel) })
+            nameof(EmptyFilterTitle), nameof(EmptyFilterHint) })
             OnPropertyChanged(name);
-    }
-
-    /// <summary>Rejects every pending record whose evidence changed. The page asks for confirmation first.</summary>
-    public async Task RejectAllStaleAsync()
-    {
-        var current = Project;
-        var id = Id;
-        if (current == null || !Ready || Snapshot == null) return;
-        var stale = Snapshot.Entries.Where(e => e.State == "Stale").ToList();
-        var scopeGen = _scopeGeneration;
-        var error = "";
-        Ready = false;
-        try
-        {
-            await Task.Run(() => { foreach (var e in stale) _service.Refresh(current, id, null, e, "Reject"); });
-        }
-        catch (Exception ex) { error = ex.Message; }
-        if (_scopeGeneration != scopeGen || Project != current || Id != id) return;
-        Ready = true;
-        await ReloadAsync(false);
-        if (error != "" && _scopeGeneration == scopeGen) EntryError = error;
     }
 
     [RelayCommand]
@@ -900,7 +874,6 @@ public partial class MemoryViewModel : ObservableObject
         OnPropertyChanged(nameof(HasSelectedEntry));
         OnPropertyChanged(nameof(IsEntryOpen));
         OnPropertyChanged(nameof(IsEntryLocked));
-        OnPropertyChanged(nameof(IsEntryRejectable));
         OnPropertyChanged(nameof(IsEntryApproved));
         OnPropertyChanged(nameof(HasEntryMenu));
         OnPropertyChanged(nameof(HeldByText));

@@ -222,7 +222,7 @@
     <sys:String x:Key="Str_Memory_EntryStateReview">要確認</sys:String>
     <sys:String x:Key="Str_Memory_EntryStateReviewDesc">既存の記録と重なる、未検証、根拠がない、または要約を編集したなどの理由で確認待ちです。承認するまで AI には渡りません。</sys:String>
     <sys:String x:Key="Str_Memory_EntryStateStale">根拠が変更済み</sys:String>
-    <sys:String x:Key="Str_Memory_EntryStateStaleDesc">根拠のファイルが後から変わったか、見つかりません。内容が古い可能性があるため承認できず、AI にも渡りません。必要なら AI に出し直してもらい、不要なら却下してください。</sys:String>
+    <sys:String x:Key="Str_Memory_EntryStateStaleDesc">提出後に、根拠のファイルが編集されたか、なくなりました。内容が古い可能性があるため AI には渡りません。対応は不要です。まだ必要な内容なら、AI に出し直してもらってください。</sys:String>
     <sys:String x:Key="Str_Memory_EntryStateApproved">承認済み</sys:String>
     <sys:String x:Key="Str_Memory_EntryStateApprovedDesc">承認して種類別の一覧に載せた記録です。</sys:String>
     <sys:String x:Key="Str_Memory_EntryStateExcluded">除外済み</sys:String>
@@ -243,7 +243,7 @@
     <sys:String x:Key="Str_Memory_ProposalStateFailed">失敗</sys:String>
     <sys:String x:Key="Str_Memory_ProposalStateRejected">却下済み</sys:String>
     <sys:String x:Key="Str_Memory_ProposalStateExpired">期限切れ</sys:String>
-    <sys:String x:Key="Str_Memory_ApproveBlockedStale">根拠のファイルが後から変わったか、見つからないため承認できません。却下するか、AI に出し直してもらってください。</sys:String>
+    <sys:String x:Key="Str_Memory_ApproveBlockedStale">根拠のファイルが後から変わったか、見つからないため承認できません。必要なら AI に出し直してもらってください。</sys:String>
     <sys:String x:Key="Str_Memory_ApproveEvidenceChanged">承認できませんでした。根拠のファイルが変わったか、見つかりません。更新ボタンで最新の状態を確認してください。</sys:String>
     <sys:String x:Key="Str_Memory_CorrectionInvalid">要約を保存できません。改行や秘密情報を含まない600文字以内の文にしてください。</sys:String>
     <sys:String x:Key="Str_Memory_EmptyInboxTitle">確認待ちはありません</sys:String>
@@ -253,9 +253,6 @@
     <sys:String x:Key="Str_Memory_EmptyDoneTitle">履歴はまだありません</sys:String>
     <sys:String x:Key="Str_Memory_EmptyDoneHint">却下や除外をした記録がここに移ります。</sys:String>
     <sys:String x:Key="Str_Memory_ClosedRetentionFormat">却下や除外などで終わった記録は、{0} 日たつと月ごとの履歴ファイル (history/closed-年-月.md) に移ります。承認済みは残ります。</sys:String>
-    <sys:String x:Key="Str_Memory_RejectAllStaleFormat">根拠が変更済みの {0} 件をすべて却下</sys:String>
-    <sys:String x:Key="Str_Memory_RejectAllStaleTitleFormat">根拠が変更済みの {0} 件を却下しますか？</sys:String>
-    <sys:String x:Key="Str_Memory_RejectAllStaleBody">却下した記録は AI に渡らなくなり、確認待ちには戻せません。内容は「履歴」で確認できます。</sys:String>
     <sys:String x:Key="Str_Memory_Summary">要約</sys:String>
     <sys:String x:Key="Str_Memory_LinkNotFoundFormat">リンク先のファイルはこの画面にありません: {0}</sys:String>
     <sys:String x:Key="Str_Memory_ApproveOutcomeFormat">承認すると、{0} と目次の MEMORY.md に載ります。自分で書いた意思決定ログやタスクは変わりません。</sys:String>
@@ -910,7 +907,7 @@ Antigravity</sys:String>
     <sys:String x:Key="Str_Memory_OverviewDelivered">読む記録</sys:String>
     <sys:String x:Key="Str_Memory_OverviewTasksFormat">ほかにタスク {0} 件</sys:String>
     <sys:String x:Key="Str_Memory_OverviewToolsTitle">ツール別の状態</sys:String>
-    <sys:String x:Key="Str_Memory_OverviewToolsHint">Curia が確認できるのは、AI から届いた記録だけです。AI が要約を読んだかどうかは分かりません。未確認のツールは、下の設定の「Copy test prompt」で確かめられます。</sys:String>
+    <sys:String x:Key="Str_Memory_OverviewToolsHint">Curia が確認できるのは、AI から届いた記録だけです。AI が要約を読んだかどうかは分かりません。未確認のツールは、上の設定の「Copy test prompt」で確かめられます。</sys:String>
     <sys:String x:Key="Str_Memory_ToolSetupReady">設定ファイルあり</sys:String>
     <sys:String x:Key="Str_Memory_ToolSetupMissing">設定ファイルが不足、または内容が違う</sys:String>
     <sys:String x:Key="Str_Memory_ToolSetupChecking">設定ファイルを確認中</sys:String>
@@ -958,13 +955,13 @@ Antigravity</sys:String>
     <sys:String x:Key="Str_Memory_ShareSwitch">AI に渡す</sys:String>
     <sys:String x:Key="Str_Memory_BackToRecords">記録に戻る</sys:String>
     <sys:String x:Key="Str_Memory_HistoryTab">履歴</sys:String>
-    <sys:String x:Key="Str_Memory_HistoryBanner">却下、除外、置き換えで終わった記録です。AI には渡りません。</sys:String>
+    <sys:String x:Key="Str_Memory_HistoryBanner">却下、除外、置き換えで終わった記録と、根拠が変わって古くなった記録です。AI には渡りません。</sys:String>
     <sys:String x:Key="Str_Memory_ExcludeMenu">メモリーから除外…</sys:String>
     <sys:String x:Key="Str_Memory_Exclude">除外</sys:String>
     <sys:String x:Key="Str_Memory_ExcludeTitle">この記録をメモリーから除外しますか？</sys:String>
     <sys:String x:Key="Str_Memory_ExcludeBodyFormat" xml:space="preserve">「{0}」&#10;&#10;AI に渡らなくなり、元には戻せません。内容は「履歴」で確認できます。渡すのをやめるだけなら、除外せずに一覧のスイッチをオフにしてください。</sys:String>
     <sys:String x:Key="Str_Memory_DeliveryHeld">渡さない (記録は残ります)</sys:String>
-    <sys:String x:Key="Str_Memory_HelpTab4Desc">却下、除外、置き換えで終わった記録です。見るだけで、AI には渡りません。</sys:String>
+    <sys:String x:Key="Str_Memory_HelpTab4Desc">却下、除外、置き換えで終わった記録と、根拠が変わって古くなった記録です。見るだけで、AI には渡りません。</sys:String>
     <sys:String x:Key="Str_Memory_DeliveryHeldByAi">AI が外した (記録は残ります)</sys:String>
     <sys:String x:Key="Str_Memory_DeliveryDescHeldByAi">スイッチをオンにすると、渡す候補に戻ります。あなたが戻した記録は、AI がもう一度外すことはできません。</sys:String>
     <sys:String x:Key="Str_Memory_HeldByFormat">{0} が外しました。理由: {1}</sys:String>
