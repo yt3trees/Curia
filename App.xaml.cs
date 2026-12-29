@@ -19,6 +19,7 @@ public partial class App : WpfApplication
 {
     private const string MutexName = "Global\\Curia_SingleInstance";
     private Mutex? _mutex;
+    private bool _ownsMutex;
     private IServiceProvider? _serviceProvider;
     public IServiceProvider Services => _serviceProvider ?? throw new InvalidOperationException("Services are not initialized.");
 
@@ -45,8 +46,11 @@ public partial class App : WpfApplication
 
         // シングルインスタンス制御
         _mutex = new Mutex(true, MutexName, out bool createdNew);
+        _ownsMutex = createdNew;
         if (!createdNew)
         {
+            _mutex.Dispose();
+            _mutex = null;
             System.Windows.MessageBox.Show(
                 Loc.Get("Str_Main_AlreadyRunning"),
                 "Curia",
@@ -275,8 +279,14 @@ public partial class App : WpfApplication
             disposable.Dispose();
         _serviceProvider = null;
 
-        _mutex?.ReleaseMutex();
+        if (_ownsMutex)
+        {
+            try { _mutex?.ReleaseMutex(); }
+            catch (ApplicationException) { /* not owned or already released */ }
+            _ownsMutex = false;
+        }
         _mutex?.Dispose();
+        _mutex = null;
 
         base.OnExit(e);
     }

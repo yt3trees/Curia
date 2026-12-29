@@ -58,13 +58,22 @@ public partial class SetupPage : WpfUserControl, INavigableView<SetupViewModel>
 
     private async void OnLoaded(object sender, RoutedEventArgs e)
     {
-        await ViewModel.EnsureInitializedAsync();
-
-        // OutputText 変化時に自動スクロール
-        if (!_propertyChangedConnected)
+        try
         {
-            _propertyChangedConnected = true;
-            ViewModel.PropertyChanged += OnViewModelPropertyChanged;
+            await ViewModel.EnsureInitializedAsync();
+
+            // OutputText 変化時に自動スクロール
+            if (!_propertyChangedConnected)
+            {
+                _propertyChangedConnected = true;
+                ViewModel.PropertyChanged += OnViewModelPropertyChanged;
+            }
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"[SetupPage] OnLoaded failed: {ex}");
+            (Window.GetWindow(this) as MainWindow)?.ShowErrorToast($"Failed to load Setup page: {ex.Message}");
         }
     }
 

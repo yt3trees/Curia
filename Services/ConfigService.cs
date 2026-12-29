@@ -120,8 +120,22 @@ public class ConfigService
         if (!File.Exists(path))
             return new AsanaGlobalConfig();
 
-        var (content, _) = EncodingDetector.ReadFile(path);
-        return JsonSerializer.Deserialize<AsanaGlobalConfig>(content, JsonOptions) ?? new AsanaGlobalConfig();
+        try
+        {
+            var (content, _) = EncodingDetector.ReadFile(path);
+            return JsonSerializer.Deserialize<AsanaGlobalConfig>(content, JsonOptions) ?? new AsanaGlobalConfig();
+        }
+        catch (JsonException ex)
+        {
+            Debug.WriteLine($"[ConfigService] LoadAsanaGlobalConfig corrupt JSON: {ex}");
+            BackupCorruptedFile(path);
+            return new AsanaGlobalConfig();
+        }
+        catch (IOException ex)
+        {
+            Debug.WriteLine($"[ConfigService] LoadAsanaGlobalConfig I/O error: {ex}");
+            return new AsanaGlobalConfig();
+        }
     }
 
     public void SaveAsanaGlobalConfig(AsanaGlobalConfig config)
@@ -129,7 +143,7 @@ public class ConfigService
         EnsureConfigDir();
         var path = Path.Combine(ConfigDir, "asana_global.json");
         var json = JsonSerializer.Serialize(config, JsonOptions);
-        File.WriteAllText(path, json, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
+        WriteTextAtomic(path, json);
     }
 
     // ---------- HiddenProjects ----------
@@ -140,8 +154,22 @@ public class ConfigService
         if (!File.Exists(path))
             return [];
 
-        var content = File.ReadAllText(path, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
-        return JsonSerializer.Deserialize<List<string>>(content, JsonOptions) ?? [];
+        try
+        {
+            var content = File.ReadAllText(path, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
+            return JsonSerializer.Deserialize<List<string>>(content, JsonOptions) ?? [];
+        }
+        catch (JsonException ex)
+        {
+            Debug.WriteLine($"[ConfigService] LoadHiddenProjects corrupt JSON: {ex}");
+            BackupCorruptedFile(path);
+            return [];
+        }
+        catch (IOException ex)
+        {
+            Debug.WriteLine($"[ConfigService] LoadHiddenProjects I/O error: {ex}");
+            return [];
+        }
     }
 
     public void SaveHiddenProjects(List<string> hidden)
@@ -149,7 +177,7 @@ public class ConfigService
         EnsureConfigDir();
         var path = Path.Combine(ConfigDir, "hidden_projects.json");
         var json = JsonSerializer.Serialize(hidden, JsonOptions);
-        File.WriteAllText(path, json, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
+        WriteTextAtomic(path, json);
     }
 
     // ---------- ProjectOrder ----------
@@ -270,6 +298,7 @@ public class ConfigService
         {
             var defaults = CreateDefaultGlobalProfiles();
             SaveGlobalAgentHubProfiles(defaults);
+            ExpandGlobalProfilePaths(defaults);
             return defaults;
         }
 
@@ -382,6 +411,39 @@ public class ConfigService
     {
         if (!Directory.Exists(ConfigDir))
             Directory.CreateDirectory(ConfigDir);
+    }
+
+    private static void WriteTextAtomic(string path, string content)
+    {
+        var dir = Path.GetDirectoryName(path);
+        if (!string.IsNullOrEmpty(dir))
+            Directory.CreateDirectory(dir);
+        var tmp = $"{path}.tmp-{Guid.NewGuid():N}";
+        try
+        {
+            File.WriteAllText(tmp, content, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
+            File.Move(tmp, path, overwrite: true);
+        }
+        catch
+        {
+            try { File.Delete(tmp); } catch { /* ignore */ }
+            throw;
+        }
+    }
+
+    private static void BackupCorruptedFile(string path)
+    {
+        try
+        {
+            if (!File.Exists(path)) return;
+            var backupPath = $"{path}.corrupt-{DateTime.Now:yyyyMMddHHmmss}.bak";
+            File.Move(path, backupPath, overwrite: true);
+            Debug.WriteLine($"[ConfigService] Backed up corrupted config to {backupPath}");
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine($"[ConfigService] Failed to back up corrupted config {path}: {ex}");
+        }
     }
 
     private AppSettings GetCachedSettingsInternal()

@@ -63,6 +63,9 @@ public class WikiIngestService
     {
         try
         {
+            if (!_configService.LoadSettings().AiEnabled)
+                return Fail("AI features are disabled. Please enable them in Settings > AI.");
+
             // 1. raw/ にコピー
             progress?.Report("Copying source to raw/...");
             _ = await _wiki.AddSource(wikiRoot, sourceFilePath);

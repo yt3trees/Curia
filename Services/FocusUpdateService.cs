@@ -71,7 +71,7 @@ public class FocusUpdateService
         }
 
         // Step 5: current_focus.md 読み込み
-        var (currentContent, _) = await _encoding.ReadFileAsync(focusPath);
+        var (currentContent, focusEncoding) = await _encoding.ReadFileAsync(focusPath, ct);
 
         // project_summary.md (任意)
         var summaryPath = Path.Combine(project.AiContextContentPath, "project_summary.md");
@@ -97,6 +97,7 @@ public class FocusUpdateService
             BackupPath      = backupPath,
             BackupStatus    = backupStatus,
             TargetFocusPath = focusPath,
+            TargetEncoding  = focusEncoding,
             WorkMode        = workMode,
             WorkstreamId    = resolvedWsId,
             Summary         = summary,
@@ -106,16 +107,29 @@ public class FocusUpdateService
         };
     }
 
-    /// <summary>レビュー済みの提案を適用し、当日の focus_history スナップショットを保存する。</summary>
+    /// <summary>レビュー済みの提案を適用する。当日の focus_history 更新前バックアップは未存在時のみ作成し、上書きしない。</summary>
     public async Task ApplyProposalAsync(FocusUpdateResult result, string content, CancellationToken ct = default)
     {
         var finalContent = UpdateDateLine(content);
-        await _encoding.WriteFileAsync(result.TargetFocusPath, finalContent, "UTF8", ct);
 
-        var historyDirectory = Path.Combine(Path.GetDirectoryName(result.TargetFocusPath)!, "focus_history");
-        Directory.CreateDirectory(historyDirectory);
-        var snapshotPath = Path.Combine(historyDirectory, $"{DateTime.Now:yyyy-MM-dd}.md");
-        await _encoding.WriteFileAsync(snapshotPath, finalContent, "UTF8", ct);
+        var targetEncoding = result.TargetEncoding;
+        if (File.Exists(result.TargetFocusPath))
+        {
+            var (preUpdateContent, detectedEncoding) = await _encoding.ReadFileAsync(result.TargetFocusPath, ct);
+            if (string.IsNullOrWhiteSpace(targetEncoding))
+                targetEncoding = detectedEncoding;
+
+            var historyDirectory = Path.Combine(Path.GetDirectoryName(result.TargetFocusPath)!, "focus_history");
+            Directory.CreateDirectory(historyDirectory);
+            var backupPath = Path.Combine(historyDirectory, $"{DateTime.Now:yyyy-MM-dd}.md");
+            if (!File.Exists(backupPath))
+                await _encoding.WriteFileAsync(backupPath, preUpdateContent, detectedEncoding, ct);
+        }
+
+        if (string.IsNullOrWhiteSpace(targetEncoding))
+            targetEncoding = "UTF8";
+
+        await _encoding.WriteFileAsync(result.TargetFocusPath, finalContent, targetEncoding, ct);
     }
 
     private static string UpdateDateLine(string content)

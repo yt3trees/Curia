@@ -579,19 +579,37 @@ public partial class DashboardPage : WpfUserControl, INavigableView<DashboardVie
 
     private async void OnUncommittedBadgeClick(object sender, RoutedEventArgs e)
     {
-        if (GetCard(sender) is not { } card) return;
-        await ShowUncommittedDetailsDialogAsync(card);
+        try
+        {
+            if (GetCard(sender) is not { } card) return;
+            await ShowUncommittedDetailsDialogAsync(card);
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception ex)
+        {
+            Debug.WriteLine($"[Dashboard] OnUncommittedBadgeClick failed: {ex}");
+            _toastService.ShowError($"Failed to load repository status: {ex.Message}");
+        }
     }
 
     private async void OnProjectDecisionLogClick(object sender, RoutedEventArgs e)
     {
-        if (GetCard(sender) is not { } card) return;
-        var entries = await _decisionLogService.GetDecisionLogsAsync(card.Info.AiContextContentPath);
-        DecisionLogViewerDialog.ShowDialog(Window.GetWindow(this), card.Info.Name, entries, file =>
+        try
         {
-            if (Window.GetWindow(this) is MainWindow mw)
-                mw.NavigateToEditorAndOpenFile(card.Info, file);
-        });
+            if (GetCard(sender) is not { } card) return;
+            var entries = await _decisionLogService.GetDecisionLogsAsync(card.Info.AiContextContentPath);
+            DecisionLogViewerDialog.ShowDialog(Window.GetWindow(this), card.Info.Name, entries, file =>
+            {
+                if (Window.GetWindow(this) is MainWindow mw)
+                    mw.NavigateToEditorAndOpenFile(card.Info, file);
+            });
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception ex)
+        {
+            Debug.WriteLine($"[Dashboard] OnProjectDecisionLogClick failed: {ex}");
+            _toastService.ShowError($"Failed to load decision logs: {ex.Message}");
+        }
     }
 
     private void OnTeamViewClick(object sender, RoutedEventArgs e)
@@ -637,17 +655,26 @@ public partial class DashboardPage : WpfUserControl, INavigableView<DashboardVie
 
     private async void OnWorkstreamDecisionLogClick(object sender, RoutedEventArgs e)
     {
-        if (sender is not FrameworkElement fe || fe.Tag is not WorkstreamCardItem ws) return;
-        
-        var itemsControl = FindVisualParent<ItemsControl>(fe);
-        if (itemsControl?.DataContext is not ProjectCardViewModel card) return;
-
-        var entries = await _decisionLogService.GetDecisionLogsAsync(card.Info.AiContextContentPath, ws.Id);
-        DecisionLogViewerDialog.ShowDialog(Window.GetWindow(this), $"{card.Info.Name} / {ws.Label}", entries, file =>
+        try
         {
-            if (Window.GetWindow(this) is MainWindow mw)
-                mw.NavigateToEditorAndOpenFile(card.Info, file);
-        });
+            if (sender is not FrameworkElement fe || fe.Tag is not WorkstreamCardItem ws) return;
+
+            var itemsControl = FindVisualParent<ItemsControl>(fe);
+            if (itemsControl?.DataContext is not ProjectCardViewModel card) return;
+
+            var entries = await _decisionLogService.GetDecisionLogsAsync(card.Info.AiContextContentPath, ws.Id);
+            DecisionLogViewerDialog.ShowDialog(Window.GetWindow(this), $"{card.Info.Name} / {ws.Label}", entries, file =>
+            {
+                if (Window.GetWindow(this) is MainWindow mw)
+                    mw.NavigateToEditorAndOpenFile(card.Info, file);
+            });
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception ex)
+        {
+            Debug.WriteLine($"[Dashboard] OnWorkstreamDecisionLogClick failed: {ex}");
+            _toastService.ShowError($"Failed to load decision logs: {ex.Message}");
+        }
     }
 
     private static T? FindVisualParent<T>(DependencyObject child) where T : DependencyObject
@@ -698,7 +725,18 @@ public partial class DashboardPage : WpfUserControl, INavigableView<DashboardVie
     }
 
     private async void OnShowCaptureLogClick(object sender, RoutedEventArgs e)
-        => await ShowCaptureLogDialogAsync();
+    {
+        try
+        {
+            await ShowCaptureLogDialogAsync();
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception ex)
+        {
+            Debug.WriteLine($"[Dashboard] OnShowCaptureLogClick failed: {ex}");
+            _toastService.ShowError($"Failed to load capture log: {ex.Message}");
+        }
+    }
 
     private async Task ShowCaptureLogDialogAsync()
     {
@@ -1024,7 +1062,18 @@ public partial class DashboardPage : WpfUserControl, INavigableView<DashboardVie
     }
 
     private async void OnAddTaskClick(object sender, RoutedEventArgs e)
-        => await ShowAddTaskDialogAsync();
+    {
+        try
+        {
+            await ShowAddTaskDialogAsync();
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception ex)
+        {
+            Debug.WriteLine($"[Dashboard] OnAddTaskClick failed: {ex}");
+            _toastService.ShowError($"Failed to open Add Task dialog: {ex.Message}");
+        }
+    }
 
     internal async Task ShowAddTaskDialogAsync(string? initialProjectName = null)
     {

@@ -40,6 +40,9 @@ public partial class AppDialog : Window
         TitleText.Text = title;
         Width = width;
         MaxHeight = SystemParameters.WorkArea.Height;
+        if (owner is not { IsVisible: true, Left: > -10000 })
+            owner = null;
+
         Owner = owner;
         WindowStartupLocation = owner == null
             ? WindowStartupLocation.CenterScreen

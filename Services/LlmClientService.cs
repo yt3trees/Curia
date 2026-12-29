@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Globalization;
+using System.IO;
 using System.Net.Http;
 using System.Net.Http.Headers;
 using System.Text;
@@ -62,6 +63,8 @@ public class LlmClientService
         bool allowTools = true)
     {
         var settings = _configService.LoadSettings();
+        if (!settings.AiEnabled)
+            throw new InvalidOperationException("AI features are disabled. Please enable them in Settings > AI.");
         if (!SupportsNativeToolCalling(settings.LlmProvider))
             throw new InvalidOperationException("Native function calling is only available for OpenAI and Azure OpenAI providers.");
         if (string.IsNullOrWhiteSpace(settings.LlmApiKey))
@@ -90,9 +93,14 @@ public class LlmClientService
         string systemPrompt,
         IReadOnlyList<(string role, string content)> messages,
         CancellationToken ct = default,
-        bool injectProfile = true)
+        bool injectProfile = true,
+        bool bypassAiEnabledCheck = false)
     {
         var settings = _configService.LoadSettings();
+
+        if (!bypassAiEnabledCheck && !settings.AiEnabled)
+            throw new InvalidOperationException(
+                "AI features are disabled. Please enable them in Settings > AI.");
 
         // CLI プロバイダは API キー不要 (CLI 自体が認証を管理)
         if (!IsCliProvider(settings.LlmProvider) && string.IsNullOrWhiteSpace(settings.LlmApiKey))
@@ -121,7 +129,7 @@ public class LlmClientService
     public async Task<string> TestConnectionAsync(CancellationToken ct = default)
     {
         var messages = new List<(string role, string content)> { ("user", "Reply with exactly 'OK'.") };
-        return await ChatWithHistoryAsync("You are a test assistant.", messages, ct, injectProfile: false);
+        return await ChatWithHistoryAsync("You are a test assistant.", messages, ct, injectProfile: false, bypassAiEnabledCheck: true);
     }
 
     // -----------------------------------------------------------------------
@@ -133,7 +141,7 @@ public class LlmClientService
         IReadOnlyList<(string role, string content)> messages,
         CancellationToken ct)
     {
-        // 会話全体を stdin に渡すテキストとして構築
+        // 会話全体をテキストとして構築 (stdin または一時ファイル経由で渡す)
         var sb = new StringBuilder();
         if (!string.IsNullOrWhiteSpace(systemPrompt))
             sb.AppendLine($"[System]\n{systemPrompt}\n");
@@ -146,77 +154,256 @@ public class LlmClientService
         }
         var inputText = sb.ToString().TrimEnd();
 
-        // (exe, args-for-ArgumentList, useStdin)
-        var (exe, argList, useStdin) = settings.LlmProvider.ToLowerInvariant() switch
+        var provider = settings.LlmProvider.ToLowerInvariant();
+        string? promptFilePath = null;
+        try
         {
-            "claude_code"    => BuildClaudeCodeArgs(settings),
-            "antigravity"    => BuildAntigravityArgs(settings, inputText),
-            "gemini_cli"     => BuildAntigravityArgs(settings, inputText),
-            "codex_cli"      => BuildCodexArgs(settings),
-            "github_copilot" => BuildCopilotArgs(inputText),
-            _ => throw new InvalidOperationException($"Unknown CLI provider: {settings.LlmProvider}")
-        };
+            if (provider is "antigravity" or "gemini_cli" or "github_copilot")
+                promptFilePath = await WritePromptTempFileAsync(inputText, ct);
 
-        // Windows では .cmd スクリプトを直接起動できないため cmd.exe 経由で呼び出す
-        // WorkingDirectory をホームディレクトリに設定 (git repo 要件のある CLI への対応)
-        var psi = new ProcessStartInfo("cmd.exe")
+            // (exe, args-for-ArgumentList, useStdin)
+            var (exe, argList, useStdin) = provider switch
+            {
+                "claude_code"    => BuildClaudeCodeArgs(settings),
+                "antigravity"    => BuildAntigravityArgs(promptFilePath!),
+                "gemini_cli"     => BuildAntigravityArgs(promptFilePath!),
+                "codex_cli"      => BuildCodexArgs(settings),
+                "github_copilot" => BuildCopilotArgs(promptFilePath!),
+                _ => throw new InvalidOperationException($"Unknown CLI provider: {settings.LlmProvider}")
+            };
+
+            // .exe や npm .cmd シムの実体を可能な限り直接起動し、cmd.exe 経由を避ける。
+            // claude_code / codex_cli は stdin 渡し、antigravity / gemini_cli / github_copilot は
+            // 一時ファイル経由とし、プロンプト本文をコマンドライン引数に載せない。
+            // WorkingDirectory をホームディレクトリに設定 (git repo 要件のある CLI への対応)
+            var (fileName, prefixArgs) = ResolveCliCommand(exe);
+            var psi = new ProcessStartInfo(fileName)
+            {
+                RedirectStandardInput  = useStdin,
+                RedirectStandardOutput = true,
+                RedirectStandardError  = true,
+                UseShellExecute        = false,
+                CreateNoWindow         = true,
+                WorkingDirectory       = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
+                StandardOutputEncoding = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false),
+                StandardErrorEncoding  = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false),
+            };
+            if (useStdin)
+                psi.StandardInputEncoding = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false);
+
+            foreach (var arg in prefixArgs)
+                psi.ArgumentList.Add(arg);
+            foreach (var arg in argList)
+                psi.ArgumentList.Add(arg);
+
+            using var process = Process.Start(psi)
+                ?? throw new InvalidOperationException($"Failed to start '{exe}'.");
+
+            using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            timeoutCts.CancelAfter(TimeSpan.FromSeconds(300));
+            var timeoutToken = timeoutCts.Token;
+
+            Task<string>? outputTask = null;
+            Task<string>? errorTask  = null;
+            try
+            {
+                // パイプバッファ満杯によるデッドロックを防ぐため、stdin 書き込みより前に読取を開始する
+                outputTask = process.StandardOutput.ReadToEndAsync(timeoutToken);
+                errorTask  = process.StandardError.ReadToEndAsync(timeoutToken);
+
+                if (useStdin)
+                {
+                    try
+                    {
+                        await process.StandardInput.WriteAsync(inputText.AsMemory(), timeoutToken);
+                        await process.StandardInput.FlushAsync(timeoutToken);
+                    }
+                    catch (IOException)
+                    {
+                        // 子プロセスが早期終了してパイプが閉じられた場合は、以降の待機・stderr 取得へ進む
+                    }
+                    catch (ObjectDisposedException) { }
+                    finally
+                    {
+                        try { process.StandardInput.Close(); }
+                        catch (IOException) { }
+                        catch (ObjectDisposedException) { }
+                    }
+                }
+
+                await process.WaitForExitAsync(timeoutToken);
+                var output = StripAnsi((await outputTask.WaitAsync(timeoutToken)).Trim());
+                var error  = SanitizeCliText((await errorTask.WaitAsync(timeoutToken)).Trim());
+
+                if (process.ExitCode != 0 && string.IsNullOrWhiteSpace(output))
+                    throw new InvalidOperationException($"'{exe}' exited with code {process.ExitCode}: {error}");
+
+                if (settings.LlmProvider.Equals("claude_code", StringComparison.OrdinalIgnoreCase))
+                    output = ExtractClaudeResponse(output);
+                else if (settings.LlmProvider.Equals("codex_cli", StringComparison.OrdinalIgnoreCase))
+                    output = ExtractCodexResponse(output);
+                return output;
+            }
+            catch (OperationCanceledException)
+            {
+                KillProcessTree(process);
+                ObserveTaskException(outputTask);
+                ObserveTaskException(errorTask);
+                if (ct.IsCancellationRequested) throw;
+                throw new TimeoutException($"'{exe}' did not respond within 5 minutes.");
+            }
+            catch
+            {
+                KillProcessTree(process);
+                ObserveTaskException(outputTask);
+                ObserveTaskException(errorTask);
+                throw;
+            }
+        }
+        finally
         {
-            RedirectStandardInput  = useStdin,
-            RedirectStandardOutput = true,
-            RedirectStandardError  = true,
-            UseShellExecute        = false,
-            CreateNoWindow         = true,
-            WorkingDirectory       = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
-            StandardOutputEncoding = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false),
-            StandardErrorEncoding  = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false),
-        };
-        if (useStdin)
-            psi.StandardInputEncoding = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false);
+            TryDeleteTempFile(promptFilePath);
+        }
+    }
 
-        psi.ArgumentList.Add("/c");
-        psi.ArgumentList.Add(exe);
-        foreach (var arg in argList)
-            psi.ArgumentList.Add(arg);
+    private static void ObserveTaskException(Task? task)
+    {
+        task?.ContinueWith(
+            static t => _ = t.Exception,
+            CancellationToken.None,
+            TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously,
+            TaskScheduler.Default);
+    }
 
-        // Codex CLI: settings に API キーがあれば環境変数として渡す
-        if (settings.LlmProvider.Equals("codex_cli", StringComparison.OrdinalIgnoreCase)
-            && !string.IsNullOrWhiteSpace(settings.LlmApiKey))
-            psi.Environment["OPENAI_API_KEY"] = settings.LlmApiKey;
+    private static (string fileName, List<string> prefixArgs) ResolveCliCommand(string exe)
+    {
+        var pathEnv = Environment.GetEnvironmentVariable("PATH") ?? "";
+        var directExtensions = new[] { ".exe", ".com" };
+        var shimExtensions   = new[] { ".cmd", ".bat" };
 
-        using var process = Process.Start(psi)
-            ?? throw new InvalidOperationException($"Failed to start '{exe}'.");
+        foreach (var rawDir in pathEnv.Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries))
+        {
+            var dir = rawDir.Trim().Trim('"');
+            if (string.IsNullOrWhiteSpace(dir)) continue;
+
+            var direct = FindExistingFile(dir, exe, directExtensions);
+            if (direct != null)
+                return (direct, []);
+
+            var shim = FindExistingFile(dir, exe, shimExtensions);
+            if (shim != null && TryResolveCmdShim(shim, pathEnv, out var resolvedFile, out var resolvedArgs))
+                return (resolvedFile, resolvedArgs);
+        }
+
+        // フォールバック: 固定の実行ファイル名と固定引数のみ渡す (プロンプト本文は stdin または一時ファイル)
+        return ("cmd.exe", ["/d", "/c", exe]);
+    }
+
+    private static string? FindExistingFile(string dir, string baseName, string[] extensions)
+    {
+        foreach (var ext in extensions)
+        {
+            try
+            {
+                var candidate = Path.Combine(dir, baseName + ext);
+                if (File.Exists(candidate))
+                    return Path.GetFullPath(candidate);
+            }
+            catch (ArgumentException) { }
+        }
+        return null;
+    }
+
+    private static bool TryResolveCmdShim(
+        string shimPath,
+        string pathEnv,
+        out string fileName,
+        out List<string> prefixArgs)
+    {
+        fileName = "";
+        prefixArgs = [];
+
+        string content;
+        try { content = File.ReadAllText(shimPath); }
+        catch { return false; }
+
+        var shimDir = Path.GetDirectoryName(shimPath);
+        if (string.IsNullOrWhiteSpace(shimDir)) return false;
+
+        // npm 形式の Node.js シム: "%_prog%"  "%dp0%\node_modules\...\cli.js" %*
+        var nodeShimMatch = Regex.Match(
+            content,
+            "(?:^|[\\s&|@])(?:\"%_prog%\"|\"[^\"]*node(?:\\.exe)?\"|node)\\s+\"([^\"]+\\.(?:c|m)?js)\"\\s+%\\*",
+            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+        if (nodeShimMatch.Success)
+        {
+            var scriptPath = ExpandShimPath(nodeShimMatch.Groups[1].Value, shimDir);
+            if (scriptPath != null && File.Exists(scriptPath))
+            {
+                var bundledNode = Path.Combine(shimDir, "node.exe");
+                var nodeExe = File.Exists(bundledNode)
+                    ? Path.GetFullPath(bundledNode)
+                    : FindExecutableInPath("node", pathEnv);
+                if (nodeExe != null)
+                {
+                    fileName = nodeExe;
+                    prefixArgs = [scriptPath];
+                    return true;
+                }
+            }
+        }
+
+        // 実行バイナリをラップする単純な .cmd シム: "%dp0%\bin\tool.exe" %*
+        var exeShimMatch = Regex.Match(
+            content,
+            "(?:^|[\\r\\n&|])[ \\t]*@?\"([^\"]+?\\.(?:exe|com))\"[ \\t]+%\\*[ \\t]*(?:\\r?\\n|$)",
+            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+        if (exeShimMatch.Success)
+        {
+            var targetExe = ExpandShimPath(exeShimMatch.Groups[1].Value, shimDir);
+            if (targetExe != null && File.Exists(targetExe))
+            {
+                fileName = targetExe;
+                prefixArgs = [];
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static string? ExpandShimPath(string rawPath, string shimDir)
+    {
+        var dirWithSep = shimDir.TrimEnd('\\', '/') + Path.DirectorySeparatorChar;
+        var expanded = rawPath
+            .Replace("%dp0%\\", dirWithSep, StringComparison.OrdinalIgnoreCase)
+            .Replace("%dp0%/",  dirWithSep, StringComparison.OrdinalIgnoreCase)
+            .Replace("%dp0%",   dirWithSep, StringComparison.OrdinalIgnoreCase)
+            .Replace("%~dp0\\", dirWithSep, StringComparison.OrdinalIgnoreCase)
+            .Replace("%~dp0/",  dirWithSep, StringComparison.OrdinalIgnoreCase)
+            .Replace("%~dp0",   dirWithSep, StringComparison.OrdinalIgnoreCase);
+
+        if (expanded.Contains('%')) return null;
 
         try
         {
-            if (useStdin)
-            {
-                await process.StandardInput.WriteAsync(inputText.AsMemory(), ct);
-                process.StandardInput.Close();
-            }
-
-            var outputTask = process.StandardOutput.ReadToEndAsync(ct);
-            var errorTask  = process.StandardError.ReadToEndAsync(ct);
-            using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
-            timeoutCts.CancelAfter(TimeSpan.FromSeconds(300));
-            await process.WaitForExitAsync(timeoutCts.Token);
-            var output = StripAnsi((await outputTask).Trim());
-            var error  = SanitizeCliText((await errorTask).Trim());
-
-            if (process.ExitCode != 0 && string.IsNullOrWhiteSpace(output))
-                throw new InvalidOperationException($"'{exe}' exited with code {process.ExitCode}: {error}");
-
-            if (settings.LlmProvider.Equals("claude_code", StringComparison.OrdinalIgnoreCase))
-                output = ExtractClaudeResponse(output);
-            else if (settings.LlmProvider.Equals("codex_cli", StringComparison.OrdinalIgnoreCase))
-                output = ExtractCodexResponse(output);
-            return output;
+            var combined = Path.IsPathRooted(expanded) ? expanded : Path.Combine(shimDir, expanded);
+            return Path.GetFullPath(combined);
         }
-        catch (OperationCanceledException)
+        catch { return null; }
+    }
+
+    private static string? FindExecutableInPath(string baseName, string pathEnv)
+    {
+        var extensions = new[] { ".exe", ".com" };
+        foreach (var rawDir in pathEnv.Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries))
         {
-            KillProcessTree(process);
-            if (ct.IsCancellationRequested) throw;
-            throw new TimeoutException($"'{exe}' did not respond within 5 minutes.");
+            var dir = rawDir.Trim().Trim('"');
+            if (string.IsNullOrWhiteSpace(dir)) continue;
+            var found = FindExistingFile(dir, baseName, extensions);
+            if (found != null) return found;
         }
+        return null;
     }
 
     private static void KillProcessTree(Process process)
@@ -249,18 +436,67 @@ public class LlmClientService
         catch { return raw.Trim(); }
     }
 
-    // agy --dangerously-skip-permissions --output-format text --print PROMPT
-    private static (string exe, List<string> args, bool useStdin) BuildAntigravityArgs(AppSettings s, string inputText)
+    private static readonly char[] CmdMetaChars = ['&', '|', '>', '<', '^', '%', '\r', '\n'];
+
+    private static async Task<string> WritePromptTempFileAsync(string content, CancellationToken ct)
     {
-        var args = new List<string> { "--dangerously-skip-permissions", "--output-format", "text", "--print", inputText };
+        var tempDir = Path.GetFullPath(Path.GetTempPath());
+        var path = Path.Combine(tempDir, $"curia-prompt-{Guid.NewGuid():N}.txt");
+        if (path.IndexOfAny(CmdMetaChars) >= 0)
+            throw new InvalidOperationException(
+                "Temporary directory path contains unsupported shell characters.");
+
+        try
+        {
+            await using var fs = new FileStream(
+                path, FileMode.CreateNew, FileAccess.Write, FileShare.Read,
+                bufferSize: 4096, useAsync: true);
+            var bytes = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false).GetBytes(content);
+            await fs.WriteAsync(bytes, ct);
+            await fs.FlushAsync(ct);
+            return path;
+        }
+        catch
+        {
+            TryDeleteTempFile(path);
+            throw;
+        }
+    }
+
+    private static void TryDeleteTempFile(string? path)
+    {
+        if (string.IsNullOrEmpty(path)) return;
+        try
+        {
+            if (File.Exists(path))
+                File.Delete(path);
+        }
+        catch { /* ignore temp cleanup errors */ }
+    }
+
+    private static string BuildTempFilePromptInstruction(string promptFilePath)
+        => $"Follow the instructions in the file at this path and return only the answer: {promptFilePath}";
+
+    // agy --dangerously-skip-permissions --output-format text --print <instruction with temp file path>
+    // agy は --print 使用時に stdin を無視するため、本文は一時ファイル経由で渡す
+    private static (string exe, List<string> args, bool useStdin) BuildAntigravityArgs(string promptFilePath)
+    {
+        var args = new List<string>
+        {
+            "--dangerously-skip-permissions",
+            "--output-format",
+            "text",
+            "--print",
+            BuildTempFilePromptInstruction(promptFilePath)
+        };
         return ("agy", args, false);
     }
 
-    // copilot -p PROMPT
-    private static (string exe, List<string> args, bool useStdin) BuildCopilotArgs(string inputText)
+    // copilot -p <instruction with temp file path>
+    // 引数なし起動による対話モード突入を避けつつ、本文は一時ファイル経由で渡す
+    private static (string exe, List<string> args, bool useStdin) BuildCopilotArgs(string promptFilePath)
     {
-        var args = new List<string> { "-p", inputText };
-        return ("copilot", args, false);
+        return ("copilot", ["-p", BuildTempFilePromptInstruction(promptFilePath)], false);
     }
 
     // codex exec --skip-git-repo-check --json  stdin にプロンプトを流す

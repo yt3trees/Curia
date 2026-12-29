@@ -291,6 +291,21 @@ public class ProjectDiscoveryService
         return await Task.Run(() =>
         {
             var result = new ProjectConvertResult { Success = true };
+
+            if (string.Equals(project.Name, "_INHOUSE", StringComparison.OrdinalIgnoreCase))
+            {
+                result.Success = false;
+                result.Message = "Tier conversion is not supported for _INHOUSE.";
+                return result;
+            }
+
+            if (string.Equals(project.Tier, toTier, StringComparison.OrdinalIgnoreCase))
+            {
+                result.Success = false;
+                result.Message = $"Project is already in '{toTier}' tier.";
+                return result;
+            }
+
             var paths = _configService.LoadSettings();
             var localRoot = Environment.ExpandEnvironmentVariables(paths.LocalProjectsRoot);
             var syncRoot = Environment.ExpandEnvironmentVariables(paths.CloudSyncRoot);
@@ -304,32 +319,118 @@ public class ProjectDiscoveryService
             string dstLocal = Path.Combine(localRoot, dstSubPath);
             string srcBox = Path.Combine(syncRoot, srcSubPath);
             string dstBox = Path.Combine(syncRoot, dstSubPath);
-            string srcObsidian = project.Name == "_INHOUSE" ? Path.Combine(obsidianRoot, "_INHOUSE") : Path.Combine(obsidianRoot, "Projects", srcSubPath);
-            string dstObsidian = project.Name == "_INHOUSE" ? Path.Combine(obsidianRoot, "_INHOUSE") : Path.Combine(obsidianRoot, "Projects", dstSubPath);
+            string srcObsidian = Path.Combine(obsidianRoot, "Projects", srcSubPath);
+            string dstObsidian = Path.Combine(obsidianRoot, "Projects", dstSubPath);
 
-            if (Directory.Exists(dstLocal)) { result.Success = false; result.Message = "Destination exists."; return result; }
+            static string NormalizePath(string p) => Path.GetFullPath(p).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+            static bool SamePath(string a, string b) => string.Equals(NormalizePath(a), NormalizePath(b), StringComparison.OrdinalIgnoreCase);
+
+            if (SamePath(srcLocal, dstLocal) || SamePath(srcBox, dstBox) || SamePath(srcObsidian, dstObsidian))
+            {
+                result.Success = false;
+                result.Message = "Source and destination paths are identical.";
+                return result;
+            }
+
+            if (Directory.Exists(dstLocal) || File.Exists(dstLocal))
+            {
+                result.Success = false;
+                result.Message = $"Local destination already exists: {dstLocal}";
+                return result;
+            }
+            if (Directory.Exists(dstBox) || File.Exists(dstBox))
+            {
+                result.Success = false;
+                result.Message = $"Box destination already exists: {dstBox}";
+                return result;
+            }
+            if (Directory.Exists(dstObsidian) || File.Exists(dstObsidian))
+            {
+                result.Success = false;
+                result.Message = $"Obsidian destination already exists: {dstObsidian}";
+                return result;
+            }
 
             if (!dryRun)
             {
-                RemoveJunctionInternal(Path.Combine(srcLocal, "shared"));
-                RemoveJunctionInternal(Path.Combine(srcLocal, "_ai-context", "obsidian_notes"));
-                RemoveJunctionInternal(Path.Combine(srcLocal, "_ai-context", "context"));
-                foreach (var cli in new[] { ".claude", ".codex", ".agents", ".github" })
-                    RemoveJunctionInternal(Path.Combine(srcLocal, cli));
+                var junctionSpecs = new (string RelLink, string SrcTarget, string DstTarget)[]
+                {
+                    ("shared", srcBox, dstBox),
+                    (Path.Combine("_ai-context", "obsidian_notes"), srcObsidian, dstObsidian),
+                    (Path.Combine("_ai-context", "context"), Path.Combine(srcObsidian, "ai-context"), Path.Combine(dstObsidian, "ai-context")),
+                    (".claude", Path.Combine(srcBox, ".claude"), Path.Combine(dstBox, ".claude")),
+                    (".codex", Path.Combine(srcBox, ".codex"), Path.Combine(dstBox, ".codex")),
+                    (".agents", Path.Combine(srcBox, ".agents"), Path.Combine(dstBox, ".agents")),
+                    (".github", Path.Combine(srcBox, ".github"), Path.Combine(dstBox, ".github")),
+                };
 
-                MoveFolderInternal(srcBox, dstBox, result.Logs);
-                MoveFolderInternal(srcObsidian, dstObsidian, result.Logs);
-                MoveFolderInternal(srcLocal, dstLocal, result.Logs);
+                var removedJunctions = new List<(string LinkPath, string TargetPath)>();
+                var movedFolders = new List<(string Src, string Dst)>();
 
-                if (toTier == "full") Directory.CreateDirectory(Path.Combine(dstLocal, "_ai-workspace"));
+                try
+                {
+                    foreach (var spec in junctionSpecs)
+                    {
+                        var linkPath = Path.Combine(srcLocal, spec.RelLink);
+                        if (Directory.Exists(linkPath) && (new DirectoryInfo(linkPath).Attributes & FileAttributes.ReparsePoint) != 0)
+                        {
+                            RemoveJunctionInternal(linkPath);
+                            removedJunctions.Add((linkPath, spec.SrcTarget));
+                        }
+                    }
 
-                CreateJunctionInternal(Path.Combine(dstLocal, "shared"), dstBox);
-                CreateJunctionInternal(Path.Combine(dstLocal, "_ai-context", "obsidian_notes"), dstObsidian);
-                CreateJunctionInternal(Path.Combine(dstLocal, "_ai-context", "context"), Path.Combine(dstObsidian, "ai-context"));
-                foreach (var cli in new[] { ".claude", ".codex", ".agents", ".github" })
-                    CreateJunctionInternal(Path.Combine(dstLocal, cli), Path.Combine(dstBox, cli));
-                
-                result.Logs.Add($"Converted to {toTier}.");
+                    foreach (var (src, dst) in new[] { (srcBox, dstBox), (srcObsidian, dstObsidian), (srcLocal, dstLocal) })
+                    {
+                        if (Directory.Exists(src))
+                        {
+                            MoveFolderInternal(src, dst, result.Logs);
+                            movedFolders.Add((src, dst));
+                        }
+                    }
+
+                    if (toTier == "full") Directory.CreateDirectory(Path.Combine(dstLocal, "_ai-workspace"));
+
+                    foreach (var spec in junctionSpecs)
+                        CreateJunctionInternal(Path.Combine(dstLocal, spec.RelLink), spec.DstTarget);
+
+                    result.Logs.Add($"Converted to {toTier}.");
+                }
+                catch (Exception ex)
+                {
+                    result.Success = false;
+                    result.Message = ex.Message;
+                    result.Logs.Add($"[ERROR] Conversion failed: {ex.Message}");
+                    result.Logs.Add("Attempting rollback...");
+
+                    for (int i = movedFolders.Count - 1; i >= 0; i--)
+                    {
+                        var (src, dst) = movedFolders[i];
+                        try
+                        {
+                            if (Directory.Exists(dst) && !Directory.Exists(src))
+                            {
+                                Directory.Move(dst, src);
+                                result.Logs.Add($"  Rolled back: {Path.GetFileName(src)}");
+                            }
+                        }
+                        catch (Exception rbEx)
+                        {
+                            result.Logs.Add($"  [WARN] Rollback move failed for {src}: {rbEx.Message}");
+                        }
+                    }
+
+                    foreach (var (linkPath, targetPath) in removedJunctions)
+                    {
+                        try
+                        {
+                            CreateJunctionInternal(linkPath, targetPath);
+                        }
+                        catch (Exception rbEx)
+                        {
+                            result.Logs.Add($"  [WARN] Rollback junction failed for {linkPath}: {rbEx.Message}");
+                        }
+                    }
+                }
             }
             return result;
         });
@@ -721,6 +822,10 @@ public class ProjectDiscoveryService
     private void MoveFolderInternal(string src, string dst, List<string> logs)
     {
         if (!Directory.Exists(src)) return;
+        var fullSrc = Path.GetFullPath(src).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+        var fullDst = Path.GetFullPath(dst).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+        if (string.Equals(fullSrc, fullDst, StringComparison.OrdinalIgnoreCase))
+            throw new IOException($"Source and destination are identical: {src}");
         Directory.CreateDirectory(Path.GetDirectoryName(dst)!);
         Directory.Move(src, dst);
         logs.Add($"Moved: {Path.GetFileName(src)}");

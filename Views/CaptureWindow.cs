@@ -671,7 +671,25 @@ public class CaptureWindow : AppDialog
             preview.ProjectGid, preview.TaskName, preview.Notes);
 
         _cts = new CancellationTokenSource();
-        var result = await _captureService.CreateAsanaTaskAsync(preview, idempotencyKey, _cts.Token);
+        CaptureRouteResult result;
+        try
+        {
+            result = await _captureService.CreateAsanaTaskAsync(preview, idempotencyKey, _cts.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            _approveBtn.IsEnabled = true;
+            return;
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine($"[CaptureWindow] OnApproveClick failed: {ex}");
+            _approveBtn.IsEnabled = true;
+            ShowError(Loc.Format("Str_Capture_ErrorAsanaTaskNotCreatedFormat", ex.Message));
+            _approveBtn.Content = Loc.Get("Str_Capture_ButtonTryAgain");
+            _saveAsMemoBtn.Visibility = Visibility.Visible;
+            return;
+        }
 
         _approveBtn.IsEnabled = true;
 
@@ -730,19 +748,37 @@ public class CaptureWindow : AppDialog
 
     private async void OnConfirmProjectChanged(object sender, SelectionChangedEventArgs e)
     {
-        _confirmProjectField.ClearError();
-        var cat = _confirmCategoryCombo.SelectedItem as string ?? "memo";
-        if (cat == "task")
-            await LoadAsanaProjectsForCurrentProjectAsync();
+        try
+        {
+            _confirmProjectField.ClearError();
+            var cat = _confirmCategoryCombo.SelectedItem as string ?? "memo";
+            if (cat == "task")
+                await LoadAsanaProjectsForCurrentProjectAsync();
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception ex)
+        {
+            Debug.WriteLine($"[CaptureWindow] OnConfirmProjectChanged failed: {ex}");
+            ShowError($"Failed to load Asana projects: {ex.Message}");
+        }
     }
 
     private async void OnAsanaProjectChanged(object sender, SelectionChangedEventArgs e)
     {
-        var projectMeta = _asanaProjectCombo.SelectedItem as AsanaProjectMeta;
-        if (projectMeta == null) return;
+        try
+        {
+            var projectMeta = _asanaProjectCombo.SelectedItem as AsanaProjectMeta;
+            if (projectMeta == null) return;
 
-        _asanaSections = await _captureService.FetchSectionsAsync(projectMeta.Gid);
-        PopulateAsanaSectionCombo(_classification?.AsanaSectionCandidateGid ?? "");
+            _asanaSections = await _captureService.FetchSectionsAsync(projectMeta.Gid);
+            PopulateAsanaSectionCombo(_classification?.AsanaSectionCandidateGid ?? "");
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception ex)
+        {
+            Debug.WriteLine($"[CaptureWindow] OnAsanaProjectChanged failed: {ex}");
+            ShowError($"Failed to load Asana sections: {ex.Message}");
+        }
     }
 
     private void OnOpenFileClick(object sender, RoutedEventArgs e)

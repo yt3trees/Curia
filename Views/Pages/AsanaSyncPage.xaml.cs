@@ -21,12 +21,21 @@ public partial class AsanaSyncPage : WpfUserControl, INavigableView<AsanaSyncVie
 
     private async void OnLoaded(object sender, RoutedEventArgs e)
     {
-        if (!_logEntriesConnected)
+        try
         {
-            _logEntriesConnected = true;
-            ViewModel.LogEntries.CollectionChanged += OnLogEntriesChanged;
+            if (!_logEntriesConnected)
+            {
+                _logEntriesConnected = true;
+                ViewModel.LogEntries.CollectionChanged += OnLogEntriesChanged;
+            }
+            await ViewModel.EnsureInitializedAsync();
         }
-        await ViewModel.EnsureInitializedAsync();
+        catch (OperationCanceledException) { }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"[AsanaSyncPage] OnLoaded failed: {ex}");
+            (Window.GetWindow(this) as MainWindow)?.ShowErrorToast($"Failed to load Asana Sync: {ex.Message}");
+        }
     }
 
     // 狭い画面では、左の幅を残して右の欄を縮める

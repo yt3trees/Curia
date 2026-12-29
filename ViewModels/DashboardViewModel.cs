@@ -430,7 +430,7 @@ public partial class ProjectCardViewModel : ObservableObject
     };
 }
 
-public partial class DashboardViewModel : ObservableObject
+public partial class DashboardViewModel : ObservableObject, IDisposable
 {
     private readonly ProjectDiscoveryService _discoveryService;
     private readonly ConfigService _configService;
@@ -443,7 +443,9 @@ public partial class DashboardViewModel : ObservableObject
     private readonly ProposalInboxService _proposalInboxService;
     private readonly SharedPinService _sharedPinService;
     private readonly ToastService _toastService;
-    private System.Timers.Timer? _refreshTimer;
+    private System.Windows.Threading.DispatcherTimer? _refreshTimer;
+    private readonly SemaphoreSlim _refreshLock = new(1, 1);
+    private volatile bool _disposed;
     private readonly AsyncInitializationGate _initialization = new();
     private List<string> _hiddenKeys = [];
     private List<string> _projectOrder = [];
@@ -756,40 +758,60 @@ public partial class DashboardViewModel : ObservableObject
 
     public async Task RefreshAsync(bool force = false)
     {
-        IsLoading = true;
+        if (_disposed) return;
+        await _refreshLock.WaitAsync();
         try
         {
-            var list = await _discoveryService.GetProjectInfoListAsync(force: force);
-            var cardData = await Task.Run(() => list.Select(p =>
+            if (_disposed) return;
+            IsLoading = true;
+            try
             {
-                var teamConfig = _configService.LoadAsanaProjectConfig(p);
-                var teamView = teamConfig?.TeamView;
-                var hasTeamView = teamView?.Enabled == true;
-                var teamTasksFile = hasTeamView
-                    ? System.IO.Path.Combine(_configService.GetObsidianProjectPath(p), "team-tasks.md")
-                    : "";
-                return (Info: p, HasTeamView: hasTeamView, TeamTasksFile: teamTasksFile, TeamView: teamView);
-            }).ToList());
+                var list = await _discoveryService.GetProjectInfoListAsync(force: force);
+                var cardData = await Task.Run(() => list.Select(p =>
+                {
+                    var teamConfig = _configService.LoadAsanaProjectConfig(p);
+                    var teamView = teamConfig?.TeamView;
+                    var hasTeamView = teamView?.Enabled == true;
+                    var teamTasksFile = hasTeamView
+                        ? System.IO.Path.Combine(_configService.GetObsidianProjectPath(p), "team-tasks.md")
+                        : "";
+                    return (Info: p, HasTeamView: hasTeamView, TeamTasksFile: teamTasksFile, TeamView: teamView);
+                }).ToList());
 
-            Application.Current?.Dispatcher.Invoke(() =>
+                RunOnUiThread(() =>
+                {
+                    UpdateAllCards(cardData);
+                    _hasLoadedProjects = true;
+                    ApplyFilterCore();
+                });
+                // Today Queue もキャッシュ済みリストで更新
+                await LoadTodayQueueInternalAsync(list);
+                // Proposal Inbox の Pending 一覧を更新
+                await LoadPendingProposalsAsync();
+                // State Snapshot をバックグラウンドで書き出す
+                _ = _stateSnapshotService.ExportAsync(list);
+                // リモート共有ピンの状態をバックグラウンドで更新
+                _ = RefreshSharedPinStateAsync();
+            }
+            finally
             {
-                UpdateAllCards(cardData);
-                _hasLoadedProjects = true;
-                ApplyFilterCore();
-            });
-            // Today Queue もキャッシュ済みリストで更新
-            await LoadTodayQueueInternalAsync(list);
-            // Proposal Inbox の Pending 一覧を更新
-            await LoadPendingProposalsAsync();
-            // State Snapshot をバックグラウンドで書き出す
-            _ = _stateSnapshotService.ExportAsync(list);
-            // リモート共有ピンの状態をバックグラウンドで更新
-            _ = RefreshSharedPinStateAsync();
+                IsLoading = false;
+            }
         }
         finally
         {
-            IsLoading = false;
+            _refreshLock.Release();
         }
+    }
+
+    private static void RunOnUiThread(Action action)
+    {
+        var dispatcher = Application.Current?.Dispatcher;
+        if (dispatcher == null || dispatcher.HasShutdownStarted) return;
+        if (dispatcher.CheckAccess())
+            action();
+        else
+            dispatcher.Invoke(action);
     }
 
     private void UpdateAllCards(
@@ -981,7 +1003,7 @@ public partial class DashboardViewModel : ObservableObject
                 .OrderBy(n => n)
                 .ToList();
 
-            Application.Current.Dispatcher.Invoke(() =>
+            RunOnUiThread(() =>
             {
                 var currentProject = SelectedProjectFilter;
                 var currentWorkstream = SelectedWorkstreamFilter;
@@ -1007,7 +1029,7 @@ public partial class DashboardViewModel : ObservableObject
         }
         catch (Exception ex)
         {
-            Application.Current.Dispatcher.Invoke(() =>
+            RunOnUiThread(() =>
             {
                 TodayQueueStatus = Loc.Format("Str_Dashboard_TodayQueueErrorFormat", ex.Message);
                 TodayMessage = Loc.Format("Str_Dashboard_TasksLoadErrorFormat", ex.Message);
@@ -1069,7 +1091,7 @@ public partial class DashboardViewModel : ObservableObject
         var visible = active.Take(limit).ToList();
         var snoozed = tasks.Count - active.Count;
 
-        Application.Current.Dispatcher.Invoke(() =>
+        RunOnUiThread(() =>
         {
             SyncTasks(visible);
             SnoozeCount = snoozed;
@@ -1217,14 +1239,59 @@ public partial class DashboardViewModel : ObservableObject
 
     public void SetupAutoRefresh()
     {
-        _refreshTimer?.Stop();
-        _refreshTimer?.Dispose();
-        _refreshTimer = null;
-        if (AutoRefreshMinutes <= 0) return;
-        _refreshTimer = new System.Timers.Timer(AutoRefreshMinutes * 60_000);
-        _refreshTimer.Elapsed += async (_, _) => await RefreshAsync(force: true);
-        _refreshTimer.AutoReset = true;
+        StopAutoRefreshTimer();
+        if (_disposed || AutoRefreshMinutes <= 0) return;
+
+        var dispatcher = Application.Current?.Dispatcher;
+        if (dispatcher == null || dispatcher.HasShutdownStarted) return;
+
+        if (!dispatcher.CheckAccess())
+        {
+            dispatcher.InvokeAsync(SetupAutoRefresh);
+            return;
+        }
+
+        _refreshTimer = new System.Windows.Threading.DispatcherTimer(
+            TimeSpan.FromMinutes(AutoRefreshMinutes),
+            System.Windows.Threading.DispatcherPriority.Background,
+            OnAutoRefreshTick,
+            dispatcher);
         _refreshTimer.Start();
+    }
+
+    private async void OnAutoRefreshTick(object? sender, EventArgs e)
+    {
+        if (_disposed || Application.Current?.Dispatcher is not { HasShutdownStarted: false })
+            return;
+        if (_refreshLock.CurrentCount == 0)
+            return;
+        try
+        {
+            await RefreshAsync(force: true);
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine($"[Dashboard] Auto-refresh failed: {ex}");
+        }
+    }
+
+    private void StopAutoRefreshTimer()
+    {
+        var timer = _refreshTimer;
+        _refreshTimer = null;
+        if (timer == null) return;
+        timer.Stop();
+        timer.Tick -= OnAutoRefreshTick;
+    }
+
+    public void Dispose()
+    {
+        _disposed = true;
+        var dispatcher = Application.Current?.Dispatcher;
+        if (dispatcher != null && !dispatcher.CheckAccess() && !dispatcher.HasShutdownStarted)
+            dispatcher.Invoke(StopAutoRefreshTimer);
+        else
+            StopAutoRefreshTimer();
     }
 
     /// <summary>自動更新の間隔を変えて保存する。Settings の表示にも反映される。</summary>
@@ -1361,7 +1428,7 @@ public partial class DashboardViewModel : ObservableObject
         };
         _pinnedFoldersList.Add(pf);
         _configService.SavePinnedFolders(_pinnedFoldersList);
-        Application.Current.Dispatcher.Invoke(() => PinnedFolders.Add(pf));
+        RunOnUiThread(() => PinnedFolders.Add(pf));
         _ = RefreshSharedPinStateAsync();
     }
 

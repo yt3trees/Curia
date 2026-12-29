@@ -224,14 +224,8 @@ public class MeetingNotesService
         var selected = result.AsanaTasks.Tasks.Where(t => t.IsSelected).ToList();
         if (selected.Count == 0) return applyResult;
 
-        // tasks.md の読み込み
         var asanaPath = ResolveAsanaTasksPath(project, workstreamId);
-        string existing = "";
-        string enc      = "utf-8";
-        if (File.Exists(asanaPath))
-            (existing, enc) = await _encoding.ReadFileAsync(asanaPath);
-
-        var sb = new StringBuilder(existing.TrimEnd());
+        var linesToInsert = new List<string>();
         foreach (var task in selected)
         {
             var priorityTag = task.Priority is "High" or "Medium" or "Low"
@@ -239,13 +233,21 @@ public class MeetingNotesService
             string? createdGid = null;
 
             // タスクごとの DueAt を組み立て (日時両方あれば ISO 8601、日付のみなら DueOn)
-            var dueOn = task.DueOn;
+            var rawDueOn = task.DueOn?.Trim() ?? "";
+            var rawDueTime = task.DueTime?.Trim() ?? "";
+            var hasValidDate = DateOnly.TryParseExact(rawDueOn, "yyyy-MM-dd", out _);
+            var dueOn = rawDueOn;
             var dueAt = "";
-            if (!string.IsNullOrWhiteSpace(task.DueOn) && !string.IsNullOrWhiteSpace(task.DueTime))
+            if (hasValidDate && TimeOnly.TryParseExact(
+                    rawDueTime,
+                    ["HH:mm", "H:mm", "HH:mm:ss"],
+                    System.Globalization.CultureInfo.InvariantCulture,
+                    System.Globalization.DateTimeStyles.None,
+                    out var parsedTime))
             {
                 var offset = TimeZoneInfo.Local.GetUtcOffset(DateTime.Now);
                 var sign   = offset >= TimeSpan.Zero ? "+" : "-";
-                dueAt = $"{task.DueOn}T{task.DueTime}:00.000{sign}{Math.Abs(offset.Hours):D2}:{Math.Abs(offset.Minutes):D2}";
+                dueAt = $"{rawDueOn}T{parsedTime:HH:mm:ss}.000{sign}{Math.Abs(offset.Hours):D2}:{Math.Abs(offset.Minutes):D2}";
                 dueOn = "";  // DueAt 指定時は DueOn 不要
             }
 
@@ -277,17 +279,52 @@ public class MeetingNotesService
                 }
             }
 
-            // tasks.md への追記 (ID 付きで記録)
-            var idTag  = !string.IsNullOrWhiteSpace(createdGid) ? $" [id:{createdGid}]" : "";
-            var dueTag = !string.IsNullOrWhiteSpace(task.DueOn)
-                ? $" (Due: {task.DueOn}{(!string.IsNullOrWhiteSpace(task.DueTime) ? " " + task.DueTime : "")})" : "";
-            sb.AppendLine();
-            sb.AppendLine($"- [ ] {task.Title}{priorityTag}{dueTag}{idTag}");
+            // tasks.md への追記行を組み立て (TaskRow / CaptureService 共通フォーマット)
+            var dueTag = hasValidDate ? $" (Due: {rawDueOn})" : "";
+            var idTag = !string.IsNullOrWhiteSpace(createdGid)
+                ? $" [id:{createdGid}]"
+                : $" <!-- local:{Guid.NewGuid():N} -->";
+            var dueAtTag = !string.IsNullOrEmpty(dueAt) ? $" <!-- due_at:{dueAt} -->" : "";
+            linesToInsert.Add($"- [ ] {task.Title}{priorityTag}{dueTag}{idTag}{dueAtTag}");
             if (!string.IsNullOrWhiteSpace(task.Notes))
-                sb.AppendLine($"    > {task.Notes}");
+                linesToInsert.Add($"    > {task.Notes}");
         }
 
-        await _encoding.WriteFileAsync(asanaPath, sb.ToString(), enc);
+        lock (TaskRow.Gate)
+        {
+            var dir = Path.GetDirectoryName(asanaPath);
+            if (!string.IsNullOrWhiteSpace(dir))
+                Directory.CreateDirectory(dir);
+
+            var exists = File.Exists(asanaPath);
+            var (content, encoding) = exists
+                ? _encoding.ReadFile(asanaPath)
+                : ("## In Progress\n\n## Completed\n", "UTF8");
+            var nl = content.Contains("\r\n") ? "\r\n" : "\n";
+            var insertBlock = string.Join(nl, linesToInsert.Select(l => l.ReplaceLineEndings(nl)));
+
+            var inProgressHeading = Regex.Match(content, @"(?m)^#{2,3}\s*In\s+Progress[^\r\n]*");
+            var completedHeading = Regex.Match(content, @"(?m)^#{2,3}\s*Completed\b[^\r\n]*");
+            string updated;
+            if (inProgressHeading.Success)
+                updated = content.Insert(inProgressHeading.Index + inProgressHeading.Length, nl + insertBlock);
+            else if (completedHeading.Success)
+                updated = content.Insert(completedHeading.Index, $"## In Progress{nl}{insertBlock}{nl}{nl}");
+            else
+                updated = content.TrimEnd() + nl + nl + $"## In Progress{nl}{insertBlock}{nl}";
+
+            if (exists)
+            {
+                TaskRow.Replace(asanaPath, content, updated, encoding);
+            }
+            else
+            {
+                using var stream = new FileStream(asanaPath, FileMode.CreateNew);
+                using var writer = new StreamWriter(stream, new UTF8Encoding(false));
+                writer.Write(updated);
+            }
+        }
+
         applyResult.FilePath = asanaPath;
         return applyResult;
     }

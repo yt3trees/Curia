@@ -1217,12 +1217,14 @@ public partial class WeekGridControl : WpfUserControl
         card.MouseMove -= OnAllDayCardMouseMove;
         card.MouseLeftButtonUp -= OnAllDayCardMouseUp;
 
-        double newLeft = Canvas.GetLeft(card);
-        int origDay = _movingBlock.StartDate.HasValue
-            ? (int)(_movingBlock.StartDate.Value.Date - _vm!.WeekStart).TotalDays
-            : 0;
-        int newDay = Math.Max(0, Math.Min(6, (int)Math.Round((newLeft - TimeColWidth) / _dayColWidth)));
-        int delta = newDay - origDay;
+        int delta = 0;
+        if (_dayColWidth > 0)
+        {
+            double newLeft = Canvas.GetLeft(card);
+            int origDrawDay = Math.Max(0, Math.Min(6, (int)Math.Round((_moveStartCanvasLeft - TimeColWidth - CardInset) / _dayColWidth)));
+            int newDay = Math.Max(0, Math.Min(6, (int)Math.Round((newLeft - TimeColWidth - CardInset) / _dayColWidth)));
+            delta = newDay - origDrawDay;
+        }
         if (delta != 0)
             _vm?.MoveAllDayBlock(_movingBlock.Id, delta);
         else

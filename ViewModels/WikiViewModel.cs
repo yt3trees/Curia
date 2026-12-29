@@ -15,6 +15,7 @@ using Curia.Models;
 using Curia.Helpers;
 using Curia.Services;
 using Curia.Views;
+using Curia.Views.Controls;
 
 namespace Curia.ViewModels;
 
@@ -107,9 +108,19 @@ public partial class WikiViewModel : ObservableObject
     private readonly LlmClientService _llmClient;
     private readonly TrayService _trayService;
 
-    private CancellationTokenSource? _cts;
+    private CancellationTokenSource? _ingestCts;
+    private CancellationTokenSource? _queryCts;
+    private CancellationTokenSource? _saveAnswerCts;
+    private CancellationTokenSource? _lintCts;
+    private CancellationTokenSource? _previewLoadCts;
     private CancellationTokenSource? _searchDebounceCts;
     private const int SearchDebounceMs = 250;
+    private int _previewLoadVersion;
+    private WikiTreeItem? _lastLoadedTreeItem;
+    private bool _suppressTreeSelectionChange;
+    private ProjectInfo? _lastProject;
+    private string? _lastDomain;
+    private bool _suppressProjectDomainChange;
     private bool _suppressDirtyTracking;
     private string _loadedPageContent = "";
     private readonly AsyncInitializationGate _initialization = new();
@@ -437,26 +448,74 @@ public partial class WikiViewModel : ObservableObject
 
     partial void OnSelectedProjectChanged(ProjectInfo? value)
     {
+        if (_suppressProjectDomainChange) return;
+
+        if (!ReferenceEquals(value, _lastProject) && (IsPageDirty || IsWikiSchemaDirty) && !ConfirmDiscardDomainChanges())
+        {
+            _suppressProjectDomainChange = true;
+            try { SelectedProject = _lastProject; }
+            finally { _suppressProjectDomainChange = false; }
+            return;
+        }
+
+        _lastProject = value;
+        _lastDomain = null;
+        ResetPageAndSchemaState();
         CancelPendingSearch();
         OnPropertyChanged(nameof(IsProjectSelected));
         OnPropertyChanged(nameof(IsLanding));
-        if (value == null) { HasWiki = false; WikiRoot = ""; Domains.Clear(); SelectedDomain = null; return; }
 
-        var contextPath = GetContextPath(value);
-        if (contextPath == null) { HasWiki = false; WikiRoot = ""; Domains.Clear(); SelectedDomain = null; return; }
+        _suppressProjectDomainChange = true;
+        try
+        {
+            if (value == null)
+            {
+                HasWiki = false;
+                WikiRoot = "";
+                Domains.Clear();
+                SelectedDomain = null;
+                OnPropertyChanged(nameof(IsDomainSelected));
+                return;
+            }
 
-        var domainList = WikiService.GetDomains(contextPath);
-        Domains.Clear();
-        foreach (var d in domainList) Domains.Add(d);
+            var contextPath = GetContextPath(value);
+            if (contextPath == null)
+            {
+                HasWiki = false;
+                WikiRoot = "";
+                Domains.Clear();
+                SelectedDomain = null;
+                OnPropertyChanged(nameof(IsDomainSelected));
+                return;
+            }
 
-        // 常に SelectedDomain を null にして、ユーザーに選択させる (AC-68)
-        SelectedDomain = null;
-        HasWiki = false;
-        WikiRoot = "";
+            var domainList = WikiService.GetDomains(contextPath);
+            Domains.Clear();
+            foreach (var d in domainList) Domains.Add(d);
+
+            // 常に SelectedDomain を null にして、ユーザーに選択させる (AC-68)
+            SelectedDomain = null;
+            OnPropertyChanged(nameof(IsDomainSelected));
+            HasWiki = false;
+            WikiRoot = "";
+        }
+        finally { _suppressProjectDomainChange = false; }
     }
 
     partial void OnSelectedDomainChanged(string? value)
     {
+        if (_suppressProjectDomainChange) return;
+
+        if (!string.Equals(value, _lastDomain, StringComparison.Ordinal) && (IsPageDirty || IsWikiSchemaDirty) && !ConfirmDiscardDomainChanges())
+        {
+            _suppressProjectDomainChange = true;
+            try { SelectedDomain = _lastDomain; }
+            finally { _suppressProjectDomainChange = false; }
+            return;
+        }
+
+        _lastDomain = value;
+        ResetPageAndSchemaState();
         CancelPendingSearch();
         OnPropertyChanged(nameof(IsDomainSelected));
         if (SelectedProject == null || string.IsNullOrEmpty(value))
@@ -469,7 +528,19 @@ public partial class WikiViewModel : ObservableObject
         var contextPath = GetContextPath(SelectedProject);
         if (contextPath == null) return;
 
-        var root = WikiService.GetWikiRoot(contextPath, value);
+        string root;
+        try
+        {
+            root = WikiService.GetWikiRoot(contextPath, value);
+        }
+        catch (ArgumentException ex)
+        {
+            HasWiki = false;
+            WikiRoot = "";
+            StatusText = ex.Message;
+            return;
+        }
+
         WikiRoot = root;
         HasWiki = Directory.Exists(root);
 
@@ -551,7 +622,8 @@ public partial class WikiViewModel : ObservableObject
         ActiveTab = WikiTab.Pages;
         IsCreatingNewDomain = false;
         SelectedProject = targetProject;
-        SelectedDomain = targetDomain;
+        if (ReferenceEquals(SelectedProject, targetProject))
+            SelectedDomain = targetDomain;
     }
 
     // ────────────────────────────────────────────────
@@ -643,10 +715,13 @@ public partial class WikiViewModel : ObservableObject
     private async Task LoadPagesAsync()
     {
         if (!HasWiki) return;
+        var wikiRoot = WikiRoot;
         IsLoading = true;
         try
         {
-            var pages = await Task.Run(() => _wikiService.GetAllPages(WikiRoot));
+            var pages = await Task.Run(() => _wikiService.GetAllPages(wikiRoot));
+            if (!HasWiki || !string.Equals(wikiRoot, WikiRoot, StringComparison.Ordinal))
+                return;
             BuildPageTree(pages);
         }
         finally { IsLoading = false; }
@@ -741,22 +816,106 @@ public partial class WikiViewModel : ObservableObject
         }
     }
 
-    partial void OnSelectedTreeItemChanged(WikiTreeItem? value)
+    private static bool ConfirmDiscardUnsavedChanges(string targetName) =>
+        AppDialog.Confirm(AppDialog.FindOwner(),
+            Loc.Format("Str_Editor_DiscardChangesTitleFormat", targetName),
+            Loc.Get("Str_Editor_DiscardChangesMessage"),
+            Loc.Get("Str_Common_DiscardChangesAction"), isDelete: true,
+            cancelLabel: Loc.Get("Str_Common_KeepEditing"));
+
+    private bool ConfirmDiscardDomainChanges()
     {
-        if (value == null || value.IsCategory || string.IsNullOrEmpty(value.RelativePath)) return;
-        _ = LoadPreviewAsync(value.RelativePath);
+        if (IsPageDirty)
+        {
+            var pageName = string.IsNullOrEmpty(SelectedPagePath) ? "page" : Path.GetFileName(SelectedPagePath);
+            if (!ConfirmDiscardUnsavedChanges(pageName))
+                return false;
+        }
+        if (IsWikiSchemaDirty && !ConfirmDiscardUnsavedChanges("wiki-schema.md"))
+            return false;
+        return true;
     }
 
-    private async Task LoadPreviewAsync(string relativePath)
+    private void ResetPageAndSchemaState()
     {
-        SelectedPagePath = relativePath;
-        var page = await Task.Run(() => _wikiService.GetPage(WikiRoot, relativePath));
+        _previewLoadVersion++;
+        _previewLoadCts?.Cancel();
         _suppressDirtyTracking = true;
-        PreviewContent = page?.Content ?? "";
-        _loadedPageContent = PreviewContent;
-        IsPageDirty = false;
-        IsEditMode = false;
-        _suppressDirtyTracking = false;
+        _suppressWikiSchemaDirtyTracking = true;
+        try
+        {
+            SelectedPagePath = "";
+            _lastLoadedTreeItem = null;
+            PreviewContent = "";
+            _loadedPageContent = "";
+            IsPageDirty = false;
+            IsEditMode = false;
+            WikiSchemaContent = "";
+            IsWikiSchemaDirty = false;
+        }
+        finally
+        {
+            _suppressDirtyTracking = false;
+            _suppressWikiSchemaDirtyTracking = false;
+        }
+    }
+
+    partial void OnSelectedTreeItemChanged(WikiTreeItem? value)
+    {
+        if (_suppressTreeSelectionChange) return;
+        if (value == null || value.IsCategory || string.IsNullOrEmpty(value.RelativePath)) return;
+        if (string.Equals(value.RelativePath, SelectedPagePath, StringComparison.Ordinal)) return;
+
+        if (IsPageDirty)
+        {
+            var currentName = string.IsNullOrEmpty(SelectedPagePath) ? "page" : Path.GetFileName(SelectedPagePath);
+            if (!ConfirmDiscardUnsavedChanges(currentName))
+            {
+                _suppressTreeSelectionChange = true;
+                try { SelectedTreeItem = _lastLoadedTreeItem; }
+                finally { _suppressTreeSelectionChange = false; }
+                return;
+            }
+        }
+
+        _ = LoadPreviewAsync(value.RelativePath, value);
+    }
+
+    private async Task LoadPreviewAsync(string relativePath, WikiTreeItem? treeItem = null)
+    {
+        var wikiRoot = WikiRoot;
+        var version = ++_previewLoadVersion;
+        var cts = new CancellationTokenSource();
+        var prev = _previewLoadCts;
+        _previewLoadCts = cts;
+        prev?.Cancel();
+        var ct = cts.Token;
+
+        try
+        {
+            var page = await Task.Run(() => _wikiService.GetPage(wikiRoot, relativePath), ct);
+            if (version != _previewLoadVersion || ct.IsCancellationRequested || !string.Equals(wikiRoot, WikiRoot, StringComparison.Ordinal))
+                return;
+
+            SelectedPagePath = relativePath;
+            _lastLoadedTreeItem = treeItem;
+            _suppressDirtyTracking = true;
+            try
+            {
+                PreviewContent = page?.Content ?? "";
+                _loadedPageContent = PreviewContent;
+                IsPageDirty = false;
+                IsEditMode = false;
+            }
+            finally { _suppressDirtyTracking = false; }
+        }
+        catch (OperationCanceledException) { }
+        finally
+        {
+            if (ReferenceEquals(_previewLoadCts, cts))
+                _previewLoadCts = null;
+            cts.Dispose();
+        }
     }
 
     partial void OnPreviewContentChanged(string value)
@@ -871,11 +1030,15 @@ public partial class WikiViewModel : ObservableObject
         if (!HasWiki || string.IsNullOrEmpty(SelectedPagePath)) return;
         if (IsWikiReadOnly) { StatusText = Loc.Format("Str_Wiki_SaveRejectedFormat", WikiReadOnlyReason); return; }
 
+        var wikiRoot = WikiRoot;
+        var pagePath = SelectedPagePath;
+        var contentToSave = PreviewContent;
+
         // ルートファイル (index.md / log.md) はバリデーションスキップ
-        if (SelectedPagePath is not ("index.md" or "log.md"))
+        if (pagePath is not ("index.md" or "log.md"))
         {
             var cats = _currentCategoriesConfig.Categories;
-            var vr = _wikiService.ValidatePagePath(WikiRoot, SelectedPagePath, cats);
+            var vr = _wikiService.ValidatePagePath(wikiRoot, pagePath, cats);
             if (!vr.IsValid)
             {
                 StatusText = Loc.Format("Str_Wiki_SaveRejectedFormat", vr.ErrorReason);
@@ -885,10 +1048,14 @@ public partial class WikiViewModel : ObservableObject
 
         try
         {
-            await _wikiService.SavePage(WikiRoot, SelectedPagePath, PreviewContent, _currentCategoriesConfig.Categories);
-            _loadedPageContent = PreviewContent;
-            IsPageDirty = false;
-            StatusText = Loc.Format("Str_Wiki_SavedFormat", SelectedPagePath);
+            await _wikiService.SavePage(wikiRoot, pagePath, contentToSave, _currentCategoriesConfig.Categories);
+            if (string.Equals(wikiRoot, WikiRoot, StringComparison.Ordinal)
+                && string.Equals(pagePath, SelectedPagePath, StringComparison.Ordinal))
+            {
+                _loadedPageContent = contentToSave;
+                IsPageDirty = !string.Equals(PreviewContent, _loadedPageContent, StringComparison.Ordinal);
+            }
+            StatusText = Loc.Format("Str_Wiki_SavedFormat", pagePath);
         }
         catch (Exception ex) { StatusText = Loc.Format("Str_Wiki_SaveFailedFormat", ex.Message); }
     }
@@ -907,6 +1074,11 @@ public partial class WikiViewModel : ObservableObject
     private async Task IngestSource(object? parameter)
     {
         if (!HasWiki || parameter == null) return;
+        if (!IsAiEnabled || !_config.LoadSettings().AiEnabled)
+        {
+            StatusText = Loc.Get("Str_Wiki_AiOff");
+            return;
+        }
 
         List<string> files;
         string supplementaryPrompt = "";
@@ -930,8 +1102,11 @@ public partial class WikiViewModel : ObservableObject
 
         if (files.Count == 0) return;
 
-        _cts?.Cancel();
-        _cts = new CancellationTokenSource();
+        var cts = new CancellationTokenSource();
+        var prevCts = _ingestCts;
+        _ingestCts = cts;
+        prevCts?.Cancel();
+        var ct = cts.Token;
 
         IsImporting = true;
         try
@@ -951,7 +1126,7 @@ public partial class WikiViewModel : ObservableObject
                 StatusText = statusMsg;
                 WikiIngestService.AppendLog(wikiRoot, $"--- Start: {file} ---");
 
-                var result = await _ingestService.GenerateIngestProposal(WikiRoot, file, supplementaryPrompt, progress, _cts.Token);
+                var result = await _ingestService.GenerateIngestProposal(wikiRoot, file, supplementaryPrompt, progress, ct);
                 if (!result.Success)
                 {
                     var errMsg = Loc.Format("Str_Wiki_IngestErrorFormat", Path.GetFileName(file), result.ErrorMessage);
@@ -971,7 +1146,7 @@ public partial class WikiViewModel : ObservableObject
                             Loc.Format("Str_Wiki_ImportTimeoutMessageFormat", Path.GetFileName(file)));
                     }
                     // 1つ失敗しても次へ進む（必要に応じて break しても良い）
-                    await Task.Delay(2000); // エラーメッセージを見せるため少し待機
+                    await Task.Delay(2000, ct); // エラーメッセージを見せるため少し待機
                     continue;
                 }
 
@@ -987,12 +1162,12 @@ public partial class WikiViewModel : ObservableObject
                         Loc.Get("Str_Wiki_IngestNoChangesTitle"),
                         Loc.Format("Str_Wiki_IngestBalloonMessageFormat", Path.GetFileName(file), noChangeSummary));
                     // index.md / log.md だけ更新する
-                    await _ingestService.ApplyIngestResult(WikiRoot, result, progress, _cts.Token);
-                    await Task.Delay(3000);
+                    await _ingestService.ApplyIngestResult(wikiRoot, result, progress, ct);
+                    await Task.Delay(3000, ct);
                     continue;
                 }
 
-                if (!await ReviewIngestChangesAsync(file, result, _cts.Token))
+                if (!await ReviewIngestChangesAsync(file, result, wikiRoot, ct))
                 {
                     StatusText = Loc.Format("Str_Wiki_SkippedFormat", Path.GetFileName(file));
                     WikiIngestService.AppendLog(wikiRoot, $"[Review] Skipped by user: {file}");
@@ -1000,13 +1175,13 @@ public partial class WikiViewModel : ObservableObject
                 }
 
                 WikiIngestService.AppendLog(wikiRoot, $"[Review] Approved by user: {file}");
-                await _ingestService.ApplyIngestResult(WikiRoot, result, progress, _cts.Token);
+                await _ingestService.ApplyIngestResult(wikiRoot, result, progress, ct);
                 if (!result.Success)
                 {
                     var errMsg = Loc.Format("Str_Wiki_ApplyErrorFormat", Path.GetFileName(file), result.ErrorMessage);
                     StatusText = errMsg;
                     WikiIngestService.AppendLog(wikiRoot, $"[ApplyIngest] FAILED: {result.ErrorMessage}");
-                    await Task.Delay(3000);
+                    await Task.Delay(3000, ct);
                     continue;
                 }
                 StatusText = Loc.Format("Str_Wiki_SavedFormat", Path.GetFileName(file));
@@ -1014,20 +1189,29 @@ public partial class WikiViewModel : ObservableObject
             }
 
             StatusText = Loc.Format("Str_Wiki_IngestCompleteFormat", files.Count);
-            await LoadPagesAsync();
-            WikiIngestService.AppendLog(wikiRoot, $"[LoadPages] After ingest: pageTree count={PageTree.Count}, wikiRoot={WikiRoot}");
+            if (HasWiki && string.Equals(wikiRoot, WikiRoot, StringComparison.Ordinal))
+                await LoadPagesAsync();
+            WikiIngestService.AppendLog(wikiRoot, $"[LoadPages] After ingest: pageTree count={PageTree.Count}, wikiRoot={wikiRoot}");
         }
         catch (OperationCanceledException)
         {
             StatusText = Loc.Get("Str_Wiki_IngestCancelledStatus");
             _trayService.ShowBalloonTip(Loc.Get("Str_Wiki_ImportCancelledTitle"), Loc.Get("Str_Wiki_ImportCancelledMessage"));
         }
-        finally { IsImporting = false; }
+        finally
+        {
+            if (ReferenceEquals(_ingestCts, cts))
+            {
+                _ingestCts = null;
+                IsImporting = false;
+            }
+            cts.Dispose();
+        }
     }
 
-    private async Task<bool> ReviewIngestChangesAsync(string sourceFilePath, IngestResult result, CancellationToken cancellationToken)
+    private async Task<bool> ReviewIngestChangesAsync(string sourceFilePath, IngestResult result, string wikiRoot, CancellationToken cancellationToken)
     {
-        var reviewItems = BuildIngestReviewItems(result);
+        var reviewItems = BuildIngestReviewItems(result, wikiRoot);
         if (reviewItems.Count == 0)
             return true;
 
@@ -1077,14 +1261,14 @@ public partial class WikiViewModel : ObservableObject
         return true;
     }
 
-    private List<(string Path, bool IsNew, string CurrentContent, string ProposedContent, string Summary)> BuildIngestReviewItems(IngestResult result)
+    private List<(string Path, bool IsNew, string CurrentContent, string ProposedContent, string Summary)> BuildIngestReviewItems(IngestResult result, string wikiRoot)
     {
         var items = new List<(string Path, bool IsNew, string CurrentContent, string ProposedContent, string Summary)>();
 
         foreach (var p in result.NewPages.Where(p => !string.IsNullOrWhiteSpace(p.Path)))
         {
             var path = NormalizeWikiPath(p.Path);
-            var current = ReadWikiFileContent(path);
+            var current = ReadWikiFileContent(path, wikiRoot);
             var summary = string.IsNullOrWhiteSpace(result.Summary)
                 ? Loc.Format("Str_Wiki_CreateNewPageSummaryFormat", path)
                 : result.Summary;
@@ -1094,7 +1278,7 @@ public partial class WikiViewModel : ObservableObject
         foreach (var u in result.UpdatedPages.Where(u => !string.IsNullOrWhiteSpace(u.Path)))
         {
             var path = NormalizeWikiPath(u.Path);
-            var current = ReadWikiFileContent(path);
+            var current = ReadWikiFileContent(path, wikiRoot);
             var summary = string.IsNullOrWhiteSpace(result.Summary)
                 ? Loc.Format("Str_Wiki_UpdateExistingPageSummaryFormat", path)
                 : result.Summary;
@@ -1109,17 +1293,20 @@ public partial class WikiViewModel : ObservableObject
             .ToList();
     }
 
-    private string ReadWikiFileContent(string relativePath)
+    private static string ReadWikiFileContent(string relativePath, string wikiRoot)
     {
-        if (string.IsNullOrWhiteSpace(relativePath))
-            return "";
-
-        var fullPath = Path.Combine(WikiRoot, relativePath.Replace('/', Path.DirectorySeparatorChar));
-        if (!File.Exists(fullPath))
+        if (string.IsNullOrWhiteSpace(relativePath) || string.IsNullOrWhiteSpace(wikiRoot))
             return "";
 
         try
         {
+            var rootFull = Path.GetFullPath(wikiRoot);
+            if (!rootFull.EndsWith(Path.DirectorySeparatorChar))
+                rootFull += Path.DirectorySeparatorChar;
+            var fullPath = Path.GetFullPath(Path.Combine(rootFull, relativePath.Replace('/', Path.DirectorySeparatorChar)));
+            if (!fullPath.StartsWith(rootFull, StringComparison.OrdinalIgnoreCase) || !File.Exists(fullPath))
+                return "";
+
             return File.ReadAllText(fullPath);
         }
         catch
@@ -1174,15 +1361,21 @@ public partial class WikiViewModel : ObservableObject
     [RelayCommand]
     private async Task RunQuery()
     {
-        if (!HasWiki || string.IsNullOrWhiteSpace(QueryText) || !IsAiEnabled) return;
+        if (!HasWiki || string.IsNullOrWhiteSpace(QueryText) || !IsAiEnabled || !_config.LoadSettings().AiEnabled) return;
 
-        _cts?.Cancel();
-        _cts = new CancellationTokenSource();
+        var wikiRoot = WikiRoot;
+        var cts = new CancellationTokenSource();
+        var prevCts = _queryCts;
+        _queryCts = cts;
+        prevCts?.Cancel();
+        var ct = cts.Token;
 
         IsQuerying = true;
         try
         {
-            var record = await _queryService.Query(WikiRoot, QueryText, _cts.Token);
+            var record = await _queryService.Query(wikiRoot, QueryText, ct);
+            if (!string.Equals(wikiRoot, WikiRoot, StringComparison.Ordinal))
+                return;
             QueryText = "";
             ConversationLog.Add(record);
             if (!_currentSessionHistoryAdded)
@@ -1199,6 +1392,7 @@ public partial class WikiViewModel : ObservableObject
             LastQueryRecord = record;
             _trayService.ShowBalloonTip(Loc.Get("Str_Wiki_QueryBalloonTitle"), Loc.Get("Str_Wiki_QueryBalloonMessage"));
         }
+        catch (OperationCanceledException) { }
         catch (Exception ex)
         {
             // エラーは一時的なレコードとして会話ログに追加
@@ -1211,7 +1405,15 @@ public partial class WikiViewModel : ObservableObject
             });
             HasQueryAnswer = true;
         }
-        finally { IsQuerying = false; }
+        finally
+        {
+            if (ReferenceEquals(_queryCts, cts))
+            {
+                _queryCts = null;
+                IsQuerying = false;
+            }
+            cts.Dispose();
+        }
     }
 
     private const int HistoryBatchSize = 15;
@@ -1354,17 +1556,29 @@ public partial class WikiViewModel : ObservableObject
     private async Task SaveAnswerAsPage()
     {
         if (LastQueryRecord == null || !HasWiki) return;
-        _cts?.Cancel();
-        _cts = new CancellationTokenSource();
+        var wikiRoot = WikiRoot;
+        var cts = new CancellationTokenSource();
+        var prevCts = _saveAnswerCts;
+        _saveAnswerCts = cts;
+        prevCts?.Cancel();
+        var ct = cts.Token;
         try
         {
-            var path = await _queryService.SaveAnswerAsPage(WikiRoot, LastQueryRecord, _cts.Token);
+            var path = await _queryService.SaveAnswerAsPage(wikiRoot, LastQueryRecord, ct);
             StatusText = Loc.Format("Str_Wiki_SavedFormat", path);
-            await LoadPagesAsync();
+            if (HasWiki && string.Equals(wikiRoot, WikiRoot, StringComparison.Ordinal))
+                await LoadPagesAsync();
         }
+        catch (OperationCanceledException) { }
         catch (Exception ex)
         {
             StatusText = Loc.Format("Str_Wiki_ErrorSavingFormat", ex.Message);
+        }
+        finally
+        {
+            if (ReferenceEquals(_saveAnswerCts, cts))
+                _saveAnswerCts = null;
+            cts.Dispose();
         }
     }
 
@@ -1377,8 +1591,12 @@ public partial class WikiViewModel : ObservableObject
     {
         if (!HasWiki) return;
 
-        _cts?.Cancel();
-        _cts = new CancellationTokenSource();
+        var wikiRoot = WikiRoot;
+        var cts = new CancellationTokenSource();
+        var prevCts = _lintCts;
+        _lintCts = cts;
+        prevCts?.Cancel();
+        var ct = cts.Token;
 
         IsLinting = true;
         _allLintIssues.Clear();
@@ -1387,7 +1605,9 @@ public partial class WikiViewModel : ObservableObject
         try
         {
             var progress = new Progress<string>(msg => StatusText = msg);
-            var result = await _lintService.RunLint(WikiRoot, IsAiEnabled, progress, _cts.Token);
+            var result = await _lintService.RunLint(wikiRoot, IsAiEnabled, progress, ct);
+            if (!string.Equals(wikiRoot, WikiRoot, StringComparison.Ordinal))
+                return;
 
             _lintHasRun = true;
             _lintLastRunAt = result.RunAt;
@@ -1413,11 +1633,21 @@ public partial class WikiViewModel : ObservableObject
                     result.Issues.Count == 1 ? "Str_Wiki_LintCompleteOneIssueFormat" : "Str_Wiki_LintCompleteIssuesFormat",
                     result.Issues.Count);
         }
+        catch (OperationCanceledException) { }
         catch (Exception ex)
         {
             StatusText = Loc.Format("Str_Wiki_LintStoppedFormat", ex.Message);
         }
-        finally { IsLinting = false; ApplyLintFilter(); }
+        finally
+        {
+            if (ReferenceEquals(_lintCts, cts))
+            {
+                _lintCts = null;
+                IsLinting = false;
+                ApplyLintFilter();
+            }
+            cts.Dispose();
+        }
     }
 
     partial void OnShowLintHighChanged(bool value)   => ApplyLintFilter();
@@ -1543,10 +1773,14 @@ public partial class WikiViewModel : ObservableObject
     private async Task SaveWikiSchema()
     {
         if (!HasWiki) return;
+        var wikiRoot = WikiRoot;
+        var contentToSave = WikiSchemaContent;
         try
         {
-            await WikiService.WriteFileAtomicAsync(WikiService.GetSchemaPath(WikiRoot), WikiSchemaContent);
-            IsWikiSchemaDirty = false;
+            await WikiService.WriteFileAtomicAsync(WikiService.GetSchemaPath(wikiRoot), contentToSave);
+            if (string.Equals(wikiRoot, WikiRoot, StringComparison.Ordinal)
+                && string.Equals(contentToSave, WikiSchemaContent, StringComparison.Ordinal))
+                IsWikiSchemaDirty = false;
             WikiSchemaStatusText = Loc.Get("Str_Wiki_SavedShort");
         }
         catch (Exception ex) { WikiSchemaStatusText = Loc.Format("Str_Wiki_SaveFailedFormat", ex.Message); }

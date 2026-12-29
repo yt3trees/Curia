@@ -59,6 +59,7 @@ public partial class EditorViewModel : ObservableObject
     private bool _suppressAutoFileOpenOnProjectChange;
     private CancellationTokenSource? _focusUpdateCts;
     private CancellationTokenSource? _decisionLogCts;
+    private int _openFileVersion;
     private string? _capturedContextForFocusUpdate;
     private string? _capturedContextForDecisionLog;
     private readonly AsyncInitializationGate _initialization = new();
@@ -181,8 +182,12 @@ public partial class EditorViewModel : ObservableObject
         IsAiEnabled     = settings.AiEnabled;
         EditorFontSize  = settings.EditorFontSize;
         EditorTextColor = settings.EditorTextColor;
-        WeakReferenceMessenger.Default.Register<AiEnabledChangedMessage>(this,
-            (_, msg) => IsAiEnabled = msg.Enabled);
+        WeakReferenceMessenger.Default.Register<AiEnabledChangedMessage>(this, (_, msg) =>
+        {
+            IsAiEnabled = msg.Enabled;
+            UpdateFocusCommand.NotifyCanExecuteChanged();
+            ImportMeetingNotesCommand.NotifyCanExecuteChanged();
+        });
         WeakReferenceMessenger.Default.Register<FontSizeChangedMessage>(this,
             (_, msg) => EditorFontSize = msg.EditorFontSize);
         WeakReferenceMessenger.Default.Register<TextColorChangedMessage>(this,
@@ -604,8 +609,6 @@ public partial class EditorViewModel : ObservableObject
     // =====================================================================
     public async Task OpenFileAsync(string path)
     {
-        IsDiffViewActive = false;
-
         if (IsDirty)
         {
             var discard = AppDialog.Confirm(AppDialog.FindOwner(),
@@ -616,13 +619,23 @@ public partial class EditorViewModel : ObservableObject
             if (!discard) return;
         }
 
+        IsDiffViewActive = false;
+        var version = ++_openFileVersion;
         IsLoading = true;
         try
         {
             var (content, enc) = await _encodingService.ReadFileAsync(path);
+            if (version != _openFileVersion) return;
+
             SuppressChangeEvent = true;
-            EditorText = content;
-            SuppressChangeEvent = false;
+            try
+            {
+                EditorText = content;
+            }
+            finally
+            {
+                SuppressChangeEvent = false;
+            }
             _originalContent = content;
             CurrentFile = path;
             // 同じパスを再オープンした場合 CurrentFile の PropertyChanged が発火しないため強制通知
@@ -633,11 +646,13 @@ public partial class EditorViewModel : ObservableObject
         }
         catch (Exception ex)
         {
-            _toastService.ShowError(Loc.Format("Str_Editor_OpenFailedFormat", Path.GetFileName(path), ex.Message));
+            if (version == _openFileVersion)
+                _toastService.ShowError(Loc.Format("Str_Editor_OpenFailedFormat", Path.GetFileName(path), ex.Message));
         }
         finally
         {
-            IsLoading = false;
+            if (version == _openFileVersion)
+                IsLoading = false;
         }
     }
 
@@ -683,38 +698,45 @@ public partial class EditorViewModel : ObservableObject
     [RelayCommand]
     public async Task SaveAsync()
     {
-        if (string.IsNullOrEmpty(CurrentFile)) return;
+        var fileToSave = CurrentFile;
+        if (string.IsNullOrEmpty(fileToSave)) return;
+        var textToSave = EditorText;
+        var encodingToSave = Encoding;
         try
         {
-            await _encodingService.WriteFileAsync(CurrentFile, EditorText, Encoding);
+            await _encodingService.WriteFileAsync(fileToSave, textToSave, encodingToSave);
 
             // current_focus.md 保存時は focus_history スナップショットを作成
-            if (Path.GetFileName(CurrentFile).Equals("current_focus.md", StringComparison.OrdinalIgnoreCase))
-                await TakeFocusSnapshotAsync();
+            if (Path.GetFileName(fileToSave).Equals("current_focus.md", StringComparison.OrdinalIgnoreCase))
+                await TakeFocusSnapshotAsync(fileToSave, textToSave, encodingToSave);
 
-            _originalContent = EditorText;
-            IsDirty = false;
-            IsDiffViewActive = false;
-            UpdateStatus();
+            if (string.Equals(CurrentFile, fileToSave, StringComparison.OrdinalIgnoreCase))
+            {
+                _originalContent = textToSave;
+                IsDirty = EditorText != _originalContent;
+                if (!IsDirty)
+                    IsDiffViewActive = false;
+                UpdateStatus();
+            }
         }
         catch (Exception ex)
         {
-            _toastService.ShowError(Loc.Format("Str_Editor_SaveFailedFormat", Path.GetFileName(CurrentFile), ex.Message));
+            _toastService.ShowError(Loc.Format("Str_Editor_SaveFailedFormat", Path.GetFileName(fileToSave), ex.Message));
         }
     }
 
     // =====================================================================
     // focus_history スナップショット
     // =====================================================================
-    private async Task TakeFocusSnapshotAsync()
+    private async Task TakeFocusSnapshotAsync(string filePath, string content, string encoding)
     {
         try
         {
-            var dir = Path.GetDirectoryName(CurrentFile)!;
+            var dir = Path.GetDirectoryName(filePath)!;
             var histDir = Path.Combine(dir, "focus_history");
             Directory.CreateDirectory(histDir);
             var snapPath = Path.Combine(histDir, $"{DateTime.Now:yyyy-MM-dd}.md");
-            await _encodingService.WriteFileAsync(snapPath, EditorText, Encoding);
+            await _encodingService.WriteFileAsync(snapPath, content, encoding);
         }
         catch { }
     }
@@ -725,9 +747,11 @@ public partial class EditorViewModel : ObservableObject
     [RelayCommand(CanExecute = nameof(CanImportMeetingNotes))]
     public async Task ImportMeetingNotesAsync()
     {
-        if (SelectedProject == null) return;
+        var project = SelectedProject;
+        if (project == null) return;
 
         var settings = _configService.LoadSettings();
+        if (!IsAiEnabled || !settings.AiEnabled) return;
         if (!LlmClientService.IsCliProvider(settings.LlmProvider) && string.IsNullOrWhiteSpace(settings.LlmApiKey))
         {
             _toastService.ShowError(Loc.Get("Str_Editor_NoApiKey"));
@@ -736,8 +760,8 @@ public partial class EditorViewModel : ObservableObject
 
         if (RequestMeetingNotesInput == null) return;
 
-        var activeWorkstreams = SelectedProject.Workstreams.Where(w => !w.IsClosed).ToList();
-        var input = await RequestMeetingNotesInput(SelectedProject, activeWorkstreams);
+        var activeWorkstreams = project.Workstreams.Where(w => !w.IsClosed).ToList();
+        var input = await RequestMeetingNotesInput(project, activeWorkstreams);
         if (input == null) return;
 
         IsLoading = true;
@@ -745,7 +769,7 @@ public partial class EditorViewModel : ObservableObject
         try
         {
             result = await _meetingNotesService.AnalyzeAsync(
-                input.MeetingNotes, SelectedProject, input.WorkstreamId, CancellationToken.None);
+                input.MeetingNotes, project, input.WorkstreamId, CancellationToken.None);
         }
         catch (Exception ex)
         {
@@ -762,7 +786,7 @@ public partial class EditorViewModel : ObservableObject
         }
 
         if (RequestMeetingNotesPreview == null) return;
-        var apply = await RequestMeetingNotesPreview(result, SelectedProject, input.WorkstreamId);
+        var apply = await RequestMeetingNotesPreview(result, project, input.WorkstreamId);
         if (!apply) return;
 
         IsLoading = true;
@@ -771,19 +795,19 @@ public partial class EditorViewModel : ObservableObject
         try
         {
             var decisions = await _meetingNotesService.ApplyDecisionsAsync(
-                result, SelectedProject, input.WorkstreamId);
+                result, project, input.WorkstreamId);
             createdFiles.AddRange(decisions);
 
             var focusPath = await _meetingNotesService.ApplyFocusAsync(
-                result, SelectedProject, input.WorkstreamId);
+                result, project, input.WorkstreamId);
             if (focusPath != null) createdFiles.Add(focusPath);
 
             var openIssuesPath = await _meetingNotesService.ApplyOpenIssuesAsync(
-                result, SelectedProject, input.WorkstreamId);
+                result, project, input.WorkstreamId);
             if (openIssuesPath != null) createdFiles.Add(openIssuesPath);
 
             asanaApply = await _meetingNotesService.ApplyAsanaTasksAsync(
-                result, SelectedProject, input.WorkstreamId, CancellationToken.None);
+                result, project, input.WorkstreamId, CancellationToken.None);
             if (asanaApply.FilePath != null) createdFiles.Add(asanaApply.FilePath);
         }
         catch (Exception ex)
@@ -797,14 +821,16 @@ public partial class EditorViewModel : ObservableObject
             IsLoading = false;
         }
 
-        if (SelectedProject != null)
-            BuildFileTree(SelectedProject);
+        if (SelectedProject != null && string.Equals(SelectedProject.HiddenKey, project.HiddenKey, StringComparison.Ordinal))
+        {
+            BuildFileTree(project);
 
-        // 作成したファイルを順番に開く (decision_log 優先)
-        var firstFile = createdFiles.FirstOrDefault(f => f.Contains("decision_log"))
-                     ?? createdFiles.FirstOrDefault();
-        if (firstFile != null)
-            await OpenFileAndSelectNodeAsync(firstFile);
+            // 作成したファイルを順番に開く (decision_log 優先)
+            var firstFile = createdFiles.FirstOrDefault(f => f.Contains("decision_log"))
+                         ?? createdFiles.FirstOrDefault();
+            if (firstFile != null)
+                await OpenFileAndSelectNodeAsync(firstFile);
+        }
 
         var summary = Loc.Format(
             createdFiles.Count == 1 ? "Str_Editor_MeetingNotesAppliedFileFormat" : "Str_Editor_MeetingNotesAppliedFilesFormat",
@@ -899,33 +925,51 @@ Option :
     [RelayCommand]
     public async Task NewAiDecisionLogAsync()
     {
-        if (SelectedProject == null) return;
+        var project = SelectedProject;
+        if (project == null) return;
 
-        // API キー未設定チェック
         var settings = _configService.LoadSettings();
-        if (string.IsNullOrWhiteSpace(settings.LlmApiKey))
+        if (!IsAiEnabled || !settings.AiEnabled) return;
+
+        // API キー未設定チェック (CLI プロバイダは不要)
+        if (!LlmClientService.IsCliProvider(settings.LlmProvider) && string.IsNullOrWhiteSpace(settings.LlmApiKey))
         {
             _toastService.ShowError(Loc.Get("Str_Editor_NoApiKey"));
             return;
         }
 
         // Step 1: 現在のファイルから workstream ID を判定
-        var wsPath = !string.IsNullOrEmpty(CurrentFile) ? DetectWorkstreamPath(CurrentFile) : null;
+        var sourceFile = CurrentFile;
+        var wsPath = !string.IsNullOrEmpty(sourceFile) ? DetectWorkstreamPath(project, sourceFile) : null;
         var wsId   = wsPath != null ? Path.GetFileName(wsPath) : null;
 
         // Step 2: 候補を検出 (失敗しても空リストで続行)
         IsLoading = true;
-        _decisionLogCts = new CancellationTokenSource();
+        var detectCts = new CancellationTokenSource();
+        var prevDetectCts = _decisionLogCts;
+        _decisionLogCts = detectCts;
+        prevDetectCts?.Cancel();
         List<DetectedDecision> candidates = [];
         try
         {
             candidates = await _decisionLogService.DetectCandidatesAsync(
-                SelectedProject, wsId, _decisionLogCts.Token);
+                project, wsId, detectCts.Token);
+            if (detectCts.IsCancellationRequested)
+                return;
+        }
+        catch (OperationCanceledException) when (detectCts.IsCancellationRequested)
+        {
+            return;
         }
         catch { /* 候補検出エラーは無視して続行 */ }
         finally
         {
-            IsLoading = false;
+            if (ReferenceEquals(_decisionLogCts, detectCts))
+            {
+                _decisionLogCts = null;
+                IsLoading = false;
+            }
+            detectCts.Dispose();
         }
 
         // Step 3: 入力ダイアログを表示
@@ -943,7 +987,11 @@ Option :
 
         // Step 4: ドラフト生成
         IsLoading = true;
-        _decisionLogCts = new CancellationTokenSource();
+        var draftCts = new CancellationTokenSource();
+        var prevDraftCts = _decisionLogCts;
+        _decisionLogCts = draftCts;
+        prevDraftCts?.Cancel();
+        var ct = draftCts.Token;
         try
         {
             var draft = await _decisionLogService.GenerateDraftAsync(
@@ -951,17 +999,16 @@ Option :
                 input.SelectedCandidates,
                 input.Status,
                 input.Trigger,
-                SelectedProject,
+                project,
                 wsId,
                 input.AttachedFilePaths,
-                _decisionLogCts.Token);
+                ct);
 
             IsLoading = false;
 
             if (RequestDecisionLogPreview == null) return;
 
             var capturedDraft    = draft;
-            var cts              = _decisionLogCts!;
             var refineHistory    = new List<(string instruction, string result)>();
             var initialUserPrompt = draft.DebugUserPrompt;
             var initialDraft     = draft.DraftContent;
@@ -972,7 +1019,7 @@ Option :
                 async (_, instructions) =>
                 {
                     var refined = await _decisionLogService.RefineAsync(
-                        initialUserPrompt, initialDraft, instructions, refineHistory, cts.Token);
+                        initialUserPrompt, initialDraft, instructions, refineHistory, ct);
                     refineHistory.Add((instructions, refined));
                     capturedDraft.DebugSystemPrompt = _llmClient.LastSystemPrompt;
                     capturedDraft.DebugUserPrompt   = BuildRefineDebugConversation(
@@ -984,7 +1031,7 @@ Option :
             if (!save) return;
 
             // Step 6: ファイル保存
-            var logDir   = GetActiveDecisionLogDir();
+            var logDir   = GetDecisionLogDir(project, wsId);
             Directory.CreateDirectory(logDir);
             var topic        = (fileName ?? draft.SuggestedFileName).Trim();
             var baseFileName = $"{DateTime.Now:yyyy-MM-dd}_{topic}.md";
@@ -994,12 +1041,14 @@ Option :
 
             // Step 7: open_issues.md 解決項目の削除 (ユーザーが承認した場合のみ)
             if (removeTension && !string.IsNullOrWhiteSpace(draft.ResolvedTension))
-                await RemoveResolvedTensionAsync(draft.ResolvedTension, wsId);
+                await RemoveResolvedTensionAsync(project, draft.ResolvedTension, wsId);
 
             // Step 8: ツリー更新とエディタで開く
-            if (SelectedProject != null)
-                BuildFileTree(SelectedProject);
-            await OpenFileAndSelectNodeAsync(filePath);
+            if (SelectedProject != null && string.Equals(SelectedProject.HiddenKey, project.HiddenKey, StringComparison.Ordinal))
+            {
+                BuildFileTree(project);
+                await OpenFileAndSelectNodeAsync(filePath);
+            }
         }
         catch (OperationCanceledException) { }
         catch (Exception ex)
@@ -1012,9 +1061,12 @@ Option :
         }
         finally
         {
-            IsLoading = false;
-            _decisionLogCts?.Dispose();
-            _decisionLogCts = null;
+            if (ReferenceEquals(_decisionLogCts, draftCts))
+            {
+                _decisionLogCts = null;
+                IsLoading = false;
+            }
+            draftCts.Dispose();
         }
     }
 
@@ -1033,20 +1085,18 @@ Option :
         return Path.Combine(logDir, $"{nameWithoutExt}_{DateTime.Now:HHmmss}{ext}");
     }
 
-    private async Task RemoveResolvedTensionAsync(string tensionText, string? workstreamId)
+    private async Task RemoveResolvedTensionAsync(ProjectInfo project, string tensionText, string? workstreamId)
     {
-        if (SelectedProject == null) return;
-
         string? openIssuesPath = null;
         if (!string.IsNullOrWhiteSpace(workstreamId))
         {
             var wsPath = Path.Combine(
-                SelectedProject.AiContextContentPath, "workstreams", workstreamId, "open_issues.md");
+                project.AiContextContentPath, "workstreams", workstreamId, "open_issues.md");
             if (File.Exists(wsPath)) openIssuesPath = wsPath;
         }
         if (openIssuesPath == null)
         {
-            var rootPath = Path.Combine(SelectedProject.AiContextContentPath, "open_issues.md");
+            var rootPath = Path.Combine(project.AiContextContentPath, "open_issues.md");
             if (File.Exists(rootPath)) openIssuesPath = rootPath;
         }
         if (openIssuesPath == null) return;
@@ -1069,17 +1119,21 @@ Option :
     {
         if (!string.IsNullOrEmpty(CurrentFile))
         {
-            var wsPath = DetectWorkstreamPath(CurrentFile);
+            var wsPath = DetectWorkstreamPath(SelectedProject!, CurrentFile);
             if (wsPath != null)
                 return Path.Combine(wsPath, "decision_log");
         }
         return Path.Combine(SelectedProject!.AiContextContentPath, "decision_log");
     }
 
-    private string? DetectWorkstreamPath(string filePath)
+    private static string GetDecisionLogDir(ProjectInfo project, string? workstreamId) =>
+        !string.IsNullOrWhiteSpace(workstreamId)
+            ? Path.Combine(project.AiContextContentPath, "workstreams", workstreamId, "decision_log")
+            : Path.Combine(project.AiContextContentPath, "decision_log");
+
+    private static string? DetectWorkstreamPath(ProjectInfo project, string filePath)
     {
-        if (SelectedProject == null) return null;
-        var wsBase = Path.Combine(SelectedProject.AiContextContentPath, "workstreams");
+        var wsBase = Path.Combine(project.AiContextContentPath, "workstreams");
         if (!filePath.StartsWith(wsBase, StringComparison.OrdinalIgnoreCase)) return null;
 
         var relative = filePath[wsBase.Length..].TrimStart(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
@@ -1124,6 +1178,23 @@ Option :
     // =====================================================================
     // obsidian_notes 追加/削除
     // =====================================================================
+    internal bool TryResolveManagedLinkPath(string requestedPath, out string resolvedPath, out string error)
+    {
+        var settings = _configService.LoadSettings();
+        static string? ExpandRoot(string? root)
+            => string.IsNullOrWhiteSpace(root) ? null : Environment.ExpandEnvironmentVariables(root.Trim());
+
+        return new Services.Agent.AgentPathGuard(_configService).TryResolveWithinRoots(
+            requestedPath,
+            [
+                ExpandRoot(settings.LocalProjectsRoot),
+                ExpandRoot(settings.CloudSyncRoot),
+                ExpandRoot(settings.ObsidianVaultRoot)
+            ],
+            out resolvedPath,
+            out error);
+    }
+
     public bool CanAddObsidianNote(FileTreeNode? node)
     {
         if (SelectedProject == null) return false;
@@ -1277,8 +1348,13 @@ Option :
 
     public async Task TriggerDecisionLogIfPendingAsync()
     {
-        if (_capturedContextForDecisionLog != null && SelectedProject != null)
-            await NewAiDecisionLogAsync();
+        if (_capturedContextForDecisionLog == null || SelectedProject == null) return;
+        if (!IsAiEnabled || !_configService.LoadSettings().AiEnabled)
+        {
+            _capturedContextForDecisionLog = null;
+            return;
+        }
+        await NewAiDecisionLogAsync();
     }
 
     /// <summary>
@@ -1287,12 +1363,18 @@ Option :
     /// </summary>
     public void TriggerFocusUpdateIfPending()
     {
-        if (_capturedContextForFocusUpdate != null
-            && SelectedProject != null
-            && IsCurrentFocusFile(CurrentFile))
+        if (_capturedContextForFocusUpdate == null
+            || SelectedProject == null
+            || !IsCurrentFocusFile(CurrentFile))
+            return;
+
+        if (!IsAiEnabled || !_configService.LoadSettings().AiEnabled)
         {
-            _ = UpdateFocusAsync();
+            _capturedContextForFocusUpdate = null;
+            return;
         }
+
+        _ = UpdateFocusAsync();
     }
 
     [RelayCommand(CanExecute = nameof(CanUpdateFocus))]
@@ -1302,11 +1384,14 @@ Option :
         var capturedContext = _capturedContextForFocusUpdate;
         _capturedContextForFocusUpdate = null;
 
-        if (SelectedProject == null) return;
+        var project = SelectedProject;
+        if (project == null) return;
 
-        // API キー未設定チェック
         var settings = _configService.LoadSettings();
-        if (string.IsNullOrWhiteSpace(settings.LlmApiKey))
+        if (!IsAiEnabled || !settings.AiEnabled) return;
+
+        // API キー未設定チェック (CLI プロバイダは不要)
+        if (!LlmClientService.IsCliProvider(settings.LlmProvider) && string.IsNullOrWhiteSpace(settings.LlmApiKey))
         {
             _toastService.ShowError(Loc.Get("Str_Editor_NoApiKey"));
             return;
@@ -1314,33 +1399,30 @@ Option :
 
         // LLM 処理開始前にローディング開始 (LoadProjectsAsync の finally より先に CTS をセット)
         IsLoading = true;
-        _focusUpdateCts = new CancellationTokenSource();
+        var cts = new CancellationTokenSource();
+        var prevCts = _focusUpdateCts;
+        _focusUpdateCts = cts;
+        prevCts?.Cancel();
+        var ct = cts.Token;
 
-        // Workstream 選択: 1件でも必ずダイアログで確認 (general or workstream)
-        string? workstreamId = null;
-        var activeWorkstreams = SelectedProject.Workstreams.Where(w => !w.IsClosed).ToList();
-        if (activeWorkstreams.Count > 0 && RequestWorkstreamSelection != null)
-        {
-            var (ok, wsId) = await RequestWorkstreamSelection(activeWorkstreams);
-            if (!ok)
-            {
-                // キャンセル時はローディングを解除して終了
-                IsLoading = false;
-                _focusUpdateCts.Dispose();
-                _focusUpdateCts = null;
-                return;
-            }
-            workstreamId = wsId; // null = general
-        }
         try
         {
-            var signals = await _focusSignalCollectorService.CollectAsync(SelectedProject, _focusUpdateCts.Token);
+            // Workstream 選択: 1件でも必ずダイアログで確認 (general or workstream)
+            string? workstreamId = null;
+            var activeWorkstreams = project.Workstreams.Where(w => !w.IsClosed).ToList();
+            if (activeWorkstreams.Count > 0 && RequestWorkstreamSelection != null)
+            {
+                var (ok, wsId) = await RequestWorkstreamSelection(activeWorkstreams);
+                if (!ok) return;
+                workstreamId = wsId; // null = general
+            }
+
+            var signals = await _focusSignalCollectorService.CollectAsync(project, ct);
             var result = await _focusUpdateService.GenerateProposalAsync(
-                SelectedProject, workstreamId, _focusUpdateCts.Token, capturedContext, signals);
+                project, workstreamId, ct, capturedContext, signals);
 
             if (RequestFocusUpdateApproval == null) return;
             var capturedResult = result;
-            var cts = _focusUpdateCts!;
 
             _trayService.ShowBalloonTip(Loc.Get("Str_Editor_FocusUpdateReadyTitle"), Loc.Get("Str_Editor_FocusUpdateReadyMessage"));
 
@@ -1354,7 +1436,7 @@ Option :
                 async (_, instructions) =>
                 {
                     var refined = await _focusUpdateService.RefineAsync(
-                        initialUserPrompt, initialProposed, instructions, refineHistory, cts.Token);
+                        initialUserPrompt, initialProposed, instructions, refineHistory, ct);
                     refineHistory.Add((instructions, refined));
                     // Refine 後のデバッグ情報を更新 (View Debug で送信した全会話が見えるようにする)
                     capturedResult.DebugSystemPrompt = _llmClient.LastSystemPrompt;
@@ -1365,24 +1447,16 @@ Option :
                 });
             if (!apply) return;
 
-            // 適用
+            // 適用 (更新前バックアップを保持し、元エンコーディングで保存)
             var finalContent = content ?? result.ProposedContent;
-
-            // 更新日付を今日で上書き
-            finalContent = UpdateDateLine(finalContent);
-
-            await _encodingService.WriteFileAsync(result.TargetFocusPath, finalContent, "UTF8");
-
-            // focus_history スナップショット
-            var histDir = Path.Combine(Path.GetDirectoryName(result.TargetFocusPath)!, "focus_history");
-            Directory.CreateDirectory(histDir);
-            var snapPath = Path.Combine(histDir, $"{DateTime.Now:yyyy-MM-dd}.md");
-            await _encodingService.WriteFileAsync(snapPath, finalContent, "UTF8");
+            await _focusUpdateService.ApplyProposalAsync(result, finalContent, ct);
 
             // Editor で current_focus.md を開く
-            if (SelectedProject != null)
-                BuildFileTree(SelectedProject);
-            await OpenFileAndSelectNodeAsync(result.TargetFocusPath);
+            if (SelectedProject != null && string.Equals(SelectedProject.HiddenKey, project.HiddenKey, StringComparison.Ordinal))
+            {
+                BuildFileTree(project);
+                await OpenFileAndSelectNodeAsync(result.TargetFocusPath);
+            }
         }
         catch (OperationCanceledException) { }
         catch (Exception ex)
@@ -1394,13 +1468,16 @@ Option :
         }
         finally
         {
-            IsLoading = false;
-            _focusUpdateCts?.Dispose();
-            _focusUpdateCts = null;
+            if (ReferenceEquals(_focusUpdateCts, cts))
+            {
+                _focusUpdateCts = null;
+                IsLoading = false;
+            }
+            cts.Dispose();
         }
     }
 
-    private bool CanUpdateFocus() => SelectedProject != null && IsCurrentFocusFile(CurrentFile);
+    private bool CanUpdateFocus() => SelectedProject != null && IsAiEnabled && IsCurrentFocusFile(CurrentFile);
 
     private static string BuildRefineDebugConversation(
         string initialUserPrompt,

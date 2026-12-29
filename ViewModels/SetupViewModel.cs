@@ -93,6 +93,7 @@ public partial class SetupViewModel : ObservableObject
     // --- Check / Archive / Convert 共通: プロジェクト名リスト ---
 
     public ObservableCollection<string> ProjectNames { get; } = [];
+    public ObservableCollection<ProjectInfo> Projects { get; } = [];
 
     // --- Check タブ ---
 
@@ -102,12 +103,12 @@ public partial class SetupViewModel : ObservableObject
     // --- Archive タブ ---
 
     [ObservableProperty]
-    private string archiveProjectName = "";
+    private ProjectInfo? selectedArchiveProject;
 
     // --- Convert タブ ---
 
     [ObservableProperty]
-    private string convertProjectName = "";
+    private ProjectInfo? selectedConvertProject;
 
     [ObservableProperty]
     private string convertTargetTier = "full";
@@ -172,12 +173,25 @@ public partial class SetupViewModel : ObservableObject
     {
         _projectInfos = await _discoveryService.GetProjectInfoListAsync();
 
+        var archiveKey = SelectedArchiveProject?.HiddenKey;
+        var convertKey = SelectedConvertProject?.HiddenKey;
         _suppressManageProjectNameChange = true;
         try
         {
             ProjectNames.Clear();
+            Projects.Clear();
             foreach (var p in _projectInfos)
+            {
                 ProjectNames.Add(p.Name);
+                Projects.Add(p);
+            }
+
+            SelectedArchiveProject = archiveKey == null
+                ? null
+                : Projects.FirstOrDefault(p => p.HiddenKey == archiveKey);
+            SelectedConvertProject = convertKey == null
+                ? null
+                : Projects.FirstOrDefault(p => p.HiddenKey == convertKey);
 
             if (string.IsNullOrWhiteSpace(ManageProjectName) && ProjectNames.Count > 0)
                 ManageProjectName = ProjectNames[0];
@@ -314,21 +328,16 @@ public partial class SetupViewModel : ObservableObject
 
     private async Task RunArchiveAsync(bool dryRun)
     {
-        if (string.IsNullOrWhiteSpace(ArchiveProjectName))
+        if (IsRunning) return;
+        var project = SelectedArchiveProject;
+        if (project == null)
         {
             AppendOutput(Loc.Get("Str_Setup_ErrorSelectOrEnterProject"));
             return;
         }
 
-        var project = _projectInfos.FirstOrDefault(p => p.Name == ArchiveProjectName);
-        if (project == null)
-        {
-            AppendOutput(Loc.Format("Str_Setup_ErrorProjectNotFoundFormat", ArchiveProjectName));
-            return;
-        }
-
         var moves = _discoveryService.GetProjectMoves(project, toTier: null);
-        if (!dryRun && !AppDialog.Confirm(AppDialog.FindOwner(), Loc.Format("Str_Setup_ArchiveConfirmTitleFormat", project.Name),
+        if (!dryRun && !AppDialog.Confirm(AppDialog.FindOwner(), Loc.Format("Str_Setup_ArchiveConfirmTitleFormat", project.DisplayName),
                 DescribeMoves(moves) + "\n\n" + Loc.Get("Str_Setup_ArchiveConfirmSuffix"), Loc.Get("Str_Setup_ArchiveProjectAction"), isDelete: false)) return;
 
         await RunScript(async () =>
@@ -367,22 +376,17 @@ public partial class SetupViewModel : ObservableObject
 
     private async Task RunConvertAsync(bool dryRun)
     {
-        if (string.IsNullOrWhiteSpace(ConvertProjectName))
+        if (IsRunning) return;
+        var project = SelectedConvertProject;
+        if (project == null)
         {
             AppendOutput(Loc.Get("Str_Setup_ErrorSelectOrEnterProject"));
             return;
         }
 
-        var project = _projectInfos.FirstOrDefault(p => p.Name == ConvertProjectName);
-        if (project == null)
-        {
-            AppendOutput(Loc.Format("Str_Setup_ErrorProjectNotFoundFormat", ConvertProjectName));
-            return;
-        }
-
         var toTier = ConvertTargetTier;
         var moves = _discoveryService.GetProjectMoves(project, toTier);
-        if (!dryRun && !AppDialog.Confirm(AppDialog.FindOwner(), Loc.Format("Str_Setup_ConvertConfirmTitleFormat", project.Name, toTier),
+        if (!dryRun && !AppDialog.Confirm(AppDialog.FindOwner(), Loc.Format("Str_Setup_ConvertConfirmTitleFormat", project.DisplayName, toTier),
                 DescribeMoves(moves) + "\n\n" + Loc.Get("Str_Setup_ConvertConfirmSuffix"), Loc.Get("Str_Setup_ConvertTierAction"), isDelete: false)) return;
 
         await RunScript(async () =>
@@ -498,10 +502,12 @@ public partial class SetupViewModel : ObservableObject
         });
     }
 
-    [RelayCommand]
+    private bool CanToggleWorkstreamClosed(WorkstreamManageItem? item) => item != null && !IsRunning;
+
+    [RelayCommand(CanExecute = nameof(CanToggleWorkstreamClosed))]
     private async Task ToggleWorkstreamClosed(WorkstreamManageItem? item)
     {
-        if (item == null) return;
+        if (item == null || IsRunning) return;
 
         var confirmed = item.IsClosed
             ? AppDialog.Confirm(AppDialog.FindOwner(), Loc.Format("Str_Setup_ReopenConfirmTitleFormat", item.Id),
@@ -619,6 +625,7 @@ public partial class SetupViewModel : ObservableObject
     {
         OnPropertyChanged(nameof(CanManageWorkstreams));
         OnPropertyChanged(nameof(CanDetectBoxProjects));
+        ToggleWorkstreamClosedCommand.NotifyCanExecuteChanged();
     }
 
     partial void OnIsDetectingBoxProjectsChanged(bool value)
@@ -807,9 +814,11 @@ public partial class SetupViewModel : ObservableObject
 
     private async Task RunScript(Func<Task> action)
     {
+        if (IsRunning) return;
         IsRunning = true;
         OutputText = "";
-        _cts = new CancellationTokenSource();
+        var cts = new CancellationTokenSource();
+        _cts = cts;
         try
         {
             await action();
@@ -824,10 +833,11 @@ public partial class SetupViewModel : ObservableObject
         }
         finally
         {
+            if (ReferenceEquals(_cts, cts))
+                _cts = null;
+            cts.Dispose();
             IsRunning = false;
             OnPropertyChanged(nameof(CanManageWorkstreams));
-            _cts?.Dispose();
-            _cts = null;
         }
     }
 

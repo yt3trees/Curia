@@ -272,11 +272,22 @@ public class AgentDeploymentService
 
     public void UndeploySkill(DeploymentTarget target, SkillDefinition def, CliTarget cli)
     {
-        var targetSkillDir = ResolveSkillWriteDir(target, cli, def.Id);
+        var (skillsBaseDir, targetSkillDir) = ResolveSkillWriteDirAndBase(target, cli, def.Id);
         try
         {
             if (Directory.Exists(targetSkillDir))
             {
+                var physicalBase = ResolvePhysicalPath(skillsBaseDir);
+                var parentDir = Path.GetDirectoryName(targetSkillDir)
+                    ?? throw new InvalidOperationException("Invalid skill directory path.");
+                var physicalParent = ResolvePhysicalPath(parentDir);
+                if (!string.Equals(physicalParent, physicalBase, StringComparison.OrdinalIgnoreCase)
+                    || !AgentHubService.IsDirectChildPath(skillsBaseDir, targetSkillDir))
+                    throw new IOException($"Refusing to delete skill directory outside '{skillsBaseDir}'.");
+
+                if ((File.GetAttributes(targetSkillDir) & FileAttributes.ReparsePoint) != 0)
+                    throw new IOException($"Refusing recursive delete on reparse point: '{targetSkillDir}'.");
+
                 Directory.Delete(targetSkillDir, recursive: true);
                 Debug.WriteLine($"[SkillUndeploy] '{def.Name}' ← {targetSkillDir}");
             }
@@ -295,6 +306,7 @@ public class AgentDeploymentService
 
     public bool IsSkillDeployed(DeploymentTarget target, SkillDefinition def, CliTarget cli)
     {
+        if (!AgentHubService.IsValidId(def.Id)) return false;
         var skillDir = ResolveSkillWriteDir(target, cli, def.Id);
         return Directory.Exists(skillDir) && File.Exists(Path.Combine(skillDir, "SKILL.md"));
     }
@@ -309,7 +321,13 @@ public class AgentDeploymentService
         }, cli, skillName);
 
     private string ResolveSkillWriteDir(DeploymentTarget target, CliTarget cli, string skillName)
+        => ResolveSkillWriteDirAndBase(target, cli, skillName).SkillDir;
+
+    private (string BaseDir, string SkillDir) ResolveSkillWriteDirAndBase(DeploymentTarget target, CliTarget cli, string skillName)
     {
+        if (!AgentHubService.IsValidId(skillName))
+            throw new ArgumentException($"Invalid skill ID: '{skillName}'.", nameof(skillName));
+
         string skillsBaseDir;
         if (target.ScopeType == DeploymentScopeType.Global)
         {
@@ -346,17 +364,31 @@ public class AgentDeploymentService
             }
         }
 
-        return Path.Combine(skillsBaseDir, skillName);
+        var fullBaseDir = Path.GetFullPath(skillsBaseDir);
+        var fullSkillDir = Path.GetFullPath(Path.Combine(fullBaseDir, skillName));
+        if (!AgentHubService.IsDirectChildPath(fullBaseDir, fullSkillDir))
+            throw new ArgumentException($"Resolved skill path escapes skills directory: '{skillName}'.", nameof(skillName));
+
+        return (fullBaseDir, fullSkillDir);
     }
 
     private static void CopyDirectory(string sourceDir, string targetDir)
     {
         if (!Directory.Exists(sourceDir)) return;
-        Directory.CreateDirectory(targetDir);
+        var fullTargetRoot = Path.GetFullPath(targetDir);
+        Directory.CreateDirectory(fullTargetRoot);
         foreach (var file in Directory.GetFiles(sourceDir))
-            File.Copy(file, Path.Combine(targetDir, Path.GetFileName(file)), overwrite: true);
+        {
+            var dst = Path.GetFullPath(Path.Combine(fullTargetRoot, Path.GetFileName(file)));
+            if (!AgentHubService.IsStrictlyWithinDirectory(fullTargetRoot, dst)) continue;
+            File.Copy(file, dst, overwrite: true);
+        }
         foreach (var subDir in Directory.GetDirectories(sourceDir))
-            CopyDirectory(subDir, Path.Combine(targetDir, Path.GetFileName(subDir)));
+        {
+            var dstSub = Path.GetFullPath(Path.Combine(fullTargetRoot, Path.GetFileName(subDir)));
+            if (!AgentHubService.IsStrictlyWithinDirectory(fullTargetRoot, dstSub)) continue;
+            CopyDirectory(subDir, dstSub);
+        }
     }
 
     // ─── State Sync ───────────────────────────────────────────────────────
@@ -830,7 +862,11 @@ public class AgentDeploymentService
     private static string ResolveAgentFilePath(string writeDir, AgentDefinition def, CliTarget cli)
     {
         var ext = cli == CliTarget.Codex ? ".toml" : ".md";
-        return Path.Combine(writeDir, GetAgentFileBaseName(def) + ext);
+        var fullWriteDir = Path.GetFullPath(writeDir);
+        var fullPath = Path.GetFullPath(Path.Combine(fullWriteDir, GetAgentFileBaseName(def) + ext));
+        if (!AgentHubService.IsDirectChildPath(fullWriteDir, fullPath))
+            throw new ArgumentException($"Resolved agent path escapes target directory: '{def.Id}'.");
+        return fullPath;
     }
 
     private static List<string> NormalizeTomlLines(string? raw)
@@ -1065,9 +1101,10 @@ public class AgentDeploymentService
     {
         var openMarker = Regex.Escape($"<!-- [AgentHub:{id}] -->");
         var closeMarker = Regex.Escape($"<!-- [/AgentHub:{id}] -->");
-        // Use (\r?\n)+ to handle CRLF and any number of preceding newlines (not just \n\n)
-        var pattern = $@"(\r?\n)+[ \t]*{openMarker}[\s\S]*?{closeMarker}[ \t]*";
-        var result = Regex.Replace(content, pattern, "\n\n" + newSection);
+        // Use (?:^|(?:\r?\n)+) to match line 1 as well as CRLF/multiple preceding newlines,
+        // and use MatchEvaluator so '$' sequences (e.g. $_, $1, $$) in newSection are never expanded.
+        var pattern = $@"(?:^|(?:\r?\n)+)[ \t]*{openMarker}[\s\S]*?{closeMarker}[ \t]*";
+        var result = Regex.Replace(content, pattern, m => m.Index == 0 ? newSection : "\n\n" + newSection);
         return result.TrimEnd() + "\n";
     }
 
@@ -1075,11 +1112,21 @@ public class AgentDeploymentService
     {
         var openMarker = Regex.Escape($"<!-- [AgentHub:{id}] -->");
         var closeMarker = Regex.Escape($"<!-- [/AgentHub:{id}] -->");
-        // Use (\r?\n)+ to handle CRLF and any number of preceding newlines (not just \n\n).
-        // Replace the matched block (including its preceding newlines) with a single \n
-        // so that text before and after the section remains separated by a line break.
-        var pattern = $@"(\r?\n)+[ \t]*{openMarker}[\s\S]*?{closeMarker}[ \t]*(\r?\n)?";
-        var result = Regex.Replace(content, pattern, "\n");
+        // Use (?:^|(?:\r?\n)+) to match line 1 as well as CRLF/multiple preceding newlines.
+        // Replace mid-file blocks with a single \n so surrounding text remains separated.
+        var pattern = $@"(?:^|(?:\r?\n)+)[ \t]*{openMarker}[\s\S]*?{closeMarker}[ \t]*(\r?\n)?";
+        var removedAtStart = false;
+        var result = Regex.Replace(content, pattern, m =>
+        {
+            if (m.Index == 0)
+            {
+                removedAtStart = true;
+                return "";
+            }
+            return "\n";
+        });
+        if (removedAtStart)
+            result = result.TrimStart('\r', '\n');
         return result.TrimEnd() + "\n";
     }
 

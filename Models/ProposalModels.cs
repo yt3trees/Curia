@@ -21,6 +21,7 @@ public class ProposalItem
     public string Summary { get; set; } = "";
     public DateTime CreatedAt { get; set; } = DateTime.Now;
     public string TargetFocusPath { get; set; } = "";
+    public string? TargetEncoding { get; set; }
     public DateTime TargetFileLastWriteAt { get; set; }   // 陳腐化検出用
     public string CurrentContent { get; set; } = "";
     public string ProposedContent { get; set; } = "";
@@ -69,6 +70,7 @@ public class ProposalItem
             Summary = result.Summary,
             CreatedAt = DateTime.Now,
             TargetFocusPath = result.TargetFocusPath,
+            TargetEncoding = string.IsNullOrWhiteSpace(result.TargetEncoding) ? null : result.TargetEncoding,
             TargetFileLastWriteAt = lastWrite,
             CurrentContent = result.CurrentContent,
             ProposedContent = result.ProposedContent,
@@ -83,6 +85,7 @@ public class ProposalItem
         ProposedContent = ProposedContent,
         Summary = Summary,
         TargetFocusPath = TargetFocusPath,
+        TargetEncoding = TargetEncoding ?? "",
         BackupPath = BackupPath ?? "",
         BackupStatus = BackupStatus.AlreadyExists,
         WorkMode = string.IsNullOrWhiteSpace(WorkstreamId) ? WorkMode.General : WorkMode.SharedWork,
