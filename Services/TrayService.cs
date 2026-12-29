@@ -227,9 +227,32 @@ public class TrayService : IDisposable
     // アイコン描画
     // -----------------------------------------------------------------------
 
-    // GitHub Blue (#58a6ff)
-    private static readonly Color DiamondFill = Color.FromArgb(255, 0x58, 0xa6, 0xff);
-    private static readonly Color DiamondEdge = Color.FromArgb(200, 0x1f, 0x6f, 0xed);
+    // 左上から光が当たる立体ダイヤの配色。Assets/app.ico (GenerateAppIcon.ps1) と揃えること。
+    private static readonly Color DiamondLight = Color.FromArgb(255, 0x93, 0xc5, 0xfd);
+    private static readonly Color DiamondMid = Color.FromArgb(255, 0x4c, 0x8d, 0xff);
+    private static readonly Color DiamondDark = Color.FromArgb(255, 0x25, 0x63, 0xeb);
+
+    /// <summary>4 面に塗り分けた立体ダイヤを、指定した正方形の範囲いっぱいに描く。</summary>
+    private static void DrawDiamond(Graphics g, Rectangle bounds)
+    {
+        g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+        // 座標をピクセル境界に合わせ、面の継ぎ目がにじまないようにする
+        g.PixelOffsetMode = System.Drawing.Drawing2D.PixelOffsetMode.Half;
+
+        var center = new System.Drawing.Point(bounds.Left + bounds.Width / 2, bounds.Top + bounds.Height / 2);
+        var top = new System.Drawing.Point(center.X, bounds.Top);
+        var right = new System.Drawing.Point(bounds.Right, center.Y);
+        var bottom = new System.Drawing.Point(center.X, bounds.Bottom);
+        var left = new System.Drawing.Point(bounds.Left, center.Y);
+
+        using var light = new SolidBrush(DiamondLight);
+        using var mid = new SolidBrush(DiamondMid);
+        using var dark = new SolidBrush(DiamondDark);
+        g.FillPolygon(light, new[] { left, top, center });
+        g.FillPolygon(mid, new[] { top, right, center });
+        g.FillPolygon(mid, new[] { left, center, bottom });
+        g.FillPolygon(dark, new[] { right, bottom, center });
+    }
 
     /// <summary>
     /// WPF 表示用のダイヤモンド BitmapSource を 32x32 で生成する。
@@ -242,17 +265,7 @@ public class TrayService : IDisposable
         using (var g = Graphics.FromImage(bmp))
         {
             g.Clear(Color.Transparent);
-            using var brush = new SolidBrush(DiamondFill);
-            var diamond = new System.Drawing.Point[]
-            {
-                new(size / 2, 0),              // top
-                new(size - 2, (size / 2) - 2), // right
-                new(size / 2, size - 4),       // bottom
-                new(2, (size / 2) - 2),        // left
-            };
-            g.FillPolygon(brush, diamond);
-            using var pen = new Pen(DiamondEdge, 1.5f);
-            g.DrawPolygon(pen, diamond);
+            DrawDiamond(g, new Rectangle(2, 0, size - 4, size - 4));
         }
 
         var hBitmap = bmp.GetHbitmap();
@@ -275,21 +288,10 @@ public class TrayService : IDisposable
         using (var g = Graphics.FromImage(bmp))
         {
             g.Clear(Color.Transparent);
-            using var brush = new SolidBrush(DiamondFill);
-            var diamond = new System.Drawing.Point[]
-            {
-                new(size / 2, 2),           // top
-                new(size - 2, size / 2),    // right
-                new(size / 2, size - 2),    // bottom
-                new(2, size / 2),           // left
-            };
-            g.FillPolygon(brush, diamond);
-            using var pen = new Pen(DiamondEdge, 1.5f);
-            g.DrawPolygon(pen, diamond);
+            DrawDiamond(g, new Rectangle(2, 2, size - 4, size - 4));
 
             if (badgeCount > 0)
             {
-                g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
                 const int badgeSize = 18;
                 var badgeRect = new Rectangle(size - badgeSize, size - badgeSize, badgeSize, badgeSize);
                 using var badgeBrush = new SolidBrush(Color.FromArgb(255, 0xf0, 0x88, 0x3e)); // orange

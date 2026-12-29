@@ -6,25 +6,35 @@ function New-DiamondBitmap([int]$size) {
     $g.Clear([System.Drawing.Color]::Transparent)
     $g.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::AntiAlias
 
-    $ghBlue  = [System.Drawing.Color]::FromArgb(255, 0x58, 0xa6, 0xff)
-    $edgeCol = [System.Drawing.Color]::FromArgb(200, 0x1f, 0x6f, 0xed)
-    $brush   = New-Object System.Drawing.SolidBrush($ghBlue)
+    # Align coordinates to pixel edges so the facet seams stay crisp
+    $g.PixelOffsetMode = [System.Drawing.Drawing2D.PixelOffsetMode]::Half
 
-    $m    = [int]([Math]::Round($size * 0.06))
-    $half = [int]($size / 2)
-    $pts  = @(
-        [System.Drawing.Point]::new($half,       $m),
-        [System.Drawing.Point]::new($size - $m,  $half),
-        [System.Drawing.Point]::new($half,       $size - $m),
-        [System.Drawing.Point]::new($m,          $half)
+    # Keep these colors in sync with Services/TrayService.cs
+    $light = [System.Drawing.Color]::FromArgb(255, 0x93, 0xc5, 0xfd)
+    $mid   = [System.Drawing.Color]::FromArgb(255, 0x4c, 0x8d, 0xff)
+    $dark  = [System.Drawing.Color]::FromArgb(255, 0x25, 0x63, 0xeb)
+
+    $m      = [int]([Math]::Round($size * 0.06))
+    $half   = [int]($size / 2)
+    $center = [System.Drawing.Point]::new($half, $half)
+    $top    = [System.Drawing.Point]::new($half, $m)
+    $right  = [System.Drawing.Point]::new($size - $m, $half)
+    $bottom = [System.Drawing.Point]::new($half, $size - $m)
+    $left   = [System.Drawing.Point]::new($m, $half)
+
+    $facets = @(
+        @{ Color = $light; Points = @($left, $top, $center) },
+        @{ Color = $mid;   Points = @($top, $right, $center) },
+        @{ Color = $mid;   Points = @($left, $center, $bottom) },
+        @{ Color = $dark;  Points = @($right, $bottom, $center) }
     )
-    $g.FillPolygon($brush, $pts)
+    foreach ($facet in $facets) {
+        $brush = New-Object System.Drawing.SolidBrush($facet.Color)
+        $g.FillPolygon($brush, [System.Drawing.Point[]]$facet.Points)
+        $brush.Dispose()
+    }
 
-    $penWidth = [Math]::Max(1.5, $size * 0.015)
-    $pen = New-Object System.Drawing.Pen($edgeCol, $penWidth)
-    $g.DrawPolygon($pen, $pts)
-
-    $g.Dispose(); $pen.Dispose(); $brush.Dispose()
+    $g.Dispose()
     return $bmp
 }
 
@@ -73,7 +83,7 @@ function ConvertTo-IcoBytes([int[]]$sizes) {
     return $ico.ToArray()
 }
 
-$outPath = Join-Path $PSScriptRoot "..\Assets\app.ico"
+$outPath = Join-Path $PSScriptRoot "..\..\Assets\app.ico"
 $bytes   = ConvertTo-IcoBytes @(16, 32, 48, 256)
 [System.IO.File]::WriteAllBytes($outPath, $bytes)
 Write-Host "Generated: $outPath  ($($bytes.Length) bytes)"
