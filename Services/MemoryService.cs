@@ -311,8 +311,10 @@ public sealed partial class MemoryService(ConfigService config, ProjectDiscovery
                         && (note.Next != null || note.Verification == "verified")
                         && !ledger.Entries.Any(e => e.Note.FollowUp == note.FollowUp && e.State is "Daily" or "Approved");
                     var conflict = note.FollowUp != null ? !continuation :
-                        ledger.Entries.Any(e => note.Evidence.Intersect(e.Note.Evidence).Any() ||
-                            note.Task != null && note.Task == e.Note.Task);
+                        // Closed and outdated records cannot contradict a new one.
+                        ledger.Entries.Any(e => e.State is "Daily" or "Approved" or "Review" &&
+                            (note.Evidence.Intersect(e.Note.Evidence).Any() ||
+                            note.Task != null && note.Task == e.Note.Task));
                     var state = note.Supersedes != null || note.Verification == "unverified" ||
                         note.Verification == "verified" && evidence.Length == 0 || conflict ? "Review" : "Daily";
                     ledger.Entries.Add(new(note, DateTimeOffset.Now, state, 1, evidence));

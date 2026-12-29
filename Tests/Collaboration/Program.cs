@@ -325,8 +325,15 @@ var staleApproved = memory.Refresh(project,"quote");
 Send("approved-refreshed","Approved stale condition",evidence:["approved-evidence.md"]);
 var refreshedApproved = memory.Refresh(project,"quote");
 Check(staleApproved.Entries.Single(e=>e.Note.RequestId=="approved-stale").State=="Stale"
-    && refreshedApproved.Entries.Single(e=>e.Note.RequestId=="approved-refreshed").State=="Review",
-    "refreshed approved stale reaches review");
+    && refreshedApproved.Entries.Single(e=>e.Note.RequestId=="approved-refreshed").State=="Daily",
+    "a record submitted again after its evidence changed is accepted");
+Send("overlap-live","Overlaps a live record",evidence:["approved-evidence.md"]);
+var overlapLive = memory.Refresh(project,"quote");
+Check(overlapLive.Entries.Single(e=>e.Note.RequestId=="overlap-live").State=="Review", "overlap with a live record still needs review");
+foreach (var closing in new[] { "overlap-live", "approved-refreshed" })
+    overlapLive = memory.Refresh(project,"quote",selected:overlapLive.Entries.Single(e=>e.Note.RequestId==closing),action:"Reject");
+Send("overlap-closed","Overlaps closed records only",evidence:["approved-evidence.md"]);
+Check(memory.Refresh(project,"quote").Entries.Single(e=>e.Note.RequestId=="overlap-closed").State=="Daily", "overlap with closed records is not a conflict");
 var catalog = new MemoryCatalogService(paths,encoding);
 var docs = await catalog.ReadAsync(project,"quote",promoted,default);
 Check(docs.Any(f=>f.Kind=="Preview" && f.Body==promoted.Resume) && docs.Any(f=>f.Kind=="Daily") && docs.Any(f=>f.Kind=="Focus"),"catalog and shared preview");

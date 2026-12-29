@@ -220,7 +220,7 @@
     <sys:String x:Key="Str_Memory_EntryStateDaily">Auto-accepted</sys:String>
     <sys:String x:Key="Str_Memory_EntryStateDailyDesc">Accepted automatically because no issue was found. If sharing is on, it can be shared with AI before approval. Approval is optional: approve only what you want to keep.</sys:String>
     <sys:String x:Key="Str_Memory_EntryStateReview">Needs review</sys:String>
-    <sys:String x:Key="Str_Memory_EntryStateReviewDesc">Waiting for you because it overlaps an existing record, is unverified, has no evidence, or its summary was edited. Not shared with AI until approved.</sys:String>
+    <sys:String x:Key="Str_Memory_EntryStateReviewDesc">Waiting for you because it overlaps a record still in use, is unverified, has no evidence, or its summary was edited. Not shared with AI until approved.</sys:String>
     <sys:String x:Key="Str_Memory_EntryStateStale">Evidence changed</sys:String>
     <sys:String x:Key="Str_Memory_EntryStateStaleDesc">An evidence file was edited or removed after this was submitted. It may be outdated, so it is not shared with AI. You do not need to do anything. If it still matters, ask the AI to submit it again.</sys:String>
     <sys:String x:Key="Str_Memory_EntryStateApproved">Approved</sys:String>

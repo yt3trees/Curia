@@ -1227,8 +1227,9 @@
                                                    Visibility="{Binding ApproveOutcome, Converter={StaticResource NullOrEmptyToVisConverter}}"/>
                                     </StackPanel>
 
-                                    <ScrollViewer VerticalScrollBarVisibility="Auto">
-                                        <StackPanel Margin="0,0,16,0">
+                                    <!-- The focus ring is drawn 4 outside the box, so leave room for it before the clip edge -->
+                                    <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="-4,-4,0,0">
+                                        <StackPanel Margin="4,4,16,4">
                                             <DockPanel>
                                                 <ui:Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Margin="8,-8,0,0" VerticalAlignment="Top"
                                                            ContextMenu="{StaticResource EntryMoreMenu}" Click="OnEntryMoreClick"

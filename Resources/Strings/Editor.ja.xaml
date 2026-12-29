@@ -220,7 +220,7 @@
     <sys:String x:Key="Str_Memory_EntryStateDaily">自動で受付済み</sys:String>
     <sys:String x:Key="Str_Memory_EntryStateDailyDesc">問題がなかったため自動で受け付けた記録です。共有設定がオンなら、承認前でも AI に渡る候補になります。承認は必須ではありません。残したいものだけ承認してください。</sys:String>
     <sys:String x:Key="Str_Memory_EntryStateReview">要確認</sys:String>
-    <sys:String x:Key="Str_Memory_EntryStateReviewDesc">既存の記録と重なる、未検証、根拠がない、または要約を編集したなどの理由で確認待ちです。承認するまで AI には渡りません。</sys:String>
+    <sys:String x:Key="Str_Memory_EntryStateReviewDesc">いま有効な記録と重なる、未検証、根拠がない、または要約を編集したなどの理由で確認待ちです。承認するまで AI には渡りません。</sys:String>
     <sys:String x:Key="Str_Memory_EntryStateStale">根拠が変更済み</sys:String>
     <sys:String x:Key="Str_Memory_EntryStateStaleDesc">提出後に、根拠のファイルが編集されたか、なくなりました。内容が古い可能性があるため AI には渡りません。対応は不要です。まだ必要な内容なら、AI に出し直してもらってください。</sys:String>
     <sys:String x:Key="Str_Memory_EntryStateApproved">承認済み</sys:String>
