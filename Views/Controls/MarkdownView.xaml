@@ -1,0 +1,105 @@
+<UserControl x:Class="Curia.Views.Controls.MarkdownView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:markdig="clr-namespace:Markdig.Wpf;assembly=Markdig.Wpf"
+             Focusable="False">
+    <UserControl.Resources>
+        <!-- Markdig looks these keys up, so the colors follow the current theme. -->
+        <Style x:Key="{x:Static markdig:Styles.DocumentStyleKey}" TargetType="FlowDocument">
+            <Setter Property="FontFamily" Value="Segoe UI, Yu Gothic UI, Meiryo UI, Arial"/>
+            <Setter Property="FontSize" Value="15"/>
+            <Setter Property="LineHeight" Value="24"/>
+            <!-- Room for the scroll bar, which floats over the text -->
+            <Setter Property="PagePadding" Value="0,0,16,0"/>
+            <Setter Property="TextAlignment" Value="Left"/>
+            <Setter Property="Foreground" Value="{DynamicResource AppText}"/>
+        </Style>
+        <Style x:Key="{x:Static markdig:Styles.ParagraphStyleKey}" TargetType="Paragraph">
+            <Setter Property="Margin" Value="0,0,0,12"/>
+        </Style>
+        <Style x:Key="{x:Static markdig:Styles.Heading1StyleKey}" TargetType="Paragraph">
+            <Setter Property="FontSize" Value="22"/>
+            <Setter Property="LineHeight" Value="30"/>
+            <Setter Property="FontWeight" Value="Bold"/>
+            <Setter Property="Margin" Value="0,0,0,8"/>
+        </Style>
+        <Style x:Key="{x:Static markdig:Styles.Heading2StyleKey}" TargetType="Paragraph">
+            <Setter Property="FontSize" Value="17"/>
+            <Setter Property="LineHeight" Value="24"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Margin" Value="0,16,0,8"/>
+        </Style>
+        <Style x:Key="{x:Static markdig:Styles.Heading3StyleKey}" TargetType="Paragraph">
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Margin" Value="0,16,0,8"/>
+        </Style>
+        <Style x:Key="{x:Static markdig:Styles.Heading4StyleKey}" TargetType="Paragraph"
+               BasedOn="{StaticResource {x:Static markdig:Styles.Heading3StyleKey}}"/>
+        <Style x:Key="{x:Static markdig:Styles.Heading5StyleKey}" TargetType="Paragraph"
+               BasedOn="{StaticResource {x:Static markdig:Styles.Heading3StyleKey}}"/>
+        <Style x:Key="{x:Static markdig:Styles.Heading6StyleKey}" TargetType="Paragraph"
+               BasedOn="{StaticResource {x:Static markdig:Styles.Heading3StyleKey}}"/>
+        <Style x:Key="{x:Static markdig:Styles.CodeStyleKey}" TargetType="Run">
+            <Setter Property="FontFamily" Value="Cascadia Mono, Consolas, Yu Gothic UI"/>
+            <Setter Property="FontSize" Value="14"/>
+            <Setter Property="Background" Value="{DynamicResource AppSurface2}"/>
+        </Style>
+        <Style x:Key="{x:Static markdig:Styles.CodeBlockStyleKey}" TargetType="Paragraph">
+            <Setter Property="FontFamily" Value="Cascadia Mono, Consolas, Yu Gothic UI"/>
+            <Setter Property="FontSize" Value="14"/>
+            <Setter Property="LineHeight" Value="20"/>
+            <Setter Property="Background" Value="{DynamicResource AppSurface2}"/>
+            <Setter Property="Padding" Value="12,8"/>
+            <Setter Property="Margin" Value="0,0,0,12"/>
+        </Style>
+        <Style x:Key="{x:Static markdig:Styles.QuoteBlockStyleKey}" TargetType="Section">
+            <Setter Property="BorderBrush" Value="{DynamicResource AppOverlay0}"/>
+            <Setter Property="BorderThickness" Value="4,0,0,0"/>
+            <Setter Property="Padding" Value="12,0,0,0"/>
+            <Setter Property="Margin" Value="0,0,0,12"/>
+            <Setter Property="Foreground" Value="{DynamicResource AppSubtext0}"/>
+        </Style>
+        <Style x:Key="{x:Static markdig:Styles.HyperlinkStyleKey}" TargetType="Hyperlink">
+            <Setter Property="Foreground" Value="{DynamicResource AppBlue}"/>
+        </Style>
+        <Style x:Key="{x:Static markdig:Styles.TableStyleKey}" TargetType="Table">
+            <Setter Property="CellSpacing" Value="0"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource AppOverlay0}"/>
+            <Setter Property="BorderThickness" Value="0,1,0,0"/>
+            <Setter Property="Margin" Value="0,0,0,12"/>
+        </Style>
+        <Style x:Key="{x:Static markdig:Styles.TableHeaderStyleKey}" TargetType="TableRow">
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Background" Value="{DynamicResource AppSurface2}"/>
+        </Style>
+        <Style x:Key="{x:Static markdig:Styles.TableCellStyleKey}" TargetType="TableCell">
+            <Setter Property="BorderBrush" Value="{DynamicResource AppOverlay0}"/>
+            <Setter Property="BorderThickness" Value="0,0,0,1"/>
+            <Setter Property="Padding" Value="8,4"/>
+        </Style>
+        <Style x:Key="{x:Static markdig:Styles.ThematicBreakStyleKey}" TargetType="Line">
+            <Setter Property="Stretch" Value="Fill"/>
+            <Setter Property="Stroke" Value="{DynamicResource AppOverlay0}"/>
+            <Setter Property="StrokeThickness" Value="1"/>
+        </Style>
+        <Style TargetType="List">
+            <Setter Property="Margin" Value="0,0,0,12"/>
+            <Setter Property="Padding" Value="24,0,0,0"/>
+        </Style>
+    </UserControl.Resources>
+
+    <Border Background="{DynamicResource AppSurface1}" BorderBrush="{DynamicResource AppBorderSubtle}"
+            BorderThickness="1" CornerRadius="8">
+        <Grid Margin="16,12,4,12">
+            <FlowDocumentScrollViewer x:Name="Viewer" IsToolBarVisible="False" Background="Transparent"
+                                      BorderThickness="0" Padding="0"
+                                      VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                                      FocusVisualStyle="{x:Null}"/>
+            <!-- Very long files would freeze the screen as a rich document, so they stay plain. -->
+            <ScrollViewer x:Name="PlainHost" VerticalScrollBarVisibility="Auto" Visibility="Collapsed" Focusable="False">
+                <TextBox x:Name="Plain" IsReadOnly="True" TextWrapping="Wrap" BorderThickness="0" Background="Transparent"
+                         Foreground="{DynamicResource AppText}" FontFamily="Consolas, Yu Gothic UI" FontSize="14"/>
+            </ScrollViewer>
+        </Grid>
+    </Border>
+</UserControl>
