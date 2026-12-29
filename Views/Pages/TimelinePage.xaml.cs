@@ -34,6 +34,7 @@ public partial class TimelinePage : WpfUserControl, INavigableView<TimelineViewM
         try
         {
             await ViewModel.EnsureInitializedAsync();
+            await ViewModel.RefreshProjectsAsync();
         }
         catch (Exception ex)
         {

@@ -277,6 +277,23 @@ public partial class TimelineViewModel : ObservableObject
             throw new InvalidOperationException(Loc.Get("Str_Timeline_InitFailed"), _initializationError);
     });
 
+    /// <summary>ページを開くたびに呼ぶ。プロジェクトの増減や非表示の切り替えがあったときだけ読み直す。</summary>
+    public async Task RefreshProjectsAsync()
+    {
+        var infos = await Task.Run(() => _discoveryService.GetProjectInfoList());
+        var hiddenKeys = _configService.LoadHiddenProjects();
+        if (infos.Select(p => p.HiddenKey).SequenceEqual(_allProjects.Select(p => p.HiddenKey))
+            && hiddenKeys.SequenceEqual(_hiddenKeys))
+            return;
+
+        _allProjects = infos;
+        _hiddenKeys = hiddenKeys;
+        ApplyProjectFilter();
+        OnPropertyChanged(nameof(HiddenCount));
+        OnPropertyChanged(nameof(HiddenMenuLabel));
+        await Task.WhenAll(LoadEntriesAsync(), LoadHeatmapAsync());
+    }
+
     partial void OnShowHiddenChanged(bool value)
     {
         ApplyProjectFilter();

@@ -28,7 +28,7 @@ public partial class AsanaSyncPage : WpfUserControl, INavigableView<AsanaSyncVie
                 _logEntriesConnected = true;
                 ViewModel.LogEntries.CollectionChanged += OnLogEntriesChanged;
             }
-            await ViewModel.EnsureInitializedAsync();
+            await ViewModel.RefreshProjectsAsync();
         }
         catch (OperationCanceledException) { }
         catch (Exception ex)

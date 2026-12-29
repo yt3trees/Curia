@@ -355,6 +355,20 @@ public partial class WikiViewModel : ObservableObject
 
     public Task EnsureInitializedAsync() => _initialization.EnsureAsync(InitAsync);
 
+    /// <summary>ページを開くたびに呼ぶ。プロジェクトの増減があったときだけ一覧とカードを読み直す。</summary>
+    public async Task RefreshProjectsAsync()
+    {
+        var all = await _discovery.GetProjectInfoListAsync();
+        var hidden = _config.LoadHiddenProjects();
+        var visible = all.Where(project => !hidden.Contains(project.HiddenKey)).ToList();
+        if (visible.Select(project => project.HiddenKey).SequenceEqual(Projects.Select(project => project.HiddenKey)))
+            return;
+
+        // 一覧を作り直すと選択が外れ、編集中のページが閉じるため、差分だけを反映する
+        Projects.SyncByKey(visible);
+        await LoadWikiCardsAsync(visible);
+    }
+
     private async Task LoadProjectsAndWikiCardsAsync(bool force)
     {
         var all = await _discovery.GetProjectInfoListAsync(force);

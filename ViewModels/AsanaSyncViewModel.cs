@@ -118,17 +118,17 @@ public partial class AsanaSyncViewModel : ObservableObject
         }
     }
 
-    public async Task InitAsync()
+    /// <summary>
+    /// プロジェクト一覧を読み直す。起動後の追加を反映するため、ページを開くたびに呼ぶ。
+    /// スケジュール設定は StartScheduler() で読み込み済み。
+    /// </summary>
+    public async Task RefreshProjectsAsync()
     {
-        // プロジェクトリスト読み込み
         var infos = await Task.Run(() => _discoveryService.GetProjectInfoList());
-        Projects.Clear();
-        foreach (var p in infos) Projects.Add(p);
-
-        // スケジュール設定は StartScheduler() で読み込み済み
+        Projects.SyncByKey(infos);
     }
 
-    public Task EnsureInitializedAsync() => _initialization.EnsureAsync(InitAsync);
+    public Task EnsureInitializedAsync() => _initialization.EnsureAsync(RefreshProjectsAsync);
 
     [RelayCommand]
     private async Task Sync() => await RunSyncAsync();

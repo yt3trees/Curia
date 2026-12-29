@@ -103,16 +103,23 @@ public partial class GitReposViewModel : ObservableObject
             StatusText = _statusArgs.Length == 0 ? Loc.Get(_statusKey) : Loc.Format(_statusKey, _statusArgs);
     }
 
-    public async Task InitAsync()
+    /// <summary>
+    /// プロジェクト一覧を読み直す。起動後の追加や非表示の切り替えを反映するため、ページを開くたびに呼ぶ。
+    /// </summary>
+    public async Task RefreshProjectsAsync()
     {
         var infos = await Task.Run(() => _discoveryService.GetProjectInfoList());
         var hiddenKeys = _configService.LoadHiddenProjects();
+
+        // Clear すると ComboBox 側の選択が外れるので、キーで選び直す
+        var selectedKey = SelectedProject?.HiddenKey;
         Projects.Clear();
         foreach (var p in infos.Where(p => !hiddenKeys.Contains(p.HiddenKey)))
             Projects.Add(p);
+        SelectedProject = Projects.FirstOrDefault(p => p.HiddenKey == selectedKey);
     }
 
-    public Task EnsureInitializedAsync() => _initialization.EnsureAsync(InitAsync);
+    public Task EnsureInitializedAsync() => _initialization.EnsureAsync(RefreshProjectsAsync);
 
     // --- コマンド ---
 

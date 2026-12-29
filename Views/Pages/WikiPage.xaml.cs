@@ -185,6 +185,7 @@ public partial class WikiPage : WpfUserControl, INavigableView<WikiViewModel>
         try
         {
             await ViewModel.EnsureInitializedAsync();
+            await ViewModel.RefreshProjectsAsync();
         }
         catch (OperationCanceledException) { }
         catch (Exception ex)

@@ -505,6 +505,7 @@ public partial class MainWindow : FluentWindow
             RootNavigation.Navigate(typeof(WikiPage));
             var vm = _serviceProvider.GetRequiredService<WikiViewModel>();
             await vm.EnsureInitializedAsync();
+            await vm.RefreshProjectsAsync();
             vm.SelectedProject = vm.Projects.FirstOrDefault(p => p.Path == project.Path);
         }
         catch (OperationCanceledException) { }

@@ -24,7 +24,7 @@ public partial class GitReposPage : WpfUserControl, INavigableView<GitReposViewM
     {
         try
         {
-            await ViewModel.EnsureInitializedAsync();
+            await ViewModel.RefreshProjectsAsync();
         }
         catch (OperationCanceledException) { }
         catch (Exception ex)
