@@ -22,7 +22,16 @@ public partial class GitReposPage : WpfUserControl, INavigableView<GitReposViewM
 
     private async void OnLoaded(object sender, RoutedEventArgs e)
     {
-        await ViewModel.EnsureInitializedAsync();
+        try
+        {
+            await ViewModel.EnsureInitializedAsync();
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"[GitReposPage] OnLoaded failed: {ex}");
+            (Window.GetWindow(this) as MainWindow)?.ShowErrorToast($"Failed to load Git repositories: {ex.Message}");
+        }
     }
 
     private void OnMoreClick(object sender, RoutedEventArgs e) => MoreMenu.Open(sender);

@@ -282,9 +282,18 @@ public partial class CommandPaletteViewModel : ObservableObject
                 Category = "project",
                 Display = "[>]  " + Loc.Format("Str_Palette_CmdResumeFormat", displayName),
                 Action = async (w) => {
-                    var feature = await ShowResumeDialogAsync(localName);
-                    if (!string.IsNullOrWhiteSpace(feature)) {
-                        InvokeResumeWork(localPath, feature);
+                    try
+                    {
+                        var feature = await ShowResumeDialogAsync(localName);
+                        if (!string.IsNullOrWhiteSpace(feature)) {
+                            InvokeResumeWork(localPath, feature);
+                        }
+                    }
+                    catch (OperationCanceledException) { }
+                    catch (Exception ex)
+                    {
+                        Debug.WriteLine($"[CommandPalette] Resume command failed: {ex}");
+                        w.ShowErrorToast($"Failed to resume work: {ex.Message}");
                     }
                 }
             });

@@ -141,8 +141,8 @@
                             <TextBlock Text="{DynamicResource Str_Setup_ArchiveHint}" FontSize="14" LineHeight="20" TextWrapping="Wrap" Margin="0,4,0,0" Foreground="{DynamicResource AppSubtext0}"/>
                             <TextBlock Style="{StaticResource FieldLabel}" Margin="0,16,0,8" Text="{DynamicResource Str_Setup_Project}"/>
                             <Grid Width="360" HorizontalAlignment="Left">
-                                <ComboBox Style="{StaticResource InputComboBox}" IsEditable="True"
-                                          ItemsSource="{Binding ProjectNames}" Text="{Binding ArchiveProjectName, UpdateSourceTrigger=PropertyChanged}"
+                                <ComboBox Style="{StaticResource InputComboBox}"
+                                          ItemsSource="{Binding Projects}" SelectedItem="{Binding SelectedArchiveProject}" DisplayMemberPath="DisplayName"
                                           IsEnabled="{Binding IsRunning, Converter={StaticResource InverseBoolConverter}}" AutomationProperties.Name="{DynamicResource Str_Setup_Project}"/>
                             </Grid>
                             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,24,0,0">
@@ -157,8 +157,8 @@
                             <TextBlock Text="{DynamicResource Str_Setup_ConvertHint}" FontSize="14" LineHeight="20" TextWrapping="Wrap" Margin="0,4,0,0" Foreground="{DynamicResource AppSubtext0}"/>
                             <TextBlock Style="{StaticResource FieldLabel}" Margin="0,16,0,8" Text="{DynamicResource Str_Setup_Project}"/>
                             <Grid Width="360" HorizontalAlignment="Left">
-                                <ComboBox Style="{StaticResource InputComboBox}" IsEditable="True"
-                                          ItemsSource="{Binding ProjectNames}" Text="{Binding ConvertProjectName, UpdateSourceTrigger=PropertyChanged}"
+                                <ComboBox Style="{StaticResource InputComboBox}"
+                                          ItemsSource="{Binding Projects}" SelectedItem="{Binding SelectedConvertProject}" DisplayMemberPath="DisplayName"
                                           IsEnabled="{Binding IsRunning, Converter={StaticResource InverseBoolConverter}}" AutomationProperties.Name="{DynamicResource Str_Setup_Project}"/>
                             </Grid>
                             <TextBlock Style="{StaticResource FieldLabel}" Margin="0,16,0,8" Text="{DynamicResource Str_Setup_ConvertTo}"/>
@@ -239,6 +239,7 @@
                                                                IsEnabled="{Binding IsClosed, Converter={StaticResource InverseBoolConverter}}"
                                                                Command="{Binding DataContext.ConfigureMemoryCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"/>
                                                     <ui:Button MinWidth="72" CommandParameter="{Binding}"
+                                                               IsEnabled="{Binding DataContext.IsRunning, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource InverseBoolConverter}}"
                                                                Command="{Binding DataContext.ToggleWorkstreamClosedCommand, RelativeSource={RelativeSource AncestorType=UserControl}}">
                                                         <ui:Button.Style>
                                                             <Style TargetType="ui:Button" BasedOn="{StaticResource TextButton}">

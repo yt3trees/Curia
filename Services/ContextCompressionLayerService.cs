@@ -337,12 +337,13 @@ public class ContextCompressionLayerService
 
         try
         {
-            // Unicode パス (日本語等) を含む場合も正確に扱うため PowerShell + EncodedCommand を使用
+            // Unicode パス (日本語等) やアポストロフィ等を含む場合もインジェクションなく正確に扱うため、
+            // スクリプト本文は固定とし、パスは環境変数経由で PowerShell に渡す。
             // cmd.exe の mklink /j は OEM コードページ経由で Unicode を失うため使わない
-            var psCommand = $"New-Item -ItemType Junction -Path '{linkPath}' -Target '{targetPath}' -Force | Out-Null";
+            const string psCommand = "$ErrorActionPreference = 'Stop'; New-Item -ItemType Junction -Path $env:CURIA_JUNCTION_LINK -Target $env:CURIA_JUNCTION_TARGET -Force | Out-Null";
             var encoded = Convert.ToBase64String(System.Text.Encoding.Unicode.GetBytes(psCommand));
 
-            using var process = Process.Start(new ProcessStartInfo
+            var psi = new ProcessStartInfo
             {
                 FileName = "powershell.exe",
                 Arguments = $"-NonInteractive -NoProfile -EncodedCommand {encoded}",
@@ -350,10 +351,21 @@ public class ContextCompressionLayerService
                 UseShellExecute = false,
                 RedirectStandardOutput = true,
                 RedirectStandardError = true,
-            });
-            string stdout = process?.StandardOutput.ReadToEnd() ?? "";
-            string stderr = process?.StandardError.ReadToEnd() ?? "";
-            process?.WaitForExit();
+            };
+            psi.Environment["CURIA_JUNCTION_LINK"] = Path.GetFullPath(linkPath);
+            psi.Environment["CURIA_JUNCTION_TARGET"] = Path.GetFullPath(targetPath);
+
+            using var process = Process.Start(psi);
+            string stdout = "";
+            string stderr = "";
+            if (process != null)
+            {
+                var stdoutTask = process.StandardOutput.ReadToEndAsync();
+                var stderrTask = process.StandardError.ReadToEndAsync();
+                process.WaitForExit();
+                stdout = stdoutTask.GetAwaiter().GetResult();
+                stderr = stderrTask.GetAwaiter().GetResult();
+            }
 
             if (process is { ExitCode: 0 })
             {

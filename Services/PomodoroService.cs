@@ -361,37 +361,121 @@ public class PomodoroService : IDisposable
         if (!Directory.Exists(dir)) return;
 
         var cutoff = DateTime.Today.AddDays(-ArchiveDaysThreshold);
-        var files = Directory.EnumerateFiles(dir, "????-??-??.md")
-            .Where(f =>
+        var entries = Directory.EnumerateFiles(dir, "????-??-??.md")
+            .Select(f =>
             {
                 var name = Path.GetFileNameWithoutExtension(f);
-                return DateTime.TryParseExact(name, "yyyy-MM-dd",
-                    CultureInfo.InvariantCulture, DateTimeStyles.None, out var d) && d < cutoff;
+                var ok = DateTime.TryParseExact(name, "yyyy-MM-dd",
+                    CultureInfo.InvariantCulture, DateTimeStyles.None, out var d);
+                return (Path: f, Date: d, Valid: ok);
             })
+            .Where(x => x.Valid && x.Date < cutoff)
             .ToList();
 
-        if (files.Count == 0) return;
+        if (entries.Count == 0) return;
 
-        // 月ごとにグループ化してアーカイブファイルに追記
-        foreach (var group in files.GroupBy(f => f[^10..^6] + "-" + f[^7..^5]))
+        // 月ごとにグループ化してアーカイブファイルに原子的に書き込んでから元ファイルを削除する
+        foreach (var group in entries.GroupBy(x => x.Date.ToString("yyyy-MM", CultureInfo.InvariantCulture)))
         {
-            var yearMonth = group.Key.Replace("-", "").Length == 6 ? group.Key : group.First()[^10..^4];
+            ct.ThrowIfCancellationRequested();
+            var yearMonth = group.Key;
             var archivePath = Path.Combine(dir, $"{yearMonth}.md");
+            var tmpPath = Path.Combine(dir, $"{yearMonth}.md.tmp-{Guid.NewGuid():N}");
+            var orderedEntries = group.OrderBy(x => x.Date).ToList();
+
+            var existingArchive = File.Exists(archivePath)
+                ? await File.ReadAllTextAsync(archivePath, ct)
+                : "";
+            var existingNormalized = NormalizeNewlines(existingArchive);
+            var existingLines = existingNormalized.Length > 0
+                ? new HashSet<string>(existingNormalized.Split('\n'), StringComparer.Ordinal)
+                : new HashSet<string>(StringComparer.Ordinal);
 
             var sb = new StringBuilder();
-            if (File.Exists(archivePath))
-                sb.AppendLine(await File.ReadAllTextAsync(archivePath, ct));
+            if (existingArchive.Length > 0)
+                sb.AppendLine(existingArchive);
 
-            foreach (var file in group.OrderBy(f => f))
+            var appendedAny = false;
+            foreach (var entry in orderedEntries)
             {
-                var content = await File.ReadAllTextAsync(file, ct);
+                var content = await File.ReadAllTextAsync(entry.Path, ct);
+                var dateStr = entry.Date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+                if (IsAlreadyArchived(existingNormalized, existingLines, dateStr, content))
+                {
+                    Debug.WriteLine($"[PomodoroService] Skipping already-archived log {entry.Path}");
+                    continue;
+                }
+
                 sb.AppendLine(content);
                 sb.AppendLine("---");
-                File.Delete(file);
+                appendedAny = true;
             }
 
-            await File.WriteAllTextAsync(archivePath, sb.ToString(), Utf8NoBom, ct);
+            if (appendedAny)
+            {
+                try
+                {
+                    await File.WriteAllTextAsync(tmpPath, sb.ToString(), Utf8NoBom, ct);
+                    File.Move(tmpPath, archivePath, overwrite: true);
+                }
+                catch
+                {
+                    try { File.Delete(tmpPath); } catch { /* ignore */ }
+                    throw;
+                }
+            }
+
+            // アーカイブ書込成功後にのみ元の日次ログを削除する (失敗時は再アーカイブ対象外へリネーム)
+            foreach (var entry in orderedEntries)
+                TryDeleteOrMarkArchived(entry.Path);
+
             Debug.WriteLine($"[PomodoroService] Archived to {archivePath}");
+        }
+    }
+
+    private static bool IsAlreadyArchived(
+        string existingNormalized,
+        HashSet<string> existingLines,
+        string dateStr,
+        string content)
+    {
+        if (existingLines.Count == 0) return false;
+
+        var header = $"# Pomodoro Log {dateStr}";
+        if (existingLines.Contains(header))
+            return true;
+
+        var trimmed = NormalizeNewlines(content).Trim();
+        return trimmed.Length > 0 && existingNormalized.Contains(trimmed, StringComparison.Ordinal);
+    }
+
+    private static string NormalizeNewlines(string text)
+        => text.Replace("\r\n", "\n", StringComparison.Ordinal)
+               .Replace('\r', '\n');
+
+    private static void TryDeleteOrMarkArchived(string file)
+    {
+        try
+        {
+            File.Delete(file);
+            return;
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine($"[PomodoroService] Failed to delete archived log {file}: {ex.Message}");
+        }
+
+        try
+        {
+            var archivedPath = $"{file}.archived";
+            if (File.Exists(archivedPath))
+                archivedPath = $"{file}.archived-{Guid.NewGuid():N}";
+            File.Move(file, archivedPath, overwrite: false);
+            Debug.WriteLine($"[PomodoroService] Renamed undeleted archived log to {archivedPath}");
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine($"[PomodoroService] Failed to rename archived log {file}: {ex.Message}");
         }
     }
 

@@ -220,5 +220,17 @@ public partial class AgentChatPage : WpfUserControl, INavigableView<AgentChatVie
     private static bool HasLocalBackground(System.Windows.DependencyObject element) =>
         element.ReadLocalValue(TextElement.BackgroundProperty) != System.Windows.DependencyProperty.UnsetValue;
 
-    private async void OnLoaded(object sender, System.Windows.RoutedEventArgs e) => await ViewModel.EnsureInitializedAsync();
+    private async void OnLoaded(object sender, System.Windows.RoutedEventArgs e)
+    {
+        try
+        {
+            await ViewModel.EnsureInitializedAsync();
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"[AgentChatPage] OnLoaded failed: {ex}");
+            (System.Windows.Window.GetWindow(this) as MainWindow)?.ShowErrorToast($"Failed to load Agent Chat: {ex.Message}");
+        }
+    }
 }

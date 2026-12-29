@@ -425,13 +425,19 @@ public partial class EditorPage : WpfUserControl, INavigableView<EditorViewModel
         var query = ViewModel.SearchText;
         if (string.IsNullOrEmpty(query)) return;
         var text = _editor.Text;
-        var start = _editor.CaretOffset;
-        int idx = forward 
-            ? text.IndexOf(query, Math.Min(text.Length, start + 1), StringComparison.OrdinalIgnoreCase) 
-            : text.LastIndexOf(query, Math.Max(0, start - 1), StringComparison.OrdinalIgnoreCase);
-        
-        if (idx < 0) idx = forward ? text.IndexOf(query, 0, StringComparison.OrdinalIgnoreCase) : text.LastIndexOf(query, text.Length, StringComparison.OrdinalIgnoreCase);
-        
+        if (text.Length == 0) return;
+        var start = Math.Clamp(_editor.CaretOffset, 0, text.Length);
+        int idx = forward
+            ? text.IndexOf(query, Math.Min(text.Length, start + 1), StringComparison.OrdinalIgnoreCase)
+            : (start > 0
+                ? text.LastIndexOf(query, start - 1, StringComparison.OrdinalIgnoreCase)
+                : -1);
+
+        if (idx < 0)
+            idx = forward
+                ? text.IndexOf(query, 0, StringComparison.OrdinalIgnoreCase)
+                : text.LastIndexOf(query, text.Length - 1, StringComparison.OrdinalIgnoreCase);
+
         if (idx >= 0)
         {
             _editor.Select(idx, query.Length);
@@ -445,26 +451,35 @@ public partial class EditorPage : WpfUserControl, INavigableView<EditorViewModel
     // -------------------------------------------------------------------------
     private async void OnEditorContextMenuOpened(object sender, RoutedEventArgs e)
     {
-        var menu = (ContextMenu)sender;
-        menu.Items.Clear();
-
-        var folders = await Task.Run(() => FindWorkFolders());
-        if (folders.Count == 0)
+        try
         {
-            menu.Items.Add(new System.Windows.Controls.MenuItem { Header = Loc.Get("Str_Editor_NoWorkFolders"), IsEnabled = false });
-            return;
+            var menu = (ContextMenu)sender;
+            menu.Items.Clear();
+
+            var folders = await Task.Run(() => FindWorkFolders());
+            if (folders.Count == 0)
+            {
+                menu.Items.Add(new System.Windows.Controls.MenuItem { Header = Loc.Get("Str_Editor_NoWorkFolders"), IsEnabled = false });
+                return;
+            }
+
+            var header = new System.Windows.Controls.MenuItem { Header = Loc.Get("Str_Editor_InsertWorkFolderPath"), IsEnabled = false };
+            menu.Items.Add(header);
+            menu.Items.Add(new Separator());
+
+            foreach (var folder in folders)
+            {
+                var item = new System.Windows.Controls.MenuItem { Header = Path.GetFileName(folder) };
+                var captured = folder;
+                item.Click += (s, args) => InsertWorkFolderLink(captured);
+                menu.Items.Add(item);
+            }
         }
-
-        var header = new System.Windows.Controls.MenuItem { Header = Loc.Get("Str_Editor_InsertWorkFolderPath"), IsEnabled = false };
-        menu.Items.Add(header);
-        menu.Items.Add(new Separator());
-
-        foreach (var folder in folders)
+        catch (OperationCanceledException) { }
+        catch (Exception ex)
         {
-            var item = new System.Windows.Controls.MenuItem { Header = Path.GetFileName(folder) };
-            var captured = folder;
-            item.Click += (s, args) => InsertWorkFolderLink(captured);
-            menu.Items.Add(item);
+            System.Diagnostics.Debug.WriteLine($"[EditorPage] OnEditorContextMenuOpened failed: {ex}");
+            _toastService.ShowError($"Failed to load work folders: {ex.Message}");
         }
     }
 
@@ -488,10 +503,17 @@ public partial class EditorPage : WpfUserControl, INavigableView<EditorViewModel
         if (projectRoot == null) return [];
 
         var workRoot = Path.Combine(projectRoot, "shared", "_work");
+        if (!Directory.Exists(workRoot)) return [];
         var pattern = new Regex(@"^\d{8}_");
 
+        var enumOptions = new EnumerationOptions
+        {
+            RecurseSubdirectories = true,
+            IgnoreInaccessible = true
+        };
+
         var result = Directory
-            .EnumerateDirectories(workRoot, "*", SearchOption.AllDirectories)
+            .EnumerateDirectories(workRoot, "*", enumOptions)
             .Where(d => pattern.IsMatch(Path.GetFileName(d)))
             .OrderByDescending(d => Path.GetFileName(d))
             .Take(30)
@@ -508,6 +530,14 @@ public partial class EditorPage : WpfUserControl, INavigableView<EditorViewModel
         _editor.Focus();
     }
 
+    private static readonly HashSet<string> SafeOpenFileExtensions = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ".md", ".markdown", ".txt", ".log", ".csv", ".tsv", ".json", ".yaml", ".yml", ".toml", ".ini",
+        ".pdf", ".doc", ".docx", ".xls", ".xlsx", ".ppt", ".pptx", ".odt", ".ods", ".odp", ".rtf",
+        ".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp", ".ico",
+        ".mp3", ".wav", ".m4a", ".mp4", ".mov", ".zip"
+    };
+
     private void OnEditorMouseDown(object sender, MouseButtonEventArgs e)
     {
         if (Keyboard.Modifiers != ModifierKeys.Control || e.ChangedButton != MouseButton.Left) return;
@@ -518,16 +548,107 @@ public partial class EditorPage : WpfUserControl, INavigableView<EditorViewModel
         var lineText = _editor.Document.GetText(line.Offset, line.Length);
 
         var urlMatch = System.Text.RegularExpressions.Regex.Match(lineText, @"\[.*?\]\((https?://[^\)]+)\)");
-        if (urlMatch.Success) { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(urlMatch.Groups[1].Value) { UseShellExecute = true }); e.Handled = true; return; }
+        if (urlMatch.Success)
+        {
+            e.Handled = true;
+            var rawUrl = urlMatch.Groups[1].Value.Trim();
+            if (!Uri.TryCreate(rawUrl, UriKind.Absolute, out var uri)
+                || (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps))
+            {
+                _toastService.ShowError("Blocked invalid URL.");
+                return;
+            }
+            try
+            {
+                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(uri.AbsoluteUri) { UseShellExecute = true });
+            }
+            catch (Exception ex)
+            {
+                _toastService.ShowError($"Failed to open URL: {ex.Message}");
+            }
+            return;
+        }
 
         var pathMatch = System.Text.RegularExpressions.Regex.Match(lineText, @"\[.*?\]\((?!https?://)([^\)]+)\)");
-        if (pathMatch.Success)
+        if (!pathMatch.Success) return;
+
+        e.Handled = true;
+        var rel = pathMatch.Groups[1].Value.Trim();
+        if (string.IsNullOrEmpty(rel) || rel.Contains('\0')) return;
+
+        // Block UNC/device paths and non-file URI schemes (e.g., mailto:, javascript:, file:, ms-msdt:)
+        if (rel.StartsWith(@"\\", StringComparison.Ordinal) || rel.StartsWith("//", StringComparison.Ordinal))
         {
-            var rel = pathMatch.Groups[1].Value;
-            string absPath = Path.IsPathRooted(rel) ? rel : (!string.IsNullOrEmpty(ViewModel.CurrentFile) ? Path.GetFullPath(Path.Combine(Path.GetDirectoryName(ViewModel.CurrentFile)!, rel)) : "");
-            if (string.IsNullOrEmpty(absPath)) return;
-            if (Directory.Exists(absPath)) { System.Diagnostics.Process.Start("explorer.exe", absPath); e.Handled = true; }
-            else if (File.Exists(absPath)) { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(absPath) { UseShellExecute = true }); e.Handled = true; }
+            _toastService.ShowError("Blocked opening UNC or network path.");
+            return;
+        }
+        if (Regex.IsMatch(rel, @"^[a-zA-Z][a-zA-Z0-9+.-]+:"))
+        {
+            _toastService.ShowError("Unsupported link scheme.");
+            return;
+        }
+        if (rel.Length >= 2 && char.IsLetter(rel[0]) && rel[1] == ':' && (rel.Length == 2 || rel[2] is not ('\\' or '/')))
+        {
+            _toastService.ShowError("Blocked invalid drive-relative path.");
+            return;
+        }
+
+        try
+        {
+            string absPath;
+            if (Path.IsPathRooted(rel))
+            {
+                absPath = Path.GetFullPath(rel);
+            }
+            else if (!string.IsNullOrEmpty(ViewModel.CurrentFile))
+            {
+                var baseDir = Path.GetDirectoryName(ViewModel.CurrentFile);
+                if (string.IsNullOrEmpty(baseDir)) return;
+                absPath = Path.GetFullPath(Path.Combine(baseDir, rel));
+            }
+            else
+            {
+                return;
+            }
+
+            if (absPath.StartsWith(@"\\", StringComparison.Ordinal) || absPath.StartsWith("//", StringComparison.Ordinal))
+            {
+                _toastService.ShowError("Blocked opening UNC or network path.");
+                return;
+            }
+
+            if (!ViewModel.TryResolveManagedLinkPath(absPath, out var resolvedPath, out var error))
+            {
+                _toastService.ShowError(error);
+                return;
+            }
+
+            if (resolvedPath.StartsWith(@"\\", StringComparison.Ordinal) || resolvedPath.StartsWith("//", StringComparison.Ordinal))
+            {
+                _toastService.ShowError("Blocked opening UNC or network path.");
+                return;
+            }
+
+            if (Directory.Exists(resolvedPath))
+            {
+                var psi = new System.Diagnostics.ProcessStartInfo("explorer.exe") { UseShellExecute = false };
+                psi.ArgumentList.Add(resolvedPath);
+                System.Diagnostics.Process.Start(psi);
+            }
+            else if (File.Exists(resolvedPath))
+            {
+                var ext = Path.GetExtension(resolvedPath);
+                if (!SafeOpenFileExtensions.Contains(ext))
+                {
+                    _toastService.ShowError($"Blocked opening unsupported or potentially unsafe file type: '{ext}'.");
+                    return;
+                }
+                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(resolvedPath) { UseShellExecute = true });
+            }
+        }
+        catch (Exception ex)
+        {
+            _toastService.ShowError($"Failed to open link: {ex.Message}");
         }
     }
 

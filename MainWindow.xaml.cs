@@ -30,6 +30,7 @@ public partial class MainWindow : FluentWindow
     private readonly IContentDialogService _contentDialogService;
     private readonly ConfigService _configService;
     private readonly CaptureService _captureService;
+    private readonly ToastService _toastService;
     private readonly UpdateService _updateService;
     private IntPtr _hwnd;
     private CaptureWindow? _activeCaptureWindow;
@@ -64,6 +65,7 @@ public partial class MainWindow : FluentWindow
         _contentDialogService = contentDialogService;
         _configService = configService;
         _captureService = captureService;
+        _toastService = toastService;
         _updateService = updateService;
 
         DataContext = _viewModel;
@@ -250,13 +252,10 @@ public partial class MainWindow : FluentWindow
 
         _isShownOnScreen = true;
 
-        if (_wasMaximized)
-        {
-            WindowState = WindowState.Maximized;
-            // 最大化時は DWM が新しいサイズでの描画を完了するまで 2 フレーム待つ
-            _pendingUncloakFrames = 2;
-        }
-        else
+        bool wasMaximized = _wasMaximized;
+        _wasMaximized = false;
+
+        if (WindowState == WindowState.Normal)
         {
             var workArea = SystemParameters.WorkArea;
             var saved = _configService.LoadWindowPlacement();
@@ -279,6 +278,16 @@ public partial class MainWindow : FluentWindow
                 Left = workArea.Left + (workArea.Width - Width) / 2;
                 Top = workArea.Top + (workArea.Height - Height) / 2;
             }
+        }
+
+        if (wasMaximized)
+        {
+            WindowState = WindowState.Maximized;
+            // 最大化時は DWM が新しいサイズでの描画を完了するまで 2 フレーム待つ
+            _pendingUncloakFrames = 2;
+        }
+        else
+        {
             WindowState = WindowState.Normal;
             _pendingUncloakFrames = 1;
         }
@@ -481,12 +490,29 @@ public partial class MainWindow : FluentWindow
         Dispatcher.InvokeAsync(() => _serviceProvider.GetRequiredService<MemoryViewModel>().OpenAsync(project, ws));
     }
 
+    internal void ShowErrorToast(string message)
+    {
+        if (Dispatcher.CheckAccess())
+            _toastService.ShowError(message);
+        else if (!Dispatcher.HasShutdownStarted)
+            Dispatcher.InvokeAsync(() => _toastService.ShowError(message));
+    }
+
     public async void NavigateToProjectWiki(ProjectInfo project)
     {
-        RootNavigation.Navigate(typeof(WikiPage));
-        var vm = _serviceProvider.GetRequiredService<WikiViewModel>();
-        await vm.EnsureInitializedAsync();
-        vm.SelectedProject = vm.Projects.FirstOrDefault(p => p.Path == project.Path);
+        try
+        {
+            RootNavigation.Navigate(typeof(WikiPage));
+            var vm = _serviceProvider.GetRequiredService<WikiViewModel>();
+            await vm.EnsureInitializedAsync();
+            vm.SelectedProject = vm.Projects.FirstOrDefault(p => p.Path == project.Path);
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"[MainWindow] NavigateToProjectWiki failed: {ex}");
+            ShowErrorToast($"Failed to open Wiki: {ex.Message}");
+        }
     }
 
     public void NavigateToEditor(ProjectInfo project)
@@ -578,7 +604,19 @@ public partial class MainWindow : FluentWindow
         editorVm.RequestDecisionLogOnOpen(capturedText);
         RootNavigation.Navigate(typeof(EditorPage));
         Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Background,
-            new System.Action(async () => await editorVm.TriggerDecisionLogIfPendingAsync()));
+            new System.Action(async () =>
+            {
+                try
+                {
+                    await editorVm.TriggerDecisionLogIfPendingAsync();
+                }
+                catch (OperationCanceledException) { }
+                catch (Exception ex)
+                {
+                    System.Diagnostics.Debug.WriteLine($"[MainWindow] TriggerDecisionLogIfPendingAsync failed: {ex}");
+                    ShowErrorToast($"Failed to start decision log flow: {ex.Message}");
+                }
+            }));
     }
 
     /// <summary>
@@ -699,8 +737,17 @@ public partial class MainWindow : FluentWindow
     /// </summary>
     public async void ShowAddTaskDialog(string? initialProjectName = null)
     {
-        var dashboardPage = _serviceProvider.GetRequiredService<DashboardPage>();
-        await dashboardPage.ShowAddTaskDialogAsync(initialProjectName);
+        try
+        {
+            var dashboardPage = _serviceProvider.GetRequiredService<DashboardPage>();
+            await dashboardPage.ShowAddTaskDialogAsync(initialProjectName);
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"[MainWindow] ShowAddTaskDialog failed: {ex}");
+            ShowErrorToast($"Failed to open Add Task dialog: {ex.Message}");
+        }
     }
 
     /// <summary>

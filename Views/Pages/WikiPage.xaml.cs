@@ -182,7 +182,16 @@ public partial class WikiPage : WpfUserControl, INavigableView<WikiViewModel>
             _wikiEditor.FontSize = ViewModel.EditorFontSize;
         }
 
-        await ViewModel.EnsureInitializedAsync();
+        try
+        {
+            await ViewModel.EnsureInitializedAsync();
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"[WikiPage] OnLoaded failed: {ex}");
+            (Window.GetWindow(this) as MainWindow)?.ShowErrorToast($"Failed to load Wiki page: {ex.Message}");
+        }
     }
 
     private void ResetRenderScroll()
@@ -772,7 +781,7 @@ public partial class WikiPage : WpfUserControl, INavigableView<WikiViewModel>
 
     private void OnDragEnter(object sender, WpfDragEventArgs e)
     {
-        e.Effects = e.Data.GetDataPresent(WpfDataFormats.FileDrop)
+        e.Effects = ViewModel.IsAiEnabled && e.Data.GetDataPresent(WpfDataFormats.FileDrop)
             ? WpfDragDropEffects.Copy
             : WpfDragDropEffects.None;
         e.Handled = true;
@@ -780,6 +789,13 @@ public partial class WikiPage : WpfUserControl, INavigableView<WikiViewModel>
 
     private void OnDrop(object sender, WpfDragEventArgs e)
     {
+        if (!ViewModel.IsAiEnabled)
+        {
+            ViewModel.StatusText = Loc.Get("Str_Wiki_AiOff");
+            e.Handled = true;
+            return;
+        }
+
         if (!e.Data.GetDataPresent(WpfDataFormats.FileDrop)) return;
         var files = (string[])e.Data.GetData(WpfDataFormats.FileDrop);
         if (files == null || files.Length == 0) return;
@@ -818,8 +834,8 @@ public partial class WikiPage : WpfUserControl, INavigableView<WikiViewModel>
             var val = parts[1].Trim();
 
             // シンプルなクォート除去
-            if (val.StartsWith("\"") && val.EndsWith("\"")) val = val[1..^1];
-            if (val.StartsWith("'") && val.EndsWith("'")) val = val[1..^1];
+            if (val.Length >= 2 && val.StartsWith("\"") && val.EndsWith("\"")) val = val[1..^1];
+            if (val.Length >= 2 && val.StartsWith("'") && val.EndsWith("'")) val = val[1..^1];
 
             result[key] = val;
         }

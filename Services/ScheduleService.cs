@@ -10,10 +10,11 @@ namespace Curia.Services;
 /// スケジュールブロックの永続化サービス。
 /// [baseDir]/_schedule/yyyy-MM.json に月単位で分割保存する。
 /// </summary>
-public class ScheduleService
+public class ScheduleService : IDisposable
 {
     private readonly ConfigService _configService;
     private readonly object _lock = new();
+    private readonly object _fileLock = new();
 
     // 月キー "yyyy-MM" → ブロックリスト のキャッシュ
     private readonly Dictionary<string, List<ScheduleBlock>> _monthCache = [];
@@ -22,6 +23,7 @@ public class ScheduleService
     private CancellationTokenSource? _debounceCts;
     // debounce 中に保存が必要な月のセット
     private readonly HashSet<string> _dirtyMonths = [];
+    private bool _disposed;
 
     private static readonly JsonSerializerOptions JsonOpts = new()
     {
@@ -99,6 +101,7 @@ public class ScheduleService
         var newMonth = MonthKeyOf(block);
         EnsureMonthLoaded(newMonth);
 
+        List<string> dirtyMonths = [];
         lock (_lock)
         {
             // 旧月から削除 (月またぎ移動に対応)
@@ -106,38 +109,46 @@ public class ScheduleService
             {
                 var removed = kv.Value.RemoveAll(b => b.Id == block.Id);
                 if (removed > 0 && kv.Key != newMonth)
-                    ScheduleSave(kv.Key); // 旧月も保存
+                    dirtyMonths.Add(kv.Key); // 旧月も保存
             }
             // 新月に追加
             if (!_monthCache.ContainsKey(newMonth)) _monthCache[newMonth] = [];
             _monthCache[newMonth].Add(block);
+            dirtyMonths.Add(newMonth);
         }
-        ScheduleSave(newMonth);
+        foreach (var m in dirtyMonths)
+            ScheduleSave(m);
     }
 
     public void RemoveBlock(string blockId)
     {
+        List<string> dirtyMonths = [];
         lock (_lock)
         {
             foreach (var kv in _monthCache)
             {
                 if (kv.Value.RemoveAll(b => b.Id == blockId) > 0)
-                    ScheduleSave(kv.Key);
+                    dirtyMonths.Add(kv.Key);
             }
         }
+        foreach (var m in dirtyMonths)
+            ScheduleSave(m);
     }
 
     /// <summary>タスク削除時の整合: 同じ TaskIdentity を持つ全ブロックを削除する。</summary>
     public void RemoveBlocksByTaskIdentity(string taskIdentity)
     {
+        List<string> dirtyMonths = [];
         lock (_lock)
         {
             foreach (var kv in _monthCache)
             {
                 if (kv.Value.RemoveAll(b => b.TaskIdentity == taskIdentity) > 0)
-                    ScheduleSave(kv.Key);
+                    dirtyMonths.Add(kv.Key);
             }
         }
+        foreach (var m in dirtyMonths)
+            ScheduleSave(m);
     }
 
     // ─── 月ファイルのロード ──────────────────────────────────────────
@@ -147,12 +158,12 @@ public class ScheduleService
         lock (_lock)
         {
             if (_loadedMonths.Contains(monthKey)) return;
+            TryLoadMonthLocked(monthKey);
             _loadedMonths.Add(monthKey);
         }
-        TryLoadMonth(monthKey);
     }
 
-    private void TryLoadMonth(string monthKey)
+    private void TryLoadMonthLocked(string monthKey)
     {
         var path = MonthFilePath(monthKey);
         try
@@ -161,9 +172,12 @@ public class ScheduleService
             var json = File.ReadAllText(path, Encoding.UTF8);
             var data = JsonSerializer.Deserialize<ScheduleData>(json, JsonOpts);
             if (data?.Blocks == null) return;
-            lock (_lock) { _monthCache[monthKey] = data.Blocks; }
+            _monthCache[monthKey] = data.Blocks;
         }
-        catch { /* ファイル破損時は空スタート */ }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"[ScheduleService] Failed to load '{monthKey}': {ex.Message}");
+        }
     }
 
     // ─── 保存 (debounce) ────────────────────────────────────────────
@@ -174,31 +188,77 @@ public class ScheduleService
     /// </summary>
     private void ScheduleSave(string monthKey)
     {
-        lock (_lock) { _dirtyMonths.Add(monthKey); }
+        CancellationTokenSource? prev;
+        CancellationTokenSource? next = null;
+        bool flushNow = false;
 
-        _debounceCts?.Cancel();
-        _debounceCts = new CancellationTokenSource();
-        var token = _debounceCts.Token;
-        Task.Delay(200, token).ContinueWith(_ =>
+        lock (_lock)
         {
+            _dirtyMonths.Add(monthKey);
+            prev = _debounceCts;
+            if (_disposed)
+            {
+                _debounceCts = null;
+                flushNow = true;
+            }
+            else
+            {
+                next = new CancellationTokenSource();
+                _debounceCts = next;
+            }
+        }
+
+        if (prev != null)
+        {
+            try { prev.Cancel(); } catch (ObjectDisposedException) { }
+        }
+
+        if (flushNow)
+        {
+            FlushDirtyMonths();
+            return;
+        }
+
+        _ = DebounceFlushAsync(next!, next!.Token);
+    }
+
+    private async Task DebounceFlushAsync(CancellationTokenSource cts, CancellationToken token)
+    {
+        try
+        {
+            await Task.Delay(200, token).ConfigureAwait(false);
             if (!token.IsCancellationRequested)
                 FlushDirtyMonths();
-        }, TaskContinuationOptions.OnlyOnRanToCompletion);
+        }
+        catch (OperationCanceledException) { }
+        finally
+        {
+            lock (_lock)
+            {
+                if (ReferenceEquals(_debounceCts, cts))
+                    _debounceCts = null;
+            }
+            cts.Dispose();
+        }
     }
 
     private void FlushDirtyMonths()
     {
-        List<string> toSave;
-        lock (_lock)
+        lock (_fileLock)
         {
-            toSave = [.. _dirtyMonths];
-            _dirtyMonths.Clear();
+            List<string> toSave;
+            lock (_lock)
+            {
+                if (_dirtyMonths.Count == 0) return;
+                toSave = [.. _dirtyMonths];
+                _dirtyMonths.Clear();
+            }
+            foreach (var m in toSave)
+                SaveMonthUnderFileLock(m);
         }
-        foreach (var m in toSave)
-            SaveMonth(m);
     }
 
-    private void SaveMonth(string monthKey)
+    private void SaveMonthUnderFileLock(string monthKey)
     {
         List<ScheduleBlock> snapshot;
         lock (_lock)
@@ -206,6 +266,7 @@ public class ScheduleService
             if (!_monthCache.TryGetValue(monthKey, out var list)) return;
             snapshot = [.. list];
         }
+        string? tmpPath = null;
         try
         {
             var dir = ScheduleDir;
@@ -213,9 +274,38 @@ public class ScheduleService
             var path = MonthFilePath(monthKey);
             var data = new ScheduleData { Version = 1, Blocks = snapshot };
             var json = JsonSerializer.Serialize(data, JsonOpts);
-            File.WriteAllText(path, json, Encoding.UTF8);
+            tmpPath = Path.Combine(dir, $"{Path.GetFileName(path)}.tmp-{Guid.NewGuid():N}");
+            File.WriteAllText(tmpPath, json, Encoding.UTF8);
+            File.Move(tmpPath, path, overwrite: true);
+            tmpPath = null;
         }
-        catch { /* 書き込み失敗は無視 */ }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"[ScheduleService] Failed to save '{monthKey}': {ex.Message}");
+            if (tmpPath != null)
+            {
+                try { if (File.Exists(tmpPath)) File.Delete(tmpPath); } catch { /* ignore */ }
+            }
+        }
+    }
+
+    public void Dispose()
+    {
+        CancellationTokenSource? pending;
+        lock (_lock)
+        {
+            if (_disposed) return;
+            _disposed = true;
+            pending = _debounceCts;
+            _debounceCts = null;
+        }
+
+        if (pending != null)
+        {
+            try { pending.Cancel(); } catch (ObjectDisposedException) { }
+        }
+
+        FlushDirtyMonths();
     }
 
     // ─── ユーティリティ ──────────────────────────────────────────────

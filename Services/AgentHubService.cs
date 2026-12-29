@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.IO;
 using System.IO.Compression;
 using System.Reflection;
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -21,7 +22,123 @@ public class AgentHubService
 
     private static readonly string[] BuiltInSkillNames = ["curia-resume", "curia-remember"];
     private static readonly string[] RetiredBuiltInSkillNames = ["project-context"];
+    // Allows ASCII letters (including uppercase), digits, '_', '-', and internal '.',
+    // up to 200 chars, so legacy IDs keep loading while blocking traversal, leading/trailing
+    // dots, '..', path separators, Windows invalid chars, control chars, and non-ASCII.
+    private static readonly Regex ValidIdRegex = new(@"\A[A-Za-z0-9][A-Za-z0-9._-]{0,199}\z", RegexOptions.Compiled | RegexOptions.CultureInvariant);
+    private static readonly HashSet<string> ReservedWindowsNames = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "CON", "PRN", "AUX", "NUL",
+        "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8", "COM9",
+        "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9"
+    };
     private static readonly Assembly _assembly = typeof(AgentHubService).Assembly;
+
+    internal static bool IsValidId(string? id)
+    {
+        if (string.IsNullOrEmpty(id)
+            || !ValidIdRegex.IsMatch(id)
+            || id.EndsWith('.')
+            || id.Contains("..", StringComparison.Ordinal))
+            return false;
+
+        var dotIndex = id.IndexOf('.');
+        var baseName = dotIndex >= 0 ? id[..dotIndex] : id;
+        return !ReservedWindowsNames.Contains(baseName);
+    }
+
+    internal static string GenerateSafeId(string? rawName, string fallbackPrefix)
+    {
+        var slug = Regex.Replace((rawName ?? "").Trim().ToLowerInvariant(), @"[^a-z0-9_-]+", "-");
+        slug = Regex.Replace(slug, "-{2,}", "-").Trim('-', '_');
+        if (slug.Length > 64)
+            slug = slug[..64].TrimEnd('-', '_');
+
+        if (string.IsNullOrEmpty(slug))
+        {
+            var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(rawName ?? ""))).ToLowerInvariant()[..8];
+            slug = $"{fallbackPrefix}-{hash}";
+        }
+        else if (ReservedWindowsNames.Contains(slug))
+        {
+            slug = $"{fallbackPrefix}-{slug}";
+        }
+
+        if (!IsValidId(slug))
+        {
+            var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(rawName ?? ""))).ToLowerInvariant()[..8];
+            slug = $"{fallbackPrefix}-{hash}";
+        }
+        return slug;
+    }
+
+    internal static bool IsStrictlyWithinDirectory(string baseDir, string candidatePath)
+    {
+        var fullBase = Path.TrimEndingDirectorySeparator(Path.GetFullPath(baseDir));
+        var fullCandidate = Path.TrimEndingDirectorySeparator(Path.GetFullPath(candidatePath));
+        return fullCandidate.StartsWith(fullBase + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
+    }
+
+    internal static bool IsDirectChildPath(string baseDir, string candidatePath)
+    {
+        var fullBase = Path.TrimEndingDirectorySeparator(Path.GetFullPath(baseDir));
+        var fullCandidate = Path.TrimEndingDirectorySeparator(Path.GetFullPath(candidatePath));
+        var parent = Path.GetDirectoryName(fullCandidate);
+        return parent != null
+               && string.Equals(Path.TrimEndingDirectorySeparator(parent), fullBase, StringComparison.OrdinalIgnoreCase)
+               && IsStrictlyWithinDirectory(fullBase, fullCandidate);
+    }
+
+    private static string ResolveDirectChildPath(string baseDir, string childName, string label)
+    {
+        if (string.IsNullOrWhiteSpace(childName)
+            || childName is "." or ".."
+            || childName.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0
+            || childName.Contains(Path.DirectorySeparatorChar)
+            || childName.Contains(Path.AltDirectorySeparatorChar))
+        {
+            throw new ArgumentException($"Invalid {label} name: '{childName}'.");
+        }
+
+        var fullPath = Path.GetFullPath(Path.Combine(baseDir, childName));
+        if (!IsDirectChildPath(baseDir, fullPath))
+            throw new ArgumentException($"Resolved {label} path escapes base directory: '{childName}'.");
+        return fullPath;
+    }
+
+    private static bool TryResolveDirectChildFilePath(string baseDir, string? fileName, string requiredExtension, out string resolvedPath)
+    {
+        resolvedPath = "";
+        if (string.IsNullOrWhiteSpace(fileName)
+            || fileName is "." or ".."
+            || fileName.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0
+            || fileName.Contains(Path.DirectorySeparatorChar)
+            || fileName.Contains(Path.AltDirectorySeparatorChar)
+            || !fileName.EndsWith(requiredExtension, StringComparison.OrdinalIgnoreCase))
+            return false;
+
+        var stem = fileName[..^requiredExtension.Length];
+        if (!IsValidId(stem)) return false;
+
+        var fullPath = Path.GetFullPath(Path.Combine(baseDir, fileName));
+        if (!IsDirectChildPath(baseDir, fullPath)) return false;
+
+        resolvedPath = fullPath;
+        return true;
+    }
+
+    private static bool IsReparsePoint(string path)
+    {
+        try
+        {
+            return (File.Exists(path) || Directory.Exists(path))
+                   && (File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0;
+        }
+        catch
+        {
+            return false;
+        }
+    }
 
     private readonly ConfigService _configService;
 
@@ -65,7 +182,13 @@ public class AgentHubService
             {
                 var content = File.ReadAllText(jsonFile, new UTF8Encoding(false));
                 var def = JsonSerializer.Deserialize<AgentDefinition>(content, JsonOptions);
-                if (def != null) result.Add(def);
+                if (def == null) continue;
+                if (!IsValidId(def.Id) || (!string.IsNullOrEmpty(def.ContentFile) && !TryResolveDirectChildFilePath(AgentsDir, def.ContentFile, ".md", out _)))
+                {
+                    Debug.WriteLine($"[AgentHubService] Skipping agent with invalid ID/ContentFile: {jsonFile}");
+                    continue;
+                }
+                result.Add(def);
             }
             catch (Exception ex)
             {
@@ -77,8 +200,7 @@ public class AgentHubService
 
     public string GetAgentContent(AgentDefinition def)
     {
-        if (string.IsNullOrEmpty(def.ContentFile)) return "";
-        var path = Path.Combine(AgentsDir, def.ContentFile);
+        if (!TryResolveDirectChildFilePath(AgentsDir, def.ContentFile, ".md", out var path)) return "";
         return File.Exists(path) ? File.ReadAllText(path, new UTF8Encoding(false)) : "";
     }
 
@@ -110,17 +232,18 @@ public class AgentHubService
         EnsureDir(AgentsDir);
         if (string.IsNullOrEmpty(def.Id))
         {
-            def.Id = def.Name.ToLowerInvariant()
-                .Replace(" ", "-")
-                .Replace("/", "-")
-                .Replace("\\", "-");
+            def.Id = GenerateSafeId(def.Name, "agent");
             def.CreatedAt = DateTimeOffset.Now;
+        }
+        else if (!IsValidId(def.Id))
+        {
+            throw new ArgumentException($"Invalid agent ID: '{def.Id}'.", nameof(def));
         }
         def.ContentFile = def.Id + ".md";
         def.UpdatedAt = DateTimeOffset.Now;
 
-        var jsonPath = Path.Combine(AgentsDir, def.Id + ".json");
-        var mdPath = Path.Combine(AgentsDir, def.ContentFile);
+        var jsonPath = ResolveDirectChildPath(AgentsDir, def.Id + ".json", "agent");
+        var mdPath = ResolveDirectChildPath(AgentsDir, def.ContentFile, "agent");
 
         File.WriteAllText(jsonPath, JsonSerializer.Serialize(def, JsonOptions), new UTF8Encoding(false));
         File.WriteAllText(mdPath, EmbedFrontmatter(def, content), new UTF8Encoding(false));
@@ -128,8 +251,10 @@ public class AgentHubService
 
     public void DeleteAgentDefinition(string agentId)
     {
-        TryDelete(Path.Combine(AgentsDir, agentId + ".json"));
-        TryDelete(Path.Combine(AgentsDir, agentId + ".md"));
+        if (!IsValidId(agentId))
+            throw new ArgumentException($"Invalid agent ID: '{agentId}'.", nameof(agentId));
+        TryDelete(ResolveDirectChildPath(AgentsDir, agentId + ".json", "agent"));
+        TryDelete(ResolveDirectChildPath(AgentsDir, agentId + ".md", "agent"));
     }
 
     // ─── Rules ────────────────────────────────────────────────────────────
@@ -145,7 +270,13 @@ public class AgentHubService
             {
                 var content = File.ReadAllText(jsonFile, new UTF8Encoding(false));
                 var def = JsonSerializer.Deserialize<ContextRuleDefinition>(content, JsonOptions);
-                if (def != null) result.Add(def);
+                if (def == null) continue;
+                if (!IsValidId(def.Id) || (!string.IsNullOrEmpty(def.ContentFile) && !TryResolveDirectChildFilePath(RulesDir, def.ContentFile, ".md", out _)))
+                {
+                    Debug.WriteLine($"[AgentHubService] Skipping rule with invalid ID/ContentFile: {jsonFile}");
+                    continue;
+                }
+                result.Add(def);
             }
             catch (Exception ex)
             {
@@ -157,8 +288,7 @@ public class AgentHubService
 
     public string GetRuleContent(ContextRuleDefinition def)
     {
-        if (string.IsNullOrEmpty(def.ContentFile)) return "";
-        var path = Path.Combine(RulesDir, def.ContentFile);
+        if (!TryResolveDirectChildFilePath(RulesDir, def.ContentFile, ".md", out var path)) return "";
         return File.Exists(path) ? File.ReadAllText(path, new UTF8Encoding(false)) : "";
     }
 
@@ -167,17 +297,18 @@ public class AgentHubService
         EnsureDir(RulesDir);
         if (string.IsNullOrEmpty(def.Id))
         {
-            def.Id = def.Name.ToLowerInvariant()
-                .Replace(" ", "-")
-                .Replace("/", "-")
-                .Replace("\\", "-");
+            def.Id = GenerateSafeId(def.Name, "rule");
             def.CreatedAt = DateTimeOffset.Now;
+        }
+        else if (!IsValidId(def.Id))
+        {
+            throw new ArgumentException($"Invalid rule ID: '{def.Id}'.", nameof(def));
         }
         def.ContentFile = def.Id + ".md";
         def.UpdatedAt = DateTimeOffset.Now;
 
-        var jsonPath = Path.Combine(RulesDir, def.Id + ".json");
-        var mdPath = Path.Combine(RulesDir, def.ContentFile);
+        var jsonPath = ResolveDirectChildPath(RulesDir, def.Id + ".json", "rule");
+        var mdPath = ResolveDirectChildPath(RulesDir, def.ContentFile, "rule");
 
         File.WriteAllText(jsonPath, JsonSerializer.Serialize(def, JsonOptions), new UTF8Encoding(false));
         File.WriteAllText(mdPath, content, new UTF8Encoding(false));
@@ -185,8 +316,10 @@ public class AgentHubService
 
     public void DeleteRuleDefinition(string ruleId)
     {
-        TryDelete(Path.Combine(RulesDir, ruleId + ".json"));
-        TryDelete(Path.Combine(RulesDir, ruleId + ".md"));
+        if (!IsValidId(ruleId))
+            throw new ArgumentException($"Invalid rule ID: '{ruleId}'.", nameof(ruleId));
+        TryDelete(ResolveDirectChildPath(RulesDir, ruleId + ".json", "rule"));
+        TryDelete(ResolveDirectChildPath(RulesDir, ruleId + ".md", "rule"));
     }
 
     // ─── Skills ───────────────────────────────────────────────────────────
@@ -198,17 +331,26 @@ public class AgentHubService
         var result = new List<SkillDefinition>();
         foreach (var skillDir in Directory.GetDirectories(SkillsDir))
         {
+            var dirName = Path.GetFileName(skillDir);
+            if (!IsValidId(dirName) || !IsDirectChildPath(SkillsDir, skillDir) || IsReparsePoint(skillDir))
+            {
+                Debug.WriteLine($"[AgentHubService] Skipping invalid skill directory: {skillDir}");
+                continue;
+            }
             var metaPath = Path.Combine(skillDir, "meta.json");
             if (!File.Exists(metaPath)) continue;
             try
             {
                 var json = File.ReadAllText(metaPath, new UTF8Encoding(false));
                 var def = JsonSerializer.Deserialize<SkillDefinition>(json, JsonOptions);
-                if (def != null)
+                if (def == null) continue;
+                if (!IsValidId(def.Id) || !string.Equals(def.Id, dirName, StringComparison.OrdinalIgnoreCase))
                 {
-                    def.ContentDirectory = skillDir;
-                    result.Add(def);
+                    Debug.WriteLine($"[AgentHubService] Skipping skill with invalid or mismatched ID '{def.Id}' in {skillDir}");
+                    continue;
                 }
+                def.ContentDirectory = Path.GetFullPath(skillDir);
+                result.Add(def);
             }
             catch (Exception ex)
             {
@@ -220,7 +362,11 @@ public class AgentHubService
 
     public string GetSkillContent(SkillDefinition def)
     {
-        var skillMdPath = Path.Combine(def.ContentDirectory, "SKILL.md");
+        if (!IsValidId(def.Id) || string.IsNullOrWhiteSpace(def.ContentDirectory)
+            || !IsDirectChildPath(SkillsDir, def.ContentDirectory))
+            return "";
+        var skillMdPath = Path.GetFullPath(Path.Combine(def.ContentDirectory, "SKILL.md"));
+        if (!IsStrictlyWithinDirectory(def.ContentDirectory, skillMdPath)) return "";
         return File.Exists(skillMdPath) ? File.ReadAllText(skillMdPath, new UTF8Encoding(false)) : "";
     }
 
@@ -232,12 +378,17 @@ public class AgentHubService
         EnsureDir(SkillsDir);
         if (string.IsNullOrEmpty(def.Id))
         {
-            def.Id = def.Name.ToLowerInvariant()
-                .Replace(" ", "-").Replace("/", "-").Replace("\\", "-");
+            def.Id = GenerateSafeId(def.Name, "skill");
             def.CreatedAt = DateTimeOffset.Now;
         }
+        else if (!IsValidId(def.Id))
+        {
+            throw new ArgumentException($"Invalid skill ID: '{def.Id}'.", nameof(def));
+        }
 
-        var skillDir = Path.Combine(SkillsDir, def.Id);
+        var skillDir = ResolveDirectChildPath(SkillsDir, def.Id, "skill");
+        if (IsReparsePoint(skillDir))
+            throw new IOException($"Refusing to write to reparse point skill directory: '{skillDir}'.");
         EnsureDir(skillDir);
         def.ContentDirectory = skillDir;
         def.UpdatedAt = DateTimeOffset.Now;
@@ -250,7 +401,11 @@ public class AgentHubService
 
     public void DeleteSkillDefinition(string skillId)
     {
-        var skillDir = Path.Combine(SkillsDir, skillId);
+        if (!IsValidId(skillId))
+            throw new ArgumentException($"Invalid skill ID: '{skillId}'.", nameof(skillId));
+        var skillDir = ResolveDirectChildPath(SkillsDir, skillId, "skill");
+        if (IsReparsePoint(skillDir))
+            throw new IOException($"Refusing to delete reparse point skill directory: '{skillDir}'.");
         var metaPath = Path.Combine(skillDir, "meta.json");
         if (File.Exists(metaPath))
         {
@@ -264,7 +419,7 @@ public class AgentHubService
             catch (InvalidOperationException) { throw; }
             catch { }
         }
-        TryDeleteDirectory(skillDir);
+        TryDeleteDirectory(skillDir, SkillsDir);
     }
 
     public void EnsureBuiltInSkills(bool collaborationOnly = false)
@@ -331,7 +486,7 @@ public class AgentHubService
                 var meta = JsonSerializer.Deserialize<SkillDefinition>(
                     File.ReadAllText(metaPath, new UTF8Encoding(false)), JsonOptions);
                 if (meta?.IsBuiltIn == true)
-                    TryDeleteDirectory(skillDir);
+                    TryDeleteDirectory(skillDir, SkillsDir);
             }
             catch (Exception ex)
             {
@@ -391,44 +546,53 @@ public class AgentHubService
                 throw new InvalidDataException("Invalid library ZIP. Expected 'agents/', 'rules/', or 'skills/' folder.");
 
             if (extractedAgentsDir != null)
-                CopyDirectoryContents(extractedAgentsDir, AgentsDir);
+                CopyDirectoryContents(extractedAgentsDir, AgentsDir, validateRootDefinitionFiles: true);
             if (extractedRulesDir != null)
-                CopyDirectoryContents(extractedRulesDir, RulesDir);
+                CopyDirectoryContents(extractedRulesDir, RulesDir, validateRootDefinitionFiles: true);
             if (extractedSkillsDir != null)
             {
                 // Import skills but always enforce IsBuiltIn for known built-in skill names.
                 foreach (var srcSkillDir in Directory.GetDirectories(extractedSkillsDir))
                 {
                     var skillId = Path.GetFileName(srcSkillDir);
-                    var dstSkillDir = Path.Combine(SkillsDir, skillId);
+                    if (!IsValidId(skillId))
+                    {
+                        Debug.WriteLine($"[AgentHubService] Skipping imported skill with invalid ID: '{skillId}'");
+                        continue;
+                    }
+                    var dstSkillDir = ResolveDirectChildPath(SkillsDir, skillId, "skill");
+                    if (IsReparsePoint(dstSkillDir))
+                    {
+                        Debug.WriteLine($"[AgentHubService] Skipping reparse point skill directory: '{dstSkillDir}'");
+                        continue;
+                    }
                     CopyDirectoryContents(srcSkillDir, dstSkillDir);
 
-                    // Preserve IsBuiltIn flag for known built-in skills
-                    if (Array.Exists(BuiltInSkillNames, n => n == skillId))
+                    var metaPath = Path.Combine(dstSkillDir, "meta.json");
+                    if (File.Exists(metaPath))
                     {
-                        var metaPath = Path.Combine(dstSkillDir, "meta.json");
-                        if (File.Exists(metaPath))
+                        try
                         {
-                            try
+                            var meta = JsonSerializer.Deserialize<SkillDefinition>(
+                                File.ReadAllText(metaPath, new UTF8Encoding(false)), JsonOptions);
+                            if (meta != null)
                             {
-                                var meta = JsonSerializer.Deserialize<SkillDefinition>(
-                                    File.ReadAllText(metaPath, new UTF8Encoding(false)), JsonOptions);
-                                if (meta != null)
-                                {
+                                meta.Id = skillId;
+                                meta.ContentDirectory = dstSkillDir;
+                                if (Array.Exists(BuiltInSkillNames, n => string.Equals(n, skillId, StringComparison.OrdinalIgnoreCase)))
                                     meta.IsBuiltIn = true;
-                                    File.WriteAllText(metaPath,
-                                        JsonSerializer.Serialize(meta, JsonOptions), new UTF8Encoding(false));
-                                }
+                                File.WriteAllText(metaPath,
+                                    JsonSerializer.Serialize(meta, JsonOptions), new UTF8Encoding(false));
                             }
-                            catch { }
                         }
+                        catch { }
                     }
                 }
             }
         }
         finally
         {
-            TryDeleteDirectory(tempDir);
+            TryDeleteDirectory(tempDir, Path.GetTempPath());
         }
     }
 
@@ -492,14 +656,14 @@ public class AgentHubService
         if (string.IsNullOrWhiteSpace(name))
             name = Path.GetFileNameWithoutExtension(mdPath);
 
-        var id = name.ToLowerInvariant()
-                     .Replace(" ", "-").Replace("/", "-").Replace("\\", "-");
+        var id = GenerateSafeId(name, "agent");
 
-        if (!overwrite && File.Exists(Path.Combine(AgentsDir, id + ".json")))
+        if (!overwrite && File.Exists(ResolveDirectChildPath(AgentsDir, id + ".json", "agent")))
         { result.AgentsSkipped++; return; }
 
         var now = DateTimeOffset.Now;
-        var existingJsonPath = Path.Combine(AgentsDir, id + ".json");
+        var existingJsonPath = ResolveDirectChildPath(AgentsDir, id + ".json", "agent");
+        var mdOutPath = ResolveDirectChildPath(AgentsDir, id + ".md", "agent");
         AgentDefinition? existing = null;
         if (File.Exists(existingJsonPath))
         {
@@ -518,9 +682,9 @@ public class AgentHubService
             UpdatedAt   = now
         };
 
-        File.WriteAllText(Path.Combine(AgentsDir, id + ".json"),
+        File.WriteAllText(existingJsonPath,
             JsonSerializer.Serialize(def, JsonOptions), new UTF8Encoding(false));
-        File.WriteAllText(Path.Combine(AgentsDir, id + ".md"), raw, new UTF8Encoding(false));
+        File.WriteAllText(mdOutPath, raw, new UTF8Encoding(false));
 
         result.AgentsImported++;
     }
@@ -548,16 +712,20 @@ public class AgentHubService
         if (string.IsNullOrWhiteSpace(name))
             name = Path.GetFileName(skillSrcDir);
 
-        var id = name.ToLowerInvariant()
-                     .Replace(" ", "-").Replace("/", "-").Replace("\\", "-");
+        var id = GenerateSafeId(name, "skill");
 
-        if (Array.Exists(BuiltInSkillNames, n => n == id))
+        if (Array.Exists(BuiltInSkillNames, n => string.Equals(n, id, StringComparison.OrdinalIgnoreCase)))
         {
             result.Errors.Add($"'{id}' is a built-in skill and cannot be overwritten.");
             return;
         }
 
-        var dstSkillDir = Path.Combine(SkillsDir, id);
+        var dstSkillDir = ResolveDirectChildPath(SkillsDir, id, "skill");
+        if (IsReparsePoint(dstSkillDir))
+        {
+            result.Errors.Add($"'{id}' target directory is a reparse point and cannot be overwritten.");
+            return;
+        }
         if (!overwrite && Directory.Exists(dstSkillDir))
         { result.SkillsSkipped++; return; }
 
@@ -653,30 +821,73 @@ public class AgentHubService
         return null;
     }
 
-    private static void CopyDirectoryContents(string sourceDir, string targetDir)
+    private static void CopyDirectoryContents(string sourceDir, string targetDir, bool validateRootDefinitionFiles = false)
     {
         EnsureDir(targetDir);
         foreach (var file in Directory.GetFiles(sourceDir, "*", SearchOption.AllDirectories))
         {
             var relative = Path.GetRelativePath(sourceDir, file);
-            var targetPath = Path.Combine(targetDir, relative);
+            if (validateRootDefinitionFiles)
+            {
+                if (relative.Contains(Path.DirectorySeparatorChar) || relative.Contains(Path.AltDirectorySeparatorChar))
+                {
+                    Debug.WriteLine($"[AgentHubService] Skipping nested definition file on import: '{relative}'");
+                    continue;
+                }
+                var ext = Path.GetExtension(relative);
+                if (!ext.Equals(".json", StringComparison.OrdinalIgnoreCase)
+                    && !ext.Equals(".md", StringComparison.OrdinalIgnoreCase))
+                {
+                    Debug.WriteLine($"[AgentHubService] Skipping unsupported definition file on import: '{relative}'");
+                    continue;
+                }
+                var stem = Path.GetFileNameWithoutExtension(relative);
+                if (!IsValidId(stem))
+                {
+                    Debug.WriteLine($"[AgentHubService] Skipping definition file with invalid ID on import: '{relative}'");
+                    continue;
+                }
+            }
+
+            var targetPath = Path.GetFullPath(Path.Combine(targetDir, relative));
+            if (!IsStrictlyWithinDirectory(targetDir, targetPath))
+            {
+                Debug.WriteLine($"[AgentHubService] Skipping file escaping target directory: '{relative}'");
+                continue;
+            }
             var targetParent = Path.GetDirectoryName(targetPath);
             if (!string.IsNullOrWhiteSpace(targetParent))
                 EnsureDir(targetParent);
+            if (IsReparsePoint(targetPath))
+            {
+                Debug.WriteLine($"[AgentHubService] Skipping reparse point target file: '{targetPath}'");
+                continue;
+            }
             File.Copy(file, targetPath, overwrite: true);
         }
     }
 
-    private static void TryDeleteDirectory(string dirPath)
+    private static void TryDeleteDirectory(string dirPath, string expectedBaseDir)
     {
         try
         {
-            if (Directory.Exists(dirPath))
-                Directory.Delete(dirPath, recursive: true);
+            var fullPath = Path.GetFullPath(dirPath);
+            if (!IsStrictlyWithinDirectory(expectedBaseDir, fullPath))
+            {
+                Debug.WriteLine($"[AgentHubService] Refusing to delete path outside base dir: {fullPath}");
+                return;
+            }
+            if (!Directory.Exists(fullPath)) return;
+            if (IsReparsePoint(fullPath))
+            {
+                Debug.WriteLine($"[AgentHubService] Refusing recursive delete on reparse point: {fullPath}");
+                return;
+            }
+            Directory.Delete(fullPath, recursive: true);
         }
         catch (Exception ex)
         {
-            Debug.WriteLine($"[AgentHubService] Temp directory cleanup failed: {dirPath} - {ex.Message}");
+            Debug.WriteLine($"[AgentHubService] Directory cleanup failed: {dirPath} - {ex.Message}");
         }
     }
 

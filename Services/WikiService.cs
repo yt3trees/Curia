@@ -48,7 +48,67 @@ public class WikiService
     {
         var baseWiki = Path.Combine(projectContextPath, "wiki");
         if (string.IsNullOrEmpty(domain)) return baseWiki;
-        return Path.Combine(baseWiki, domain);
+
+        var domainErr = ValidateDomainName(domain);
+        if (domainErr != null)
+            throw new ArgumentException($"Invalid wiki domain '{domain}': {domainErr}", nameof(domain));
+
+        var baseFull = EnsureTrailingSeparator(Path.GetFullPath(baseWiki));
+        var wikiFull = Path.GetFullPath(Path.Combine(baseFull, domain));
+        if (!wikiFull.StartsWith(baseFull, StringComparison.OrdinalIgnoreCase))
+            throw new ArgumentException($"Invalid wiki domain '{domain}': path resolves outside the wiki directory.", nameof(domain));
+
+        return wikiFull;
+    }
+
+    public static string? ValidateDomainName(string domain)
+    {
+        if (string.IsNullOrWhiteSpace(domain)) return "Domain name cannot be empty.";
+        if (domain is "." or "..") return $"'{domain}' is not a valid domain name.";
+        if (Path.IsPathRooted(domain)) return "Domain name cannot be a rooted path.";
+        if (domain.Contains('/') || domain.Contains('\\')) return "Domain name cannot contain path separators.";
+        if (domain.IndexOfAny(WindowsInvalidChars) >= 0) return "Domain name contains invalid characters.";
+        if (domain.Any(c => c < 0x20 || c == 0x7f)) return "Domain name contains control characters.";
+        if (domain.EndsWith('.') || domain.EndsWith(' ')) return "Domain name cannot end with a period or space.";
+        if (WindowsReservedNames.Contains(domain) || WindowsReservedNames.Contains(domain.Split('.')[0]))
+            return $"'{domain}' is a reserved Windows name.";
+        return null;
+    }
+
+    private static string EnsureTrailingSeparator(string path)
+        => path.EndsWith(Path.DirectorySeparatorChar) ? path : path + Path.DirectorySeparatorChar;
+
+    private static bool TryResolvePathUnderWikiRoot(string wikiRoot, string relativePath, out string fullPath)
+    {
+        fullPath = "";
+        if (string.IsNullOrWhiteSpace(wikiRoot) || string.IsNullOrWhiteSpace(relativePath))
+            return false;
+
+        if (relativePath.IndexOfAny(WindowsInvalidChars) >= 0 || relativePath.Any(c => c < 0x20 || c == 0x7f))
+            return false;
+
+        var normalized = NormalizeRelativePath(relativePath);
+        if (Path.IsPathRooted(normalized) || normalized.StartsWith('/'))
+            return false;
+
+        var segments = normalized.Split('/');
+        if (segments.Any(s => s is "" or "." or ".."))
+            return false;
+
+        try
+        {
+            var rootFull = EnsureTrailingSeparator(Path.GetFullPath(wikiRoot));
+            var candidate = Path.GetFullPath(Path.Combine(rootFull, normalized.Replace('/', Path.DirectorySeparatorChar)));
+            if (!candidate.StartsWith(rootFull, StringComparison.OrdinalIgnoreCase))
+                return false;
+
+            fullPath = candidate;
+            return true;
+        }
+        catch
+        {
+            return false;
+        }
     }
 
     public static List<string> GetDomains(string projectContextPath)
@@ -173,18 +233,20 @@ public class WikiService
 
     public WikiPageItem? GetPage(string wikiRoot, string relativePath)
     {
-        var fullPath = Path.Combine(wikiRoot, relativePath.Replace('/', Path.DirectorySeparatorChar));
+        if (!TryResolvePathUnderWikiRoot(wikiRoot, relativePath, out var fullPath))
+            return null;
         if (!File.Exists(fullPath)) return null;
 
+        var normalizedRel = NormalizeRelativePath(relativePath);
         var categoriesConfig = LoadCategories(wikiRoot);
         return new WikiPageItem
         {
             Title = ExtractTitleFromFile(fullPath),
-            RelativePath = relativePath,
-            Category = GetCategoryFromPath(relativePath, categoriesConfig.Categories),
+            RelativePath = normalizedRel,
+            Category = GetCategoryFromPath(normalizedRel, categoriesConfig.Categories),
             Content = File.ReadAllText(fullPath, Encoding.UTF8),
             LastModified = File.GetLastWriteTime(fullPath),
-            IsRoot = relativePath is "index.md" or "log.md"
+            IsRoot = normalizedRel is "index.md" or "log.md"
         };
     }
 
@@ -219,7 +281,8 @@ public class WikiService
 
     public void DeletePage(string wikiRoot, string relativePath)
     {
-        var fullPath = Path.Combine(wikiRoot, relativePath.Replace('/', Path.DirectorySeparatorChar));
+        if (!TryResolvePathUnderWikiRoot(wikiRoot, relativePath, out var fullPath))
+            throw new InvalidOperationException($"Delete rejected: path '{relativePath}' resolves outside the wiki directory.");
         if (File.Exists(fullPath)) File.Delete(fullPath);
     }
 
@@ -340,9 +403,7 @@ public class WikiService
         try
         {
             await File.WriteAllTextAsync(tmp, content, Encoding.UTF8);
-            if (File.Exists(targetPath))
-                File.Delete(targetPath);
-            File.Move(tmp, targetPath);
+            File.Move(tmp, targetPath, overwrite: true);
         }
         catch
         {
@@ -1103,9 +1164,7 @@ Prefer updating existing pages over creating duplicates.
 
             // 本番へ適用
             Directory.CreateDirectory(Path.GetDirectoryName(entry.TargetPath)!);
-            if (targetExists)
-                File.Delete(entry.TargetPath);
-            File.Move(entry.TempPath, entry.TargetPath);
+            File.Move(entry.TempPath, entry.TargetPath, overwrite: true);
 
             entry.State = WikiTxnEntryState.Replaced;
             await WriteJsonAtomicAsync(GetTxnPath(wikiRoot), txn);
@@ -1132,9 +1191,7 @@ Prefer updating existing pages over creating duplicates.
                 {
                     if (File.Exists(entry.BackupPath))
                     {
-                        if (File.Exists(entry.TargetPath))
-                            File.Delete(entry.TargetPath);
-                        File.Move(entry.BackupPath, entry.TargetPath);
+                        File.Move(entry.BackupPath, entry.TargetPath, overwrite: true);
                     }
                     else if (File.Exists(entry.TargetPath))
                         File.Delete(entry.TargetPath);
@@ -1144,9 +1201,7 @@ Prefer updating existing pages over creating duplicates.
                     try { File.Delete(entry.TempPath); } catch { }
                     if (File.Exists(entry.BackupPath))
                     {
-                        if (File.Exists(entry.TargetPath))
-                            File.Delete(entry.TargetPath);
-                        File.Move(entry.BackupPath, entry.TargetPath);
+                        File.Move(entry.BackupPath, entry.TargetPath, overwrite: true);
                     }
                 }
                 entry.State = WikiTxnEntryState.RolledBack;
