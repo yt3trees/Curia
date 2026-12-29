@@ -6,6 +6,8 @@ namespace Curia.Services;
 
 public sealed class CollaborationPaths(ConfigService config)
 {
+    internal sealed class NestedLinkException(string message) : IOException(message);
+
     public static string Child(string root, string relative)
     {
         if (!Path.IsPathFullyQualified(root) || Path.IsPathRooted(relative)) throw new IOException("Invalid root.");
@@ -17,7 +19,7 @@ public sealed class CollaborationPaths(ConfigService config)
             path = Path.Combine(path, name);
             if (new FileInfo(path).LinkTarget != null || new DirectoryInfo(path).LinkTarget != null ||
                 ((File.Exists(path) || Directory.Exists(path)) && File.GetAttributes(path).HasFlag(FileAttributes.ReparsePoint)))
-                throw new IOException("Nested links are not allowed.");
+                throw new NestedLinkException("Nested links are not allowed.");
         }
         return path;
     }

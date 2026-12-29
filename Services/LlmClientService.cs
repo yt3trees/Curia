@@ -235,8 +235,14 @@ public class LlmClientService
                 var output = StripAnsi((await outputTask.WaitAsync(timeoutToken)).Trim());
                 var error  = SanitizeCliText((await errorTask.WaitAsync(timeoutToken)).Trim());
 
-                if (process.ExitCode != 0 && string.IsNullOrWhiteSpace(output))
-                    throw new InvalidOperationException($"'{exe}' exited with code {process.ExitCode}: {error}");
+                if (process.ExitCode != 0)
+                {
+                    var detail = !string.IsNullOrWhiteSpace(error)
+                        ? error
+                        : SanitizeCliText(output);
+                    throw new InvalidOperationException(
+                        $"'{exe}' exited with code {process.ExitCode}: {detail}");
+                }
 
                 if (settings.LlmProvider.Equals("claude_code", StringComparison.OrdinalIgnoreCase))
                     output = ExtractClaudeResponse(output);

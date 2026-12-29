@@ -25,9 +25,22 @@ public sealed partial class MemoryService
     {
         var path = CollaborationPaths.Child(snapshot.Folder, "proposals");
         if (!Directory.Exists(path)) return [];
-        return Directory.EnumerateFiles(path, "*.json").Select(f =>
-            Load<ProposalReceipt>(ProposalPath(snapshot.Folder, Path.GetFileNameWithoutExtension(f)), null!))
-            .OrderByDescending(x => x.State == "Pending").ToList();
+        var list = new List<ProposalReceipt>();
+        foreach (var f in Directory.EnumerateFiles(path, "*.json"))
+        {
+            try
+            {
+                var itemPath = ProposalPath(snapshot.Folder, Path.GetFileNameWithoutExtension(f));
+                var receipt = Load<ProposalReceipt?>(itemPath, null);
+                if (receipt?.Proposal != null)
+                    list.Add(receipt);
+            }
+            catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException or ArgumentException)
+            {
+                System.Diagnostics.Debug.WriteLine($"[MemoryService] Skipping invalid proposal {f}: {ex.Message}");
+            }
+        }
+        return list.OrderByDescending(x => x.State == "Pending").ToList();
     }
 
     public async Task<string> DecideAsync(ProjectInfo project, string ws, ProposalReceipt item, bool approve,

@@ -78,7 +78,7 @@ public class AsanaSyncService
         if (hiddenSet != null && hiddenSet.Count > 0)
         {
             var before = discovered.Count;
-            discovered = discovered.Where(p => !hiddenSet.Contains(p.Name)).ToList();
+            discovered = discovered.Where(p => !hiddenSet.Contains(p.HiddenKey) && !hiddenSet.Contains(p.Name)).ToList();
             var skipped = before - discovered.Count;
             if (skipped > 0)
                 Log($"  Skipped {skipped} hidden project(s).");
@@ -222,15 +222,15 @@ public class AsanaSyncService
     private static List<DiscoveredProject> DiscoverProjects(string boxRoot, Action<string> log)
     {
         var projects = new List<DiscoveredProject>();
-        var scanDirs = new (string dir, string prefix)[]
+        var scanDirs = new (string dir, string prefix, string tier, string category)[]
         {
-            (boxRoot, "Projects"),
-            (Path.Combine(boxRoot, "_mini"), "Projects/_mini"),
-            (Path.Combine(boxRoot, "_domains"), "Projects/_domains"),
-            (Path.Combine(boxRoot, "_domains", "_mini"), "Projects/_domains/_mini"),
+            (boxRoot, "Projects", "full", "project"),
+            (Path.Combine(boxRoot, "_mini"), "Projects/_mini", "mini", "project"),
+            (Path.Combine(boxRoot, "_domains"), "Projects/_domains", "full", "domain"),
+            (Path.Combine(boxRoot, "_domains", "_mini"), "Projects/_domains/_mini", "mini", "domain"),
         };
 
-        foreach (var (scanDir, prefix) in scanDirs)
+        foreach (var (scanDir, prefix, tier, category) in scanDirs)
         {
             if (!Directory.Exists(scanDir))
                 continue;
@@ -255,6 +255,8 @@ public class AsanaSyncService
 
                 projects.Add(new DiscoveredProject(
                     Name: name,
+                    Tier: tier,
+                    Category: category,
                     BoxPath: entry,
                     RelativePath: $"{prefix}/{name}",
                     AsanaProjectGids: cfg.AsanaProjectGids,
@@ -1067,13 +1069,18 @@ public class AsanaSyncService
 
     private sealed record DiscoveredProject(
         string Name,
+        string Tier,
+        string Category,
         string BoxPath,
         string RelativePath,
         List<string> AsanaProjectGids,
         List<string> AnkenAliases,
         Dictionary<string, string> WorkstreamProjectMap,
         string WorkstreamFieldName,
-        bool HasAsanaConfigFile);
+        bool HasAsanaConfigFile)
+    {
+        public string HiddenKey => $"{Name}|{Tier}|{Category}";
+    }
     // ===== Team Sync =====
 
     /// <summary>

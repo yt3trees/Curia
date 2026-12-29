@@ -771,8 +771,8 @@ public class AgentHubService
         var description = def.Description.Replace("\\", "\\\\").Replace("\"", "\\\"");
         var extraLines = (def.FrontmatterClaude ?? "")
             .Replace("\r\n", "\n").Split('\n')
-            .Select(l => l.Trim())
-            .Where(l => !string.IsNullOrWhiteSpace(l) && l != "---")
+            .Select(l => l.TrimEnd())
+            .Where(l => !string.IsNullOrWhiteSpace(l) && l.Trim() != "---")
             .ToList();
         var extraBlock = extraLines.Count > 0 ? "\n" + string.Join("\n", extraLines) : "";
         return $"---\nname: \"{name}\"\ndescription: \"{description}\"{extraBlock}\n---\n\n{trimmed}";

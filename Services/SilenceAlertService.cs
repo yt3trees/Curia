@@ -206,6 +206,7 @@ public class SilenceAlertService : IDisposable
         var state = LoadState();
         state.LastRunAt = detectedAt;
         state.Alerts = newAlerts;
+        PruneExpired(state, detectedAt);
         SaveState(state);
 
         CurrentAlerts = FilterAlerts(newAlerts, state, detectedAt);
@@ -216,7 +217,9 @@ public class SilenceAlertService : IDisposable
     public void Dismiss(string projectId)
     {
         var state = LoadState();
-        state.DismissedUntil[projectId] = DateTime.Now.AddDays(7);
+        var now = DateTime.Now;
+        PruneExpired(state, now);
+        state.DismissedUntil[projectId] = now.AddDays(7);
         SaveState(state);
         CurrentAlerts = CurrentAlerts.Where(a => a.ProjectId != projectId).ToList();
         AlertsUpdated?.Invoke(CurrentAlerts);
@@ -225,7 +228,9 @@ public class SilenceAlertService : IDisposable
     public void Snooze(string projectId)
     {
         var state = LoadState();
-        state.SnoozedUntil[projectId] = DateTime.Today.AddDays(1).AddHours(6);
+        var now = DateTime.Now;
+        PruneExpired(state, now);
+        state.SnoozedUntil[projectId] = now.Date.AddDays(1).AddHours(6);
         SaveState(state);
         CurrentAlerts = CurrentAlerts.Where(a => a.ProjectId != projectId).ToList();
         AlertsUpdated?.Invoke(CurrentAlerts);
@@ -234,9 +239,17 @@ public class SilenceAlertService : IDisposable
     private static List<SilenceAlert> FilterAlerts(
         List<SilenceAlert> alerts, SilenceAlertState state, DateTime now)
         => alerts
-            .Where(a => !state.DismissedUntil.TryGetValue(a.ProjectId, out var du) || now < du)
-            .Where(a => !state.SnoozedUntil.TryGetValue(a.ProjectId, out var su) || now < su)
+            .Where(a => !state.DismissedUntil.TryGetValue(a.ProjectId, out var du) || now >= du)
+            .Where(a => !state.SnoozedUntil.TryGetValue(a.ProjectId, out var su) || now >= su)
             .ToList();
+
+    private static void PruneExpired(SilenceAlertState state, DateTime now)
+    {
+        foreach (var key in state.DismissedUntil.Where(kv => now >= kv.Value).Select(kv => kv.Key).ToList())
+            state.DismissedUntil.Remove(key);
+        foreach (var key in state.SnoozedUntil.Where(kv => now >= kv.Value).Select(kv => kv.Key).ToList())
+            state.SnoozedUntil.Remove(key);
+    }
 
     private static string ReadFocusSummary(string? focusFile)
     {

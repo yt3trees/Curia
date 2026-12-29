@@ -104,6 +104,7 @@ public partial class WeekGridControl : WpfUserControl
     private DateTime _pendingAllDayStart;
 
     // Outlook イベントツールチップ: ホバー中のイベント切り替え検知用
+    private bool _outlookTooltipsInitialized;
     private Curia.Models.OutlookEvent? _lastTimedTooltipEvent;
     private Curia.Models.OutlookEvent? _lastAllDayTooltipEvent;
     private DateTime _pendingAllDayEnd;
@@ -253,7 +254,9 @@ public partial class WeekGridControl : WpfUserControl
 
         if (_vm == null) return;
 
-        var allDayBlocks = _vm.AllDayBlocks.ToList();
+        var allDayBlocks = _vm.AllDayBlocks
+            .Where(b => b.StartDate.HasValue && b.EndDate.HasValue)
+            .ToList();
         var outlookAllDay = _vm.OutlookEvents.Where(e => e.IsAllDay).ToList();
 
         var laneCount = AssignAllDayLanes(allDayBlocks);
@@ -341,7 +344,7 @@ public partial class WeekGridControl : WpfUserControl
         // 定時外 (09:00 前 / 18:00 以降) を暗くするオーバーレイ
         const int WorkStartSlot = 9 * 2;  // 09:00 = slot 18
         const int WorkEndSlot   = 18 * 2; // 18:00 = slot 36
-        double offHoursDimWidth = TimeGridContainer.ActualWidth - TimeColWidth;
+        double offHoursDimWidth = Math.Max(0, TimeGridContainer.ActualWidth - TimeColWidth);
         var offHoursBrush = new SolidColorBrush(Color.FromArgb(0x28, 0x00, 0x00, 0x00));
 
         // 00:00 〜 09:00
@@ -696,7 +699,7 @@ public partial class WeekGridControl : WpfUserControl
             double left = Canvas.GetLeft(cardRef);
             int dayIdx  = Math.Max(0, Math.Min(6, (int)Math.Round((left - TimeColWidth) / _dayColWidth)));
             int slotIdx = Math.Max(0, Math.Min(SlotCount - 1, (int)Math.Round(top / SlotHeight)));
-            int slots   = Math.Max(1, (int)Math.Round(cardRef.Height / SlotHeight));
+            int slots   = Math.Max(1, Math.Min(SlotCount - slotIdx, (int)Math.Round(cardRef.Height / SlotHeight)));
             _vm.ResizeTimedBlock(block.Id,
                 _vm.WeekStart.AddDays(dayIdx).AddMinutes(slotIdx * SlotMinutes), slots);
         };
@@ -706,14 +709,19 @@ public partial class WeekGridControl : WpfUserControl
         bottomThumb.DragDelta += (s, e) =>
         {
             if (cardRef == null) return;
+            double curTop = Canvas.GetTop(cardRef);
+            double maxHeight = Math.Max(SlotHeight, SlotCount * SlotHeight - curTop);
             double snapped = Math.Round((cardRef.Height + e.VerticalChange) / SlotHeight) * SlotHeight;
-            if (snapped < SlotHeight) return;
+            snapped = Math.Max(SlotHeight, Math.Min(maxHeight, snapped));
             cardRef.Height = snapped;
         };
         bottomThumb.DragCompleted += (s, e) =>
         {
             if (cardRef == null || _vm == null) return;
-            int slots = Math.Max(1, (int)Math.Round(cardRef.Height / SlotHeight));
+            double curTop = Canvas.GetTop(cardRef);
+            int startSlot = Math.Max(0, Math.Min(SlotCount - 1, (int)Math.Round(curTop / SlotHeight)));
+            int maxSlots = Math.Max(1, SlotCount - startSlot);
+            int slots = Math.Max(1, Math.Min(maxSlots, (int)Math.Round(cardRef.Height / SlotHeight)));
             _vm.ResizeTimedBlock(block.Id, null, slots);
         };
 
@@ -801,6 +809,9 @@ public partial class WeekGridControl : WpfUserControl
 
     private void SetupOutlookTooltips()
     {
+        if (_outlookTooltipsInitialized) return;
+        _outlookTooltipsInitialized = true;
+
         var timedTip = new System.Windows.Controls.ToolTip();
         TimeDropCanvas.ToolTip = timedTip;
         ToolTipService.SetShowDuration(TimeDropCanvas, 10000);
@@ -1138,9 +1149,14 @@ public partial class WeekGridControl : WpfUserControl
         _moveStartCanvasTop = Canvas.GetTop(card);
         _isMovingAllDay = false;
 
-        card.CaptureMouse();
+        if (!card.CaptureMouse())
+        {
+            _movingBlock = null;
+            return;
+        }
         card.MouseMove += OnTimedCardMouseMove;
         card.MouseLeftButtonUp += OnTimedCardMouseUp;
+        card.LostMouseCapture += OnTimedCardLostMouseCapture;
         e.Handled = true;
     }
 
@@ -1167,20 +1183,37 @@ public partial class WeekGridControl : WpfUserControl
 
     private void OnTimedCardMouseUp(object sender, MouseButtonEventArgs e)
     {
-        if (_movingBlock == null || sender is not Border card) return;
+        if (sender is not Border card) return;
+        DetachTimedCardDragHandlers(card);
         card.ReleaseMouseCapture();
-        card.MouseMove -= OnTimedCardMouseMove;
-        card.MouseLeftButtonUp -= OnTimedCardMouseUp;
+        var movingBlock = _movingBlock;
+        _movingBlock = null;
+        if (movingBlock == null || _vm == null || _dayColWidth <= 0) return;
 
         double newLeft = Canvas.GetLeft(card);
         double newTop  = Canvas.GetTop(card);
         int dayIdx  = Math.Max(0, Math.Min(6, (int)Math.Round((newLeft - TimeColWidth) / _dayColWidth)));
         int slotIdx = Math.Max(0, Math.Min(SlotCount - 1, (int)Math.Round(newTop / SlotHeight)));
 
-        var newStartAt = _vm!.WeekStart.AddDays(dayIdx).AddMinutes(slotIdx * SlotMinutes);
-        _vm.MoveTimedBlock(_movingBlock.Id, newStartAt);
-        _movingBlock = null;
+        var newStartAt = _vm.WeekStart.AddDays(dayIdx).AddMinutes(slotIdx * SlotMinutes);
+        _vm.MoveTimedBlock(movingBlock.Id, newStartAt);
         e.Handled = true;
+    }
+
+    private void OnTimedCardLostMouseCapture(object sender, MouseEventArgs e)
+    {
+        if (sender is not Border card) return;
+        DetachTimedCardDragHandlers(card);
+        if (_movingBlock == null || _isMovingAllDay) return;
+        _movingBlock = null;
+        RenderTimedBlocks();
+    }
+
+    private void DetachTimedCardDragHandlers(Border card)
+    {
+        card.MouseMove -= OnTimedCardMouseMove;
+        card.MouseLeftButtonUp -= OnTimedCardMouseUp;
+        card.LostMouseCapture -= OnTimedCardLostMouseCapture;
     }
 
     // ─── AllDay ブロック移動 ─────────────────────────────────────────
@@ -1193,9 +1226,14 @@ public partial class WeekGridControl : WpfUserControl
         _moveStartCanvasLeft = Canvas.GetLeft(card);
         _isMovingAllDay = true;
 
-        card.CaptureMouse();
+        if (!card.CaptureMouse())
+        {
+            _movingBlock = null;
+            return;
+        }
         card.MouseMove += OnAllDayCardMouseMove;
         card.MouseLeftButtonUp += OnAllDayCardMouseUp;
+        card.LostMouseCapture += OnAllDayCardLostMouseCapture;
         e.Handled = true;
     }
 
@@ -1212,10 +1250,12 @@ public partial class WeekGridControl : WpfUserControl
 
     private void OnAllDayCardMouseUp(object sender, MouseButtonEventArgs e)
     {
-        if (_movingBlock == null || !_isMovingAllDay || sender is not Border card) return;
+        if (sender is not Border card) return;
+        DetachAllDayCardDragHandlers(card);
         card.ReleaseMouseCapture();
-        card.MouseMove -= OnAllDayCardMouseMove;
-        card.MouseLeftButtonUp -= OnAllDayCardMouseUp;
+        var movingBlock = _movingBlock;
+        _movingBlock = null;
+        if (movingBlock == null || !_isMovingAllDay) return;
 
         int delta = 0;
         if (_dayColWidth > 0)
@@ -1226,11 +1266,26 @@ public partial class WeekGridControl : WpfUserControl
             delta = newDay - origDrawDay;
         }
         if (delta != 0)
-            _vm?.MoveAllDayBlock(_movingBlock.Id, delta);
+            _vm?.MoveAllDayBlock(movingBlock.Id, delta);
         else
             DrawAllDayLane(); // 元の位置に戻す
-        _movingBlock = null;
         e.Handled = true;
+    }
+
+    private void OnAllDayCardLostMouseCapture(object sender, MouseEventArgs e)
+    {
+        if (sender is not Border card) return;
+        DetachAllDayCardDragHandlers(card);
+        if (_movingBlock == null || !_isMovingAllDay) return;
+        _movingBlock = null;
+        DrawAllDayLane();
+    }
+
+    private void DetachAllDayCardDragHandlers(Border card)
+    {
+        card.MouseMove -= OnAllDayCardMouseMove;
+        card.MouseLeftButtonUp -= OnAllDayCardMouseUp;
+        card.LostMouseCapture -= OnAllDayCardLostMouseCapture;
     }
 
     // ─── AllDay 空セル 範囲ドラッグ (横スワイプ → タスク選択) ────────
@@ -1262,10 +1317,17 @@ public partial class WeekGridControl : WpfUserControl
     private void OnAllDayMouseUp(object sender, MouseButtonEventArgs e)
     {
         if (!_isDraggingAllDayRange) return;
-        AllDayCanvas.ReleaseMouseCapture();
         _isDraggingAllDayRange = false;
+        AllDayCanvas.ReleaseMouseCapture();
         AllDaySelectionCanvas.Children.Clear();
         e.Handled = true;
+    }
+
+    private void OnAllDayLostMouseCapture(object sender, MouseEventArgs e)
+    {
+        if (!_isDraggingAllDayRange) return;
+        _isDraggingAllDayRange = false;
+        AllDaySelectionCanvas.Children.Clear();
     }
 
     private void OnAllDayRightClick(object sender, MouseButtonEventArgs e)
@@ -1400,7 +1462,7 @@ public partial class WeekGridControl : WpfUserControl
             Fill = new SolidColorBrush(Color.FromArgb(0x40, 0x00, 0x91, 0xFF)),
             Stroke = new SolidColorBrush(Color.FromArgb(0x80, 0x00, 0x91, 0xFF)),
             StrokeThickness = 1,
-            Width = _dayColWidth - 2,
+            Width = Math.Max(0, _dayColWidth - 2),
             Height = (endSlot - startSlot) * SlotHeight,
         };
         Canvas.SetLeft(_selectionRect, TimeColWidth + curDay * _dayColWidth);
@@ -1412,10 +1474,17 @@ public partial class WeekGridControl : WpfUserControl
     private void OnTimeMouseUp(object sender, MouseButtonEventArgs e)
     {
         if (!_isDraggingTimeRange) return;
-        TimeDropCanvas.ReleaseMouseCapture();
         _isDraggingTimeRange = false;
+        TimeDropCanvas.ReleaseMouseCapture();
         TimeSelectionCanvas.Children.Clear();
         e.Handled = true;
+    }
+
+    private void OnTimeLostMouseCapture(object sender, MouseEventArgs e)
+    {
+        if (!_isDraggingTimeRange) return;
+        _isDraggingTimeRange = false;
+        TimeSelectionCanvas.Children.Clear();
     }
 
     private void OnTimeRightClick(object sender, MouseButtonEventArgs e)
@@ -1595,7 +1664,7 @@ public partial class WeekGridControl : WpfUserControl
         _laneIndexMap.Clear();
         var lanes = new List<DateTime>();
 
-        foreach (var b in blocks.OrderBy(x => x.StartDate))
+        foreach (var b in blocks.Where(x => x.StartDate.HasValue && x.EndDate.HasValue).OrderBy(x => x.StartDate))
         {
             int placed = -1;
             for (int i = 0; i < lanes.Count; i++)

@@ -43,7 +43,7 @@ public class ListProjectsTool : ICuriaAgentTool
     {
         Name = "list_projects", RiskLevel = ToolRiskLevel.ReadOnly,
         Description = "Lists managed projects with tier, category, focus age, decision-log count, and git-change status.",
-        ParametersSchema = "{}"
+        ParametersSchema = """{"type":"object","properties":{},"additionalProperties":false}"""
     };
     public async Task<AgentToolResult> ExecuteAsync(JsonObject arguments, CancellationToken ct)
     {
@@ -65,7 +65,7 @@ public class GetTodayTasksTool : ICuriaAgentTool
     {
         Name = "get_today_tasks", IsAdvertised = false, DeprecatedSince = "2026-07-12", RiskLevel = ToolRiskLevel.ReadOnly,
         Description = "Gets prioritized outstanding tasks. Optionally filter bucket: overdue, today, soon, or normal.",
-        ParametersSchema = "{\"bucket\":\"optional: overdue|today|soon|normal\",\"limit\":\"optional number\"}"
+        ParametersSchema = """{"type":"object","properties":{"bucket":{"type":"string","enum":["overdue","today","soon","normal"],"description":"Optional due bucket filter."},"limit":{"type":"integer","description":"Optional maximum number of tasks."}},"additionalProperties":false}"""
     };
     public async Task<AgentToolResult> ExecuteAsync(JsonObject arguments, CancellationToken ct)
     {
@@ -93,7 +93,7 @@ public class GetProjectTasksTool : ICuriaAgentTool
     {
         Name = "get_project_tasks", IsAdvertised = false, DeprecatedSince = "2026-07-12", RiskLevel = ToolRiskLevel.ReadOnly,
         Description = "Gets parsed tasks from a project's tasks.md. Optional workstream and status filters are supported.",
-        ParametersSchema = "{\"project\": \"required project name\", \"workstream\": \"optional id\", \"status\": \"optional: in_progress|not_started|completed|collaborating\"}"
+        ParametersSchema = """{"type":"object","properties":{"project":{"type":"string","description":"Project name."},"workstream":{"type":"string","description":"Optional workstream id."},"status":{"type":"string","enum":["in_progress","not_started","completed","collaborating"],"description":"Optional task status filter."}},"required":["project"],"additionalProperties":false}"""
     };
     public async Task<AgentToolResult> ExecuteAsync(JsonObject arguments, CancellationToken ct)
     {
@@ -137,7 +137,7 @@ public class SearchDecisionLogsTool : ICuriaAgentTool
     {
         Name = "search_decision_logs", IsAdvertised = false, DeprecatedSince = "2026-07-12", RiskLevel = ToolRiskLevel.ReadOnly,
         Description = "Searches decision logs by keyword, optionally restricted to one project.",
-        ParametersSchema = "{\"query\": \"required search keywords\", \"project\": \"optional project name\"}"
+        ParametersSchema = """{"type":"object","properties":{"query":{"type":"string","description":"Search keywords."},"project":{"type":"string","description":"Optional project name."}},"required":["query"],"additionalProperties":false}"""
     };
     public async Task<AgentToolResult> ExecuteAsync(JsonObject arguments, CancellationToken ct)
     {
@@ -175,7 +175,7 @@ public class AskKnowledgeBaseTool : ICuriaAgentTool
     {
         Name = "ask_knowledge_base", IsAdvertised = false, DeprecatedSince = "2026-07-12", RiskLevel = ToolRiskLevel.ReadOnly,
         Description = "Answers open-ended questions from indexed project knowledge, with source citations.",
-        ParametersSchema = "{\"question\": \"required question\"}"
+        ParametersSchema = """{"type":"object","properties":{"question":{"type":"string","description":"Question to answer."}},"required":["question"],"additionalProperties":false}"""
     };
     public async Task<AgentToolResult> ExecuteAsync(JsonObject arguments, CancellationToken ct)
     {
@@ -203,7 +203,7 @@ public class GetTasksTool : ICuriaAgentTool
     {
         Name = "get_tasks", RiskLevel = ToolRiskLevel.ReadOnly,
         Description = "Gets task references from the prioritized today queue or a project's tasks.md.",
-        ParametersSchema = "{\"scope\":\"required: today_queue|project\",\"project\":\"optional project name; required when scope is project\",\"workstream\":\"optional workstream id\",\"status\":\"optional: in_progress|not_started|completed|collaborating\",\"due_bucket\":\"optional: overdue|today|soon|normal\",\"limit\":\"optional number\"}"
+        ParametersSchema = """{"type":"object","properties":{"scope":{"type":"string","enum":["today_queue","project"],"description":"Task scope."},"project":{"type":"string","description":"Optional project name; required when scope is project."},"workstream":{"type":"string","description":"Optional workstream id."},"status":{"type":"string","enum":["in_progress","not_started","completed","collaborating"],"description":"Optional task status filter."},"due_bucket":{"type":"string","enum":["overdue","today","soon","normal"],"description":"Optional due bucket filter."},"limit":{"type":"integer","description":"Optional maximum number of tasks."}},"required":["scope"],"additionalProperties":false}"""
     };
 
     public async Task<AgentToolResult> ExecuteAsync(JsonObject arguments, CancellationToken ct)
@@ -265,7 +265,7 @@ public class SearchKnowledgeTool : ICuriaAgentTool
     {
         Name = "search_knowledge", RiskLevel = ToolRiskLevel.ReadOnly,
         Description = "Searches primary project knowledge and returns source citations without generating an LLM answer.",
-        ParametersSchema = "{\"query\":\"required search text\",\"source_types\":\"optional array: decision|wiki|task|focus|notes\",\"project\":\"optional project name\",\"limit\":\"optional number\",\"include_content\":\"optional true|false\"}"
+        ParametersSchema = """{"type":"object","properties":{"query":{"type":"string","description":"Search text."},"source_types":{"type":"array","items":{"type":"string","enum":["decision","wiki","task","focus","notes"]},"description":"Optional source type filters."},"project":{"type":"string","description":"Optional project name."},"limit":{"type":"integer","description":"Optional maximum number of results."},"include_content":{"type":"boolean","description":"Whether to include source content."}},"required":["query"],"additionalProperties":false}"""
     };
 
     public async Task<AgentToolResult> ExecuteAsync(JsonObject arguments, CancellationToken ct)

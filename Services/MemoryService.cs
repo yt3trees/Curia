@@ -7,13 +7,7 @@ using Curia.Models;
 
 namespace Curia.Services;
 
-public sealed record MemoryHighlight(ProjectInfo Project, string Stream, string Text, string Details, DateTimeOffset Time, bool Review)
-{
-    public string Scope { get; init; } = "";
-    public string Body { get; init; } = "";
-    public int Count { get; init; }
-    public bool Failed { get; init; }
-}
+public sealed record MemoryHighlight(ProjectInfo Project, string Stream, string Text, string Details, DateTimeOffset Time, bool Review);
 
 public sealed partial class MemoryService(ConfigService config, ProjectDiscoveryService discovery,
     CollaborationPaths paths, TaskCommandService commands, AsanaSyncService sync, AsanaTaskParser parser) : IDisposable
@@ -116,16 +110,15 @@ public sealed partial class MemoryService(ConfigService config, ProjectDiscovery
                     var scope = p.DisplayName + (id == "" ? "" : " / " + id);
                     var last = snapshot.Entries.LastOrDefault(e => e.State is "Daily" or "Approved");
                     if (last != null)
-                        highlights.Add(new(p, id, $"Resume · {scope} · {last.Text}", Describe(last), last.Received, false) { Scope = scope, Body = last.Text });
+                        highlights.Add(new(p, id, $"Resume · {scope} · {last.Text}", Describe(last), last.Received, false));
                     var count = snapshot.Entries.Count(e => e.State is "Review" or "Stale") +
                         Proposals(snapshot).Count(r => r.State is "Pending" or "Check outcome" or "Sync pending" or "Applying");
                     if (count > 0)
-                        highlights.Add(new(p, id, $"Needs review · {scope} ({count})", snapshot.Status, DateTimeOffset.Now, true) { Scope = scope, Count = count });
+                        highlights.Add(new(p, id, $"Needs review · {scope} ({count})", snapshot.Status, DateTimeOffset.Now, true));
                 }
                 catch (Exception ex)
                 {
-                    highlights.Add(new(p, id, $"Needs review · {p.DisplayName} {id} · Refresh failed", ex.Message, DateTimeOffset.Now, true)
-                        { Scope = p.DisplayName + (id == "" ? "" : " / " + id), Failed = true });
+                    highlights.Add(new(p, id, $"Needs review · {p.DisplayName} {id} · Refresh failed", ex.Message, DateTimeOffset.Now, true));
                 }
             }
             Highlights = highlights.OrderByDescending(h => h.Time).ToArray();
@@ -203,11 +196,24 @@ public sealed partial class MemoryService(ConfigService config, ProjectDiscovery
         {
             if (!Safe(relative, 240) || relative.Split('/','\\').Any(x => x.StartsWith('.')))
                 throw new InvalidDataException("Invalid evidence.");
+            CollaborationPaths.NestedLinkException? linkError = null;
             foreach (var root in roots)
             {
-                var file = new FileInfo(CollaborationPaths.Child(root, relative));
+                string candidate;
+                try
+                {
+                    candidate = CollaborationPaths.Child(root, relative);
+                }
+                catch (CollaborationPaths.NestedLinkException ex)
+                {
+                    linkError ??= ex;
+                    continue;
+                }
+                var file = new FileInfo(candidate);
                 if (file.Exists) return $"{file.Length}/{file.LastWriteTimeUtc.Ticks}";
             }
+            if (linkError != null)
+                throw linkError;
             return "missing";
         }).ToArray();
     }
@@ -306,9 +312,16 @@ public sealed partial class MemoryService(ConfigService config, ProjectDiscovery
         if (!Directory.Exists(dir)) return;
         foreach (var file in Directory.EnumerateFiles(dir, "*.json"))
         {
-            var path = ProposalPath(folder, Path.GetFileNameWithoutExtension(file));
-            var receipt = Load<ProposalReceipt?>(path, null);
-            if (receipt?.State == "Pending") Store(path, receipt with { State = "Expired" });
+            try
+            {
+                var path = ProposalPath(folder, Path.GetFileNameWithoutExtension(file));
+                var receipt = Load<ProposalReceipt?>(path, null);
+                if (receipt?.State == "Pending") Store(path, receipt with { State = "Expired" });
+            }
+            catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException or ArgumentException)
+            {
+                System.Diagnostics.Debug.WriteLine($"[MemoryService] Skipping invalid proposal during expire {file}: {ex.Message}");
+            }
         }
     }
 

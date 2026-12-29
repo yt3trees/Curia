@@ -30,7 +30,7 @@ public class UpdateCurrentFocusTool : ICuriaAgentTool
         CapabilityRequirements = AgentToolCapability.Asana | AgentToolCapability.UiReview,
         RiskLevel = ToolRiskLevel.Write,
         Description = "Generates a current_focus.md update from Asana data plus recent activity signals (pinned folder files, work folders, git, quick captures). After approval, a diff review must be applied before any file is changed.",
-        ParametersSchema = "{\"project\":\"required project name\",\"workstream\":\"optional workstream id\",\"context\":\"optional user context to prioritize\"}"
+        ParametersSchema = """{"type":"object","properties":{"project":{"type":"string","description":"Project name."},"workstream":{"type":"string","description":"Optional workstream id."},"context":{"type":"string","description":"Optional user context to prioritize."}},"required":["project"],"additionalProperties":false}"""
     };
 
     public async Task<AgentToolResult> ExecuteAsync(JsonObject arguments, CancellationToken ct)
@@ -93,7 +93,7 @@ public class AppendDecisionLogTool : ICuriaAgentTool
         Aliases = ["append_decision_log"],
         RiskLevel = ToolRiskLevel.Write,
         Description = "Generates a structured decision log draft and saves it only after the user accepts the review dialog.",
-        ParametersSchema = "{\"project\":\"required project name\",\"decision\":\"required decision details\",\"workstream\":\"optional workstream id\",\"status\":\"optional Confirmed or Tentative\",\"trigger\":\"optional decision trigger\"}"
+        ParametersSchema = """{"type":"object","properties":{"project":{"type":"string","description":"Project name."},"decision":{"type":"string","description":"Decision details."},"workstream":{"type":"string","description":"Optional workstream id."},"status":{"type":"string","enum":["Confirmed","Tentative"],"description":"Optional decision status (default Confirmed)."},"trigger":{"type":"string","description":"Optional decision trigger."}},"required":["project","decision"],"additionalProperties":false}"""
     };
 
     public async Task<AgentToolResult> ExecuteAsync(JsonObject arguments, CancellationToken ct)
@@ -147,7 +147,7 @@ public class CompleteTaskTool(TaskCommandService commands, TaskCompletionUndoSto
     {
         Name = "complete_task", RiskLevel = ToolRiskLevel.Write,
         Description = "Complete one task after approval. Copy exact references from get_tasks. Undo expires after 15 minutes.",
-        ParametersSchema = """{"task_id":"required","project":"display name","workstream":"id or empty","version":"required row version"}"""
+        ParametersSchema = """{"type":"object","properties":{"task_id":{"type":"string","description":"Task id from get_tasks."},"project":{"type":"string","description":"Project display name."},"workstream":{"type":"string","description":"Workstream id or empty string."},"version":{"type":"string","description":"Row version from get_tasks."}},"required":["task_id","version"],"additionalProperties":false}"""
     };
 
     internal static Task<TodayQueueTask?> Resolve(TaskCommandService service, JsonObject args, CancellationToken ct)
@@ -176,7 +176,7 @@ public class ChangeTaskDueTool(TaskCommandService commands) : ICuriaAgentTool
     {
         Name = "change_task_due", RiskLevel = ToolRiskLevel.Write,
         Description = "Change a task deadline after approval. Never use for a personal reminder or check-in.",
-        ParametersSchema = """{"task_id":"required","project":"display name","workstream":"id or empty","version":"required","due_on":"YYYY-MM-DD","due_at":"ISO timestamp with offset","clear":"boolean. Supply exactly one deadline or explicit clear"}"""
+        ParametersSchema = """{"type":"object","properties":{"task_id":{"type":"string","description":"Task id from get_tasks."},"project":{"type":"string","description":"Project display name."},"workstream":{"type":"string","description":"Workstream id or empty string."},"version":{"type":"string","description":"Row version from get_tasks."},"due_on":{"type":"string","description":"Optional YYYY-MM-DD deadline."},"due_at":{"type":"string","description":"Optional ISO timestamp with offset."},"clear":{"type":"boolean","description":"Supply true to clear the deadline. Supply exactly one deadline or explicit clear."}},"required":["task_id","version"],"additionalProperties":false}"""
     };
 
     public async Task<AgentToolResult> ExecuteAsync(JsonObject arguments, CancellationToken ct)
@@ -206,7 +206,7 @@ public class UndoTaskCompletionTool : ICuriaAgentTool
         Name = "undo_task_completion",
         RiskLevel = ToolRiskLevel.Write,
         Description = "Restores a task completed by complete_task, using its unexpired undo token.",
-        ParametersSchema = "{\"undo_token\":\"required token returned by complete_task\"}"
+        ParametersSchema = """{"type":"object","properties":{"undo_token":{"type":"string","description":"Token returned by complete_task."}},"required":["undo_token"],"additionalProperties":false}"""
     };
 
     public async Task<AgentToolResult> ExecuteAsync(JsonObject arguments, CancellationToken ct)
