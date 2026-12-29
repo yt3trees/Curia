@@ -843,7 +843,7 @@
                                                 <ComboBox Style="{StaticResource InputComboBox}" MinWidth="124" Margin="0,0,8,0"
                                                           ItemsSource="{Binding ApproveCategories}"
                                                           SelectedItem="{Binding SelectedApproveCategory}"
-                                                          IsEnabled="{Binding CanActOnEntry}"
+                                                          IsEnabled="{Binding CanApproveEntry}"
                                                           TextSearch.TextPath="Label"
                                                           ToolTip="{DynamicResource Str_Memory_MemoryCategory}" AutomationProperties.Name="{DynamicResource Str_Memory_ApproveCategory}">
                                                     <ComboBox.ItemTemplate>
@@ -864,7 +864,7 @@
                                                 </ComboBox>
                                                 <ui:Button Style="{StaticResource PrimaryButton}" Content="{DynamicResource Str_Memory_Approve}"
                                                            Command="{Binding ApproveEntryCommand}"
-                                                           IsEnabled="{Binding CanActOnEntry}"/>
+                                                           IsEnabled="{Binding CanApproveEntry}"/>
                                                 <ui:Button Style="{StaticResource SecondaryButton}" Content="{DynamicResource Str_Memory_SaveEdit}" Margin="8,0,0,0"
                                                            Command="{Binding ReviewCommand}" CommandParameter="Correct"
                                                            IsEnabled="{Binding CanActOnEntry}"/>

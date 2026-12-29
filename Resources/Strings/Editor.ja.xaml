@@ -243,6 +243,8 @@
     <sys:String x:Key="Str_Memory_ProposalStateFailed">失敗</sys:String>
     <sys:String x:Key="Str_Memory_ProposalStateRejected">却下済み</sys:String>
     <sys:String x:Key="Str_Memory_ProposalStateExpired">期限切れ</sys:String>
+    <sys:String x:Key="Str_Memory_ApproveBlockedStale">根拠のファイルが後から変わったか、見つからないため承認できません。編集を保存しても承認できるようにはなりません。却下するか、AI に出し直してもらってください。</sys:String>
+    <sys:String x:Key="Str_Memory_ApproveEvidenceChanged">承認できませんでした。根拠のファイルが変わったか、見つかりません。更新ボタンで最新の状態を確認してください。</sys:String>
     <sys:String x:Key="Str_Memory_ApproveOutcomeFormat">承認すると、{0} と目次の MEMORY.md に載ります。自分で書いた意思決定ログやタスクは変わりません。</sys:String>
     <sys:String x:Key="Str_Memory_ApproveOutcomeShared">AI が「前回の続き」で読む要約にも、関連する記録として載りやすくなります。</sys:String>
     <sys:String x:Key="Str_Memory_ApproveOutcomeNotShared">今の接続設定ではハンドオフを共有していないため、AI には渡りません。</sys:String>

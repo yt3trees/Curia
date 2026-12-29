@@ -1,5 +1,6 @@
 using System.IO;
 using System.Text;
+using Curia.Helpers;
 using Curia.Models;
 
 namespace Curia.Services;
@@ -41,10 +42,11 @@ public sealed partial class MemoryService
             case "Reject": Replace(entry, "Rejected"); break;
             case "Correct":
                 if (!Safe(correction, 600)) throw new IOException("Enter a short correction without secrets.");
-                Replace(entry, "Review", text: correction);
+                // Editing the summary does not refresh the evidence, so a stale record stays stale.
+                Replace(entry, entry.State == "Stale" ? "Stale" : "Review", text: correction);
                 break;
             case "Fact": case "Lesson": case "Preference": case "Decision":
-                if (entry.State == "Stale") throw new IOException("Evidence changed. Submit a fresh handoff.");
+                if (entry.State == "Stale") throw new IOException(Loc.Get("Str_Memory_ApproveBlockedStale"));
                 if (entry.Note.Supersedes is { } previous && entry.State != "Approved")
                 {
                     var old = ledger.Entries.SingleOrDefault(e => e.Note.RequestId == previous);

@@ -441,7 +441,7 @@ public sealed partial class MemoryService(ConfigService config, ProjectDiscovery
                 {
                     var versions = Check(selected.Note, scope, options.AllRoots());
                     if (versions.Contains("missing") || !versions.SequenceEqual(selected.EvidenceVersions))
-                        throw new IOException("Evidence changed. Review new evidence first.");
+                        throw new IOException(Loc.Get("Str_Memory_ApproveEvidenceChanged"));
                 }
                 Review(ledger, selected, action, correction);
                 Wake();
@@ -461,7 +461,8 @@ public sealed partial class MemoryService(ConfigService config, ProjectDiscovery
                     !Directory.Exists(CollaborationPaths.Child(project.Path, subdir))) throw new IOException("Work root unavailable.");
             }
             if (options.Intake) status = Collect(folder, scope, options, ledger);
-            foreach (var item in ledger.Entries.Where(e => e.State is "Daily" or "Approved").ToList())
+            // Pending reviews are checked too: they cannot be approved once their evidence changes.
+            foreach (var item in ledger.Entries.Where(e => e.State is "Daily" or "Approved" or "Review").ToList())
             {
                 string[] current;
                 try { current = Check(item.Note, scope, activeRoots); }

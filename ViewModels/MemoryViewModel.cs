@@ -183,13 +183,16 @@ public partial class MemoryViewModel : ObservableObject
     public bool HasSelectedEntry => Entry != null;
     public bool CanActOnEntry => Ready && Entry != null && Entry.State is not ("Excluded" or "Rejected" or "Superseded");
 
-    /// <summary>What approving the selected handoff changes, shown next to the Approve button.</summary>
+    public bool CanApproveEntry => CanActOnEntry && Entry?.State != "Stale";
+
+    /// <summary>What approving the selected handoff changes, or why it cannot be approved. Shown below the Approve button.</summary>
     public string ApproveOutcome
     {
         get
         {
-            // Stale and closed entries cannot be approved. The state description explains why.
-            if (Entry == null || Entry.State is "Stale" or "Excluded" or "Rejected" or "Superseded") return "";
+            if (Entry?.State == "Stale") return Loc.Get("Str_Memory_ApproveBlockedStale");
+            // Closed entries cannot be approved. The state description explains why.
+            if (Entry == null || Entry.State is "Excluded" or "Rejected" or "Superseded") return "";
             var category = SelectedApproveCategory?.Key ?? "Fact";
             var file = category == "Decision" ? "decision_log/approved.md" : "memory/" + category + ".md";
             var shared = Snapshot?.Options is { Enabled: true, ShareHandoffs: true };
@@ -650,6 +653,7 @@ public partial class MemoryViewModel : ObservableObject
         OnPropertyChanged(nameof(HasSelectedEntry));
         OnPropertyChanged(nameof(ApproveOutcome));
         OnPropertyChanged(nameof(CanActOnEntry));
+        OnPropertyChanged(nameof(CanApproveEntry));
         OnPropertyChanged(nameof(CanKeepAsFollowUp));
         OnPropertyChanged(nameof(HasEntryEvidence));
         OnPropertyChanged(nameof(HasEntryNext));
@@ -730,6 +734,7 @@ public partial class MemoryViewModel : ObservableObject
         OnPropertyChanged(nameof(CanPreviewConsolidation));
         OnPropertyChanged(nameof(CanConfirmConsolidation));
         OnPropertyChanged(nameof(CanActOnEntry));
+        OnPropertyChanged(nameof(CanApproveEntry));
         OnPropertyChanged(nameof(CanKeepAsFollowUp));
     }
 

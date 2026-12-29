@@ -243,6 +243,8 @@
     <sys:String x:Key="Str_Memory_ProposalStateFailed">Failed</sys:String>
     <sys:String x:Key="Str_Memory_ProposalStateRejected">Rejected</sys:String>
     <sys:String x:Key="Str_Memory_ProposalStateExpired">Expired</sys:String>
+    <sys:String x:Key="Str_Memory_ApproveBlockedStale">Cannot approve: an evidence file changed later or is missing. Saving an edit does not clear this. Reject it, or ask the AI to submit it again.</sys:String>
+    <sys:String x:Key="Str_Memory_ApproveEvidenceChanged">Not approved: an evidence file changed or is missing. Refresh to see the current state.</sys:String>
     <sys:String x:Key="Str_Memory_ApproveOutcomeFormat">Approving lists this in {0} and the MEMORY.md index. Your own decision logs and tasks do not change.</sys:String>
     <sys:String x:Key="Str_Memory_ApproveOutcomeShared">It is also more likely to appear as a related record in the resume summary AI tools read.</sys:String>
     <sys:String x:Key="Str_Memory_ApproveOutcomeNotShared">Handoffs are not shared under the current connection settings, so AI tools will not see it.</sys:String>
