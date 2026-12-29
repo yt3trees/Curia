@@ -88,7 +88,7 @@ https://github.com/user-attachments/assets/d97fde00-32ae-4220-90e0-9a25c34de40a
 - 状態同期、サブフォルダ単位の配備、全プロジェクト一括配備、ライブラリZIPのImport/Export、AI Builder(AI機能有効時のみ)に対応しています。
 - AI Builder では Agent または Context Rule のどちらを生成するかをラジオボタンで選択できます。Ctrl+Enter で Generate を実行でき、名前と説明はAIが自動補完します。
 - 配備マトリクスの各行に `All` チェックボックスが追加され、全CLIをまとめて ON/OFF できます。
-- Agent Hub はスキルを `.claude/skills` (Claude)、`.agents/skills` (共通フォルダーです。Codex と Antigravity のチェックは連動し、Copilot CLI も読み込みます)、`.github/skills` (Copilot) に配備します。グローバルでは `~/.claude/skills` (Claude)、`~/.agents/skills` (Codex)、`~/.copilot/skills` (Copilot)、`~/.gemini/config/skills` (Antigravity) に配備します。Antigravity は `~/.agents/skills` も読み込みますが、グローバルでは Codex と Antigravity のチェックは連動しません。
+- Agent Hub はスキルを `.claude/skills` (Claude)、`.agents/skills` (Codex、Antigravity、Copilot CLI が読み込む共通フォルダーです。プロジェクトとフォルダーでは Antigravity も同じ場所なので、チェックが連動します)、`.github/skills` (Copilot) に配備します。グローバルでは `~/.claude/skills` (Claude)、`~/.agents/skills` (.agents)、`~/.copilot/skills` (Copilot)、`~/.gemini/config/skills` (Antigravity) に配備します。Antigravity は `~/.agents/skills` も読み込みますが、グローバルでは .agents のチェックと連動しません。
 - Agent Hub 上部の ? ボタンで、ツールごとのスキルの配置先(プロジェクトとグローバル)と、ほかに読む場所の一覧を表示できます。
 - ライブラリのインポートは ZIP、エージェントやスキルを含むフォルダー、スキルフォルダー (`SKILL.md` を含むフォルダー) に対応しています。保存される `.md` ファイルには YAML frontmatter が含まれるため、配備せずにそのまま利用できます。
 

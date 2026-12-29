@@ -145,8 +145,11 @@
     <sys:String x:Key="Str_AgentHub_DeployHintInstallFormat">Checking a box installs it in {0} right away. Clearing a box removes it.</sys:String>
     <sys:String x:Key="Str_AgentHub_DeployHintChooseFolder">Choose a folder to see what is installed in it.</sys:String>
     <sys:String x:Key="Str_AgentHub_DeployHintChooseProject">Choose a project to see what is installed in it.</sys:String>
-    <sys:String x:Key="Str_AgentHub_SkillSharedNoteProject">For skills, .agents/skills is a shared folder. The Codex and Antigravity checkboxes change together. Copilot CLI reads it too.</sys:String>
-    <sys:String x:Key="Str_AgentHub_SkillSharedNoteGlobal">For skills, ~/.agents/skills is a shared folder. Copilot CLI and Antigravity also read skills installed with the Codex checkbox.</sys:String>
+    <sys:String x:Key="Str_AgentHub_SkillSharedNoteProject">For skills, .agents is a shared folder read by Codex, Antigravity and Copilot CLI. In projects and folders Antigravity uses the same place, so the two checkboxes change together.</sys:String>
+    <sys:String x:Key="Str_AgentHub_SkillSharedNoteGlobal">For skills, .agents (~/.agents/skills) is a shared folder read by Codex, Antigravity and Copilot CLI.</sys:String>
+    <sys:String x:Key="Str_AgentHub_CliAgentsFolder">.agents</sys:String>
+    <sys:String x:Key="Str_AgentHub_CliAgentsFolderTooltip">Shared folder (.agents/skills). Read by Codex, Antigravity and Copilot CLI</sys:String>
+    <sys:String x:Key="Str_AgentHub_AutoNameForAgentsFormat">{0} for .agents</sys:String>
     <sys:String x:Key="Str_AgentHub_Help">Where skills are stored</sys:String>
     <sys:String x:Key="Str_AgentHub_HelpSubtitle">Where Curia installs skills, and where else each tool looks.</sys:String>
     <sys:String x:Key="Str_AgentHub_HelpColTool">Tool</sys:String>
@@ -165,7 +168,7 @@
     <sys:String x:Key="Str_AgentHub_HelpAntigravityAlso">~/.agents/skills</sys:String>
     <sys:String x:Key="Str_AgentHub_HelpNone">-</sys:String>
     <sys:String x:Key="Str_AgentHub_HelpNote1">.agents/skills is a shared folder, not tied to one tool.</sys:String>
-    <sys:String x:Key="Str_AgentHub_HelpNote2">At project and folder scope, Codex and Antigravity use the same place, so their checkboxes change together. At global scope they do not.</sys:String>
+    <sys:String x:Key="Str_AgentHub_HelpNote2">In projects and folders, .agents and Antigravity are the same place, so their checkboxes change together. At global scope they do not.</sys:String>
     <sys:String x:Key="Str_AgentHub_HelpNote3">The official list for Copilot in VS Code does not include .agents/skills. For skills you use with Copilot, check Copilot as well.</sys:String>
     <sys:String x:Key="Str_AgentHub_KindAgent">agent</sys:String>
     <sys:String x:Key="Str_AgentHub_KindRule">rule</sys:String>

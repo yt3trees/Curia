@@ -276,16 +276,10 @@ public class AgentDeploymentService
     public void UndeploySkill(DeploymentTarget target, SkillDefinition def, CliTarget cli)
     {
         var (skillsBaseDir, targetSkillDir) = ResolveSkillWriteDirAndBase(target, cli, def.Id);
-        var legacy = ResolveLegacyCodexSkillDirAndBase(target, cli, def.Id);
         try
         {
             DeleteSkillDirectory(skillsBaseDir, targetSkillDir, def.Name);
             UpdateGitExclude(target, targetSkillDir, isDirectory: true, add: false);
-            if (legacy is { } legacyDir)
-            {
-                DeleteSkillDirectory(legacyDir.BaseDir, legacyDir.SkillDir, def.Name);
-                UpdateGitExclude(target, legacyDir.SkillDir, isDirectory: true, add: false);
-            }
             UpdateSkillState(target, def.Id, cli, deployed: false);
             SyncSharedSkillStates(target, def, cli, deployed: false);
         }
@@ -302,9 +296,7 @@ public class AgentDeploymentService
     public bool IsSkillDeployed(DeploymentTarget target, SkillDefinition def, CliTarget cli)
     {
         if (!AgentHubService.IsValidId(def.Id)) return false;
-        if (HasSkillFile(ResolveSkillWriteDir(target, cli, def.Id))) return true;
-        var legacy = ResolveLegacyCodexSkillDirAndBase(target, cli, def.Id);
-        return legacy is { } legacyDir && HasSkillFile(legacyDir.SkillDir);
+        return HasSkillFile(ResolveSkillWriteDir(target, cli, def.Id));
     }
 
     /// <summary>CLIs whose skill directory for this target is the same folder as the given CLI's (always includes it).</summary>
@@ -350,23 +342,12 @@ public class AgentDeploymentService
         Debug.WriteLine($"[SkillUndeploy] '{skillName}' ← {targetSkillDir}");
     }
 
-    // Updates state for other CLIs that share the same skill directory (e.g. Codex and Antigravity at project scope).
+    // Codex and Antigravity share one folder at project and folder scope, so they get the same state.
     private void SyncSharedSkillStates(DeploymentTarget target, SkillDefinition def, CliTarget cli, bool deployed)
     {
         foreach (var other in GetSkillSharingClis(target, def, cli))
         {
-            if (other == cli) continue;
-            try
-            {
-                if (deployed)
-                    UpdateSkillState(target, def.Id, other, deployed: true);
-                else if (!IsSkillDeployed(target, def, other))
-                    UpdateSkillState(target, def.Id, other, deployed: false);
-            }
-            catch (Exception ex)
-            {
-                Debug.WriteLine($"[SkillState] Skipped {other}: {ex.Message}");
-            }
+            if (other != cli) UpdateSkillState(target, def.Id, other, deployed);
         }
     }
 
@@ -387,19 +368,10 @@ public class AgentDeploymentService
         if (!AgentHubService.IsValidId(skillName))
             throw new ArgumentException($"Invalid skill ID: '{skillName}'.", nameof(skillName));
 
-        return BuildSkillDirPair(ResolveSkillsBaseDir(target, cli, legacy: false), skillName);
+        return BuildSkillDirPair(ResolveSkillsBaseDir(target, cli), skillName);
     }
 
-    // Codex skills used to live in <target>/.codex/skills. Returns that legacy location, or null when it is not separate.
-    private (string BaseDir, string SkillDir)? ResolveLegacyCodexSkillDirAndBase(DeploymentTarget target, CliTarget cli, string skillName)
-    {
-        if (cli != CliTarget.Codex) return null;
-        var current = ResolveSkillWriteDirAndBase(target, cli, skillName);
-        var legacy = BuildSkillDirPair(ResolveSkillsBaseDir(target, cli, legacy: true), skillName);
-        return string.Equals(legacy.SkillDir, current.SkillDir, StringComparison.OrdinalIgnoreCase) ? null : legacy;
-    }
-
-    private string ResolveSkillsBaseDir(DeploymentTarget target, CliTarget cli, bool legacy)
+    private string ResolveSkillsBaseDir(DeploymentTarget target, CliTarget cli)
     {
         if (target.ScopeType == DeploymentScopeType.Global)
         {
@@ -410,7 +382,7 @@ public class AgentDeploymentService
             if (cli == CliTarget.Copilot)
                 return Path.Combine(basePath, ".copilot", "skills");
             var trimmed = basePath.TrimEnd('\\', '/');
-            if (cli == CliTarget.Codex && !legacy
+            if (cli == CliTarget.Codex
                 && string.Equals(Path.GetFileName(trimmed), ".codex", StringComparison.OrdinalIgnoreCase))
                 return Path.Combine(Path.GetDirectoryName(trimmed) ?? trimmed, ".agents", "skills");
             return Path.Combine(basePath, "skills");
@@ -428,7 +400,7 @@ public class AgentDeploymentService
         var cliDirName = cli switch
         {
             CliTarget.Claude => ".claude",
-            CliTarget.Codex => legacy ? ".codex" : ".agents",
+            CliTarget.Codex => ".agents",
             CliTarget.Antigravity => ".agents",
             _ => ".claude"
         };

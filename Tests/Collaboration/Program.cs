@@ -238,39 +238,34 @@ Check(skMissing.SkillsImported == 0 && skMissing.Errors.Count == 1 && skMissing.
 var skDef = hub.GetSkillDefinitions().FirstOrDefault(s => s.Name == "Shared Demo")
     ?? throw new Exception("Imported skill Shared Demo is missing");
 var skAgentsDir = Path.Combine(skillFolder, ".agents", "skills", skDef.Id);
-var skLegacyDir = Path.Combine(skillFolder, ".codex", "skills", skDef.Id);
+var skCodexHomeDir = Path.Combine(skillFolder, ".codex", "skills", skDef.Id); // Curia never reads, writes or deletes this
 deployService.DeploySkill(skillTarget, skDef, CliTarget.Codex);
-Check(File.Exists(Path.Combine(skAgentsDir, "SKILL.md")) && !Directory.Exists(skLegacyDir),
-    "Codex skill installs to .agents/skills");
+Check(File.Exists(Path.Combine(skAgentsDir, "SKILL.md")), "Codex skill installs to .agents/skills");
 Check(deployService.GetSkillSharingClis(skillTarget, skDef, CliTarget.Codex).SequenceEqual(new[] { CliTarget.Codex, CliTarget.Antigravity }),
     "Codex skill reports Antigravity as sharing its directory");
 Check(deployService.IsSkillDeployed(skillTarget, skDef, CliTarget.Antigravity)
     && !deployService.IsSkillDeployed(skillTarget, skDef, CliTarget.Claude),
-    "Antigravity reports the shared Codex skill as installed");
+    "Antigravity reports the shared .agents skill as installed");
 deployService.UndeploySkill(skillTarget, skDef, CliTarget.Antigravity);
 Check(!Directory.Exists(skAgentsDir) && !deployService.IsSkillDeployed(skillTarget, skDef, CliTarget.Codex),
     "undeploying Antigravity also clears the shared skill for Codex");
-Directory.CreateDirectory(skLegacyDir);
-File.WriteAllText(Path.Combine(skLegacyDir, "SKILL.md"), "legacy copy");
-Check(deployService.IsSkillDeployed(skillTarget, skDef, CliTarget.Codex)
+Directory.CreateDirectory(skCodexHomeDir);
+File.WriteAllText(Path.Combine(skCodexHomeDir, "SKILL.md"), "copy in .codex/skills");
+Check(!deployService.IsSkillDeployed(skillTarget, skDef, CliTarget.Codex)
     && !deployService.IsSkillDeployed(skillTarget, skDef, CliTarget.Antigravity),
-    "legacy .codex/skills copy is reported for Codex only");
+    "a copy only in .codex/skills is not reported as installed");
 deployService.DeploySkill(skillTarget, skDef, CliTarget.Codex);
-Check(File.Exists(Path.Combine(skLegacyDir, "SKILL.md")) && File.Exists(Path.Combine(skAgentsDir, "SKILL.md")),
-    "Codex deploy writes .agents/skills and keeps the legacy copy");
-deployService.UndeploySkill(skillTarget, skDef, CliTarget.Codex);
-Check(!Directory.Exists(skLegacyDir) && !Directory.Exists(skAgentsDir) && !deployService.IsSkillDeployed(skillTarget, skDef, CliTarget.Codex),
-    "undeploying Codex removes the legacy copy and the .agents copy");
-deployService.DeploySkill(skillTarget, skDef, CliTarget.Codex);
-Directory.CreateDirectory(skLegacyDir);
-File.WriteAllText(Path.Combine(skLegacyDir, "SKILL.md"), "legacy copy");
+Check(File.Exists(Path.Combine(skAgentsDir, "SKILL.md"))
+    && File.ReadAllText(Path.Combine(skCodexHomeDir, "SKILL.md")) == "copy in .codex/skills",
+    "Codex install writes .agents/skills and leaves the .codex/skills copy intact");
 deployService.UndeploySkill(skillTarget, skDef, CliTarget.Antigravity);
-Check(!Directory.Exists(skAgentsDir) && !deployService.IsSkillDeployed(skillTarget, skDef, CliTarget.Antigravity)
-    && deployService.IsSkillDeployed(skillTarget, skDef, CliTarget.Codex) && File.Exists(Path.Combine(skLegacyDir, "SKILL.md")),
-    "undeploying Antigravity removes only the shared .agents copy and keeps the legacy Codex copy");
+Check(!Directory.Exists(skAgentsDir) && File.Exists(Path.Combine(skCodexHomeDir, "SKILL.md")),
+    "undeploying Antigravity removes only the .agents copy and leaves the .codex/skills copy intact");
+deployService.DeploySkill(skillTarget, skDef, CliTarget.Codex);
 deployService.UndeploySkill(skillTarget, skDef, CliTarget.Codex);
-Check(!Directory.Exists(skLegacyDir) && !deployService.IsSkillDeployed(skillTarget, skDef, CliTarget.Codex),
-    "cleanup after the legacy-plus-shared case");
+Check(!Directory.Exists(skAgentsDir) && !deployService.IsSkillDeployed(skillTarget, skDef, CliTarget.Codex)
+    && File.ReadAllText(Path.Combine(skCodexHomeDir, "SKILL.md")) == "copy in .codex/skills",
+    "installing then undeploying Codex leaves the .codex/skills copy intact (folder scope)");
 
 // Global scope: CodexBasePath ending in .codex maps to <parent>/.agents/skills; Antigravity keeps its own folder.
 var skGlobalProfile = new GlobalDeploymentProfile
@@ -283,21 +278,24 @@ var skGlobalProfile = new GlobalDeploymentProfile
 };
 var skGlobal = deployService.CreateGlobalTarget(skGlobalProfile);
 var skGlobalAgentsDir = Path.Combine(skGlobalRoot, ".agents", "skills", skDef.Id);
-var skGlobalLegacyDir = Path.Combine(skGlobalRoot, ".codex", "skills", skDef.Id);
+var skGlobalCodexHomeDir = Path.Combine(skGlobalRoot, ".codex", "skills", skDef.Id); // Curia never reads, writes or deletes this
 deployService.DeploySkill(skGlobal, skDef, CliTarget.Codex);
-Check(File.Exists(Path.Combine(skGlobalAgentsDir, "SKILL.md")) && !Directory.Exists(skGlobalLegacyDir),
+Check(File.Exists(Path.Combine(skGlobalAgentsDir, "SKILL.md")),
     "global Codex skill installs to <parent of .codex>/.agents/skills");
 Check(!deployService.IsSkillDeployed(skGlobal, skDef, CliTarget.Antigravity)
     && deployService.GetSkillSharingClis(skGlobal, skDef, CliTarget.Codex).SequenceEqual(new[] { CliTarget.Codex }),
     "global Antigravity state is unaffected by the Codex install");
-Directory.CreateDirectory(skGlobalLegacyDir);
-File.WriteAllText(Path.Combine(skGlobalLegacyDir, "SKILL.md"), "legacy copy");
-Check(deployService.IsSkillDeployed(skGlobal, skDef, CliTarget.Codex)
-    && !deployService.IsSkillDeployed(skGlobal, skDef, CliTarget.Antigravity),
-    "global legacy .codex/skills copy is reported for Codex only");
 deployService.UndeploySkill(skGlobal, skDef, CliTarget.Codex);
-Check(!Directory.Exists(skGlobalLegacyDir) && !Directory.Exists(skGlobalAgentsDir) && !deployService.IsSkillDeployed(skGlobal, skDef, CliTarget.Codex),
-    "global undeploy of Codex removes the legacy copy and the .agents copy");
+Directory.CreateDirectory(skGlobalCodexHomeDir);
+File.WriteAllText(Path.Combine(skGlobalCodexHomeDir, "SKILL.md"), "copy in .codex/skills");
+Check(!deployService.IsSkillDeployed(skGlobal, skDef, CliTarget.Codex)
+    && !deployService.IsSkillDeployed(skGlobal, skDef, CliTarget.Antigravity),
+    "global: a copy only in .codex/skills is not reported as installed");
+deployService.DeploySkill(skGlobal, skDef, CliTarget.Codex);
+deployService.UndeploySkill(skGlobal, skDef, CliTarget.Codex);
+Check(!Directory.Exists(skGlobalAgentsDir) && !deployService.IsSkillDeployed(skGlobal, skDef, CliTarget.Codex)
+    && File.ReadAllText(Path.Combine(skGlobalCodexHomeDir, "SKILL.md")) == "copy in .codex/skills",
+    "global: installing then undeploying Codex leaves the .codex/skills copy intact");
 var skNoAntigravity = deployService.CreateGlobalTarget(new GlobalDeploymentProfile
 {
     Id = "skill-check-no-antigravity",

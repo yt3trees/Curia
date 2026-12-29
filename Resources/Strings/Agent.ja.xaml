@@ -145,8 +145,11 @@
     <sys:String x:Key="Str_AgentHub_DeployHintInstallFormat">チェックを入れると {0} にすぐインストールされます。チェックを外すと削除されます。</sys:String>
     <sys:String x:Key="Str_AgentHub_DeployHintChooseFolder">インストール済みの内容を確認するにはフォルダーを選択してください。</sys:String>
     <sys:String x:Key="Str_AgentHub_DeployHintChooseProject">インストール済みの内容を確認するにはプロジェクトを選択してください。</sys:String>
-    <sys:String x:Key="Str_AgentHub_SkillSharedNoteProject">スキルの .agents/skills は共通フォルダーです。Codex と Antigravity のチェックは連動します。Copilot CLI もここを読み込みます。</sys:String>
-    <sys:String x:Key="Str_AgentHub_SkillSharedNoteGlobal">スキルの ~/.agents/skills は共通フォルダーです。Codex のチェックで入れたスキルは、Copilot CLI と Antigravity も読み込みます。</sys:String>
+    <sys:String x:Key="Str_AgentHub_SkillSharedNoteProject">スキルの .agents は共通フォルダーです。Codex、Antigravity、Copilot CLI が読み込みます。プロジェクトとフォルダーでは Antigravity も同じ場所なので、チェックが連動します。</sys:String>
+    <sys:String x:Key="Str_AgentHub_SkillSharedNoteGlobal">スキルの .agents (~/.agents/skills) は共通フォルダーです。Codex、Antigravity、Copilot CLI が読み込みます。</sys:String>
+    <sys:String x:Key="Str_AgentHub_CliAgentsFolder">.agents</sys:String>
+    <sys:String x:Key="Str_AgentHub_CliAgentsFolderTooltip">共通フォルダー (.agents/skills)。Codex、Antigravity、Copilot CLI が読み込みます</sys:String>
+    <sys:String x:Key="Str_AgentHub_AutoNameForAgentsFormat">{0} (.agents 用)</sys:String>
     <sys:String x:Key="Str_AgentHub_Help">スキルの置き場所</sys:String>
     <sys:String x:Key="Str_AgentHub_HelpSubtitle">Curia がスキルを入れる場所と、各ツールがほかに読む場所です。</sys:String>
     <sys:String x:Key="Str_AgentHub_HelpColTool">ツール</sys:String>
@@ -165,7 +168,7 @@
     <sys:String x:Key="Str_AgentHub_HelpAntigravityAlso">~/.agents/skills</sys:String>
     <sys:String x:Key="Str_AgentHub_HelpNone">-</sys:String>
     <sys:String x:Key="Str_AgentHub_HelpNote1">.agents/skills は特定のツール専用ではない共通フォルダーです。</sys:String>
-    <sys:String x:Key="Str_AgentHub_HelpNote2">プロジェクトとフォルダーでは、Codex と Antigravity が同じ場所を使うため、チェックが連動します。グローバルでは連動しません。</sys:String>
+    <sys:String x:Key="Str_AgentHub_HelpNote2">プロジェクトとフォルダーでは、.agents と Antigravity が同じ場所を指すため、チェックが連動します。グローバルでは連動しません。</sys:String>
     <sys:String x:Key="Str_AgentHub_HelpNote3">VS Code の Copilot は、公式の一覧に .agents/skills が載っていません。Copilot で使うスキルは Copilot にもチェックを入れてください。</sys:String>
     <sys:String x:Key="Str_AgentHub_KindAgent">エージェント</sys:String>
     <sys:String x:Key="Str_AgentHub_KindRule">ルール</sys:String>

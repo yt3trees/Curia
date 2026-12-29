@@ -24,7 +24,7 @@
             <Setter Property="VerticalAlignment" Value="Center"/>
         </Style>
 
-        <!-- 配布の1行。Agents、Context rules、Skills で同じ形 -->
+        <!-- 配布の1行。Agents と Context rules で同じ形。Skills は SkillDeployRow (.agents が先頭) -->
         <DataTemplate x:Key="DeployRow">
             <Border Height="40" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource AppBorderSubtle}">
                 <Border.Style>
@@ -40,11 +40,11 @@
                 <Grid Margin="16,0,8,0">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="1.5*" MinWidth="72"/>
-                        <ColumnDefinition Width="*" MaxWidth="56"/>
-                        <ColumnDefinition Width="*" MaxWidth="56"/>
-                        <ColumnDefinition Width="*" MaxWidth="56"/>
-                        <ColumnDefinition Width="*" MaxWidth="56"/>
-                        <ColumnDefinition Width="*" MaxWidth="56"/>
+                        <ColumnDefinition Width="*" MaxWidth="72"/>
+                        <ColumnDefinition Width="*" MaxWidth="72"/>
+                        <ColumnDefinition Width="*" MaxWidth="72"/>
+                        <ColumnDefinition Width="*" MaxWidth="72"/>
+                        <ColumnDefinition Width="*" MaxWidth="72"/>
                     </Grid.ColumnDefinitions>
                     <TextBlock Text="{Binding Name}" ToolTip="{Binding Name}" FontSize="14" TextTrimming="CharacterEllipsis"
                                Foreground="{DynamicResource AppText}" VerticalAlignment="Center" Margin="0,0,8,0"/>
@@ -52,6 +52,42 @@
                                   AutomationProperties.Name="{Binding ClaudeAutomationName}"/>
                     <CheckBox Grid.Column="2" Style="{StaticResource DeployCheck}" IsChecked="{Binding IsCodexDeployed}" ToolTip="{DynamicResource Str_AgentHub_CliCodexCli}"
                                   AutomationProperties.Name="{Binding CodexAutomationName}"/>
+                    <CheckBox Grid.Column="3" Style="{StaticResource DeployCheck}" IsChecked="{Binding IsCopilotDeployed}" ToolTip="{DynamicResource Str_AgentHub_CliCopilotFull}"
+                                  AutomationProperties.Name="{Binding CopilotAutomationName}"/>
+                    <CheckBox Grid.Column="4" Style="{StaticResource DeployCheck}" IsChecked="{Binding IsAntigravityDeployed}" ToolTip="{DynamicResource Str_AgentHub_CliAntigravityCli}"
+                                  AutomationProperties.Name="{Binding AntigravityAutomationName}"/>
+                    <CheckBox Grid.Column="5" Style="{StaticResource DeployCheck}" IsThreeState="True" IsChecked="{Binding IsAllDeployed}"
+                              ToolTip="{DynamicResource Str_AgentHub_AllFourTooltip}" AutomationProperties.Name="{Binding AllAutomationName}"/>
+                </Grid>
+            </Border>
+        </DataTemplate>
+        <DataTemplate x:Key="SkillDeployRow">
+            <Border Height="40" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource AppBorderSubtle}">
+                <Border.Style>
+                    <Style TargetType="Border">
+                        <Setter Property="Background" Value="Transparent"/>
+                        <Style.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter Property="Background" Value="{DynamicResource AppRowHover}"/>
+                            </Trigger>
+                        </Style.Triggers>
+                    </Style>
+                </Border.Style>
+                <Grid Margin="16,0,8,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="1.5*" MinWidth="72"/>
+                        <ColumnDefinition Width="*" MaxWidth="72"/>
+                        <ColumnDefinition Width="*" MaxWidth="72"/>
+                        <ColumnDefinition Width="*" MaxWidth="72"/>
+                        <ColumnDefinition Width="*" MaxWidth="72"/>
+                        <ColumnDefinition Width="*" MaxWidth="72"/>
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Text="{Binding Name}" ToolTip="{Binding Name}" FontSize="14" TextTrimming="CharacterEllipsis"
+                               Foreground="{DynamicResource AppText}" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                    <CheckBox Grid.Column="1" Style="{StaticResource DeployCheck}" IsChecked="{Binding IsCodexDeployed}" ToolTip="{DynamicResource Str_AgentHub_CliAgentsFolderTooltip}"
+                                  AutomationProperties.Name="{Binding CodexAutomationName}"/>
+                    <CheckBox Grid.Column="2" Style="{StaticResource DeployCheck}" IsChecked="{Binding IsClaudeDeployed}" ToolTip="{DynamicResource Str_AgentHub_CliClaudeCode}"
+                                  AutomationProperties.Name="{Binding ClaudeAutomationName}"/>
                     <CheckBox Grid.Column="3" Style="{StaticResource DeployCheck}" IsChecked="{Binding IsCopilotDeployed}" ToolTip="{DynamicResource Str_AgentHub_CliCopilotFull}"
                                   AutomationProperties.Name="{Binding CopilotAutomationName}"/>
                     <CheckBox Grid.Column="4" Style="{StaticResource DeployCheck}" IsChecked="{Binding IsAntigravityDeployed}" ToolTip="{DynamicResource Str_AgentHub_CliAntigravityCli}"
@@ -385,11 +421,11 @@
                             <Grid DockPanel.Dock="Top" Height="32" Margin="16,0,8,0">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="1.5*" MinWidth="72"/>
-                                    <ColumnDefinition Width="*" MaxWidth="56"/>
-                                    <ColumnDefinition Width="*" MaxWidth="56"/>
-                                    <ColumnDefinition Width="*" MaxWidth="56"/>
-                                    <ColumnDefinition Width="*" MaxWidth="56"/>
-                                    <ColumnDefinition Width="*" MaxWidth="56"/>
+                                    <ColumnDefinition Width="*" MaxWidth="72"/>
+                                    <ColumnDefinition Width="*" MaxWidth="72"/>
+                                    <ColumnDefinition Width="*" MaxWidth="72"/>
+                                    <ColumnDefinition Width="*" MaxWidth="72"/>
+                                    <ColumnDefinition Width="*" MaxWidth="72"/>
                                 </Grid.ColumnDefinitions>
                                 <TextBlock Style="{StaticResource ColumnHeaderText}" Text="{DynamicResource Str_AgentHub_Name}" VerticalAlignment="Center"/>
                                 <TextBlock Grid.Column="1" Style="{StaticResource ColumnHeaderText}" Text="{DynamicResource Str_AgentHub_CliClaude}" ToolTip="{DynamicResource Str_AgentHub_CliClaudeCode}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
@@ -414,9 +450,23 @@
                                             Visibility="{Binding RuleDeployItems.Count, Converter={StaticResource IntToVisibilityConverter}, ConverterParameter=zero}">
                                         <TextBlock Text="-" FontSize="14" Margin="16,0" VerticalAlignment="Center" Foreground="{DynamicResource AppSubtext0}"/>
                                     </Border>
-                                    <TextBlock Text="{DynamicResource Str_AgentHub_Skills}" FontSize="12" FontWeight="SemiBold" LineHeight="16" Margin="16,16,16,8"
-                                               Foreground="{DynamicResource AppSubtext0}"/>
-                                    <ItemsControl ItemsSource="{Binding SkillDeployItems}" ItemTemplate="{StaticResource DeployRow}" Focusable="False"/>
+                                    <Grid Margin="16,16,8,0" Height="32">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="1.5*" MinWidth="72"/>
+                                            <ColumnDefinition Width="*" MaxWidth="72"/>
+                                            <ColumnDefinition Width="*" MaxWidth="72"/>
+                                            <ColumnDefinition Width="*" MaxWidth="72"/>
+                                            <ColumnDefinition Width="*" MaxWidth="72"/>
+                                            <ColumnDefinition Width="*" MaxWidth="72"/>
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Style="{StaticResource ColumnHeaderText}" Text="{DynamicResource Str_AgentHub_Skills}" VerticalAlignment="Center"/>
+                                        <TextBlock Grid.Column="1" Style="{StaticResource ColumnHeaderText}" Text="{DynamicResource Str_AgentHub_CliAgentsFolder}" ToolTip="{DynamicResource Str_AgentHub_CliAgentsFolderTooltip}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                        <TextBlock Grid.Column="2" Style="{StaticResource ColumnHeaderText}" Text="{DynamicResource Str_AgentHub_CliClaude}" ToolTip="{DynamicResource Str_AgentHub_CliClaudeCode}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                        <TextBlock Grid.Column="3" Style="{StaticResource ColumnHeaderText}" Text="{DynamicResource Str_AgentHub_CliCopilot}" ToolTip="{DynamicResource Str_AgentHub_CliCopilotFull}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                        <TextBlock Grid.Column="4" Style="{StaticResource ColumnHeaderText}" Text="{DynamicResource Str_AgentHub_CliAntigravity}" ToolTip="{DynamicResource Str_AgentHub_CliAntigravityCli}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                        <TextBlock Grid.Column="5" Style="{StaticResource ColumnHeaderText}" Text="{DynamicResource Str_AgentHub_CliAll}" ToolTip="{DynamicResource Str_AgentHub_AllFourTooltip}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                    </Grid>
+                                    <ItemsControl ItemsSource="{Binding SkillDeployItems}" ItemTemplate="{StaticResource SkillDeployRow}" Focusable="False"/>
                                     <Border Height="40" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource AppBorderSubtle}"
                                             Visibility="{Binding SkillDeployItems.Count, Converter={StaticResource IntToVisibilityConverter}, ConverterParameter=zero}">
                                         <TextBlock Text="-" FontSize="14" Margin="16,0" VerticalAlignment="Center" Foreground="{DynamicResource AppSubtext0}"/>
