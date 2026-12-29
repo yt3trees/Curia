@@ -786,48 +786,109 @@
                 <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False"
                               Visibility="{Binding IsOverviewVisible, Converter={StaticResource BooleanToVisibilityConverter}}">
                     <StackPanel>
+                        <!-- Flow: tools that send records, Curia, and the next AI session. Dashed = nothing received yet. -->
                         <Grid Margin="0,0,0,16">
                             <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="1.1*"/>
                                 <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="32"/>
-                                <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="32"/>
+                                <ColumnDefinition Width="48"/>
                                 <ColumnDefinition Width="*"/>
                             </Grid.ColumnDefinitions>
-                            <Grid Grid.Column="0">
-                                <Border Style="{StaticResource Card}">
-                                    <StackPanel>
-                                        <TextBlock Text="{DynamicResource Str_Memory_OverviewReceived}" Style="{StaticResource FieldHint}"/>
-                                        <TextBlock Text="{Binding Overview.ReceivedCount}" FontSize="22" LineHeight="28" FontWeight="SemiBold" Margin="0,4"
-                                                   Foreground="{DynamicResource AppText}"/>
-                                        <TextBlock Text="{Binding Overview.ReceivedDetail}" Style="{StaticResource FieldHint}" TextWrapping="Wrap"/>
-                                    </StackPanel>
-                                </Border>
-                            </Grid>
-                            <ui:SymbolIcon Grid.Column="1" Symbol="ArrowRight20" FontSize="18" HorizontalAlignment="Center" VerticalAlignment="Center"
-                                           Foreground="{DynamicResource AppSubtext0}"/>
-                            <Grid Grid.Column="2">
-                                <Border Style="{StaticResource Card}">
-                                    <StackPanel>
-                                        <TextBlock Text="{DynamicResource Str_Memory_OverviewPending}" Style="{StaticResource FieldHint}"/>
-                                        <TextBlock Text="{Binding Overview.PendingCount}" FontSize="22" LineHeight="28" FontWeight="SemiBold" Margin="0,4"
-                                                   Foreground="{DynamicResource AppText}"/>
-                                        <TextBlock Text="{Binding Overview.PendingDetail}" Style="{StaticResource FieldHint}" TextWrapping="Wrap"/>
-                                    </StackPanel>
-                                </Border>
-                            </Grid>
-                            <ui:SymbolIcon Grid.Column="3" Symbol="ArrowRight20" FontSize="18" HorizontalAlignment="Center" VerticalAlignment="Center"
-                                           Foreground="{DynamicResource AppSubtext0}"/>
-                            <Grid Grid.Column="4">
-                                <Border Style="{StaticResource Card}">
-                                    <StackPanel>
-                                        <TextBlock Text="{DynamicResource Str_Memory_OverviewDelivered}" Style="{StaticResource FieldHint}"/>
-                                        <TextBlock Text="{Binding Overview.DeliveredCount}" FontSize="22" LineHeight="28" FontWeight="SemiBold" Margin="0,4"
-                                                   Foreground="{DynamicResource AppText}"/>
-                                        <TextBlock Text="{Binding Overview.DeliveredDetail}" Style="{StaticResource FieldHint}" TextWrapping="Wrap"/>
-                                    </StackPanel>
-                                </Border>
-                            </Grid>
+                            <ItemsControl Grid.Column="0" ItemsSource="{Binding Overview.Tools}" Focusable="False" VerticalAlignment="Center">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Grid Margin="0,4">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="48"/>
+                                            </Grid.ColumnDefinitions>
+                                            <Border Style="{StaticResource CardInner}" Background="{DynamicResource AppSurface0}" Padding="16,8">
+                                                <StackPanel>
+                                                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
+                                                               Foreground="{DynamicResource AppText}"/>
+                                                    <TextBlock Text="{Binding FlowLabel}" Style="{StaticResource FieldHint}"/>
+                                                </StackPanel>
+                                            </Border>
+                                                <Grid Grid.Column="1" VerticalAlignment="Center" Margin="4,0">
+                                                    <Line X1="0" X2="1" Stretch="Fill" StrokeThickness="2" VerticalAlignment="Center" Margin="0,0,6,0">
+                                                        <Line.Style>
+                                                            <Style TargetType="Line">
+                                                                <Setter Property="Stroke" Value="{DynamicResource AppOverlay0}"/>
+                                                                <Setter Property="StrokeDashArray" Value="3 3"/>
+                                                                <Style.Triggers>
+                                                                    <DataTrigger Binding="{Binding HasReceived}" Value="True">
+                                                                        <Setter Property="Stroke" Value="{DynamicResource AppBlue}"/>
+                                                                        <Setter Property="StrokeDashArray" Value="{x:Null}"/>
+                                                                    </DataTrigger>
+                                                                </Style.Triggers>
+                                                            </Style>
+                                                        </Line.Style>
+                                                    </Line>
+                                                    <Path Data="M0,0 L8,5 L0,10 Z" Width="8" Height="10" HorizontalAlignment="Right" VerticalAlignment="Center">
+                                                        <Path.Style>
+                                                            <Style TargetType="Path">
+                                                                <Setter Property="Fill" Value="{DynamicResource AppOverlay0}"/>
+                                                                <Style.Triggers>
+                                                                    <DataTrigger Binding="{Binding HasReceived}" Value="True">
+                                                                        <Setter Property="Fill" Value="{DynamicResource AppBlue}"/>
+                                                                    </DataTrigger>
+                                                                </Style.Triggers>
+                                                            </Style>
+                                                        </Path.Style>
+                                                    </Path>
+                                                </Grid>
+                                        </Grid>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+
+                            <Border Grid.Column="1" Style="{StaticResource Card}" Margin="0,4" Background="{DynamicResource SoftBlueBg}"
+                                    BorderBrush="{DynamicResource AppBlue}" BorderThickness="1">
+                                <StackPanel VerticalAlignment="Center">
+                                    <TextBlock Text="Curia" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource AppText}"/>
+                                    <DockPanel Margin="0,12,0,0">
+                                        <TextBlock DockPanel.Dock="Right" Text="{Binding Overview.ReceivedCount}" FontWeight="SemiBold" Foreground="{DynamicResource AppText}"/>
+                                        <TextBlock Text="{DynamicResource Str_Memory_OverviewReceived}" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource AppText}"/>
+                                    </DockPanel>
+                                    <TextBlock Text="{Binding Overview.ReceivedDetail}" Style="{StaticResource FieldHint}" TextWrapping="Wrap"/>
+                                    <DockPanel Margin="0,8,0,0">
+                                        <TextBlock DockPanel.Dock="Right" Text="{Binding Overview.PendingCount}" FontWeight="SemiBold" Foreground="{DynamicResource AppText}"/>
+                                        <TextBlock Text="{DynamicResource Str_Memory_OverviewPending}" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource AppText}"/>
+                                    </DockPanel>
+                                    <TextBlock Text="{Binding Overview.PendingDetail}" Style="{StaticResource FieldHint}" TextWrapping="Wrap"/>
+                                    <ui:Button Style="{StaticResource SecondaryButton}" Content="{DynamicResource Str_Memory_OpenReceived}" Margin="0,12,0,0"
+                                               HorizontalAlignment="Left" Command="{Binding SelectSectionCommand}" CommandParameter="Review"/>
+                                </StackPanel>
+                            </Border>
+
+                                                <Grid Grid.Column="2" VerticalAlignment="Center" Margin="4,0">
+                                                    <Line X1="0" X2="1" Stretch="Fill" StrokeThickness="2" VerticalAlignment="Center" Margin="0,0,6,0">
+                                                        <Line.Style>
+                                                            <Style TargetType="Line">
+                                                                <Setter Property="Stroke" Value="{DynamicResource AppBlue}"/>
+                                                            </Style>
+                                                        </Line.Style>
+                                                    </Line>
+                                                    <Path Data="M0,0 L8,5 L0,10 Z" Width="8" Height="10" HorizontalAlignment="Right" VerticalAlignment="Center">
+                                                        <Path.Style>
+                                                            <Style TargetType="Path">
+                                                                <Setter Property="Fill" Value="{DynamicResource AppBlue}"/>
+                                                            </Style>
+                                                        </Path.Style>
+                                                    </Path>
+                                                </Grid>
+
+                            <Border Grid.Column="3" Style="{StaticResource Card}" Margin="0,4">
+                                <StackPanel VerticalAlignment="Center">
+                                    <TextBlock Text="{DynamicResource Str_Memory_OverviewReadersTitle}" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource AppText}"/>
+                                    <DockPanel Margin="0,12,0,0">
+                                        <TextBlock DockPanel.Dock="Right" Text="{Binding Overview.DeliveredCount}" FontWeight="SemiBold" Foreground="{DynamicResource AppText}"/>
+                                        <TextBlock Text="{DynamicResource Str_Memory_OverviewDelivered}" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource AppText}"/>
+                                    </DockPanel>
+                                    <TextBlock Text="{Binding Overview.DeliveredDetail}" Style="{StaticResource FieldHint}"/>
+                                    <TextBlock Text="{DynamicResource Str_Memory_OverviewReadersHint}" Style="{StaticResource FieldHint}" TextWrapping="Wrap" Margin="0,12,0,0"/>
+                                </StackPanel>
+                            </Border>
                         </Grid>
 
                         <Border Style="{StaticResource Card}" Margin="0,0,0,16">

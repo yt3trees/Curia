@@ -6,7 +6,10 @@ using Curia.Services;
 namespace Curia.ViewModels;
 
 /// <summary>State of one AI tool. Curia only sees what a tool sends, never whether it read the resume.</summary>
-public sealed record MemoryToolStatus(string Name, string Detail, string State, string StateLabel);
+public sealed record MemoryToolStatus(string Name, string Detail, string State, string StateLabel, string FlowLabel)
+{
+    public bool HasReceived => State == "Received";
+}
 
 public sealed record MemoryDeliveredItem(string RequestId, string Text, string Next, string Meta, string Reason)
 {
@@ -92,6 +95,8 @@ public sealed record MemoryOverview(
             : probe != null ? Loc.Format("Str_Memory_ToolProbeFormat", probe) : Loc.Get("Str_Memory_ToolNothingReceived"));
         var state = received.Count > 0 || probe != null ? "Received"
             : ready == false ? "Setup" : data.Options.Intake ? "Unknown" : "ReadOnly";
-        return new(name, detail, state, Loc.Get("Str_Memory_ToolState" + state));
+        return new(name, detail, state, Loc.Get("Str_Memory_ToolState" + state),
+            received.Count > 0 ? Loc.Format("Str_Memory_ToolFlowCountFormat", received.Count)
+            : Loc.Get(probe != null ? "Str_Memory_ToolStateReceived" : "Str_Memory_ToolNothingReceived"));
     }
 }

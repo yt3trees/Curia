@@ -964,4 +964,8 @@ Antigravity</sys:String>
     <sys:String x:Key="Str_Memory_DeliveryDescLimit">関連する記録ですが、渡せる件数か文字数の上限を超えたためです。</sys:String>
     <sys:String x:Key="Str_Memory_DeliveryDescUnrelated">先頭の記録と、タスクも根拠も重ならないためです。承認すると渡る候補になります。</sys:String>
     <sys:String x:Key="Str_Memory_DeliveryDescOff">AI 接続がオフのためです。</sys:String>
+    <sys:String x:Key="Str_Memory_OpenReceived">届いた記録を開く</sys:String>
+    <sys:String x:Key="Str_Memory_OverviewReadersTitle">次に読む AI</sys:String>
+    <sys:String x:Key="Str_Memory_OverviewReadersHint">どのツールで再開しても、同じ内容を読みます。</sys:String>
+    <sys:String x:Key="Str_Memory_ToolFlowCountFormat">受信 {0} 件</sys:String>
 </ResourceDictionary>
