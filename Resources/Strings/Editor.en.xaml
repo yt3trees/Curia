@@ -10,6 +10,10 @@
     <sys:String x:Key="Str_Editor_Project">Project</sys:String>
     <sys:String x:Key="Str_Editor_Unsaved">Unsaved</sys:String>
     <sys:String x:Key="Str_Editor_Edit">Edit</sys:String>
+    <sys:String x:Key="Str_Editor_EditTooltip">Edit with formatting shown (Markdown files only)</sys:String>
+    <sys:String x:Key="Str_Editor_Source">Source</sys:String>
+    <sys:String x:Key="Str_Editor_SourceTooltip">Edit the Markdown text as it is</sys:String>
+    <sys:String x:Key="Str_Editor_LiveUnavailable">Formatted editing stopped, so the source view is shown. Your text is kept.</sys:String>
     <sys:String x:Key="Str_Editor_Diff">Diff</sys:String>
     <sys:String x:Key="Str_Editor_DiffTooltip">Compare with the last version (Ctrl+D)</sys:String>
     <sys:String x:Key="Str_Editor_UpdateFocus">Update focus</sys:String>

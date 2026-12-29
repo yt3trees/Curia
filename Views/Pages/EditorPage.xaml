@@ -58,8 +58,14 @@
                 <Border Style="{StaticResource SegmentTrack}">
                     <StackPanel Orientation="Horizontal">
                         <RadioButton x:Name="EditToggleButton" Style="{StaticResource SegmentItem}" Content="{DynamicResource Str_Editor_Edit}"
-                                     IsChecked="{Binding IsDiffViewActive, Mode=OneWay, Converter={StaticResource InverseBoolConverter}}"
+                                     IsChecked="{Binding IsLiveViewActive, Mode=OneWay}"
+                                     IsEnabled="{Binding CanUseLiveView}"
+                                     ToolTip="{DynamicResource Str_Editor_EditTooltip}" ToolTipService.ShowOnDisabled="True"
                                      Click="OnShowEditClick"/>
+                        <RadioButton x:Name="SourceToggleButton" Style="{StaticResource SegmentItem}" Content="{DynamicResource Str_Editor_Source}"
+                                     IsChecked="{Binding IsSourceViewActive, Mode=OneWay}"
+                                     ToolTip="{DynamicResource Str_Editor_SourceTooltip}"
+                                     Click="OnShowSourceClick"/>
                         <RadioButton x:Name="DiffToggleButton" Style="{StaticResource SegmentItem}" Content="{DynamicResource Str_Editor_Diff}"
                                      IsChecked="{Binding IsDiffViewActive, Mode=OneWay}"
                                      IsEnabled="{Binding CanUseDiff}"
@@ -208,6 +214,7 @@
                     <Grid Grid.Row="1">
                         <!-- 余白 8 で、四角い編集面が角丸の内側に収まる -->
                         <ContentPresenter x:Name="EditorHost" Margin="8"/>
+                        <ContentPresenter x:Name="LiveEditorHost" Margin="8" Visibility="Collapsed"/>
 
                         <TextBlock Text="{DynamicResource Str_Editor_SelectFile}"
                                    HorizontalAlignment="Center" VerticalAlignment="Center"

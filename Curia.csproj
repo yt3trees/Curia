@@ -21,6 +21,7 @@
     <PackageReference Include="Markdig.Wpf" Version="0.5.0.1" />
     <PackageReference Include="WPF-UI" Version="3.*" />
     <PackageReference Include="AvalonEdit" Version="6.*" />
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4402.50" />
     <PackageReference Include="DiffPlex" Version="1.*" />
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.*" />
     <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="9.*" />
@@ -34,6 +35,7 @@
 
   <ItemGroup>
     <EmbeddedResource Include="Assets\Markdown.xshd" />
+    <EmbeddedResource Include="Assets\MarkdownEditor\*" LogicalName="MarkdownEditor/%(Filename)%(Extension)" />
     <EmbeddedResource Include="Assets\ContextCompressionLayer\**\*" />
     <EmbeddedResource Include="UpdateBuild.json" LogicalName="Curia.UpdateBuild.json" Condition="Exists('UpdateBuild.json')" />
   </ItemGroup>

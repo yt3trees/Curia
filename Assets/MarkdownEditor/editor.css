@@ -1,0 +1,39 @@
+/* Colors and the font size are set from WPF (MarkdownLiveEditor.ApplyAppearance). */
+:root{--bg:#1F1F22;--tx:#FFFFFF;--muted:#9A9AA0;--line:#3A3A3E;--sunken:#2A2A2E;--pri:#5AA9FF;--ok:#6EE7B7;--size:14px;
+  --mono:"JetBrains Mono","Cascadia Mono",Consolas,"BIZ UDGothic",monospace;color-scheme:dark}
+html,body,#host{height:100%;margin:0;background:var(--bg);overflow:hidden}
+.cm-editor{height:100%;color:var(--tx);background:var(--bg)}
+.cm-editor.cm-focused{outline:none!important}
+.cm-editor .cm-scroller{font:var(--size)/1.7 "Segoe UI","Yu Gothic UI","Meiryo",sans-serif;overflow:auto}
+.cm-editor .cm-content{padding:8px 0 24px;caret-color:var(--tx)}
+.cm-editor .cm-line{padding:0 12px}
+.cm-editor .cm-cursor{border-left-color:var(--tx)}
+.cm-editor .cm-selectionBackground,.cm-editor.cm-focused .cm-selectionBackground{background:color-mix(in srgb,var(--pri) 35%,transparent)!important}
+
+.cm-h{font-weight:600}
+.cm-h1{font-size:1.6em}.cm-h2{font-size:1.3em}.cm-h3{font-size:1.12em}
+.cm-editor .cm-h1,.cm-editor .cm-h2{border-bottom:1px solid var(--line)}
+.cm-editor .cm-qt{color:var(--muted);padding-left:26px;background:linear-gradient(var(--line),var(--line)) no-repeat 12px 0/3px 100%}
+.cm-editor .cm-cb,.cm-editor .cm-fm{font-family:var(--mono);font-size:.93em;font-variant-ligatures:none;padding-left:24px;background:linear-gradient(var(--sunken),var(--sunken)) no-repeat 12px 0/calc(100% - 24px) 100%}
+.cm-editor .cm-fm,.cm-fm span{color:var(--muted)!important;font-weight:400!important}
+.cm-hr{color:var(--muted)}
+.cm-hr-line{display:inline-block;width:100%;height:0;border-top:1px solid var(--muted);vertical-align:middle}
+.cm-ic{font-family:var(--mono);font-size:.93em;background:var(--sunken);border-radius:4px;padding:1px 4px}
+.cm-lnk{color:var(--pri);text-decoration:underline;text-underline-offset:2px}
+.cm-chk{display:inline-block;width:1.1em;height:1.1em;margin-right:6px;vertical-align:-.18em;border:1.5px solid var(--muted);border-radius:3px;cursor:pointer;box-sizing:border-box;position:relative}
+.cm-chk.on{background:var(--pri);border-color:var(--pri)}
+.cm-chk.on::after{content:"";position:absolute;left:32%;top:5%;width:25%;height:55%;border:solid var(--bg);border-width:0 2px 2px 0;transform:rotate(45deg)}
+.cm-bul{color:var(--muted)}
+.cm-done{color:var(--muted);text-decoration:line-through}
+
+.cm-tblw{padding:6px 12px;cursor:text;overflow-x:auto}
+.cm-tblw table{border-collapse:collapse}
+.cm-tblw th,.cm-tblw td{border:1px solid var(--line);padding:4px 10px;vertical-align:top;text-align:left}
+.cm-tblw th{background:var(--sunken);font-weight:600}
+.cm-tblw code{font-family:var(--mono);font-size:.93em;background:var(--sunken);border-radius:4px;padding:1px 4px}
+
+.tk-mark,.tk-url,.tk-cm{color:var(--muted)}
+.tk-em,.tk-cm{font-style:italic}.tk-strong{font-weight:700}.tk-strike{text-decoration:line-through}
+.tk-link{color:var(--pri)}
+.tk-code{font-family:var(--mono)}
+.tk-kw{color:#D8B4FE}.tk-str{color:var(--ok)}.tk-num{color:#FDBA74}

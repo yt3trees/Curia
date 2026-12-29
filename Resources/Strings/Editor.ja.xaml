@@ -10,6 +10,10 @@
     <sys:String x:Key="Str_Editor_Project">プロジェクト</sys:String>
     <sys:String x:Key="Str_Editor_Unsaved">未保存</sys:String>
     <sys:String x:Key="Str_Editor_Edit">編集</sys:String>
+    <sys:String x:Key="Str_Editor_EditTooltip">整形した表示のまま編集 (Markdown ファイルのみ)</sys:String>
+    <sys:String x:Key="Str_Editor_Source">ソース</sys:String>
+    <sys:String x:Key="Str_Editor_SourceTooltip">Markdown の文字をそのまま編集</sys:String>
+    <sys:String x:Key="Str_Editor_LiveUnavailable">整形表示を使えないため、ソース表示に切り替えました。入力した内容は残っています。</sys:String>
     <sys:String x:Key="Str_Editor_Diff">Diff</sys:String>
     <sys:String x:Key="Str_Editor_DiffTooltip">前回のバージョンと比較 (Ctrl+D)</sys:String>
     <sys:String x:Key="Str_Editor_UpdateFocus">フォーカスを更新</sys:String>

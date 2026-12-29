@@ -31,6 +31,7 @@ public partial class EditorPage : WpfUserControl, INavigableView<EditorViewModel
     public EditorViewModel ViewModel { get; }
 
     private readonly TextEditor _editor;
+    private MarkdownLiveEditor? _liveEditor;
     private TextEditor? _diffViewer;
     private DiffLineBackgroundRenderer? _diffRenderer;
     private IHighlightingDefinition? _markdownDefinition;
@@ -76,6 +77,12 @@ public partial class EditorPage : WpfUserControl, INavigableView<EditorViewModel
         contextMenu.Opened += OnEditorContextMenuOpened;
         _editor.ContextMenu = contextMenu;
 
+        // 整形表示の編集欄 (WebView2)
+        ViewModel.IsLiveEditorAvailable = MarkdownLiveEditor.IsRuntimeAvailable();
+        ViewModel.FlushEditor = () => _liveEditor != null && ViewModel.IsLiveViewActive
+            ? _liveEditor.FlushAsync()
+            : Task.CompletedTask;
+
         // decision_log 新規入力ダイアログ
         ViewModel.RequestNewDecisionLogName = ShowNewDecisionLogDialog;
 
@@ -108,6 +115,12 @@ public partial class EditorPage : WpfUserControl, INavigableView<EditorViewModel
             {
                 _editor.Text = ViewModel.EditorText;
                 ApplyHighlighting(ViewModel.CurrentFile);
+                _liveEditor?.Load(ViewModel.EditorText);
+                ShowActiveEditor();
+            }
+            else if (e.PropertyName is nameof(EditorViewModel.PrefersSourceView) or nameof(EditorViewModel.IsLiveEditorAvailable))
+            {
+                ShowActiveEditor();
             }
             else if (e.PropertyName == nameof(EditorViewModel.IsDiffViewActive))
             {
@@ -119,6 +132,7 @@ public partial class EditorPage : WpfUserControl, INavigableView<EditorViewModel
             else if (e.PropertyName == nameof(EditorViewModel.EditorFontSize))
             {
                 _editor.FontSize = ViewModel.EditorFontSize;
+                ApplyEditorTheme();
             }
             else if (e.PropertyName == nameof(EditorViewModel.EditorTextColor))
             {
@@ -156,6 +170,7 @@ public partial class EditorPage : WpfUserControl, INavigableView<EditorViewModel
             _editor.Padding = new Thickness(8, 8, 8, 8);
             _editor.LineNumbersForeground = (Application.Current.Resources["AppSubtext0"] as System.Windows.Media.SolidColorBrush)
                 ?? new System.Windows.Media.SolidColorBrush((System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString("#5E6673"));
+            _liveEditor?.ApplyAppearance(bg.Color, fg.Color, ViewModel.EditorFontSize);
         }
         catch (Exception ex)
         {
@@ -370,7 +385,7 @@ public partial class EditorPage : WpfUserControl, INavigableView<EditorViewModel
             {
                 case Key.S:
                     e.Handled = true;
-                    ViewModel.NotifyTextChanged(_editor.Text);
+                    ViewModel.NotifyTextChanged(CurrentText);
                     await ViewModel.SaveAsync();
                     break;
                 case Key.D:
@@ -382,7 +397,7 @@ public partial class EditorPage : WpfUserControl, INavigableView<EditorViewModel
                     if (ViewModel.IsSearchBarVisible)
                     {
                         ViewModel.IsSearchBarVisible = false;
-                        _editor.Focus();
+                        FocusActiveEditor();
                     }
                     else
                     {
@@ -395,7 +410,7 @@ public partial class EditorPage : WpfUserControl, INavigableView<EditorViewModel
         else if (e.Key == Key.Escape && ViewModel.IsSearchBarVisible)
         {
             ViewModel.IsSearchBarVisible = false;
-            _editor.Focus();
+            FocusActiveEditor();
             e.Handled = true;
         }
     }
@@ -406,7 +421,7 @@ public partial class EditorPage : WpfUserControl, INavigableView<EditorViewModel
     private void OnSearchKeyDown(object sender, WpfKeyEventArgs e)
     {
         if (e.Key == Key.Enter) { FindText(forward: Keyboard.Modifiers != ModifierKeys.Shift); e.Handled = true; }
-        else if (e.Key == Key.Escape) { ViewModel.IsSearchBarVisible = false; _editor.Focus(); e.Handled = true; }
+        else if (e.Key == Key.Escape) { ViewModel.IsSearchBarVisible = false; FocusActiveEditor(); e.Handled = true; }
     }
 
     private void OnSearchNext(object sender, RoutedEventArgs e)
@@ -418,12 +433,17 @@ public partial class EditorPage : WpfUserControl, INavigableView<EditorViewModel
     {
         FindText(false);
     }
-    private void OnSearchClose(object sender, RoutedEventArgs e) { ViewModel.IsSearchBarVisible = false; _editor.Focus(); }
+    private void OnSearchClose(object sender, RoutedEventArgs e) { ViewModel.IsSearchBarVisible = false; FocusActiveEditor(); }
 
     private void FindText(bool forward)
     {
         var query = ViewModel.SearchText;
         if (string.IsNullOrEmpty(query)) return;
+        if (_liveEditor != null && ViewModel.IsLiveViewActive)
+        {
+            _liveEditor.Find(query, forward);
+            return;
+        }
         var text = _editor.Text;
         if (text.Length == 0) return;
         var start = Math.Clamp(_editor.CaretOffset, 0, text.Length);
@@ -526,6 +546,11 @@ public partial class EditorPage : WpfUserControl, INavigableView<EditorViewModel
     {
         var name = Path.GetFileName(folderPath);
         var link = $"[{name}]({folderPath})";
+        if (_liveEditor != null && ViewModel.IsLiveViewActive)
+        {
+            _liveEditor.InsertText(link);
+            return;
+        }
         _editor.Document.Insert(_editor.CaretOffset, link);
         _editor.Focus();
     }
@@ -551,7 +576,23 @@ public partial class EditorPage : WpfUserControl, INavigableView<EditorViewModel
         if (urlMatch.Success)
         {
             e.Handled = true;
-            var rawUrl = urlMatch.Groups[1].Value.Trim();
+            OpenLink(urlMatch.Groups[1].Value);
+            return;
+        }
+
+        var pathMatch = System.Text.RegularExpressions.Regex.Match(lineText, @"\[.*?\]\((?!https?://)([^\)]+)\)");
+        if (!pathMatch.Success) return;
+
+        e.Handled = true;
+        OpenLink(pathMatch.Groups[1].Value);
+    }
+
+    /// <summary>文書内のリンク先を検査してから開く。</summary>
+    private void OpenLink(string target)
+    {
+        if (Regex.IsMatch(target.Trim(), "^https?://", RegexOptions.IgnoreCase))
+        {
+            var rawUrl = target.Trim();
             if (!Uri.TryCreate(rawUrl, UriKind.Absolute, out var uri)
                 || (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps))
             {
@@ -569,11 +610,7 @@ public partial class EditorPage : WpfUserControl, INavigableView<EditorViewModel
             return;
         }
 
-        var pathMatch = System.Text.RegularExpressions.Regex.Match(lineText, @"\[.*?\]\((?!https?://)([^\)]+)\)");
-        if (!pathMatch.Success) return;
-
-        e.Handled = true;
-        var rel = pathMatch.Groups[1].Value.Trim();
+        var rel = target.Trim();
         if (string.IsNullOrEmpty(rel) || rel.Contains('\0')) return;
 
         // Block UNC/device paths and non-file URI schemes (e.g., mailto:, javascript:, file:, ms-msdt:)
@@ -754,7 +791,6 @@ public partial class EditorPage : WpfUserControl, INavigableView<EditorViewModel
                 return;
             }
 
-            ViewModel.NotifyTextChanged(_editor.Text);
             var previous = File.ReadAllText(selected);
             var current = ViewModel.EditorText ?? "";
             var headerText = Loc.Format("Str_Editor_DiffHeaderFocusFormat", Path.GetFileName(selected));
@@ -762,7 +798,6 @@ public partial class EditorPage : WpfUserControl, INavigableView<EditorViewModel
         }
         else
         {
-            ViewModel.NotifyTextChanged(_editor.Text);
             var previous = ViewModel.OriginalContent ?? "";
             var current = ViewModel.EditorText ?? "";
 
@@ -832,6 +867,8 @@ public partial class EditorPage : WpfUserControl, INavigableView<EditorViewModel
         }
 
         EditorHost.Content = _diffViewer;
+        LiveEditorHost.Visibility = Visibility.Collapsed;
+        EditorHost.Visibility = Visibility.Visible;
     }
 
     private static List<string> GetFocusSnapshots(string histDir)
@@ -869,20 +906,78 @@ public partial class EditorPage : WpfUserControl, INavigableView<EditorViewModel
         return result;
     }
 
-    private void HideDiffView()
+    private void HideDiffView() => ShowActiveEditor();
+
+    // -------------------------------------------------------------------------
+    // 整形表示 / ソース表示
+    // -------------------------------------------------------------------------
+    /// <summary>いま編集している欄の内容。Diff の間は、直前まで編集していた内容 (ViewModel) を使う。</summary>
+    private string CurrentText =>
+        ViewModel.IsLiveViewActive && _liveEditor != null ? _liveEditor.Text
+        : ViewModel.IsSourceViewActive ? _editor.Text
+        : ViewModel.EditorText;
+
+    /// <summary>選ばれている編集欄を出し、もう一方で編集した内容を引き継ぐ。</summary>
+    private void ShowActiveEditor()
     {
-        EditorHost.Content = _editor;
+        if (ViewModel.IsDiffViewActive) return;
+
+        if (ViewModel.IsLiveViewActive)
+        {
+            var live = EnsureLiveEditor();
+            if (live.Text != ViewModel.EditorText) live.Load(ViewModel.EditorText);
+        }
+        else
+        {
+            EditorHost.Content = _editor;
+            if (_editor.Text != ViewModel.EditorText) _editor.Document.Text = ViewModel.EditorText;
+        }
+        LiveEditorHost.Visibility = ViewModel.IsLiveViewActive ? Visibility.Visible : Visibility.Collapsed;
+        EditorHost.Visibility = ViewModel.IsLiveViewActive ? Visibility.Collapsed : Visibility.Visible;
     }
 
-    // 上の帯の Edit / Diff。比べるものがなくて Diff に入れなかったときは、選択を元に戻す
-    private void OnShowEditClick(object sender, RoutedEventArgs e) => SwitchDiffView(false);
-
-    private void OnShowDiffClick(object sender, RoutedEventArgs e) => SwitchDiffView(true);
-
-    private void SwitchDiffView(bool diff)
+    private MarkdownLiveEditor EnsureLiveEditor()
     {
+        if (_liveEditor != null) return _liveEditor;
+
+        var live = _liveEditor = new MarkdownLiveEditor();
+        live.TextChanged += (_, _) => ViewModel.NotifyTextChanged(live.Text);
+        live.LinkClicked += (_, target) => OpenLink(target);
+        live.MenuRequested += (_, _) =>
+        {
+            if (_editor.ContextMenu is not { } menu) return;
+            menu.PlacementTarget = live;
+            menu.Placement = System.Windows.Controls.Primitives.PlacementMode.MousePoint;
+            menu.IsOpen = true;
+        };
+        live.Unavailable += (_, _) =>
+        {
+            ViewModel.IsLiveEditorAvailable = false;
+            _toastService.ShowError(Loc.Get("Str_Editor_LiveUnavailable"));
+        };
+        LiveEditorHost.Content = live;
+        ApplyEditorTheme();
+        return live;
+    }
+
+    private void FocusActiveEditor()
+    {
+        if (ViewModel.IsLiveViewActive) _liveEditor?.FocusEditor();
+        else _editor.Focus();
+    }
+
+    // 上の帯の切り替え。比べるものがなくて Diff に入れなかったときは、選択を元に戻す
+    private void OnShowEditClick(object sender, RoutedEventArgs e) => SwitchView(diff: false, source: false);
+
+    private void OnShowSourceClick(object sender, RoutedEventArgs e) => SwitchView(diff: false, source: true);
+
+    private void OnShowDiffClick(object sender, RoutedEventArgs e) => SwitchView(diff: true, ViewModel.PrefersSourceView);
+
+    private void SwitchView(bool diff, bool source)
+    {
+        ViewModel.PrefersSourceView = source;
         ViewModel.IsDiffViewActive = diff;
-        foreach (var item in new[] { EditToggleButton, DiffToggleButton })
+        foreach (var item in new[] { EditToggleButton, SourceToggleButton, DiffToggleButton })
             item.GetBindingExpression(System.Windows.Controls.Primitives.ToggleButton.IsCheckedProperty)?.UpdateTarget();
     }
 

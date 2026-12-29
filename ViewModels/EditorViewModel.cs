@@ -81,7 +81,7 @@ public partial class EditorViewModel : ObservableObject
 
     // ---- エディタ状態 ----
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(CurrentFileName))]
+    [NotifyPropertyChangedFor(nameof(CurrentFileName), nameof(CanUseLiveView), nameof(IsLiveViewActive), nameof(IsSourceViewActive))]
     [NotifyCanExecuteChangedFor(nameof(OpenInExplorerCommand))]
     private string currentFile = "";
 
@@ -97,7 +97,24 @@ public partial class EditorViewModel : ObservableObject
     private bool isDirty;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsLiveViewActive), nameof(IsSourceViewActive))]
     private bool isDiffViewActive;
+
+    /// <summary>ユーザーがソース表示を選んでいるか。</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsLiveViewActive), nameof(IsSourceViewActive))]
+    private bool prefersSourceView;
+
+    /// <summary>WebView2 が使えるか。使えない環境ではソース表示だけにする。</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanUseLiveView), nameof(IsLiveViewActive), nameof(IsSourceViewActive))]
+    private bool isLiveEditorAvailable;
+
+    /// <summary>整形表示のまま編集できるのは Markdown だけ。</summary>
+    public bool CanUseLiveView => IsLiveEditorAvailable
+        && Path.GetExtension(CurrentFile).ToLowerInvariant() is ".md" or ".markdown";
+    public bool IsLiveViewActive => !IsDiffViewActive && CanUseLiveView && !PrefersSourceView;
+    public bool IsSourceViewActive => !IsDiffViewActive && !IsLiveViewActive;
 
     [ObservableProperty]
     private bool canUseDiff;
@@ -129,6 +146,9 @@ public partial class EditorViewModel : ObservableObject
 
     [ObservableProperty]
     private string editorTextColor = "";
+
+    // ---- 整形表示の編集欄に残っている入力を EditorText に取り込む ----
+    public Func<Task>? FlushEditor;
 
     // ---- new decision_log 要求コールバック ----
     public Func<Task<string?>>? RequestNewDecisionLogName;
@@ -609,6 +629,7 @@ public partial class EditorViewModel : ObservableObject
     // =====================================================================
     public async Task OpenFileAsync(string path)
     {
+        if (FlushEditor != null) await FlushEditor();
         if (IsDirty)
         {
             var discard = AppDialog.Confirm(AppDialog.FindOwner(),
@@ -698,6 +719,7 @@ public partial class EditorViewModel : ObservableObject
     [RelayCommand]
     public async Task SaveAsync()
     {
+        if (FlushEditor != null) await FlushEditor();
         var fileToSave = CurrentFile;
         if (string.IsNullOrEmpty(fileToSave)) return;
         var textToSave = EditorText;
