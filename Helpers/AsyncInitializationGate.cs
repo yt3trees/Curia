@@ -17,7 +17,14 @@ public sealed class AsyncInitializationGate
             if (_isInitialized)
                 return Task.CompletedTask;
 
-            return _initializationTask ??= InitializeAndTrackAsync(initializeAsync);
+            if (_initializationTask != null)
+                return _initializationTask;
+
+            var task = InitializeAndTrackAsync(initializeAsync);
+            if (!task.IsCompleted)
+                _initializationTask = task;
+
+            return task;
         }
     }
 

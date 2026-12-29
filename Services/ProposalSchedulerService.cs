@@ -20,7 +20,10 @@ public class ProposalSchedulerService : IDisposable
     private readonly FocusUpdateService _focusUpdateService;
     private readonly ProposalInboxService _inbox;
     private readonly SemaphoreSlim _scanGate = new(1, 1);
-    private readonly CancellationTokenSource _cts = new();
+    private readonly object _lifecycleLock = new();
+    private readonly CancellationTokenSource _disposeCts = new();
+    private CancellationTokenSource? _activeScanCts;
+    private bool _disposed;
     private System.Threading.Timer? _timer;
 
     public ProposalSchedulerService(
@@ -49,18 +52,30 @@ public class ProposalSchedulerService : IDisposable
         if (!settings.AiEnabled || !settings.ProposalInboxEnabled) return;
 
         var intervalHours = Math.Max(1, settings.ProposalScanIntervalHours);
-        // 起動直後は Discovery のウォームアップを待つため 5 分後に初回スキャン
-        _timer = new System.Threading.Timer(_ => _ = ScanAndGenerateAsync(),
-                                            null,
-                                            TimeSpan.FromMinutes(5),
-                                            TimeSpan.FromHours(intervalHours));
+        lock (_lifecycleLock)
+        {
+            if (_disposed) return;
+            _timer?.Dispose();
+            // 起動直後は Discovery のウォームアップを待つため 5 分後に初回スキャン
+            _timer = new System.Threading.Timer(_ => _ = ScanAndGenerateAsync(),
+                                                null,
+                                                TimeSpan.FromMinutes(5),
+                                                TimeSpan.FromHours(intervalHours));
+        }
         Log($"Scheduler started (interval {intervalHours}h, first scan in 5 min)");
     }
 
     public void RestartScheduler()
     {
-        _timer?.Dispose();
-        _timer = null;
+        CancellationTokenSource? activeCts;
+        lock (_lifecycleLock)
+        {
+            if (_disposed) return;
+            _timer?.Dispose();
+            _timer = null;
+            activeCts = _activeScanCts;
+        }
+        CancelQuietly(activeCts);
         StartScheduler();
     }
 
@@ -68,8 +83,17 @@ public class ProposalSchedulerService : IDisposable
     {
         // 多重実行防止: スキャン中に次の Timer 発火が来たらスキップ
         if (!await _scanGate.WaitAsync(0)) return;
+        CancellationTokenSource? scanCts = null;
         try
         {
+            lock (_lifecycleLock)
+            {
+                if (_disposed) return;
+                scanCts = CancellationTokenSource.CreateLinkedTokenSource(_disposeCts.Token);
+                _activeScanCts = scanCts;
+            }
+            var ct = scanCts.Token;
+
             // 深夜帯 (0:00-5:59) は生成しない (Standup / SilenceAlert と同じ扱い)
             if (DateTime.Now.Hour < 6)
             {
@@ -77,7 +101,6 @@ public class ProposalSchedulerService : IDisposable
                 return;
             }
 
-            var ct = _cts.Token;
             var settings = _configService.LoadSettings();
             if (!settings.AiEnabled || !settings.ProposalInboxEnabled)
             {
@@ -106,6 +129,12 @@ public class ProposalSchedulerService : IDisposable
             foreach (var project in allProjects)
             {
                 ct.ThrowIfCancellationRequested();
+                var currentSettings = _configService.LoadSettings();
+                if (!currentSettings.AiEnabled || !currentSettings.ProposalInboxEnabled)
+                {
+                    Log("Scan aborted: AI or Proposal Inbox disabled");
+                    break;
+                }
                 if (createdToday >= maxPerDay)
                 {
                     Log($"Daily cap reached ({createdToday}/{maxPerDay}), stopping scan");
@@ -184,6 +213,12 @@ public class ProposalSchedulerService : IDisposable
         }
         finally
         {
+            lock (_lifecycleLock)
+            {
+                if (ReferenceEquals(_activeScanCts, scanCts))
+                    _activeScanCts = null;
+            }
+            scanCts?.Dispose();
             _scanGate.Release();
         }
     }
@@ -238,12 +273,27 @@ public class ProposalSchedulerService : IDisposable
         return latest;
     }
 
+    private static void CancelQuietly(CancellationTokenSource? cts)
+    {
+        if (cts == null) return;
+        try { cts.Cancel(); }
+        catch (ObjectDisposedException) { }
+    }
+
     public void Dispose()
     {
+        CancellationTokenSource? activeCts;
+        lock (_lifecycleLock)
+        {
+            if (_disposed) return;
+            _disposed = true;
+            _timer?.Dispose();
+            _timer = null;
+            activeCts = _activeScanCts;
+        }
         WeakReferenceMessenger.Default.UnregisterAll(this);
-        _cts.Cancel();
-        _cts.Dispose();
-        _timer?.Dispose();
-        _timer = null;
+        CancelQuietly(activeCts);
+        CancelQuietly(_disposeCts);
+        _disposeCts.Dispose();
     }
 }

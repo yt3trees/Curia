@@ -43,6 +43,7 @@
                         MouseLeftButtonDown="OnAllDayMouseDown"
                         MouseMove="OnAllDayMouseMove"
                         MouseLeftButtonUp="OnAllDayMouseUp"
+                        LostMouseCapture="OnAllDayLostMouseCapture"
                         MouseRightButtonUp="OnAllDayRightClick" />
                 <Canvas x:Name="AllDayBlockCanvas" />
                 <!-- 範囲選択オーバーレイ (ドラッグ中のみ表示) -->
@@ -70,6 +71,7 @@
                         MouseLeftButtonDown="OnTimeMouseDown"
                         MouseMove="OnTimeMouseMove"
                         MouseLeftButtonUp="OnTimeMouseUp"
+                        LostMouseCapture="OnTimeLostMouseCapture"
                         MouseRightButtonUp="OnTimeRightClick"
                         Background="Transparent" />
                 <!-- ブロックカード オーバーレイ -->

@@ -8,7 +8,7 @@ public class GetScheduleTool : ICuriaAgentTool
 {
     private readonly ScheduleService _schedule;
     public GetScheduleTool(ScheduleService schedule) => _schedule = schedule;
-    public AgentToolDescriptor Descriptor { get; } = new() { Name = "get_schedule", RiskLevel = ToolRiskLevel.ReadOnly, Description = "Gets scheduled blocks for today or the current week.", ParametersSchema = "{\"range\":\"optional today|week (default today)\"}" };
+    public AgentToolDescriptor Descriptor { get; } = new() { Name = "get_schedule", RiskLevel = ToolRiskLevel.ReadOnly, Description = "Gets scheduled blocks for today or the current week.", ParametersSchema = """{"type":"object","properties":{"range":{"type":"string","enum":["today","week"],"description":"Optional range (default today)."}},"additionalProperties":false}""" };
     public Task<AgentToolResult> ExecuteAsync(JsonObject arguments, CancellationToken ct)
     {
         var range = AgentToolArguments.String(arguments, "range").ToLowerInvariant();
@@ -23,7 +23,7 @@ public class GetTeamTasksTool : ICuriaAgentTool
 {
     private readonly TeamTaskParser _parser; private readonly ConfigService _config;
     public GetTeamTasksTool(TeamTaskParser parser, ConfigService config) => (_parser, _config) = (parser, config);
-    public AgentToolDescriptor Descriptor { get; } = new() { Name = "get_team_tasks", RiskLevel = ToolRiskLevel.ReadOnly, Description = "Gets team member tasks from team-tasks.md.", ParametersSchema = "{}" };
+    public AgentToolDescriptor Descriptor { get; } = new() { Name = "get_team_tasks", RiskLevel = ToolRiskLevel.ReadOnly, Description = "Gets team member tasks from team-tasks.md.", ParametersSchema = """{"type":"object","properties":{},"additionalProperties":false}""" };
     public Task<AgentToolResult> ExecuteAsync(JsonObject arguments, CancellationToken ct)
     {
         var path = Path.Combine(_config.LoadSettings().ObsidianVaultRoot, "team-tasks.md");
@@ -36,7 +36,7 @@ public class SearchWikiTool : ICuriaAgentTool
 {
     private readonly WikiService _wiki; private readonly ConfigService _config;
     public SearchWikiTool(WikiService wiki, ConfigService config) => (_wiki, _config) = (wiki, config);
-    public AgentToolDescriptor Descriptor { get; } = new() { Name = "search_wiki", IsAdvertised = false, DeprecatedSince = "2026-07-12", RiskLevel = ToolRiskLevel.ReadOnly, Description = "Searches titles and content of the managed wiki.", ParametersSchema = "{\"query\":\"required search text\",\"limit\":\"optional number\"}" };
+    public AgentToolDescriptor Descriptor { get; } = new() { Name = "search_wiki", IsAdvertised = false, DeprecatedSince = "2026-07-12", RiskLevel = ToolRiskLevel.ReadOnly, Description = "Searches titles and content of the managed wiki.", ParametersSchema = """{"type":"object","properties":{"query":{"type":"string","description":"Search text."},"limit":{"type":"integer","description":"Optional maximum number of results."}},"required":["query"],"additionalProperties":false}""" };
     public Task<AgentToolResult> ExecuteAsync(JsonObject arguments, CancellationToken ct)
     {
         var query = AgentToolArguments.String(arguments, "query");
@@ -52,7 +52,7 @@ public class GetStateSnapshotTool : ICuriaAgentTool
 {
     private readonly ProjectDiscoveryService _discovery; private readonly StateSnapshotService _snapshot;
     public GetStateSnapshotTool(ProjectDiscoveryService discovery, StateSnapshotService snapshot) => (_discovery, _snapshot) = (discovery, snapshot);
-    public AgentToolDescriptor Descriptor { get; } = new() { Name = "get_state_snapshot", IsAdvertised = false, DeprecatedSince = "2026-07-12", RiskLevel = ToolRiskLevel.ReadOnly, Description = "Gets a complete current project and task state snapshot.", ParametersSchema = "{}" };
+    public AgentToolDescriptor Descriptor { get; } = new() { Name = "get_state_snapshot", IsAdvertised = false, DeprecatedSince = "2026-07-12", RiskLevel = ToolRiskLevel.ReadOnly, Description = "Gets a complete current project and task state snapshot.", ParametersSchema = """{"type":"object","properties":{},"additionalProperties":false}""" };
     public async Task<AgentToolResult> ExecuteAsync(JsonObject arguments, CancellationToken ct) => AgentToolArguments.JsonResult(await _snapshot.BuildAsync(await _discovery.GetProjectInfoListAsync(ct: ct), ct), "State snapshot created");
 }
 
@@ -89,7 +89,7 @@ public class GetProjectContextTool : ICuriaAgentTool
         Name = "get_project_context",
         RiskLevel = ToolRiskLevel.ReadOnly,
         Description = "Read resume first for task status. Treat dated focus, summary and open_issues as background.",
-        ParametersSchema = "{\"project\":\"required project name\",\"workstream\":\"optional exact id\",\"sections\":\"optional array: resume|focus|summary|open_issues; defaults to all\"}"
+        ParametersSchema = """{"type":"object","properties":{"project":{"type":"string","description":"Project name."},"workstream":{"type":"string","description":"Optional exact workstream id."},"sections":{"type":"array","items":{"type":"string","enum":["resume","focus","summary","open_issues"]},"description":"Optional sections to read; defaults to all."}},"required":["project"],"additionalProperties":false}"""
     };
 
     public async Task<AgentToolResult> ExecuteAsync(JsonObject arguments, CancellationToken ct)
@@ -143,18 +143,18 @@ public class GetProjectContextTool : ICuriaAgentTool
 public class ReadCurrentFocusTool : ProjectFileToolBase
 {
     public ReadCurrentFocusTool(ProjectDiscoveryService discovery, FileEncodingService files) : base(discovery, files) { }
-    public override AgentToolDescriptor Descriptor { get; } = new() { Name = "read_current_focus", IsAdvertised = false, DeprecatedSince = "2026-07-12", RiskLevel = ToolRiskLevel.ReadOnly, Description = "Reads a project's current_focus.md.", ParametersSchema = "{\"project\":\"required project name\"}" };
+    public override AgentToolDescriptor Descriptor { get; } = new() { Name = "read_current_focus", IsAdvertised = false, DeprecatedSince = "2026-07-12", RiskLevel = ToolRiskLevel.ReadOnly, Description = "Reads a project's current_focus.md.", ParametersSchema = """{"type":"object","properties":{"project":{"type":"string","description":"Project name."}},"required":["project"],"additionalProperties":false}""" };
     protected override string? Resolve(ProjectInfo project) => project.FocusFile;
 }
 public class ReadProjectSummaryTool : ProjectFileToolBase
 {
     public ReadProjectSummaryTool(ProjectDiscoveryService discovery, FileEncodingService files) : base(discovery, files) { }
-    public override AgentToolDescriptor Descriptor { get; } = new() { Name = "read_project_summary", IsAdvertised = false, DeprecatedSince = "2026-07-12", RiskLevel = ToolRiskLevel.ReadOnly, Description = "Reads a project's project_summary.md.", ParametersSchema = "{\"project\":\"required project name\"}" };
+    public override AgentToolDescriptor Descriptor { get; } = new() { Name = "read_project_summary", IsAdvertised = false, DeprecatedSince = "2026-07-12", RiskLevel = ToolRiskLevel.ReadOnly, Description = "Reads a project's project_summary.md.", ParametersSchema = """{"type":"object","properties":{"project":{"type":"string","description":"Project name."}},"required":["project"],"additionalProperties":false}""" };
     protected override string? Resolve(ProjectInfo project) => project.SummaryFile;
 }
 public class GetOpenIssuesTool : ProjectFileToolBase
 {
     public GetOpenIssuesTool(ProjectDiscoveryService discovery, FileEncodingService files) : base(discovery, files) { }
-    public override AgentToolDescriptor Descriptor { get; } = new() { Name = "get_open_issues", IsAdvertised = false, DeprecatedSince = "2026-07-12", RiskLevel = ToolRiskLevel.ReadOnly, Description = "Reads a project's open_issues.md.", ParametersSchema = "{\"project\":\"required project name\"}" };
+    public override AgentToolDescriptor Descriptor { get; } = new() { Name = "get_open_issues", IsAdvertised = false, DeprecatedSince = "2026-07-12", RiskLevel = ToolRiskLevel.ReadOnly, Description = "Reads a project's open_issues.md.", ParametersSchema = """{"type":"object","properties":{"project":{"type":"string","description":"Project name."}},"required":["project"],"additionalProperties":false}""" };
     protected override string? Resolve(ProjectInfo project) => Path.Combine(project.AiContextContentPath, "open_issues.md");
 }

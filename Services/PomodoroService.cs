@@ -35,20 +35,39 @@ public class PomodoroService : IDisposable
     private readonly ConfigService _configService;
     private readonly ProjectDiscoveryService _discoveryService;
 
+    private readonly object _stateLock = new();
     private System.Threading.Timer? _tickTimer;
     private PomodoroSession? _currentSession;
+    private PomodoroState _state = PomodoroState.Idle;
     private DateTime _sessionEndAt;
     private TimeSpan _pausedRemaining = TimeSpan.Zero;
 
-    public PomodoroState State { get; private set; } = PomodoroState.Idle;
-    public PomodoroSession? CurrentSession => _currentSession;
-    public TimeSpan Remaining => State switch
+    public PomodoroState State
     {
-        PomodoroState.Running or PomodoroState.Break =>
-            _sessionEndAt - DateTime.Now > TimeSpan.Zero ? _sessionEndAt - DateTime.Now : TimeSpan.Zero,
-        PomodoroState.Paused => _pausedRemaining,
-        _ => TimeSpan.Zero
-    };
+        get { lock (_stateLock) return _state; }
+    }
+
+    public PomodoroSession? CurrentSession
+    {
+        get { lock (_stateLock) return _currentSession; }
+    }
+
+    public TimeSpan Remaining
+    {
+        get
+        {
+            lock (_stateLock)
+            {
+                return _state switch
+                {
+                    PomodoroState.Running or PomodoroState.Break =>
+                        _sessionEndAt - DateTime.Now > TimeSpan.Zero ? _sessionEndAt - DateTime.Now : TimeSpan.Zero,
+                    PomodoroState.Paused => _pausedRemaining,
+                    _ => TimeSpan.Zero
+                };
+            }
+        }
+    }
 
     public event Action<TimeSpan>? Tick;
     public event Action<PomodoroSession>? SessionCompleted;
@@ -63,80 +82,151 @@ public class PomodoroService : IDisposable
 
     public void Start(PomodoroSession session)
     {
-        _currentSession = session;
-        _currentSession.StartAt = DateTime.Now;
-        _sessionEndAt = DateTime.Now.AddMinutes(session.DurationMinutes);
-        State = session.IsBreak ? PomodoroState.Break : PomodoroState.Running;
+        System.Threading.Timer? oldTimer;
+        lock (_stateLock)
+        {
+            var now = DateTime.Now;
+            _currentSession = session;
+            _currentSession.StartAt = now;
+            _sessionEndAt = now.AddMinutes(session.DurationMinutes);
+            _pausedRemaining = TimeSpan.Zero;
+            _state = session.IsBreak ? PomodoroState.Break : PomodoroState.Running;
 
-        _tickTimer?.Dispose();
-        _tickTimer = new System.Threading.Timer(_ => OnTick(), null, TimeSpan.Zero, TimeSpan.FromSeconds(1));
+            oldTimer = _tickTimer;
+            _tickTimer = new System.Threading.Timer(_ => OnTick(), null, TimeSpan.Zero, TimeSpan.FromSeconds(1));
+        }
+        oldTimer?.Dispose();
     }
 
     public void Pause()
     {
-        if (State != PomodoroState.Running) return;
-        _pausedRemaining = _sessionEndAt - DateTime.Now;
-        if (_pausedRemaining < TimeSpan.Zero) _pausedRemaining = TimeSpan.Zero;
-        State = PomodoroState.Paused;
-        _tickTimer?.Dispose();
-        _tickTimer = null;
+        System.Threading.Timer? timer;
+        lock (_stateLock)
+        {
+            if (_state != PomodoroState.Running) return;
+            _pausedRemaining = _sessionEndAt - DateTime.Now;
+            if (_pausedRemaining < TimeSpan.Zero) _pausedRemaining = TimeSpan.Zero;
+            _state = PomodoroState.Paused;
+            timer = _tickTimer;
+            _tickTimer = null;
+        }
+        timer?.Dispose();
     }
 
     public void Resume()
     {
-        if (State != PomodoroState.Paused || _currentSession == null) return;
-        _sessionEndAt = DateTime.Now + _pausedRemaining;
-        State = PomodoroState.Running;
-        _tickTimer = new System.Threading.Timer(_ => OnTick(), null, TimeSpan.Zero, TimeSpan.FromSeconds(1));
+        System.Threading.Timer? oldTimer;
+        lock (_stateLock)
+        {
+            if (_state != PomodoroState.Paused || _currentSession == null) return;
+            _sessionEndAt = DateTime.Now + _pausedRemaining;
+            _state = PomodoroState.Running;
+            oldTimer = _tickTimer;
+            _tickTimer = new System.Threading.Timer(_ => OnTick(), null, TimeSpan.Zero, TimeSpan.FromSeconds(1));
+        }
+        oldTimer?.Dispose();
     }
 
     public void Interrupt()
     {
-        if (_currentSession == null) return;
-        _currentSession.Completed = false;
-        _ = SaveSessionAsync(_currentSession);
-        ResetState();
+        PomodoroSession? session;
+        System.Threading.Timer? timer;
+        lock (_stateLock)
+        {
+            if (_currentSession == null) return;
+            session = _currentSession;
+            session.Completed = false;
+            _currentSession = null;
+            _pausedRemaining = TimeSpan.Zero;
+            _state = PomodoroState.Idle;
+            timer = _tickTimer;
+            _tickTimer = null;
+        }
+        timer?.Dispose();
+        _ = SaveSessionAsync(session);
     }
 
     public void FinishEarly()
     {
-        if (_currentSession == null || State is not (PomodoroState.Running or PomodoroState.Paused)) return;
+        PomodoroSession? session;
+        System.Threading.Timer? timer;
+        lock (_stateLock)
+        {
+            if (_currentSession == null || _state is not (PomodoroState.Running or PomodoroState.Paused)) return;
 
-        _tickTimer?.Dispose();
-        _tickTimer = null;
+            timer = _tickTimer;
+            _tickTimer = null;
 
-        var elapsed = (int)Math.Ceiling((DateTime.Now - _currentSession.StartAt).TotalMinutes);
-        _currentSession.DurationMinutes = Math.Max(1, elapsed);
-        _currentSession.Completed = true;
-        State = PomodoroState.Idle;
+            session = _currentSession;
+            _currentSession = null;
 
-        var session = _currentSession;
-        _currentSession = null;
+            var planned = TimeSpan.FromMinutes(Math.Max(0, session.DurationMinutes));
+            var remaining = _state == PomodoroState.Paused
+                ? _pausedRemaining
+                : _sessionEndAt - DateTime.Now;
+            if (remaining < TimeSpan.Zero) remaining = TimeSpan.Zero;
+            if (remaining > planned) remaining = planned;
 
-        System.Windows.Application.Current?.Dispatcher.InvokeAsync(() =>
-            SessionCompleted?.Invoke(session));
+            var elapsed = (int)Math.Ceiling((planned - remaining).TotalMinutes);
+            session.DurationMinutes = Math.Max(1, elapsed);
+            session.Completed = true;
+            _pausedRemaining = TimeSpan.Zero;
+            _state = PomodoroState.Idle;
+        }
+        timer?.Dispose();
+
+        DispatchSessionCompleted(session);
     }
 
     public void ResetState()
     {
-        _tickTimer?.Dispose();
-        _tickTimer = null;
-        _currentSession = null;
-        State = PomodoroState.Idle;
+        System.Threading.Timer? timer;
+        lock (_stateLock)
+        {
+            timer = _tickTimer;
+            _tickTimer = null;
+            _currentSession = null;
+            _pausedRemaining = TimeSpan.Zero;
+            _state = PomodoroState.Idle;
+        }
+        timer?.Dispose();
     }
 
     private void OnTick()
     {
-        var remaining = _sessionEndAt - DateTime.Now;
-        if (remaining <= TimeSpan.Zero)
+        try
         {
-            remaining = TimeSpan.Zero;
+            TimeSpan remaining;
+            PomodoroSession? completedSession = null;
+            System.Threading.Timer? timerToDispose = null;
+
+            lock (_stateLock)
+            {
+                if (_currentSession == null || _state is not (PomodoroState.Running or PomodoroState.Break))
+                    return;
+
+                remaining = _sessionEndAt - DateTime.Now;
+                if (remaining <= TimeSpan.Zero)
+                {
+                    remaining = TimeSpan.Zero;
+                    completedSession = _currentSession;
+                    completedSession.Completed = true;
+                    _currentSession = null;
+                    _pausedRemaining = TimeSpan.Zero;
+                    _state = PomodoroState.Idle;
+                    timerToDispose = _tickTimer;
+                    _tickTimer = null;
+                }
+            }
+
+            timerToDispose?.Dispose();
             DispatchTick(remaining);
-            OnSessionCompleted();
+            if (completedSession != null)
+                DispatchSessionCompleted(completedSession);
         }
-        else
+        catch (Exception ex)
         {
-            DispatchTick(remaining);
+            Debug.WriteLine($"[PomodoroService] OnTick failed: {ex.Message}");
         }
     }
 
@@ -152,20 +242,17 @@ public class PomodoroService : IDisposable
         }
     }
 
-    private void OnSessionCompleted()
+    private void DispatchSessionCompleted(PomodoroSession session)
     {
-        _tickTimer?.Dispose();
-        _tickTimer = null;
-
-        if (_currentSession == null) return;
-        _currentSession.Completed = true;
-        State = PomodoroState.Idle;
-
-        var session = _currentSession;
-        _currentSession = null;
-
-        System.Windows.Application.Current?.Dispatcher.InvokeAsync(() =>
-            SessionCompleted?.Invoke(session));
+        try
+        {
+            System.Windows.Application.Current?.Dispatcher.InvokeAsync(() =>
+                SessionCompleted?.Invoke(session));
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine($"[PomodoroService] DispatchSessionCompleted failed: {ex.Message}");
+        }
     }
 
     // ── ログ書き込み ────────────────────────────────────────────────────────
@@ -490,7 +577,12 @@ public class PomodoroService : IDisposable
 
     public void Dispose()
     {
-        _tickTimer?.Dispose();
-        _tickTimer = null;
+        System.Threading.Timer? timer;
+        lock (_stateLock)
+        {
+            timer = _tickTimer;
+            _tickTimer = null;
+        }
+        timer?.Dispose();
     }
 }

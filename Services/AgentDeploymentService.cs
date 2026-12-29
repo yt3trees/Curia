@@ -246,9 +246,11 @@ public class AgentDeploymentService
             {
                 if (target.ScopeType == DeploymentScopeType.Global)
                     throw new IOException("Use project-scoped Memory setup for Curia collaboration skills.");
+                var allowClaudeAntigravityPair = cli is CliTarget.Claude or CliTarget.Antigravity;
                 foreach (var otherCli in new[] { CliTarget.Claude, CliTarget.Copilot, CliTarget.Antigravity, CliTarget.Codex })
                 {
                     if (otherCli == cli) continue;
+                    if (allowClaudeAntigravityPair && otherCli is CliTarget.Claude or CliTarget.Antigravity) continue;
                     if (File.Exists(Path.Combine(ResolveSkillWriteDir(target, otherCli, def.Id), "SKILL.md")))
                         throw new IOException("This Curia skill is already deployed in another discovery directory.");
                 }
@@ -715,24 +717,19 @@ public class AgentDeploymentService
 
     private static string NormalizeAgentContentForMarkdownFrontmatter(AgentDefinition def, string content, CliTarget cli)
     {
-        var trimmed = content.TrimStart();
         var requiredName = ToKebabCase(string.IsNullOrWhiteSpace(def.Id) ? def.Name : def.Id);
         var requiredDescription = string.IsNullOrWhiteSpace(def.Description)
             ? "Curia managed sub-agent."
             : def.Description.Trim();
         var extraFrontmatter = NormalizeFrontmatterLines(GetFrontmatterByCli(def, cli));
 
-        if (trimmed.StartsWith("---\n", StringComparison.Ordinal) || trimmed.StartsWith("---\r\n", StringComparison.Ordinal))
-        {
-            return EnsureRequiredFrontmatter(trimmed, requiredName, requiredDescription, extraFrontmatter);
-        }
-
         var yamlName = EscapeYamlScalar(requiredName);
         var yamlDescription = EscapeYamlScalar(requiredDescription);
         var extraBlock = string.IsNullOrWhiteSpace(extraFrontmatter) ? "" : $"\n{extraFrontmatter}";
+        var body = StripYamlFrontmatter(content).TrimStart();
 
         return
-            $"---\nname: \"{yamlName}\"\ndescription: \"{yamlDescription}\"{extraBlock}\n---\n\n{content.TrimStart()}";
+            $"---\nname: \"{yamlName}\"\ndescription: \"{yamlDescription}\"{extraBlock}\n---\n\n{body}";
     }
 
     private static string NormalizeAgentContentForCodex(AgentDefinition def, string content)
@@ -783,51 +780,6 @@ public class AgentDeploymentService
         return value.Replace("\\", "\\\\").Replace("\"", "\\\"");
     }
 
-    private static string EnsureRequiredFrontmatter(
-        string contentWithFrontmatter,
-        string requiredName,
-        string requiredDescription,
-        string extraFrontmatter)
-    {
-        var newline = contentWithFrontmatter.Contains("\r\n", StringComparison.Ordinal) ? "\r\n" : "\n";
-        var match = Regex.Match(
-            contentWithFrontmatter,
-            @"\A---\r?\n(?<fm>[\s\S]*?)\r?\n---\r?\n?",
-            RegexOptions.CultureInvariant);
-        if (!match.Success)
-            return contentWithFrontmatter;
-
-        var frontmatter = match.Groups["fm"].Value;
-        var body = contentWithFrontmatter[match.Length..];
-
-        var hasName = Regex.IsMatch(frontmatter, @"(?im)^\s*name\s*:");
-        var hasDescription = Regex.IsMatch(frontmatter, @"(?im)^\s*description\s*:");
-        if (!hasName)
-            frontmatter += $"{newline}name: \"{EscapeYamlScalar(requiredName)}\"";
-        if (!hasDescription)
-            frontmatter += $"{newline}description: \"{EscapeYamlScalar(requiredDescription)}\"";
-        if (!string.IsNullOrWhiteSpace(extraFrontmatter))
-        {
-            foreach (var line in extraFrontmatter.Split('\n'))
-            {
-                var trimmed = line.Trim();
-                if (string.IsNullOrWhiteSpace(trimmed))
-                    continue;
-                var keyMatch = Regex.Match(trimmed, @"^(?<k>[A-Za-z][A-Za-z0-9_-]*)\s*:");
-                if (keyMatch.Success)
-                {
-                    var key = keyMatch.Groups["k"].Value;
-                    var exists = Regex.IsMatch(frontmatter, $@"(?im)^\s*{Regex.Escape(key)}\s*:");
-                    if (exists)
-                        continue;
-                }
-                frontmatter += $"{newline}{trimmed}";
-            }
-        }
-
-        return $"---{newline}{frontmatter.TrimEnd()}{newline}---{newline}{newline}{body.TrimStart()}";
-    }
-
     private static string NormalizeFrontmatterLines(string? raw)
     {
         if (string.IsNullOrWhiteSpace(raw))
@@ -836,8 +788,8 @@ public class AgentDeploymentService
         var lines = raw
             .Replace("\r\n", "\n")
             .Split('\n')
-            .Select(l => l.Trim())
-            .Where(l => !string.IsNullOrWhiteSpace(l) && l != "---")
+            .Select(l => l.TrimEnd())
+            .Where(l => !string.IsNullOrWhiteSpace(l) && l.Trim() != "---")
             .ToList();
 
         return string.Join("\n", lines);

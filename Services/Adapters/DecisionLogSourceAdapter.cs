@@ -19,37 +19,54 @@ public class DecisionLogSourceAdapter : ICuriaSourceAdapter
 
         foreach (var proj in projects)
         {
-            var logDir = Path.Combine(proj.AiContextPath, "decision_log");
-            if (!Directory.Exists(logDir)) continue;
-
-            foreach (var file in Directory.EnumerateFiles(logDir, "*.md", SearchOption.AllDirectories))
+            var logDirs = new List<string>
             {
-                ct.ThrowIfCancellationRequested();
-                var lastMod = File.GetLastWriteTime(file);
-                if (lastMod < since) continue;
-
+                Path.Combine(proj.AiContextContentPath, "decision_log"),
+            };
+            var workstreamsDir = Path.Combine(proj.AiContextContentPath, "workstreams");
+            if (Directory.Exists(workstreamsDir))
+            {
                 try
                 {
-                    var prefix = await MarkdownPrefixReader.ReadPrefixAsync(
-                        file, MarkdownPrefixReader.DefaultPrefixChars, ct);
-                    var title = MarkdownPrefixReader.ExtractDecisionTitle(prefix, file);
-                    var snippet = prefix.Length > MaxSnippetLength ? prefix[..MaxSnippetLength] : prefix;
-
-                    result.Add(new CuriaCandidateMeta
-                    {
-                        Path = file,
-                        SourceType = CuriaSourceType.DecisionLog,
-                        ProjectId = proj.Name,
-                        Title = title,
-                        Snippet = snippet,
-                        LastModified = lastMod,
-                    });
-                }
-                catch (OperationCanceledException) when (ct.IsCancellationRequested)
-                {
-                    throw;
+                    foreach (var wsDir in Directory.EnumerateDirectories(workstreamsDir))
+                        logDirs.Add(Path.Combine(wsDir, "decision_log"));
                 }
                 catch { }
+            }
+
+            foreach (var logDir in logDirs)
+            {
+                if (!Directory.Exists(logDir)) continue;
+
+                foreach (var file in Directory.EnumerateFiles(logDir, "*.md", SearchOption.AllDirectories))
+                {
+                    ct.ThrowIfCancellationRequested();
+                    var lastMod = File.GetLastWriteTime(file);
+                    if (lastMod < since) continue;
+
+                    try
+                    {
+                        var prefix = await MarkdownPrefixReader.ReadPrefixAsync(
+                            file, MarkdownPrefixReader.DefaultPrefixChars, ct);
+                        var title = MarkdownPrefixReader.ExtractDecisionTitle(prefix, file);
+                        var snippet = prefix.Length > MaxSnippetLength ? prefix[..MaxSnippetLength] : prefix;
+
+                        result.Add(new CuriaCandidateMeta
+                        {
+                            Path = file,
+                            SourceType = CuriaSourceType.DecisionLog,
+                            ProjectId = proj.Name,
+                            Title = title,
+                            Snippet = snippet,
+                            LastModified = lastMod,
+                        });
+                    }
+                    catch (OperationCanceledException) when (ct.IsCancellationRequested)
+                    {
+                        throw;
+                    }
+                    catch { }
+                }
             }
         }
 

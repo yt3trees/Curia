@@ -1,4 +1,5 @@
 using System.IO;
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading;
@@ -70,7 +71,15 @@ public class FocusUpdateService
             }
         }
 
-        // Step 5: current_focus.md 読み込み
+        // Step 5: current_focus.md 読み込み (TOCTOU 防止のため読込時点の UTC 更新時刻・内容ハッシュを記録)
+        DateTime? focusLastWriteUtc = null;
+        string? focusFileHash = null;
+        try
+        {
+            focusLastWriteUtc = File.GetLastWriteTimeUtc(focusPath);
+            focusFileHash = Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(focusPath)));
+        }
+        catch { }
         var (currentContent, focusEncoding) = await _encoding.ReadFileAsync(focusPath, ct);
 
         // project_summary.md (任意)
@@ -98,12 +107,14 @@ public class FocusUpdateService
             BackupStatus    = backupStatus,
             TargetFocusPath = focusPath,
             TargetEncoding  = focusEncoding,
+            TargetFileLastWriteUtc = focusLastWriteUtc,
+            TargetFileHash  = focusFileHash,
             WorkMode        = workMode,
             WorkstreamId    = resolvedWsId,
             Summary         = summary,
-            DebugSystemPrompt = _llm.LastSystemPrompt,
-            DebugUserPrompt   = _llm.LastUserPrompt,
-            DebugResponse     = _llm.LastResponse,
+            DebugSystemPrompt = systemPrompt,
+            DebugUserPrompt   = userPrompt,
+            DebugResponse     = proposed,
         };
     }
 

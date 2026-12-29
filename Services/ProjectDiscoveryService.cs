@@ -908,6 +908,19 @@ public class ProjectDiscoveryService
                 }
             }
 
+            // tier=mini, category=domain
+            var boxDomainsMini = Path.Combine(syncRoot, "_domains", "_mini");
+            if (Directory.Exists(boxDomainsMini))
+            {
+                foreach (var dir in SafeEnumerateDirectories(boxDomainsMini))
+                {
+                    var name = Path.GetFileName(dir);
+                    if (name.StartsWith('_') || name.StartsWith('.')) continue;
+                    if (!Directory.Exists(Path.Combine(localRoot, "_domains", "_mini", name)))
+                        results.Add(MakeBoxCandidate(name, "mini", "domain", dir));
+                }
+            }
+
             return results
                 .OrderBy(c => c.Name == "_INHOUSE" ? 0 : c.Category == "domain" ? 1 : 2)
                 .ThenBy(c => c.Name)
@@ -1048,6 +1061,17 @@ public class ProjectDiscoveryService
                 var name = Path.GetFileName(dir);
                 if (!name.StartsWith('_') && !name.StartsWith('.'))
                     projects.Add(BuildProjectInfo(name, dir, "full", "domain", now));
+            }
+        }
+
+        var domainsMiniDir = Path.Combine(root, "_domains", "_mini");
+        if (Directory.Exists(domainsMiniDir))
+        {
+            foreach (var dir in Directory.EnumerateDirectories(domainsMiniDir))
+            {
+                var name = Path.GetFileName(dir);
+                if (!name.StartsWith('_') && !name.StartsWith('.'))
+                    projects.Add(BuildProjectInfo(name, dir, "mini", "domain", now));
             }
         }
 

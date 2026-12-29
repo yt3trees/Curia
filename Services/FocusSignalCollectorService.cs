@@ -162,7 +162,7 @@ public class FocusSignalCollectorService
                 // workstream: {workstreamId}/yyyyMM/yyyyMMdd_feature
                 var ws = project.Workstreams.FirstOrDefault(w => string.Equals(w.Id, topName, StringComparison.OrdinalIgnoreCase));
                 var label = ws?.Label ?? topName;
-                CollectYearMonthFolders(topDir, label, since, entries);
+                CollectDayFolders(topDir, label, since, entries);
             }
         }
 

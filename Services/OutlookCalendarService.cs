@@ -102,65 +102,70 @@ public class OutlookCalendarService
             calendar = ns.GetDefaultFolder(OlFolderCalendar);
             items = calendar.Items;
 
+            // 定期予定を展開するため Sort("[Start]") → IncludeRecurrences = true の順で設定する
+            items.Sort("[Start]");
+            items.IncludeRecurrences = true;
+
             var weekEnd = weekStart.AddDays(7);
             string filter = BuildFilter(weekStart, weekEnd);
             restricted = items.Restrict(filter);
 
             var events = new List<OutlookEvent>();
-            int count = restricted.Count;
-
-            for (int i = 1; i <= count; i++) // Outlook コレクションは 1 始まり
+            // IncludeRecurrences = true では Count が int.MaxValue になり得るため GetFirst/GetNext で反復する
+            dynamic? item = restricted.GetFirst();
+            while (item != null)
             {
-                dynamic? item = null;
+                dynamic? current = item;
+                item = null;
                 try
                 {
-                    item = restricted[i];
-
                     // AppointmentItem のみ処理 (他のアイテム種別を除外)
-                    if ((int)item.Class != OlAppointment)
-                        continue;
-
-                    bool isAllDay = (bool)item.AllDayEvent;
-                    DateTime start = (DateTime)item.Start;
-                    DateTime end   = (DateTime)item.End;
-
-                    // 週の範囲外は除外
-                    if (start >= weekEnd || end <= weekStart) continue;
-
-                    string entryId  = (string)item.EntryID;
-                    string subject  = (string)item.Subject ?? "";
-                    string location = "";
-                    try { location = (string)item.Location ?? ""; } catch { }
-
-                    string? body = null;
-                    try
+                    if ((int)current.Class == OlAppointment)
                     {
-                        var raw = (string)item.Body;
-                        if (!string.IsNullOrWhiteSpace(raw))
-                            body = raw.Length > 4000 ? raw[..4000] : raw;
+                        bool isAllDay = (bool)current.AllDayEvent;
+                        DateTime start = (DateTime)current.Start;
+                        DateTime end   = (DateTime)current.End;
+
+                        // 週の範囲内のみ追加
+                        if (start < weekEnd && end > weekStart)
+                        {
+                            string entryId  = (string)current.EntryID;
+                            string subject  = (string)current.Subject ?? "";
+                            string location = "";
+                            try { location = (string)current.Location ?? ""; } catch { }
+
+                            string? body = null;
+                            try
+                            {
+                                var raw = (string)current.Body;
+                                if (!string.IsNullOrWhiteSpace(raw))
+                                    body = raw.Length > 4000 ? raw[..4000] : raw;
+                            }
+                            catch { }
+
+                            var ev = new OutlookEvent
+                            {
+                                EntryId      = entryId,
+                                Subject      = subject,
+                                Start        = start,
+                                End          = end,
+                                IsAllDay     = isAllDay,
+                                Location     = string.IsNullOrWhiteSpace(location) ? null : location,
+                                CalendarName = "Outlook",
+                                Body         = body,
+                            };
+                            var link = CalendarLinkService.TryExtractAsanaLink(body);
+                            if (link.HasValue) ev.LinkedAsanaGid = link.Value.Gid;
+
+                            events.Add(ev);
+                        }
                     }
-                    catch { }
-
-                    var ev = new OutlookEvent
-                    {
-                        EntryId      = entryId,
-                        Subject      = subject,
-                        Start        = start,
-                        End          = end,
-                        IsAllDay     = isAllDay,
-                        Location     = string.IsNullOrWhiteSpace(location) ? null : location,
-                        CalendarName = "Outlook",
-                        Body         = body,
-                    };
-                    var link = CalendarLinkService.TryExtractAsanaLink(body);
-                    if (link.HasValue) ev.LinkedAsanaGid = link.Value.Gid;
-
-                    events.Add(ev);
                 }
                 catch { /* アイテム個別のエラーは無視 */ }
                 finally
                 {
-                    if (item != null) Marshal.ReleaseComObject(item);
+                    try { item = restricted.GetNext(); } catch { item = null; }
+                    Marshal.ReleaseComObject(current);
                 }
             }
 

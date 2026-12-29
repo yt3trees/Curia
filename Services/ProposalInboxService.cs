@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.IO;
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -196,9 +197,22 @@ public class ProposalInboxService
         try
         {
             if (!File.Exists(item.TargetFocusPath)) return true;
-            // FAT/コピー等での秒未満の誤差を許容する
-            var lastWrite = File.GetLastWriteTime(item.TargetFocusPath);
-            return (lastWrite - item.TargetFileLastWriteAt).TotalSeconds > 2;
+
+            if (!string.IsNullOrWhiteSpace(item.TargetFileHash))
+            {
+                var currentHash = Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(item.TargetFocusPath)));
+                return !string.Equals(currentHash, item.TargetFileHash, StringComparison.OrdinalIgnoreCase);
+            }
+
+            // 旧形式の提案向けフォールバック: UTC で双方向比較し、過去時刻への巻き戻しも検知する
+            var lastWriteUtc = File.GetLastWriteTimeUtc(item.TargetFocusPath);
+            var recordedUtc = item.TargetFileLastWriteAt.Kind switch
+            {
+                DateTimeKind.Utc => item.TargetFileLastWriteAt,
+                DateTimeKind.Local => item.TargetFileLastWriteAt.ToUniversalTime(),
+                _ => DateTime.SpecifyKind(item.TargetFileLastWriteAt, DateTimeKind.Local).ToUniversalTime(),
+            };
+            return Math.Abs((lastWriteUtc - recordedUtc).TotalSeconds) > 2;
         }
         catch { return true; }
     }
@@ -249,18 +263,35 @@ public class ProposalInboxService
 
     private void MoveToArchive(ProposalItem item, ProposalStatus status)
     {
+        var previousStatus = item.Status;
         item.Status = status;
         Directory.CreateDirectory(ArchiveDir);
-        WriteItem(Path.Combine(ArchiveDir, $"{item.Id}.json"), item);
 
         var sourcePath = Path.Combine(ProposalsDir, $"{item.Id}.json");
+        var archivePath = Path.Combine(ArchiveDir, $"{item.Id}.json");
+        byte[]? previousArchiveBytes = File.Exists(archivePath) ? File.ReadAllBytes(archivePath) : null;
+
+        WriteItem(archivePath, item);
         try
         {
-            if (File.Exists(sourcePath)) File.Delete(sourcePath);
+            if (File.Exists(sourcePath))
+                File.Delete(sourcePath);
         }
-        catch (Exception ex)
+        catch
         {
-            Debug.WriteLine($"[ProposalInbox] Failed to remove {sourcePath}: {ex.Message}");
+            item.Status = previousStatus;
+            try
+            {
+                if (previousArchiveBytes != null)
+                    File.WriteAllBytes(archivePath, previousArchiveBytes);
+                else if (File.Exists(archivePath))
+                    File.Delete(archivePath);
+            }
+            catch (Exception rollbackEx)
+            {
+                Debug.WriteLine($"[ProposalInbox] Archive rollback failed for {archivePath}: {rollbackEx.Message}");
+            }
+            throw;
         }
     }
 

@@ -8,12 +8,15 @@ namespace Curia.Services;
 /// </summary>
 public static class CalendarLinkService
 {
-    // https://app.asana.com/0/<project>/<task-gid>/... 形式
+    // https://app.asana.com/0/<project>/<task-gid>/... または v1 /task/<task-gid> 形式
     private static readonly Regex AsanaUrlRx =
-        new(@"https://app\.asana\.com/[^\s)\]""]+", RegexOptions.Compiled);
+        new(@"https://app\.asana\.com/[^\s)\]>'""]+", RegexOptions.Compiled);
+
+    private static readonly Regex AsanaTaskPathGidRx =
+        new(@"/task/(\d+)(?=/|$)", RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
     private static readonly Regex AsanaGidRx =
-        new(@"/(\d{10,})(?:[/?]|$)", RegexOptions.Compiled);
+        new(@"/(\d{10,})(?=/|$)", RegexOptions.Compiled);
 
     /// <summary>
     /// body テキストから最初に見つかった Asana タスク URL と GID を返す。
@@ -23,14 +26,20 @@ public static class CalendarLinkService
     {
         if (string.IsNullOrWhiteSpace(body)) return null;
 
-        var urlMatch = AsanaUrlRx.Match(body);
-        if (!urlMatch.Success) return null;
+        foreach (Match urlMatch in AsanaUrlRx.Matches(body))
+        {
+            var url = urlMatch.Value.TrimEnd('.');
+            var urlBase = url.Split('?', '#')[0].TrimEnd('/');
 
-        var url = urlMatch.Value.TrimEnd('.');
-        var urlBase = url.Split('?')[0].TrimEnd('/');
-        var gidMatch = AsanaGidRx.Match(urlBase);
-        if (!gidMatch.Success) return null;
+            var taskMatch = AsanaTaskPathGidRx.Match(urlBase);
+            if (taskMatch.Success)
+                return (url, taskMatch.Groups[1].Value);
 
-        return (url, gidMatch.Groups[1].Value);
+            var gidMatches = AsanaGidRx.Matches(urlBase);
+            if (gidMatches.Count > 0)
+                return (url, gidMatches[gidMatches.Count - 1].Groups[1].Value);
+        }
+
+        return null;
     }
 }

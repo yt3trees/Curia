@@ -173,13 +173,45 @@ public class StandupGeneratorService : IDisposable
         try
         {
             var lines = File.ReadAllLines(logPath);
-            int completed = lines.Count(l => l.StartsWith("- ", StringComparison.Ordinal) && l.Contains("completed"));
+            int completed = 0;
             int totalMin = 0;
-            foreach (var line in lines.Where(l => l.StartsWith("- ", StringComparison.Ordinal) && l.Contains("min ")))
+            bool inSummary = false;
+
+            foreach (var raw in lines)
             {
-                var m = Regex.Match(line, @"(\d+)min");
-                if (m.Success) totalMin += int.Parse(m.Groups[1].Value);
+                var line = raw.TrimEnd('\r');
+                if (Regex.IsMatch(line, @"^##\s+Summary\b", RegexOptions.IgnoreCase))
+                {
+                    inSummary = true;
+                    continue;
+                }
+                if (inSummary)
+                {
+                    if (Regex.IsMatch(line, @"^##\s+"))
+                        inSummary = false;
+                    else
+                        continue;
+                }
+
+                if (!line.StartsWith("- ", StringComparison.Ordinal))
+                    continue;
+
+                var m = Regex.Match(line, @"^-\s+\d{2}:\d{2}\s+\[.*\]\s+(\d+)min\s+(completed|interrupted)\b");
+                if (!m.Success)
+                    continue;
+
+                if (m.Groups[2].Value == "completed")
+                    completed++;
+                if (int.TryParse(
+                        m.Groups[1].Value,
+                        System.Globalization.NumberStyles.None,
+                        System.Globalization.CultureInfo.InvariantCulture,
+                        out var mins))
+                {
+                    totalMin += mins;
+                }
             }
+
             if (completed == 0 && totalMin == 0) return null;
             return $"- [{proj.Name}] Pomodoro: {completed} sessions, {totalMin} min focus";
         }
@@ -206,22 +238,28 @@ public class StandupGeneratorService : IDisposable
 
             foreach (var line in lines)
             {
-                if (Regex.IsMatch(line, @"^#{2,3}\s*完了"))
+                if (Regex.IsMatch(line, @"^#{2,3}\s*(?:完了|Completed\b)", RegexOptions.IgnoreCase))
                 {
                     inCompleted = true;
                     continue;
                 }
-                if (inCompleted && Regex.IsMatch(line, @"^## "))
+                if (inCompleted && Regex.IsMatch(line, @"^#{2,3}\s+"))
                 {
                     inCompleted = false;
                     continue;
                 }
-                if (inCompleted && line.Contains($"<!-- completed: {dateStr} -->"))
+                if (inCompleted && line.Contains($"<!-- completed: {dateStr} -->", StringComparison.Ordinal))
                 {
                     // タスク名を抽出: "- [x] [役割] タスク名 (Due: ...) [[Asana](...)] <!-- completed: ... -->"
-                    var nameMatch = Regex.Match(line, @"^\s*-\s+\[x\]\s+(?:\[.+?\]\s+)*(.+?)(?:\s+\(Due:|$)");
+                    var nameMatch = Regex.Match(
+                        line,
+                        @"^\s*-\s+\[x\]\s+(?:\[.+?\]\s+)*(.+?)(?:\s+\(Due:|\s+\[\[Asana\]|\s+<!--|$)");
                     if (nameMatch.Success)
-                        result.Add(nameMatch.Groups[1].Value.Trim());
+                    {
+                        var title = nameMatch.Groups[1].Value.Trim();
+                        if (title.Length > 0)
+                            result.Add(title);
+                    }
                 }
             }
         }

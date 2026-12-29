@@ -73,25 +73,28 @@ public class IcsCalendarService
     /// </summary>
     private static string DecodeIcsBytes(byte[] bytes)
     {
+        string text;
         if (bytes.Length >= 3 && bytes[0] == 0xEF && bytes[1] == 0xBB && bytes[2] == 0xBF)
-            return Encoding.UTF8.GetString(bytes, 3, bytes.Length - 3);
-
-        if (bytes.Length >= 2 && bytes[0] == 0xFF && bytes[1] == 0xFE)
-            return Encoding.Unicode.GetString(bytes, 2, bytes.Length - 2);
-
-        if (bytes.Length >= 2 && bytes[0] == 0xFE && bytes[1] == 0xFF)
-            return Encoding.BigEndianUnicode.GetString(bytes, 2, bytes.Length - 2);
-
-        try
+            text = Encoding.UTF8.GetString(bytes, 3, bytes.Length - 3);
+        else if (bytes.Length >= 2 && bytes[0] == 0xFF && bytes[1] == 0xFE)
+            text = Encoding.Unicode.GetString(bytes, 2, bytes.Length - 2);
+        else if (bytes.Length >= 2 && bytes[0] == 0xFE && bytes[1] == 0xFF)
+            text = Encoding.BigEndianUnicode.GetString(bytes, 2, bytes.Length - 2);
+        else
         {
-            var strictUtf8 = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true);
-            return SanitizeInvalidEscapes(StripInvalidControlChars(UnfoldLines(strictUtf8.GetString(bytes))));
+            try
+            {
+                var strictUtf8 = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true);
+                text = strictUtf8.GetString(bytes);
+            }
+            catch (DecoderFallbackException)
+            {
+                // BOM なしで UTF-8 として不正な場合、Exchange 系配信で見られる UTF-16 なしBOM を疑って再試行
+                text = Encoding.Unicode.GetString(bytes);
+            }
         }
-        catch (DecoderFallbackException)
-        {
-            // BOM なしで UTF-8 として不正な場合、Exchange 系配信で見られる UTF-16 なしBOM を疑って再試行
-            return SanitizeInvalidEscapes(StripInvalidControlChars(UnfoldLines(Encoding.Unicode.GetString(bytes))));
-        }
+
+        return SanitizeInvalidEscapes(StripInvalidControlChars(UnfoldLines(text)));
     }
 
     /// <summary>
@@ -148,82 +151,60 @@ public class IcsCalendarService
         var events   = new List<OutlookEvent>();
         if (calendar == null) return events.AsReadOnly();
 
+        // RECURRENCE-ID による単回変更・キャンセルの元時刻を控えておき、
+        // Ical.Net が独自 TZID 差などでマスター側の同回を抑制できなかった場合の二重表示を防ぐ。
+        var overriddenKeys = new HashSet<(string Uid, DateTime UtcStart)>();
         foreach (var vEvent in calendar.Events)
         {
-            if (vEvent.DtStart == null) continue;
+            if (vEvent.RecurrenceId != null && !string.IsNullOrEmpty(vEvent.Uid))
+            {
+                overriddenKeys.Add((vEvent.Uid, ToLocal(vEvent.RecurrenceId, calendar).ToUniversalTime()));
+            }
+        }
 
-            if (vEvent.RecurrenceRules == null || vEvent.RecurrenceRules.Count == 0)
+        // タイムゾーン差（最大 ±14h）および週境界跨ぎを取りこぼさないよう前後 1 日パディングする。
+        var paddedStart = weekStart.AddDays(-1);
+        var paddedEnd   = weekEnd.AddDays(1);
+        var rangeStart  = new CalDateTime(paddedStart.Year, paddedStart.Month, paddedStart.Day, 0, 0, 0);
+        var rangeEnd    = new CalDateTime(paddedEnd.Year, paddedEnd.Month, paddedEnd.Day, 0, 0, 0);
+
+        var seenKeys = new HashSet<(string Uid, DateTime Start, DateTime End)>();
+
+        try
+        {
+            var occurrences = calendar.GetOccurrences(rangeStart).TakeWhileBefore(rangeEnd);
+            foreach (var occ in occurrences)
             {
-                // 繰り返しなし: ローカル時刻に変換して週範囲チェック
-                AddIfOverlaps(vEvent, ToLocal(vEvent.DtStart),
-                    vEvent.DtEnd != null ? ToLocal(vEvent.DtEnd) : null,
-                    weekStart, weekEnd, events);
+                if (occ.Source is not CalendarEvent vEvent || vEvent.DtStart == null) continue;
+                if (string.Equals(vEvent.Status, "CANCELLED", StringComparison.OrdinalIgnoreCase)) continue;
+                if (occ.Period?.StartTime == null) continue;
+
+                var start = ToLocal(occ.Period.StartTime, calendar);
+                if (vEvent.RecurrenceId == null
+                    && !string.IsNullOrEmpty(vEvent.Uid)
+                    && overriddenKeys.Contains((vEvent.Uid, start.ToUniversalTime())))
+                    continue;
+
+                bool isAllDay = !vEvent.DtStart.HasTime;
+                var end = occ.Period.EndTime != null
+                    ? ToLocal(occ.Period.EndTime, calendar)
+                    : (isAllDay ? start.AddDays(1) : start.AddHours(1));
+
+                // 週と重なるか（複数日イベントや週跨ぎ予定を保持）
+                if (start >= weekEnd || end <= weekStart) continue;
+
+                if (!string.IsNullOrEmpty(vEvent.Uid) && !seenKeys.Add((vEvent.Uid, start, end)))
+                    continue;
+
+                AddEvent(events, vEvent, start, end, isAllDay);
             }
-            else
-            {
-                // 繰り返しあり: DTSTART のローカル日から開始して各週の出現を展開
-                ExpandRecurring(vEvent, weekStart, weekEnd, events);
-            }
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"[IcsCalendarService] GetOccurrences failed: {ex.Message}");
         }
 
         return events.AsReadOnly();
-    }
-
-    private static void AddIfOverlaps(
-        CalendarEvent vEvent,
-        DateTime start, DateTime? endRaw,
-        DateTime weekStart, DateTime weekEnd,
-        List<OutlookEvent> result)
-    {
-        var dtStart = vEvent.DtStart;
-        if (dtStart == null) return;
-        bool isAllDay = !dtStart.HasTime;
-        // 終日イベントは End が翌日 00:00 なのでそのまま使う
-        var end = endRaw ?? (isAllDay ? start.AddDays(1) : start.AddHours(1));
-
-        // 週と重なるか
-        if (start >= weekEnd || end <= weekStart) return;
-
-        AddEvent(result, vEvent, start, end, isAllDay);
-    }
-
-    private static void ExpandRecurring(
-        CalendarEvent vEvent,
-        DateTime weekStart, DateTime weekEnd,
-        List<OutlookEvent> result)
-    {
-        var dtStart = vEvent.DtStart;
-        if (dtStart == null) return;
-        // CalDateTime を TZID なし浮動時刻で生成して GetOccurrences を呼ぶ
-        // TZID 付きイベントとの比較は ToLocal 後にフィルタする
-        var calRangeStart = new CalDateTime(weekStart.Year, weekStart.Month, weekStart.Day, 0, 0, 0);
-
-        IEnumerable<Occurrence> occs;
-        try
-        {
-            occs = vEvent.GetOccurrences(calRangeStart);
-        }
-        catch
-        {
-            return;
-        }
-
-        bool isAllDay = !dtStart.HasTime;
-
-        foreach (var occ in occs)
-        {
-            if (occ.Period?.StartTime == null) continue;
-
-            var start = ToLocal(occ.Period.StartTime);
-            if (start >= weekEnd) break; // 以降は不要 (昇順前提)
-            if (start < weekStart) continue;
-
-            var end = occ.Period.EndTime != null
-                ? ToLocal(occ.Period.EndTime)
-                : (isAllDay ? start.AddDays(1) : start.AddHours(1));
-
-            AddEvent(result, vEvent, start, end, isAllDay);
-        }
     }
 
     private static void AddEvent(
@@ -250,26 +231,87 @@ public class IcsCalendarService
         result.Add(ev);
     }
 
-    private static DateTime ToLocal(CalDateTime icalDt)
+    private static DateTime ToLocal(CalDateTime icalDt, Calendar? calendar)
     {
         var dt = icalDt.Value;
+        if (!icalDt.HasTime)
+            return DateTime.SpecifyKind(dt.Date, DateTimeKind.Local);
+
         if (icalDt.IsUtc)
             return DateTime.SpecifyKind(dt, DateTimeKind.Utc).ToLocalTime();
 
-        // TZID 付きの場合は TimeZoneInfo 経由で変換
+        // TZID 付きの場合は TimeZoneInfo → IANA 変換 → VTIMEZONE オフセットの順で解決
         if (!string.IsNullOrEmpty(icalDt.TzId))
         {
-            try
+            if (TimeZoneInfo.TryFindSystemTimeZoneById(icalDt.TzId, out var tz)
+                || TimeZoneInfo.TryFindSystemTimeZoneById(IanaToWindows(icalDt.TzId), out tz))
             {
-                var tz = TimeZoneInfo.FindSystemTimeZoneById(icalDt.TzId)
-                      ?? TimeZoneInfo.FindSystemTimeZoneById(IanaToWindows(icalDt.TzId));
-                return TimeZoneInfo.ConvertTimeToUtc(
-                    DateTime.SpecifyKind(dt, DateTimeKind.Unspecified), tz).ToLocalTime();
+                try
+                {
+                    return TimeZoneInfo.ConvertTimeToUtc(
+                        DateTime.SpecifyKind(dt, DateTimeKind.Unspecified), tz).ToLocalTime();
+                }
+                catch { /* 無効な現地時刻(DSTギャップ等)は次候補へ */ }
             }
-            catch { /* 変換失敗時はローカルとして扱う */ }
+
+            var vtzOffset = TryResolveVTimeZoneOffset(icalDt.TzId, dt, calendar);
+            if (vtzOffset.HasValue)
+                return DateTime.SpecifyKind(dt - vtzOffset.Value, DateTimeKind.Utc).ToLocalTime();
         }
 
         return DateTime.SpecifyKind(dt, DateTimeKind.Local);
+    }
+
+    private static TimeSpan? TryResolveVTimeZoneOffset(string tzId, DateTime dt, Calendar? calendar)
+    {
+        if (calendar?.TimeZones == null || calendar.TimeZones.Count == 0)
+            return null;
+
+        var vtz = calendar.TimeZones.FirstOrDefault(
+            t => string.Equals(t.TzId, tzId, StringComparison.OrdinalIgnoreCase));
+        if (vtz == null)
+            return null;
+
+        DateTime? bestStart = null;
+        TimeSpan? bestOffset = null;
+
+        foreach (var info in vtz.TimeZoneInfos)
+        {
+            if (info.OffsetTo == null || info.Start == null)
+                continue;
+
+            var ruleStart = info.Start.Value;
+            if (ruleStart > dt)
+                continue;
+
+            DateTime candidate = ruleStart;
+            if (info.RecurrenceRules != null && info.RecurrenceRules.Count > 0)
+            {
+                try
+                {
+                    var searchStartYear = Math.Max(ruleStart.Year, dt.Year - 1);
+                    var searchStart = new CalDateTime(searchStartYear, 1, 1, 0, 0, 0);
+                    var searchEnd = new CalDateTime(dt.AddSeconds(1));
+                    var lastOcc = info.GetOccurrences(searchStart)
+                        .TakeWhileBefore(searchEnd)
+                        .LastOrDefault(o => o.Period?.StartTime != null && o.Period.StartTime.Value <= dt);
+                    if (lastOcc?.Period?.StartTime != null)
+                        candidate = lastOcc.Period.StartTime.Value;
+                }
+                catch
+                {
+                    // フォールバックとして ruleStart を使用
+                }
+            }
+
+            if (bestStart == null || candidate > bestStart.Value)
+            {
+                bestStart = candidate;
+                bestOffset = info.OffsetTo.Offset;
+            }
+        }
+
+        return bestOffset;
     }
 
     /// <summary>代表的な IANA タイムゾーン名を Windows タイムゾーン ID に変換する。</summary>

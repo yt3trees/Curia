@@ -12,6 +12,8 @@ public class MeetingFollowupService : IDisposable
     private readonly IcsCalendarService _icsCalendarService;
     private readonly TrayService _trayService;
     private readonly ConfigService _configService;
+    private readonly ProjectDiscoveryService _discoveryService;
+    private readonly TodayQueueService _todayQueueService;
 
     private System.Threading.Timer? _timer;
     private readonly HashSet<string> _notifiedKeys = [];
@@ -25,12 +27,16 @@ public class MeetingFollowupService : IDisposable
         OutlookCalendarService outlookCalendarService,
         IcsCalendarService icsCalendarService,
         TrayService trayService,
-        ConfigService configService)
+        ConfigService configService,
+        ProjectDiscoveryService discoveryService,
+        TodayQueueService todayQueueService)
     {
         _outlookCalendarService = outlookCalendarService;
         _icsCalendarService     = icsCalendarService;
         _trayService            = trayService;
         _configService          = configService;
+        _discoveryService       = discoveryService;
+        _todayQueueService      = todayQueueService;
     }
 
     public void Start()
@@ -86,7 +92,8 @@ public class MeetingFollowupService : IDisposable
         }
         catch { return; }
 
-        // 終了直後 (End <= now < End+10min) かつ Asana リンク済みのイベントを検知
+        // 終了直後 (End <= now <= End+10min) かつ Asana リンク済みのイベントを検知
+        var endedEvents = new List<OutlookEvent>();
         foreach (var ev in events)
         {
             if (!ev.HasLinkedTask) continue;
@@ -99,6 +106,15 @@ public class MeetingFollowupService : IDisposable
             var key = $"{ev.EntryId}:{todayStr}";
             if (!_notifiedKeys.Add(key)) continue;
 
+            endedEvents.Add(ev);
+        }
+
+        if (endedEvents.Count == 0) return;
+
+        await ResolveLinkedProjectsAsync(endedEvents);
+
+        foreach (var ev in endedEvents)
+        {
             _trayService.ShowBalloonTip(
                 ev.Subject,
                 "Meeting ended. Log meeting notes?",
@@ -106,6 +122,33 @@ public class MeetingFollowupService : IDisposable
 
             OnMeetingEnded?.Invoke(ev);
         }
+    }
+
+    private async Task ResolveLinkedProjectsAsync(List<OutlookEvent> events)
+    {
+        if (events.All(e => e.LinkedProject != null)) return;
+        try
+        {
+            var allProjects = await _discoveryService.GetProjectInfoListAsync();
+            var allTasks = await Task.Run(() => _todayQueueService.GetAllTasksSorted(allProjects, 10000));
+            var gidToTask = allTasks
+                .Where(t => !string.IsNullOrEmpty(t.AsanaTaskGid))
+                .GroupBy(t => t.AsanaTaskGid!)
+                .ToDictionary(g => g.Key, g => g.First());
+
+            foreach (var ev in events)
+            {
+                if (ev.LinkedProject != null || string.IsNullOrEmpty(ev.LinkedAsanaGid)) continue;
+                if (!gidToTask.TryGetValue(ev.LinkedAsanaGid, out var linkedTask)) continue;
+
+                ev.LinkedTaskTitle        = linkedTask.DisplayMainTitle;
+                ev.LinkedProjectShortName = linkedTask.ProjectShortName;
+                ev.LinkedProject = allProjects.FirstOrDefault(p =>
+                    string.Equals(p.DisplayName, linkedTask.ProjectDisplayName, StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(p.Name, linkedTask.ProjectShortName, StringComparison.OrdinalIgnoreCase));
+            }
+        }
+        catch { }
     }
 
     private static DateTime GetMondayOf(DateTime date)

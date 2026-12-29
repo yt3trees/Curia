@@ -85,15 +85,23 @@ public class CommandPaletteWindow : Window
 
         _viewModel.PropertyChanged += OnViewModelPropertyChanged;
 
-        _viewModel.OnAskAgent = async question =>
+        Func<string, Task> askAgentHandler = async question =>
         {
             _canCloseOnDeactivate = false;
             _mainWindow.RootNavigation.Navigate(typeof(AgentChatPage));
+            _mainWindow.BringToFront();
+            Close();
             var agent = ((App)Application.Current).Services.GetRequiredService<AgentChatViewModel>();
             await agent.InitializeAsync();
             await agent.SubmitAsync(question);
-            _mainWindow.BringToFront();
-            Close();
+        };
+        _viewModel.OnAskAgent = askAgentHandler;
+
+        Closed += (_, _) =>
+        {
+            _viewModel.PropertyChanged -= OnViewModelPropertyChanged;
+            if (ReferenceEquals(_viewModel.OnAskAgent, askAgentHandler))
+                _viewModel.OnAskAgent = null;
         };
 
         // Window レベルで Escape を捕捉（グローバルホットキー起動時もフォーカスに依存しない）
@@ -510,9 +518,9 @@ public class CommandPaletteWindow : Window
 
     private void ExecuteAndClose()
     {
-        _canCloseOnDeactivate = false; // Deactivated による二重クローズを防ぐ
         _viewModel.ExecuteSelected(cmd =>
         {
+            _canCloseOnDeactivate = false; // Deactivated による二重クローズを防ぐ
             Close();
             cmd.Action?.Invoke(_mainWindow);
         });

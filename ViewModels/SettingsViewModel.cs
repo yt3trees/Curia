@@ -428,6 +428,7 @@ public partial class SettingsViewModel : ObservableObject
         settings.CloudSyncRoot = CloudSyncRoot.Trim();
         settings.ObsidianVaultRoot = ObsidianVaultRoot.Trim();
         // LLM 設定も同時に保存 (どちらの Save ボタンを押してもすべて反映される)
+        var llmConnectionChanged = IsLlmConnectionChanged(settings);
         settings.LlmProvider    = LlmProvider.Trim();
         settings.LlmApiKey      = LlmApiKey.Trim();
         settings.LlmModel       = LlmModel.Trim();
@@ -436,14 +437,14 @@ public partial class SettingsViewModel : ObservableObject
         settings.LlmParameters  = ParseLlmParametersText(LlmParametersText);
         settings.LlmUserProfile = LlmUserProfile;
         settings.LlmLanguage    = LlmLanguage.Trim();
-        settings.AiEnabled             = AiEnabled;
+        settings.AiEnabled      = llmConnectionChanged ? false : AiEnabled;
         settings.FocusAutoUpdateBadgeEnabled = FocusAutoUpdateBadgeEnabled;
         settings.FocusSignalLookbackDays     = FocusSignalLookbackDays > 0 ? FocusSignalLookbackDays : 14;
         settings.ProposalInboxEnabled        = ProposalInboxEnabled;
         settings.ProposalScanIntervalHours   = ProposalScanIntervalHours > 0 ? ProposalScanIntervalHours : 4;
         settings.ProposalMaxPerDay           = ProposalMaxPerDay > 0 ? ProposalMaxPerDay : 3;
         settings.ProposalBalloonEnabled      = ProposalBalloonEnabled;
-        InvalidateAgentCompatibilityIfProviderChanged(settings);
+        var agentCompatibilityInvalidated = InvalidateAgentCompatibilityIfProviderChanged(settings);
         settings.SilenceAlertEnabled   = SilenceAlertEnabled;
         settings.CaptureTaskLogEnabled = CaptureTaskLogEnabled;
         settings.OutlookCalendarEnabled  = OutlookCalendarEnabled;
@@ -454,6 +455,10 @@ public partial class SettingsViewModel : ObservableObject
         settings.EditorTextColor         = EditorTextColor.Trim();
         settings.MarkdownRenderTextColor = MarkdownRenderTextColor.Trim();
         _configService.SaveSettings(settings);
+        if (llmConnectionChanged)
+            ResetAiVerification();
+        if (agentCompatibilityInvalidated)
+            WeakReferenceMessenger.Default.Send(new AgentCompatibilityChangedMessage(false));
         UpdateWorkspacePathsWarning();
         WeakReferenceMessenger.Default.Send(new AutoRefreshChangedMessage(AutoRefreshMinutes));
         WeakReferenceMessenger.Default.Send(new FontSizeChangedMessage(EditorFontSize, MarkdownRenderFontSize));
@@ -465,6 +470,7 @@ public partial class SettingsViewModel : ObservableObject
     public void SaveLlm()
     {
         var settings = _configService.LoadSettings();
+        var llmConnectionChanged = IsLlmConnectionChanged(settings);
         settings.LlmProvider    = LlmProvider.Trim();
         settings.LlmApiKey      = LlmApiKey.Trim();
         settings.LlmModel       = LlmModel.Trim();
@@ -473,13 +479,30 @@ public partial class SettingsViewModel : ObservableObject
         settings.LlmParameters  = ParseLlmParametersText(LlmParametersText);
         settings.LlmUserProfile = LlmUserProfile;
         settings.LlmLanguage    = LlmLanguage.Trim();
-        settings.AiEnabled      = AiEnabled;
-        InvalidateAgentCompatibilityIfProviderChanged(settings);
+        settings.AiEnabled      = llmConnectionChanged ? false : AiEnabled;
+        var agentCompatibilityInvalidated = InvalidateAgentCompatibilityIfProviderChanged(settings);
         _configService.SaveSettings(settings);
+        if (llmConnectionChanged)
+            ResetAiVerification();
+        if (agentCompatibilityInvalidated)
+            WeakReferenceMessenger.Default.Send(new AgentCompatibilityChangedMessage(false));
         LlmStatus = Loc.Format("Str_Settings_StatusSavedFormat", DateTime.Now.ToString("HH:mm:ss"));
     }
 
-    private void InvalidateAgentCompatibilityIfProviderChanged(AppSettings settings)
+    private bool IsLlmConnectionChanged(AppSettings saved)
+        => !string.Equals(saved.LlmProvider, LlmProvider.Trim(), StringComparison.OrdinalIgnoreCase)
+           || !string.Equals(saved.LlmApiKey, LlmApiKey.Trim(), StringComparison.Ordinal)
+           || !string.Equals(saved.LlmModel, LlmModel.Trim(), StringComparison.Ordinal)
+           || !string.Equals(saved.LlmEndpoint, LlmEndpoint.Trim(), StringComparison.Ordinal)
+           || !string.Equals(saved.LlmApiVersion, LlmApiVersion.Trim(), StringComparison.Ordinal);
+
+    private void ResetAiVerification()
+    {
+        AiToggleCanEnable = false;
+        AiEnabled = false;
+    }
+
+    private bool InvalidateAgentCompatibilityIfProviderChanged(AppSettings settings)
     {
         var current = $"{settings.LlmProvider}|{settings.LlmModel}";
         if (!string.Equals(settings.AgentCompatibilityCheckedFor, current, StringComparison.OrdinalIgnoreCase))
@@ -487,8 +510,9 @@ public partial class SettingsViewModel : ObservableObject
             settings.AgentCompatibilityOk = false;
             settings.AgentCompatibilityCheckedFor = "";
             AgentCompatibilityStatus = Loc.Get("Str_Settings_AgentNotChecked");
-            WeakReferenceMessenger.Default.Send(new AgentCompatibilityChangedMessage(false));
+            return true;
         }
+        return false;
     }
 
     [RelayCommand]
@@ -624,6 +648,31 @@ public partial class SettingsViewModel : ObservableObject
         if (_loading) return;
         LlmIsAzure    = value.Equals("azure_openai", StringComparison.OrdinalIgnoreCase);
         IsCliProvider  = LlmClientService.IsCliProvider(value);
+        ResetAiVerification();
+    }
+
+    partial void OnLlmApiKeyChanged(string value)
+    {
+        if (_loading) return;
+        ResetAiVerification();
+    }
+
+    partial void OnLlmModelChanged(string value)
+    {
+        if (_loading) return;
+        ResetAiVerification();
+    }
+
+    partial void OnLlmEndpointChanged(string value)
+    {
+        if (_loading) return;
+        ResetAiVerification();
+    }
+
+    partial void OnLlmApiVersionChanged(string value)
+    {
+        if (_loading) return;
+        ResetAiVerification();
     }
 
     [RelayCommand]
