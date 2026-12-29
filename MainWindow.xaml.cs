@@ -44,6 +44,8 @@ public partial class MainWindow : FluentWindow
     private bool _isCloaked = false;
     // OnFlashBlockerCollapseAndUncloak が待機すべき残りフレーム数
     private int _pendingUncloakFrames = 0;
+    // 終了処理中かどうか (Shutdown 中の OnClosing 再入を防ぐ)
+    private bool _isExiting = false;
 
     public MainWindow(
         IServiceProvider serviceProvider,
@@ -257,8 +259,8 @@ public partial class MainWindow : FluentWindow
 
         if (WindowState == WindowState.Normal)
         {
-            var workArea = SystemParameters.WorkArea;
             var saved = _configService.LoadWindowPlacement();
+            var workArea = GetWorkAreaForPlacement(saved);
 
             // サイズは再起動後も固定値に戻す (XAML の Width/Height をそのまま使う)
             // ウィンドウが作業領域より大きい場合はサイズを縮小する (MinWidth/MinHeight は守る)
@@ -267,9 +269,9 @@ public partial class MainWindow : FluentWindow
             if (Height > workArea.Height)
                 Height = Math.Max(MinHeight, workArea.Height);
 
-            if (saved != null)
+            if (saved != null && double.IsFinite(saved.Left) && double.IsFinite(saved.Top))
             {
-                // 保存された位置が作業領域内に収まるよう調整する
+                // 保存された位置が対象モニタの作業領域内に収まるよう調整する
                 Left = Math.Max(workArea.Left, Math.Min(saved.Left, workArea.Right - Width));
                 Top = Math.Max(workArea.Top, Math.Min(saved.Top, workArea.Bottom - Height));
             }
@@ -298,6 +300,42 @@ public partial class MainWindow : FluentWindow
         // WPF レイアウト完了後にアンクロークする
         System.Windows.Media.CompositionTarget.Rendering -= OnFlashBlockerCollapseAndUncloak;
         System.Windows.Media.CompositionTarget.Rendering += OnFlashBlockerCollapseAndUncloak;
+    }
+
+    /// <summary>
+    /// 保存座標が属するモニタの作業領域を WPF 論理単位 (DIP) で返す。
+    /// 保存座標がない・不正・仮想画面外の場合はプライマリモニタへフォールバックする。
+    /// </summary>
+    private Rect GetWorkAreaForPlacement(Models.WindowPlacement? saved)
+    {
+        var fallback = SystemParameters.WorkArea;
+        if (saved == null || !double.IsFinite(saved.Left) || !double.IsFinite(saved.Top))
+            return fallback;
+
+        var virtualScreen = new Rect(
+            SystemParameters.VirtualScreenLeft,
+            SystemParameters.VirtualScreenTop,
+            SystemParameters.VirtualScreenWidth,
+            SystemParameters.VirtualScreenHeight);
+        var savedRect = new Rect(saved.Left, saved.Top, Math.Max(1, Width), Math.Max(1, Height));
+        if (!virtualScreen.IntersectsWith(savedRect))
+            return fallback;
+
+        var dpi = System.Windows.Media.VisualTreeHelper.GetDpi(this);
+        var scaleX = dpi.DpiScaleX > 0 ? dpi.DpiScaleX : 1.0;
+        var scaleY = dpi.DpiScaleY > 0 ? dpi.DpiScaleY : 1.0;
+
+        var cx = (saved.Left + Width / 2.0) * scaleX;
+        var cy = (saved.Top + Height / 2.0) * scaleY;
+        if (!double.IsFinite(cx) || !double.IsFinite(cy)
+            || cx < int.MinValue || cx > int.MaxValue
+            || cy < int.MinValue || cy > int.MaxValue)
+            return fallback;
+
+        var screen = System.Windows.Forms.Screen.FromPoint(
+            new System.Drawing.Point((int)Math.Round(cx), (int)Math.Round(cy)));
+        var wa = screen.WorkingArea;
+        return new Rect(wa.Left / scaleX, wa.Top / scaleY, wa.Width / scaleX, wa.Height / scaleY);
     }
 
     private void OnFlashBlockerCollapseAndUncloak(object? sender, EventArgs e)
@@ -385,6 +423,8 @@ public partial class MainWindow : FluentWindow
 
     private void OnClosing(object? sender, System.ComponentModel.CancelEventArgs e)
     {
+        if (_isExiting) return;
+
         if (WpfKeyboard.Modifiers.HasFlag(WpfModifierKeys.Shift))
         {
             RequestExit(applyUpdateIfReady: true);
@@ -547,6 +587,9 @@ public partial class MainWindow : FluentWindow
     /// </summary>
     public void RequestExit(bool applyUpdateIfReady)
     {
+        if (_isExiting) return;
+        _isExiting = true;
+
         if (applyUpdateIfReady && _updateService.ShouldApplyOnExit)
         {
             if (!_serviceProvider.GetRequiredService<EditorViewModel>().IsDirty)

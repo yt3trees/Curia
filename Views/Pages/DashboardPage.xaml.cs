@@ -1745,21 +1745,48 @@ public partial class DashboardPage : WpfUserControl, INavigableView<DashboardVie
     // ===== Pinned Folders ドラッグ&ドロップ =====
 
     private System.Windows.Point _pinDragStart;
+    private PinnedFolder? _pinDragCandidate;
 
     private void OnPinnedChipMouseDown(object sender, MouseButtonEventArgs e)
     {
-        _pinDragStart = e.GetPosition(null);
+        if (sender is FrameworkElement { DataContext: PinnedFolder pf })
+        {
+            _pinDragCandidate = pf;
+            _pinDragStart = e.GetPosition(null);
+        }
+        else
+        {
+            _pinDragCandidate = null;
+        }
+    }
+
+    private void OnPinnedChipMouseUp(object sender, MouseButtonEventArgs e)
+    {
+        _pinDragCandidate = null;
     }
 
     private void OnPinnedChipMouseMove(object sender, System.Windows.Input.MouseEventArgs e)
     {
-        if (e.LeftButton != MouseButtonState.Pressed) return;
+        if (e.LeftButton != MouseButtonState.Pressed)
+        {
+            _pinDragCandidate = null;
+            return;
+        }
         if (sender is not FrameworkElement { DataContext: PinnedFolder pf }) return;
+        if (!ReferenceEquals(_pinDragCandidate, pf)) return;
         var diff = e.GetPosition(null) - _pinDragStart;
         if (Math.Abs(diff.X) < SystemParameters.MinimumHorizontalDragDistance &&
             Math.Abs(diff.Y) < SystemParameters.MinimumVerticalDragDistance) return;
+        _pinDragCandidate = null;
         Mouse.Capture(null); // 押したままのボタンを離し、ドラッグの後に開かないようにする
-        DragDrop.DoDragDrop((DependencyObject)sender, pf, System.Windows.DragDropEffects.Move);
+        try
+        {
+            DragDrop.DoDragDrop((DependencyObject)sender, pf, System.Windows.DragDropEffects.Move);
+        }
+        finally
+        {
+            _pinDragCandidate = null;
+        }
     }
 
     private void OnPinnedChipDrop(object sender, System.Windows.DragEventArgs e)

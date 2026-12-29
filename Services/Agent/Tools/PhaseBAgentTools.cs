@@ -10,7 +10,7 @@ public class ReadFileTool : ICuriaAgentTool
     private readonly AgentPathGuard _guard;
     private readonly FileEncodingService _files;
     public ReadFileTool(AgentPathGuard guard, FileEncodingService files) => (_guard, _files) = (guard, files);
-    public AgentToolDescriptor Descriptor { get; } = new() { Name = "read_managed_file", Aliases = ["read_file"], RiskLevel = ToolRiskLevel.ReadOnly, Description = "Reads a bounded page of a file within managed Curia roots.", CapabilityRequirements = AgentToolCapability.ManagedRoots, ParametersSchema = "{\"path\": \"required absolute managed path\",\"offset\":\"optional number of characters, default 0\",\"max_chars\":\"optional number 1-20000, default 8000\"}" };
+    public AgentToolDescriptor Descriptor { get; } = new() { Name = "read_managed_file", Aliases = ["read_file"], RiskLevel = ToolRiskLevel.ReadOnly, Description = "Reads a bounded page of a file within managed Curia roots.", CapabilityRequirements = AgentToolCapability.ManagedRoots, ParametersSchema = """{"type":"object","properties":{"path":{"type":"string","description":"Absolute managed path."},"offset":{"type":"integer","description":"Optional character offset, default 0."},"max_chars":{"type":"integer","description":"Optional max characters 1-20000, default 8000."}},"required":["path"],"additionalProperties":false}""" };
     public async Task<AgentToolResult> ExecuteAsync(JsonObject arguments, CancellationToken ct)
     {
         if (!_guard.TryResolve(AgentToolArguments.String(arguments, "path"), out var path, out var error)) return Fail(error);
@@ -36,7 +36,7 @@ public class AppendToFileTool : ICuriaAgentTool
     private readonly AgentPathGuard _guard;
     private readonly FileEncodingService _files;
     public AppendToFileTool(AgentPathGuard guard, FileEncodingService files) => (_guard, _files) = (guard, files);
-    public AgentToolDescriptor Descriptor { get; } = new() { Name = "append_to_file", IsAdvertised = false, DeprecatedSince = "2026-07-12", RiskLevel = ToolRiskLevel.Write, Description = "Appends Markdown text to an existing file within managed Curia roots.", ParametersSchema = "{\"path\": \"required absolute managed path\", \"content\": \"required text\"}" };
+    public AgentToolDescriptor Descriptor { get; } = new() { Name = "append_to_file", IsAdvertised = false, DeprecatedSince = "2026-07-12", RiskLevel = ToolRiskLevel.Write, Description = "Appends Markdown text to an existing file within managed Curia roots.", ParametersSchema = """{"type":"object","properties":{"path":{"type":"string","description":"Absolute managed path."},"content":{"type":"string","description":"Markdown text to append."}},"required":["path","content"],"additionalProperties":false}""" };
     public async Task<AgentToolResult> ExecuteAsync(JsonObject arguments, CancellationToken ct)
     {
         if (!_guard.TryResolve(AgentToolArguments.String(arguments, "path"), out var path, out var error)) return Fail(error);
@@ -66,7 +66,7 @@ public class CreateTaskTool : ICuriaAgentTool
     private readonly ProjectDiscoveryService _discovery;
     private readonly CaptureService _capture;
     public CreateTaskTool(ProjectDiscoveryService discovery, CaptureService capture) => (_discovery, _capture) = (discovery, capture);
-    public AgentToolDescriptor Descriptor { get; } = new() { Name = "create_task", RiskLevel = ToolRiskLevel.Write, Description = "Create a local or Asana task after approval. Specify source explicitly.", ParametersSchema = "{\"source\":\"local or asana\",\"workstream\":\"optional local id\",\"project\":\"required project name\",\"title\":\"required task title\",\"due_on\":\"optional YYYY-MM-DD\",\"notes\":\"optional\",\"project_gid\":\"optional configured Asana project GID\"}" };
+    public AgentToolDescriptor Descriptor { get; } = new() { Name = "create_task", RiskLevel = ToolRiskLevel.Write, Description = "Create a local or Asana task after approval. Specify source explicitly.", ParametersSchema = """{"type":"object","properties":{"source":{"type":"string","enum":["local","asana"],"description":"Task source."},"workstream":{"type":"string","description":"Optional local workstream id."},"project":{"type":"string","description":"Project name."},"title":{"type":"string","description":"Task title."},"due_on":{"type":"string","description":"Optional YYYY-MM-DD due date."},"notes":{"type":"string","description":"Optional task notes."},"project_gid":{"type":"string","description":"Optional configured Asana project GID."}},"required":["project","title"],"additionalProperties":false}""" };
     public async Task<AgentToolResult> ExecuteAsync(JsonObject arguments, CancellationToken ct)
     {
         var projects = await _discovery.GetProjectInfoListAsync(ct: ct);
@@ -102,7 +102,7 @@ public class CaptureNoteTool : ICuriaAgentTool
 {
     private readonly CaptureService _capture;
     public CaptureNoteTool(CaptureService capture) => _capture = capture;
-    public AgentToolDescriptor Descriptor { get; } = new() { Name = "capture_inbox_note", Aliases = ["capture_note"], RiskLevel = ToolRiskLevel.Write, Description = "Adds a timestamped note to Curia's capture log after approval.", ParametersSchema = "{\"content\":\"required note text\"}" };
+    public AgentToolDescriptor Descriptor { get; } = new() { Name = "capture_inbox_note", Aliases = ["capture_note"], RiskLevel = ToolRiskLevel.Write, Description = "Adds a timestamped note to Curia's capture log after approval.", ParametersSchema = """{"type":"object","properties":{"content":{"type":"string","description":"Note text."}},"required":["content"],"additionalProperties":false}""" };
     public async Task<AgentToolResult> ExecuteAsync(JsonObject arguments, CancellationToken ct)
     {
         var content = AgentToolArguments.String(arguments, "content");
@@ -117,7 +117,7 @@ public class SyncAsanaTool : ICuriaAgentTool
     private readonly AsanaSyncService _sync;
     private readonly ConfigService _config;
     public SyncAsanaTool(AsanaSyncService sync, ConfigService config) => (_sync, _config) = (sync, config);
-    public AgentToolDescriptor Descriptor { get; } = new() { Name = "sync_asana", CapabilityRequirements = AgentToolCapability.Asana, RiskLevel = ToolRiskLevel.Write, Description = "Runs Asana synchronization after approval.", ParametersSchema = "{}" };
+    public AgentToolDescriptor Descriptor { get; } = new() { Name = "sync_asana", CapabilityRequirements = AgentToolCapability.Asana, RiskLevel = ToolRiskLevel.Write, Description = "Runs Asana synchronization after approval.", ParametersSchema = """{"type":"object","properties":{},"additionalProperties":false}""" };
     public async Task<AgentToolResult> ExecuteAsync(JsonObject arguments, CancellationToken ct)
     {
         var lines = new List<string>();

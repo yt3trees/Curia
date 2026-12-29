@@ -204,11 +204,24 @@ public sealed partial class MemoryService(ConfigService config, ProjectDiscovery
         {
             if (!Safe(relative, 240) || relative.Split('/','\\').Any(x => x.StartsWith('.')))
                 throw new InvalidDataException("Invalid evidence.");
+            CollaborationPaths.NestedLinkException? linkError = null;
             foreach (var root in roots)
             {
-                var file = new FileInfo(CollaborationPaths.Child(root, relative));
+                string candidate;
+                try
+                {
+                    candidate = CollaborationPaths.Child(root, relative);
+                }
+                catch (CollaborationPaths.NestedLinkException ex)
+                {
+                    linkError ??= ex;
+                    continue;
+                }
+                var file = new FileInfo(candidate);
                 if (file.Exists) return $"{file.Length}/{file.LastWriteTimeUtc.Ticks}";
             }
+            if (linkError != null)
+                throw linkError;
             return "missing";
         }).ToArray();
     }
@@ -307,9 +320,16 @@ public sealed partial class MemoryService(ConfigService config, ProjectDiscovery
         if (!Directory.Exists(dir)) return;
         foreach (var file in Directory.EnumerateFiles(dir, "*.json"))
         {
-            var path = ProposalPath(folder, Path.GetFileNameWithoutExtension(file));
-            var receipt = Load<ProposalReceipt?>(path, null);
-            if (receipt?.State == "Pending") Store(path, receipt with { State = "Expired" });
+            try
+            {
+                var path = ProposalPath(folder, Path.GetFileNameWithoutExtension(file));
+                var receipt = Load<ProposalReceipt?>(path, null);
+                if (receipt?.State == "Pending") Store(path, receipt with { State = "Expired" });
+            }
+            catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException or ArgumentException)
+            {
+                System.Diagnostics.Debug.WriteLine($"[MemoryService] Skipping invalid proposal during expire {file}: {ex.Message}");
+            }
         }
     }
 

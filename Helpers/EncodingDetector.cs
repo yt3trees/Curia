@@ -50,7 +50,7 @@ public static class EncodingDetector
     }
 
     /// <summary>
-    /// 指定したエンコーディングでファイルに書き込む。
+    /// 指定したエンコーディングでファイルに原子的に書き込む。
     /// </summary>
     public static void WriteFile(string path, string content, string encoding)
     {
@@ -63,7 +63,29 @@ public static class EncodingDetector
             _ => new UTF8Encoding(encoderShouldEmitUTF8Identifier: false),
         };
 
-        File.WriteAllText(path, content, enc);
+        WriteTextAtomic(path, content, enc);
+    }
+
+    /// <summary>
+    /// 同一ディレクトリ内の一時ファイルに書き込んでから置換することで原子的に保存する。
+    /// </summary>
+    public static void WriteTextAtomic(string path, string content, Encoding encoding)
+    {
+        var dir = Path.GetDirectoryName(path);
+        if (!string.IsNullOrEmpty(dir))
+            Directory.CreateDirectory(dir);
+
+        var tmp = $"{path}.tmp-{Guid.NewGuid():N}";
+        try
+        {
+            File.WriteAllText(tmp, content, encoding);
+            File.Move(tmp, path, overwrite: true);
+        }
+        catch
+        {
+            try { File.Delete(tmp); } catch { /* ignore */ }
+            throw;
+        }
     }
 
     private static Encoding GetSjisEncoding()

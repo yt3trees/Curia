@@ -24,7 +24,7 @@ public class TrayService : IDisposable
     private Icon? _currentIcon;
     private IntPtr _currentIconHandle;
     private int _badgeCount;
-    private bool _disposed;
+    private volatile bool _disposed;
 
     public TrayService()
     {
@@ -169,7 +169,28 @@ public class TrayService : IDisposable
 
     public void ShowBalloonTip(string title, string text, int timeoutMs = 3000)
     {
-        _notifyIcon?.ShowBalloonTip(timeoutMs, title, text, WinForms.ToolTipIcon.Info);
+        if (_disposed) return;
+
+        var dispatcher = Application.Current?.Dispatcher;
+        if (dispatcher == null || dispatcher.HasShutdownStarted || dispatcher.HasShutdownFinished)
+            return;
+
+        if (!dispatcher.CheckAccess())
+        {
+            dispatcher.BeginInvoke(() => ShowBalloonTip(title, text, timeoutMs));
+            return;
+        }
+
+        if (_disposed || _notifyIcon is not { } notifyIcon) return;
+
+        try
+        {
+            notifyIcon.ShowBalloonTip(timeoutMs, title, text, WinForms.ToolTipIcon.Info);
+        }
+        catch (ObjectDisposedException)
+        {
+            // 終了処理との競合で破棄済みの場合は無視する
+        }
     }
 
     public void Dispose()

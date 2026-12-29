@@ -34,14 +34,16 @@ public class AgentPathGuard
         catch (Exception ex) { error = $"Invalid path: {ex.Message}"; return false; }
 
         var roots = allowedRoots.Where(root => !string.IsNullOrWhiteSpace(root)).Select(root => Path.GetFullPath(root!)).ToList();
-        if (!roots.Any(root => IsWithinRoot(resolvedPath, root)))
-        {
-            error = "Access denied: path is outside managed roots.";
-            return false;
-        }
         try
         {
             var physicalRoots = roots.Select(ResolveExistingReparsePoints).ToList();
+            // Accept either the logical allowed root (e.g. a junction path) or its resolved physical target root.
+            if (!roots.Any(root => IsWithinRoot(resolvedPath, root))
+                && !physicalRoots.Any(root => IsWithinRoot(resolvedPath, root)))
+            {
+                error = "Access denied: path is outside managed roots.";
+                return false;
+            }
             var physicalPath = ResolveExistingReparsePoints(resolvedPath);
             if (!physicalRoots.Any(root => IsWithinRoot(physicalPath, root)))
             {

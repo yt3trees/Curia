@@ -22,7 +22,8 @@ public class ProposalItem
     public DateTime CreatedAt { get; set; } = DateTime.Now;
     public string TargetFocusPath { get; set; } = "";
     public string? TargetEncoding { get; set; }
-    public DateTime TargetFileLastWriteAt { get; set; }   // 陳腐化検出用
+    public DateTime TargetFileLastWriteAt { get; set; }   // 陳腐化検出用 (UTC)
+    public string? TargetFileHash { get; set; }           // 陳腐化検出用 (SHA-256 hex)
     public string CurrentContent { get; set; } = "";
     public string ProposedContent { get; set; } = "";
     public string? BackupPath { get; set; }
@@ -56,9 +57,18 @@ public class ProposalItem
     {
         var wsId = string.IsNullOrWhiteSpace(result.WorkstreamId) ? null : result.WorkstreamId;
         var scope = wsId ?? "general";
-        DateTime lastWrite;
-        try { lastWrite = File.GetLastWriteTime(result.TargetFocusPath); }
-        catch { lastWrite = DateTime.Now; }
+        DateTime lastWriteUtc;
+        if (result.TargetFileLastWriteUtc.HasValue)
+        {
+            lastWriteUtc = result.TargetFileLastWriteUtc.Value.Kind == DateTimeKind.Utc
+                ? result.TargetFileLastWriteUtc.Value
+                : result.TargetFileLastWriteUtc.Value.ToUniversalTime();
+        }
+        else
+        {
+            try { lastWriteUtc = File.GetLastWriteTimeUtc(result.TargetFocusPath); }
+            catch { lastWriteUtc = DateTime.UtcNow; }
+        }
 
         return new ProposalItem
         {
@@ -71,7 +81,8 @@ public class ProposalItem
             CreatedAt = DateTime.Now,
             TargetFocusPath = result.TargetFocusPath,
             TargetEncoding = string.IsNullOrWhiteSpace(result.TargetEncoding) ? null : result.TargetEncoding,
-            TargetFileLastWriteAt = lastWrite,
+            TargetFileLastWriteAt = lastWriteUtc,
+            TargetFileHash = result.TargetFileHash,
             CurrentContent = result.CurrentContent,
             ProposedContent = result.ProposedContent,
             BackupPath = result.BackupPath,
@@ -86,6 +97,8 @@ public class ProposalItem
         Summary = Summary,
         TargetFocusPath = TargetFocusPath,
         TargetEncoding = TargetEncoding ?? "",
+        TargetFileLastWriteUtc = TargetFileLastWriteAt,
+        TargetFileHash = TargetFileHash,
         BackupPath = BackupPath ?? "",
         BackupStatus = BackupStatus.AlreadyExists,
         WorkMode = string.IsNullOrWhiteSpace(WorkstreamId) ? WorkMode.General : WorkMode.SharedWork,

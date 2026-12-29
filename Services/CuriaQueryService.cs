@@ -13,8 +13,8 @@ public class CuriaQueryService
     private readonly ProjectDiscoveryService _discovery;
     private readonly IReadOnlyList<ICuriaSourceAdapter> _adapters;
 
-    private List<CuriaCandidateMeta>? _candidateCache;
-    private DateTime _cacheExpiry = DateTime.MinValue;
+    private readonly object _cacheLock = new();
+    private readonly Dictionary<int, (List<CuriaCandidateMeta> Items, DateTime Expiry)> _candidateCache = new();
 
     private const int CacheTtlMinutes = 10;
     private const int MaxCandidates = 300;
@@ -25,9 +25,9 @@ public class CuriaQueryService
 
     private static readonly JsonSerializerOptions JsonOpts = new() { PropertyNameCaseInsensitive = true };
 
-    // Matches [path:L42] "excerpt" or [path] optionally
+    // Matches [path:L42] "excerpt" or [path] optionally (allows Windows drive prefix like C:\)
     private static readonly Regex CitationRegex = new(
-        @"\[(?<path>[^\]:]+?)(?::L(?<line>\d+))?\](?:\s*""(?<excerpt>[^""]{1,200})"")?",
+        @"\[(?<path>(?:[A-Za-z]:[\\/])?[^\]:]+?)(?::L(?<line>\d+))?\](?:\s*""(?<excerpt>[^""]{1,200})"")?",
         RegexOptions.Compiled);
 
     public CuriaQueryService(
@@ -44,7 +44,6 @@ public class CuriaQueryService
 
     public async Task WarmCacheAsync(CancellationToken ct = default)
     {
-        if (DateTime.Now < _cacheExpiry) return;
         await GetCandidatesInternalAsync(null, ct);
     }
 
@@ -93,11 +92,15 @@ public class CuriaQueryService
     private async Task<List<CuriaCandidateMeta>> GetCandidatesInternalAsync(
         CuriaQueryOptions? options, CancellationToken ct)
     {
-        if (_candidateCache != null && DateTime.Now < _cacheExpiry)
-            return _candidateCache;
+        var windowDays = options?.RecencyWindowDays ?? DefaultRecencyWindowDays;
+        lock (_cacheLock)
+        {
+            if (_candidateCache.TryGetValue(windowDays, out var cached) && DateTime.Now < cached.Expiry)
+                return cached.Items;
+        }
 
         var projects = await _discovery.GetProjectInfoListAsync(ct: ct);
-        var since = DateTime.Now.AddDays(-(options?.RecencyWindowDays ?? DefaultRecencyWindowDays));
+        var since = DateTime.Now.AddDays(-windowDays);
 
         var adapterTasks = _adapters
             .Select(a => a.EnumerateCandidatesAsync(projects, since, ct));
@@ -109,8 +112,10 @@ public class CuriaQueryService
             .Take(MaxCandidates)
             .ToList();
 
-        _candidateCache = all;
-        _cacheExpiry = DateTime.Now.AddMinutes(CacheTtlMinutes);
+        lock (_cacheLock)
+        {
+            _candidateCache[windowDays] = (all, DateTime.Now.AddMinutes(CacheTtlMinutes));
+        }
 
         return all;
     }
@@ -123,7 +128,11 @@ public class CuriaQueryService
         return all.Where(c => set.Contains(c.SourceType)).ToList();
     }
 
-    public void InvalidateCache() => _cacheExpiry = DateTime.MinValue;
+    public void InvalidateCache()
+    {
+        lock (_cacheLock)
+            _candidateCache.Clear();
+    }
 
     /// <summary>Returns primary-source matches without invoking an LLM.</summary>
     public async Task<List<CuriaKnowledgeMatch>> SearchSourcesAsync(string query, CuriaQueryOptions? options,
@@ -256,7 +265,7 @@ Candidates:
                 if (string.IsNullOrWhiteSpace(content)) continue;
 
                 if (Encoding.UTF8.GetByteCount(content) > MaxFullContentBytes)
-                    content = content[..MaxFullContentBytes];
+                    content = TruncateToUtf8Bytes(content, MaxFullContentBytes);
 
                 docsSb.AppendLine($"=== {meta.Path} ({meta.SourceType}, {meta.ProjectId}) ===");
                 docsSb.AppendLine(content);
@@ -334,6 +343,25 @@ Documents:
             SelectedPaths = selectedPaths,
             GeneratedAt = DateTime.Now,
         };
+    }
+
+    private static string TruncateToUtf8Bytes(string text, int maxBytes)
+    {
+        if (Encoding.UTF8.GetByteCount(text) <= maxBytes)
+            return text;
+
+        var bytes = 0;
+        var i = 0;
+        while (i < text.Length)
+        {
+            var charLen = char.IsSurrogatePair(text, i) ? 2 : 1;
+            var charBytes = Encoding.UTF8.GetByteCount(text.AsSpan(i, charLen));
+            if (bytes + charBytes > maxBytes)
+                break;
+            bytes += charBytes;
+            i += charLen;
+        }
+        return text[..i];
     }
 
     // ---- Citation extraction (D4) ----

@@ -518,6 +518,7 @@
             <Border Margin="0,0,8,8" CornerRadius="8" BorderThickness="1" BorderBrush="Transparent"
                     AllowDrop="True"
                     PreviewMouseLeftButtonDown="OnPinnedChipMouseDown"
+                    PreviewMouseLeftButtonUp="OnPinnedChipMouseUp"
                     PreviewMouseMove="OnPinnedChipMouseMove"
                     Drop="OnPinnedChipDrop"
                     DragEnter="OnPinnedChipDragEnter"

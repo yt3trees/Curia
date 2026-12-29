@@ -10,6 +10,8 @@ public class FocusUpdateResult : FileUpdateProposal
     public BackupStatus BackupStatus { get; set; }
     public string TargetFocusPath { get; set; } = "";
     public string TargetEncoding  { get; set; } = "";
+    public DateTime? TargetFileLastWriteUtc { get; set; }
+    public string? TargetFileHash { get; set; }
     public WorkMode WorkMode      { get; set; }
     public string WorkstreamId    { get; set; } = "";
 }

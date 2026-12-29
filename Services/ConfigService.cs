@@ -80,7 +80,7 @@ public class ConfigService
         {
             try
             {
-                File.WriteAllText(path, json, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
+                WriteTextAtomic(path, json);
                 var fi = new FileInfo(path);
                 if (fi.Exists)
                 {
@@ -205,7 +205,7 @@ public class ConfigService
         EnsureConfigDir();
         var path = Path.Combine(ConfigDir, "project_order.json");
         var json = JsonSerializer.Serialize(order, JsonOptions);
-        File.WriteAllText(path, json, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
+        WriteTextAtomic(path, json);
     }
 
     // ---------- PinnedFolders ----------
@@ -233,7 +233,7 @@ public class ConfigService
         EnsureConfigDir();
         var path = Path.Combine(ConfigDir, "pinned_folders.json");
         var json = JsonSerializer.Serialize(pinned, JsonOptions);
-        File.WriteAllText(path, json, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
+        WriteTextAtomic(path, json);
     }
 
     // ---------- WindowPlacement ----------
@@ -259,7 +259,7 @@ public class ConfigService
         EnsureConfigDir();
         var path = Path.Combine(ConfigDir, "window_state.json");
         var json = JsonSerializer.Serialize(placement, JsonOptions);
-        File.WriteAllText(path, json, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
+        WriteTextAtomic(path, json);
     }
 
     // ---------- AgentHubState ----------
@@ -286,7 +286,7 @@ public class ConfigService
         EnsureConfigDir();
         var path = Path.Combine(ConfigDir, "agent_hub_state.json");
         var json = JsonSerializer.Serialize(state, JsonOptionsWithEnum);
-        File.WriteAllText(path, json, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
+        WriteTextAtomic(path, json);
     }
 
     // ---------- GlobalAgentHubProfiles ----------
@@ -342,7 +342,7 @@ public class ConfigService
         };
         var path = Path.Combine(ConfigDir, "global_agent_hub_profiles.json");
         var json = JsonSerializer.Serialize(payload, JsonOptionsWithEnum);
-        File.WriteAllText(path, json, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
+        WriteTextAtomic(path, json);
     }
 
     // ---------- AsanaProjectConfig (per project) ----------
@@ -369,7 +369,7 @@ public class ConfigService
         var dir = Path.GetDirectoryName(configPath)!;
         if (!Directory.Exists(dir)) Directory.CreateDirectory(dir);
         var json = JsonSerializer.Serialize(config, JsonOptions);
-        File.WriteAllText(configPath, json, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
+        WriteTextAtomic(configPath, json);
     }
 
     public string ResolveAsanaConfigPath(Models.ProjectInfo project)
@@ -414,22 +414,7 @@ public class ConfigService
     }
 
     private static void WriteTextAtomic(string path, string content)
-    {
-        var dir = Path.GetDirectoryName(path);
-        if (!string.IsNullOrEmpty(dir))
-            Directory.CreateDirectory(dir);
-        var tmp = $"{path}.tmp-{Guid.NewGuid():N}";
-        try
-        {
-            File.WriteAllText(tmp, content, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
-            File.Move(tmp, path, overwrite: true);
-        }
-        catch
-        {
-            try { File.Delete(tmp); } catch { /* ignore */ }
-            throw;
-        }
-    }
+        => EncodingDetector.WriteTextAtomic(path, content, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
 
     private static void BackupCorruptedFile(string path)
     {
@@ -464,11 +449,18 @@ public class ConfigService
                 return _cachedSettings;
             }
 
-            var loaded = NormalizeSettings(LoadSettingsCore(path, exists));
-            _cachedSettings = loaded;
-            _cachedSettingsExists = exists;
-            _cachedSettingsWriteTimeUtc = writeTimeUtc;
-            _cachedSettingsLength = length;
+            var loaded = NormalizeSettings(LoadSettingsCore(path, exists, out var cacheable));
+            if (cacheable)
+            {
+                _cachedSettings = loaded;
+                _cachedSettingsExists = exists;
+                _cachedSettingsWriteTimeUtc = writeTimeUtc;
+                _cachedSettingsLength = length;
+            }
+            else if (_cachedSettings != null)
+            {
+                return _cachedSettings;
+            }
             return loaded;
         }
     }
@@ -498,20 +490,51 @@ public class ConfigService
         return settings;
     }
 
-    private static AppSettings LoadSettingsCore(string path, bool exists)
+    private static AppSettings LoadSettingsCore(string path, bool exists, out bool cacheable)
     {
+        cacheable = true;
         if (!exists)
             return new AppSettings();
 
-        try
+        const int maxAttempts = 3;
+        var encoding = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false);
+        for (int attempt = 1; attempt <= maxAttempts; attempt++)
         {
-            var content = File.ReadAllText(path, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
-            return JsonSerializer.Deserialize<AppSettings>(content, JsonOptions) ?? new AppSettings();
+            try
+            {
+                using var stream = new FileStream(
+                    path,
+                    FileMode.Open,
+                    FileAccess.Read,
+                    FileShare.ReadWrite | FileShare.Delete);
+                using var reader = new StreamReader(stream, encoding);
+                var content = reader.ReadToEnd();
+                return JsonSerializer.Deserialize<AppSettings>(content, JsonOptions) ?? new AppSettings();
+            }
+            catch (FileNotFoundException)
+            {
+                cacheable = false;
+                return new AppSettings();
+            }
+            catch (IOException ex) when (attempt < maxAttempts)
+            {
+                Debug.WriteLine($"[ConfigService] LoadSettingsCore transient I/O error (attempt {attempt}): {ex.Message}");
+                System.Threading.Thread.Sleep(25 * attempt);
+            }
+            catch (IOException ex)
+            {
+                Debug.WriteLine($"[ConfigService] LoadSettingsCore I/O error: {ex.Message}");
+                cacheable = false;
+                return new AppSettings();
+            }
+            catch (JsonException)
+            {
+                return new AppSettings();
+            }
         }
-        catch (JsonException)
-        {
-            return new AppSettings();
-        }
+
+        cacheable = false;
+        return new AppSettings();
     }
 
     private static List<GlobalDeploymentProfile> CreateDefaultGlobalProfiles()

@@ -343,12 +343,13 @@ public partial class MemoryViewModel : ObservableObject
         var current = Project;
         var id = Id;
         if (current == null || Proposal == null) return;
+        var scopeGen = _scopeGeneration;
         try
         {
             var outcome = await _service.DecideAsync(current, id, Proposal, action == "Approve", _capture);
-            if (Project != current || Id != id) return;
+            if (_scopeGeneration != scopeGen || Project != current || Id != id) return;
             await ReloadAsync(false);
-            if (Project == current && Id == id)
+            if (_scopeGeneration == scopeGen && Project == current && Id == id)
             {
                 ProposalPreview = null;
                 SelectedProposals = [];
@@ -358,7 +359,7 @@ public partial class MemoryViewModel : ObservableObject
                 Status = outcome;
             }
         }
-        catch (Exception ex) { if (Project == current && Id == id) Status = ex.Message; }
+        catch (Exception ex) { if (_scopeGeneration == scopeGen && Project == current && Id == id) Status = ex.Message; }
     }
 
     public string[] Kinds { get; } = ["All","Preview","Activity","Setup","Focus","Summary","Issues","Tasks","Index","Daily","Memory","Decision","History"];
@@ -366,6 +367,7 @@ public partial class MemoryViewModel : ObservableObject
     private CancellationTokenSource? _read;
     private bool _switching;
     private int _generation;
+    private int _scopeGeneration;
     private string Id => Stream == "(Project)" ? "" : Stream;
     public Action<ProjectInfo,string>? OpenEditor;
     public Action<ProjectInfo>? OpenWiki;
@@ -396,6 +398,8 @@ public partial class MemoryViewModel : ObservableObject
     partial void OnProjectChanged(ProjectInfo? value)
     {
         OnPropertyChanged(nameof(CanOpenEditor));
+        _additionalRoots = [];
+        Root = "";
         RebuildWorkRootCandidates(value);
         if (!_switching) _ = SelectProject();
     }
@@ -803,6 +807,7 @@ public partial class MemoryViewModel : ObservableObject
         }
         BulkBusy = true;
         BulkResults = [];
+        var scopeGen = _scopeGeneration;
         var results = new List<string>();
         var succeeded = 0;
         var conflicts = 0;
@@ -812,11 +817,11 @@ public partial class MemoryViewModel : ObservableObject
             Status = Loc.Format(approve ? "Str_Memory_ApprovingFormat" : "Str_Memory_RejectingFormat", preview.Items.Count);
             foreach (var item in preview.Items)
             {
-                if (Project != current || Id != ws) return;
+                if (_scopeGeneration != scopeGen || Project != current || Id != ws) return;
                 string outcome;
                 try { outcome = await _service.DecideAsync(current, ws, item.Receipt, approve, _capture); }
                 catch (Exception ex) { outcome = Loc.Format("Str_Memory_ErrorFormat", ex.Message); }
-                if (Project != current || Id != ws) return;
+                if (_scopeGeneration != scopeGen || Project != current || Id != ws) return;
                 results.Add($"{item.RequestId} - {item.TargetTitle}: {outcome}");
                 if (IsSuccess(outcome, approve)) succeeded++;
                 else if (IsConflict(outcome)) conflicts++;
@@ -828,7 +833,7 @@ public partial class MemoryViewModel : ObservableObject
             Proposal = null;
             ClearProposalSelection?.Invoke();
             await ReloadAsync(false);
-            if (Project != current || Id != ws) return;
+            if (_scopeGeneration != scopeGen || Project != current || Id != ws) return;
             var resultText = Loc.Format(
                 approve ? "Str_Memory_ApprovedResultFormat" : "Str_Memory_RejectedResultFormat",
                 succeeded, preview.Items.Count);
@@ -838,7 +843,7 @@ public partial class MemoryViewModel : ObservableObject
         }
         finally
         {
-            if (Project == current && Id == ws) BulkBusy = false;
+            if (_scopeGeneration == scopeGen && Project == current && Id == ws) BulkBusy = false;
         }
     }
 
@@ -891,20 +896,21 @@ public partial class MemoryViewModel : ObservableObject
             return;
         }
         ConsolidationBusy = true;
+        var scopeGen = _scopeGeneration;
         try
         {
             Status = Loc.Get("Str_Memory_Merging");
             _ = await Task.Run(() => _service.Consolidate(current, ws, preview.Candidate, preview.MergedText));
-            if (Project != current || Id != ws) return;
+            if (_scopeGeneration != scopeGen || Project != current || Id != ws) return;
             ConsolidationPreview = null;
             ConsolidationCandidate = null;
             MergedText = "";
             await ReloadAsync(false);
-            if (Project == current && Id == ws)
+            if (_scopeGeneration == scopeGen && Project == current && Id == ws)
                 Status = Loc.Format("Str_Memory_MergedResultFormat", preview.Candidate.Keep.Note.RequestId, preview.Candidate.Fold.Note.RequestId);
         }
-        catch (Exception ex) { if (Project == current && Id == ws) Status = ex.Message; }
-        finally { if (Project == current && Id == ws) ConsolidationBusy = false; }
+        catch (Exception ex) { if (_scopeGeneration == scopeGen && Project == current && Id == ws) Status = ex.Message; }
+        finally { if (_scopeGeneration == scopeGen && Project == current && Id == ws) ConsolidationBusy = false; }
     }
 
     private bool SelectionMatchesPreview(TaskProposalPreview preview)
@@ -1395,11 +1401,13 @@ public partial class MemoryViewModel : ObservableObject
         if (changed || save != null) { ConnectionReport = ""; _probeId = null; }
         if (changed)
         {
+            _scopeGeneration++;
             _all = []; Files = []; File = null; FileGroups = []; SelectedFileItem = null;
             SharingItems = []; SelectedSharingItem = null;
             Entry = null; Snapshot = null; Proposals = []; Proposal = null;
             ClearReviewState();
             Query = ""; Kind = "All"; SelectedCategory = CategoryOptions.FirstOrDefault(); _additionalRoots = []; Root = "";
+            RebuildWorkRootCandidates(p);
             Enabled = Intake = ShareTitles = ShareHandoffs = Tasks = McpHandoffs = false;
         }
         try

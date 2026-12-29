@@ -152,9 +152,9 @@ public class DecisionLogGeneratorService
             DraftContent      = draftContent,
             SuggestedFileName = suggestedFileName,
             ResolvedTension   = resolvedTension,
-            DebugSystemPrompt = _llm.LastSystemPrompt,
-            DebugUserPrompt   = _llm.LastUserPrompt,
-            DebugResponse     = _llm.LastResponse,
+            DebugSystemPrompt = systemPrompt,
+            DebugUserPrompt   = userPrompt,
+            DebugResponse     = response,
         };
     }
 

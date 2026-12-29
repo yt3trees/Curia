@@ -20,6 +20,8 @@ public sealed class UpdateService : IDisposable
     private readonly ConfigService _configService;
     private readonly UpdateClient _client;
     private readonly CancellationTokenSource _lifetime = new();
+    private CancellationTokenSource? _checkCts;
+    private int _checkGeneration;
     private DispatcherTimer? _updateTimer;
     private bool _started;
     private bool _preparingExit;
@@ -158,6 +160,9 @@ public sealed class UpdateService : IDisposable
 
         if (normalized != Channel)
         {
+            Interlocked.Increment(ref _checkGeneration);
+            CancelCurrentCheck();
+            IsChecking = false;
             AvailableUpdate = null;
             DownloadedPackagePath = null;
             DownloadPercent = null;
@@ -172,11 +177,29 @@ public sealed class UpdateService : IDisposable
         StateChanged?.Invoke();
     }
 
+    private void CancelCurrentCheck()
+    {
+        var cts = Interlocked.Exchange(ref _checkCts, null);
+        if (cts == null) return;
+        try { cts.Cancel(); }
+        catch (ObjectDisposedException) { }
+    }
+
     public async Task CheckForUpdatesAsync(bool manual = false, bool downloadCurrent = false)
     {
         if (!Enabled || IsChecking || _preparingExit) return;
         var channel = Channel;
         if (channel == "off" && !manual) return;
+
+        var generation = Interlocked.Increment(ref _checkGeneration);
+        using var checkCts = CancellationTokenSource.CreateLinkedTokenSource(_lifetime.Token);
+        var previous = Interlocked.Exchange(ref _checkCts, checkCts);
+        if (previous != null)
+        {
+            try { previous.Cancel(); }
+            catch (ObjectDisposedException) { }
+        }
+        var ct = checkCts.Token;
 
         IsChecking = true;
         IsUpdateFailed = false;
@@ -184,9 +207,9 @@ public sealed class UpdateService : IDisposable
         StateChanged?.Invoke();
         try
         {
-            var ct = _lifetime.Token;
             var next = downloadCurrent ? AvailableUpdate :
                 await _client.CheckAsync(channel == "off" ? CurrentChannel : channel, ct);
+            if (ct.IsCancellationRequested || generation != Volatile.Read(ref _checkGeneration)) return;
             if (next != AvailableUpdate) DownloadedPackagePath = null;
             AvailableUpdate = next;
             if (next == null)
@@ -203,7 +226,7 @@ public sealed class UpdateService : IDisposable
                 var downloading = true;
                 var progress = new Progress<(long Received, long? Total)>(p =>
                 {
-                    if (!downloading) return; // A queued report can arrive after the download ended.
+                    if (!downloading || ct.IsCancellationRequested || generation != Volatile.Read(ref _checkGeneration)) return;
                     const double MB = 1024 * 1024;
                     DownloadPercent = p.Total > 0 ? (int)Math.Min(100, p.Received * 100 / p.Total.Value) : null;
                     StatusText = label + (p.Total > 0
@@ -213,31 +236,40 @@ public sealed class UpdateService : IDisposable
                 });
                 try
                 {
-                    DownloadedPackagePath = await _client.DownloadAsync(next, ct, progress);
+                    var downloaded = await _client.DownloadAsync(next, ct, progress);
+                    if (!ct.IsCancellationRequested && generation == Volatile.Read(ref _checkGeneration))
+                        DownloadedPackagePath = downloaded;
                 }
                 finally
                 {
                     downloading = false;
-                    DownloadPercent = null;
+                    if (generation == Volatile.Read(ref _checkGeneration))
+                        DownloadPercent = null;
                 }
             }
+            if (ct.IsCancellationRequested || generation != Volatile.Read(ref _checkGeneration)) return;
             StatusText = Loc.Format(DownloadedPackagePath != null ? "Str_Update_ReadyFormat" : "Str_Update_AvailableFormat", next.Version);
         }
-        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested)
+        catch (OperationCanceledException) when (ct.IsCancellationRequested || _lifetime.IsCancellationRequested)
         {
         }
         catch (Exception ex)
         {
+            if (ct.IsCancellationRequested || generation != Volatile.Read(ref _checkGeneration)) return;
             IsUpdateFailed = true;
             StatusText = Loc.Format("Str_Update_FailedFormat", ex.Message);
         }
         finally
         {
-            IsChecking = false;
-            if (!_lifetime.IsCancellationRequested)
+            Interlocked.CompareExchange(ref _checkCts, null, checkCts);
+            if (generation == Volatile.Read(ref _checkGeneration))
             {
-                HasUpdateNotice = AvailableUpdate != null || IsUpdateFailed;
-                NoticeText = BuildNoticeText();
+                IsChecking = false;
+                if (!_lifetime.IsCancellationRequested && !ct.IsCancellationRequested)
+                {
+                    HasUpdateNotice = AvailableUpdate != null || IsUpdateFailed;
+                    NoticeText = BuildNoticeText();
+                }
                 StateChanged?.Invoke();
             }
         }
@@ -251,6 +283,7 @@ public sealed class UpdateService : IDisposable
             return false;
         }
         _preparingExit = true;
+        var launched = false;
         try
         {
             if (hasUnsavedEdits?.Invoke() == true)
@@ -283,6 +316,7 @@ public sealed class UpdateService : IDisposable
                     start.ArgumentList.Add(arg);
             }
             using var updater = Process.Start(start) ?? throw new IOException("Could not start updater.");
+            launched = true;
             errorMessage = null;
             return true;
         }
@@ -293,7 +327,8 @@ public sealed class UpdateService : IDisposable
         }
         finally
         {
-            _preparingExit = false;
+            if (!launched)
+                _preparingExit = false;
         }
     }
 
