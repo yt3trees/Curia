@@ -723,6 +723,7 @@
     <Style x:Key="PickRow" TargetType="ListBoxItem">
         <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRingInside}" />
         <Setter Property="Height" Value="40" />
+        <Setter Property="Padding" Value="8,0" />
         <Setter Property="Foreground" Value="{DynamicResource AppText}" />
         <Setter Property="FontSize" Value="14" />
         <Setter Property="Template">
@@ -731,7 +732,7 @@
                     <Grid Background="Transparent">
                         <Border x:Name="Bd" CornerRadius="8" />
                         <Border x:Name="State" CornerRadius="8" />
-                        <DockPanel Margin="8,0">
+                        <DockPanel Margin="{TemplateBinding Padding}">
                             <Path x:Name="Check" DockPanel.Dock="Right" Width="16" Height="16" Margin="8,0,0,0"
                                   Data="M 4,8.5 L 7,11.5 L 12,5" VerticalAlignment="Center" Visibility="Hidden"
                                   Stroke="{DynamicResource AppBlue}" StrokeThickness="2"

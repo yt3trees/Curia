@@ -32,6 +32,7 @@ public partial class MemoryViewModel : ObservableObject
         _capture = capture;
         _queue = queue;
         SelectedCategory = CategoryOptions.FirstOrDefault();
+        SelectedApproveCategory = ApproveCategories[0];
         WeakReferenceMessenger.Default.Register<LanguageChangedMessage>(this, (_, _) => RefreshLocalizedTexts());
     }
 
@@ -48,6 +49,7 @@ public partial class MemoryViewModel : ObservableObject
         OnPropertyChanged(nameof(ProposalPreview));
         OnPropertyChanged(nameof(ConsolidationPreview));
         RebuildCategoryOptions();
+        RebuildApproveCategories();
         Filter();
         RebuildSharingItems();
         RebuildWorkRootCandidates(Project);
@@ -101,9 +103,8 @@ public partial class MemoryViewModel : ObservableObject
     [ObservableProperty] private string selectedReviewKind = "Handoffs";
     [ObservableProperty] private bool isConnectionOpen;
     [ObservableProperty] private bool showAdvancedConnection;
-    [ObservableProperty] private string selectedApproveCategory = "Fact";
-
-    public string[] ApproveCategories { get; } = ["Fact", "Lesson", "Preference", "Decision"];
+    [ObservableProperty] private List<ApproveCategoryOption> approveCategories = BuildApproveCategories();
+    [ObservableProperty] private ApproveCategoryOption? selectedApproveCategory;
 
     public bool IsFilesSection => SelectedSection == "Files";
     public bool IsSharingSection => SelectedSection == "Sharing";
@@ -181,6 +182,22 @@ public partial class MemoryViewModel : ObservableObject
     public bool HasNoHandoffEntries => HandoffCount == 0;
     public bool HasSelectedEntry => Entry != null;
     public bool CanActOnEntry => Ready && Entry != null && Entry.State is not ("Excluded" or "Rejected" or "Superseded");
+
+    /// <summary>What approving the selected handoff changes, shown next to the Approve button.</summary>
+    public string ApproveOutcome
+    {
+        get
+        {
+            // Stale and closed entries cannot be approved. The state description explains why.
+            if (Entry == null || Entry.State is "Stale" or "Excluded" or "Rejected" or "Superseded") return "";
+            var category = SelectedApproveCategory?.Key ?? "Fact";
+            var file = category == "Decision" ? "decision_log/approved.md" : "memory/" + category + ".md";
+            var shared = Snapshot?.Options is { Enabled: true, ShareHandoffs: true };
+            return Loc.Format("Str_Memory_ApproveOutcomeFormat", file) + "\n" +
+                Loc.Get(shared ? "Str_Memory_ApproveOutcomeShared" : "Str_Memory_ApproveOutcomeNotShared");
+        }
+    }
+
     public bool CanKeepAsFollowUp => CanActOnEntry && Entry?.State == "Review" && Entry.Note.Supersedes != null;
     public bool HasEntryEvidence => (Entry?.Note.Evidence.Length ?? 0) > 0;
     public bool HasEntryNext => !string.IsNullOrWhiteSpace(Entry?.Note.Next);
@@ -335,7 +352,7 @@ public partial class MemoryViewModel : ObservableObject
     }
 
     [RelayCommand]
-    private Task ApproveEntryAsync() => Entry == null ? Task.CompletedTask : ReloadAsync(false, action: SelectedApproveCategory);
+    private Task ApproveEntryAsync() => Entry == null ? Task.CompletedTask : ReloadAsync(false, action: SelectedApproveCategory?.Key ?? "Fact");
 
     [RelayCommand]
     private async Task DecideAsync(string action)
@@ -625,10 +642,13 @@ public partial class MemoryViewModel : ObservableObject
         NotifyReviewCountsChanged();
     }
 
+    partial void OnSelectedApproveCategoryChanged(ApproveCategoryOption? value) => OnPropertyChanged(nameof(ApproveOutcome));
+
     partial void OnEntryChanged(MemoryEntry? value)
     {
         Correction = value?.Text ?? "";
         OnPropertyChanged(nameof(HasSelectedEntry));
+        OnPropertyChanged(nameof(ApproveOutcome));
         OnPropertyChanged(nameof(CanActOnEntry));
         OnPropertyChanged(nameof(CanKeepAsFollowUp));
         OnPropertyChanged(nameof(HasEntryEvidence));
@@ -1068,6 +1088,22 @@ public partial class MemoryViewModel : ObservableObject
         var currentKey = SelectedCategory?.Key ?? Kind;
         CategoryOptions = BuildCategoryOptions();
         SelectedCategory = CategoryOptions.FirstOrDefault(o => o.Key == currentKey) ?? CategoryOptions[0];
+    }
+
+    // Key is persisted in ledger.json and used in generated file names, so only the label is localized.
+    private static List<ApproveCategoryOption> BuildApproveCategories() =>
+    [
+        new("Fact", Loc.Get("Str_Memory_ApproveFact"), Loc.Get("Str_Memory_ApproveFactDesc")),
+        new("Lesson", Loc.Get("Str_Memory_ApproveLesson"), Loc.Get("Str_Memory_ApproveLessonDesc")),
+        new("Preference", Loc.Get("Str_Memory_ApprovePreference"), Loc.Get("Str_Memory_ApprovePreferenceDesc")),
+        new("Decision", Loc.Get("Str_Memory_ApproveDecision"), Loc.Get("Str_Memory_ApproveDecisionDesc")),
+    ];
+
+    private void RebuildApproveCategories()
+    {
+        var currentKey = SelectedApproveCategory?.Key;
+        ApproveCategories = BuildApproveCategories();
+        SelectedApproveCategory = ApproveCategories.FirstOrDefault(o => o.Key == currentKey) ?? ApproveCategories[0];
     }
 
     private static string GroupKeyFor(MemoryFile file) => file.Kind switch
@@ -1519,6 +1555,12 @@ public partial class MemoryViewModel : ObservableObject
 }
 
 public sealed record MemoryCategoryOption(string Key, string Label);
+
+public sealed record ApproveCategoryOption(string Key, string Label, string Description)
+{
+    // Read by screen readers as the item name.
+    public override string ToString() => Label;
+}
 
 public sealed partial class MemoryFileItem : ObservableObject
 {
