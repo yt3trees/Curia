@@ -259,6 +259,7 @@
     <sys:String x:Key="Str_Memory_EmptyAcceptedHint">問題のない記録は、確認なしでここに入ります。</sys:String>
     <sys:String x:Key="Str_Memory_EmptyDoneTitle">処理済みの記録はありません</sys:String>
     <sys:String x:Key="Str_Memory_EmptyDoneHint">承認や却下をした記録がここに移ります。</sys:String>
+    <sys:String x:Key="Str_Memory_ClosedRetentionFormat">却下や除外などで終わった記録は、{0} 日たつと月ごとの履歴ファイル (history/closed-年-月.md) に移ります。承認済みは残ります。</sys:String>
     <sys:String x:Key="Str_Memory_RejectAllStaleFormat">根拠が変更済みの {0} 件をすべて却下</sys:String>
     <sys:String x:Key="Str_Memory_RejectAllStaleTitleFormat">根拠が変更済みの {0} 件を却下しますか？</sys:String>
     <sys:String x:Key="Str_Memory_RejectAllStaleBody">却下した記録は AI に渡らなくなり、未処理には戻せません。内容は「処理済み」で確認できます。</sys:String>

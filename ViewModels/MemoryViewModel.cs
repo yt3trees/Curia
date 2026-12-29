@@ -197,6 +197,7 @@ public partial class MemoryViewModel : ObservableObject
     public string EmptyFilterTitle => Loc.Get($"Str_Memory_Empty{HandoffFilter}Title");
     public string EmptyFilterHint => Loc.Get($"Str_Memory_Empty{HandoffFilter}Hint");
 
+    public string ClosedRetentionHint => Loc.Format("Str_Memory_ClosedRetentionFormat", MemoryService.ClosedRetentionDays);
     private int StaleCount => Snapshot?.Entries.Count(e => e.State == "Stale") ?? 0;
     public bool CanRejectAllStale => IsInboxFilter && StaleCount > 1;
     public string RejectAllStaleLabel => Loc.Format("Str_Memory_RejectAllStaleFormat", StaleCount);

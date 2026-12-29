@@ -259,6 +259,7 @@
     <sys:String x:Key="Str_Memory_EmptyAcceptedHint">Records without issues arrive here without review.</sys:String>
     <sys:String x:Key="Str_Memory_EmptyDoneTitle">No handled records</sys:String>
     <sys:String x:Key="Str_Memory_EmptyDoneHint">Records move here after you approve or reject them.</sys:String>
+    <sys:String x:Key="Str_Memory_ClosedRetentionFormat">Rejected, excluded and superseded records move to a monthly history file (history/closed-yyyy-MM.md) after {0} days. Approved records stay.</sys:String>
     <sys:String x:Key="Str_Memory_RejectAllStaleFormat">Reject all {0} with changed evidence</sys:String>
     <sys:String x:Key="Str_Memory_RejectAllStaleTitleFormat">Reject {0} records with changed evidence?</sys:String>
     <sys:String x:Key="Str_Memory_RejectAllStaleBody">Rejected records are not shared with AI and cannot return to review. You can still read them under Done.</sys:String>

@@ -865,6 +865,9 @@
                                            HorizontalAlignment="Stretch" Content="{Binding RejectAllStaleLabel}"
                                            Click="OnRejectAllStaleClick" IsEnabled="{Binding Ready}"
                                            Visibility="{Binding CanRejectAllStale, Converter={StaticResource BooleanToVisibilityConverter}}"/>
+                                <TextBlock DockPanel.Dock="Bottom" Style="{StaticResource FieldHint}" Margin="12,8,12,4" TextWrapping="Wrap"
+                                           Text="{Binding ClosedRetentionHint}"
+                                           Visibility="{Binding IsDoneFilter, Converter={StaticResource BooleanToVisibilityConverter}}"/>
                                 <ListBox x:Name="EntryList" Style="{StaticResource PickList}" ItemContainerStyle="{StaticResource FlexiblePickRow}"
                                          ItemsSource="{Binding VisibleEntries}" SelectedItem="{Binding Entry}"
                                          Padding="0" ScrollViewer.HorizontalScrollBarVisibility="Disabled">

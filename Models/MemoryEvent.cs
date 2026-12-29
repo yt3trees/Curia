@@ -12,7 +12,8 @@ public sealed record MemoryEvent(
 
 public sealed record MemoryEntry(
     MemoryEvent Note, DateTimeOffset Received, string State, int Version,
-    string[] EvidenceVersions, string? Category = null, string? Correction = null)
+    string[] EvidenceVersions, string? Category = null, string? Correction = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] DateTimeOffset? Closed = null)
 {
     [JsonIgnore] public string Text => Correction ?? Note.Summary;
     [JsonIgnore] public string Label => $"{State} · {Note.Source} · {Text}";

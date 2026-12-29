@@ -471,6 +471,7 @@ public sealed partial class MemoryService(ConfigService config, ProjectDiscovery
                 if (current.Contains("missing") || !current.SequenceEqual(item.EvidenceVersions))
                     ledger.Entries[ledger.Entries.IndexOf(item)] = item with { State = "Stale", Version = item.Version + 1 };
             }
+            ArchiveClosed(folder, ledger, DateTimeOffset.Now);
             var tasks = paths.Tasks(project, ws);
             var taskText = File.Exists(tasks) ? Curia.Helpers.EncodingDetector.ReadFile(tasks).content : "";
             var parsed = parser.Parse(taskText);

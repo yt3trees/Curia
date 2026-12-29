@@ -86,7 +86,7 @@ public sealed partial class MemoryService
             foreach (var e in approved) index.AppendLine($"- [{category} · {e.Note.RequestId}]({path}) {e.Text}");
         }
         Generate(folder, "MEMORY.md", index.ToString());
-        if (ledger.History.Count > 0)
+        if (ledger.History.Count > 0 || File.Exists(CollaborationPaths.Child(folder, "history/revisions.md")))
             Generate(folder, "history/revisions.md", string.Join("\n", ledger.History.Select(Describe)));
     }
 
