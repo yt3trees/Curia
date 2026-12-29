@@ -511,7 +511,8 @@ public sealed partial class MemoryService(ConfigService config, ProjectDiscovery
                 .OrderByDescending(e => e.Received).ToList();
             var advanced = visible.Where(e => e.Note.FollowUp != null && e.Correction == null)
                 .Select(e => e.Note.FollowUp).ToHashSet();
-            var candidates = visible.Where(e => !advanced.Contains(e.Note.RequestId)
+            // Held records still count as follow-ups above, so holding one does not bring the older record back.
+            var candidates = visible.Where(e => !e.Held && !advanced.Contains(e.Note.RequestId)
                 && (e.Note.Task == null || !completed.Contains(e.Note.Task))).ToList();
             var focus = candidates.FirstOrDefault(e => e.Note.Next != null && e.Correction == null) ?? candidates.FirstOrDefault();
             var delivered = new List<MemoryEntry>();
@@ -565,6 +566,7 @@ public sealed partial class MemoryService(ConfigService config, ProjectDiscovery
                 e.State is "Rejected" or "Excluded" or "Superseded" ? "Closed" :
                 e.State is "Review" or "Stale" ? e.State :
                 !options.ShareHandoffs ? "HandoffsOff" :
+                e.Held ? "Held" :
                 advanced.Contains(e.Note.RequestId) ? "Advanced" :
                 e.Note.Task != null && completed.Contains(e.Note.Task) ? "TaskDone" :
                 relatedIds.Contains(e.Note.RequestId) ? "Limit" : "Unrelated";

@@ -56,6 +56,11 @@ public sealed partial class MemoryService
                 };
                 break;
             case "Exclude": Replace(entry, "Excluded"); break;
+            case "Hold": case "Unhold":
+                if (entry.State is not ("Daily" or "Approved")) throw new IOException("Choose an accepted record.");
+                // Not a new version: the content is the same, only the sharing changes.
+                ledger.Entries[ledger.Entries.IndexOf(entry)] = entry with { Held = action == "Hold" };
+                break;
             case "Reject": Replace(entry, "Rejected"); break;
             case "Correct":
                 if (!Safe(correction, 600)) throw new IOException(Loc.Get("Str_Memory_CorrectionInvalid"));

@@ -142,7 +142,18 @@ var reviewed = restarted.Refresh(project,"quote",selected:b.Entries.First(),acti
 Check(File.ReadAllText(Path.Combine(snapshot.Folder,"MEMORY.md")).Contains("Fact"), "approve and reindex");
 CheckDelivery(reviewed, "delivery reasons after approval");
 Check(reviewed.Entries.First().Delivery == "Related", "approved record joins the resume");
-var excluded = reviewed.Entries.First();
+var approvedOne = reviewed.Entries.First();
+var held = memory.Refresh(project,"quote",selected:approvedOne,action:"Hold");
+CheckDelivery(held, "delivery reasons after stop sharing");
+Check(held.Entries.First() is { Delivery: "Held", State: "Approved" } && held.Entries.First().Version == approvedOne.Version &&
+    memory.Refresh(project,"quote").Entries.First().Held, "stopped record keeps its state and stays out");
+var heldFocus = memory.Refresh(project,"quote",selected:held.Delivered[0],action:"Hold");
+CheckDelivery(heldFocus, "another record leads after stopping the resume point");
+memory.Refresh(project,"quote",selected:heldFocus.Entries.Single(e => e.Note.RequestId == held.Delivered[0].Note.RequestId),action:"Unhold");
+var shared = memory.Refresh(project,"quote",selected:held.Entries.First(),action:"Unhold");
+Check(shared.Resume == reviewed.Resume || shared.Resume[shared.Resume.IndexOf('\n')..] == reviewed.Resume[reviewed.Resume.IndexOf('\n')..], "share again restores the resume");
+Check(!File.ReadAllText(Path.Combine(snapshot.Folder,"ledger.json")).Contains("\"held\""), "held flag saved only while used");
+var excluded = shared.Entries.First();
 memory.Refresh(project,"quote",selected:excluded,action:"Exclude");
 Check(!memory.Refresh(project,"quote").Resume.Contains(excluded.Text), "exclusion survives regeneration");
 Check(memory.Refresh(project,"quote").Entries.First().Delivery == "Closed", "excluded record explains why it is not shared");

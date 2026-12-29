@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using Curia.Helpers;
+using Curia.Models;
 using Curia.Services;
 using Curia.ViewModels;
 using Curia.Views.Controls;
@@ -83,6 +84,41 @@ public partial class MemoryPage : System.Windows.Controls.UserControl
     private void OnEntryActionsMouseDown(object sender, System.Windows.Input.MouseButtonEventArgs e)
     {
         if (e.ClickCount > 1) e.Handled = true;
+    }
+
+    /// <summary>The switch shows the new state at once. It goes back when the change could not be saved.</summary>
+    private async void OnShareSwitchClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is not ToggleButton { DataContext: MemoryEntry entry } toggle) return;
+        var hadFocus = toggle.IsKeyboardFocusWithin;
+        await _vm.SetSharedAsync(entry.Note.RequestId, toggle.IsChecked == true);
+        toggle.GetBindingExpression(ToggleButton.IsCheckedProperty)?.UpdateTarget();
+        // The rows were replaced, so give the focus back to the same switch.
+        if (!hadFocus || !EntryList.IsVisible) return;
+        EntryList.UpdateLayout();
+        if (_vm.VisibleEntries.FirstOrDefault(x => x.Note.RequestId == entry.Note.RequestId) is { } row &&
+            EntryList.ItemContainerGenerator.ContainerFromItem(row) is ListBoxItem item)
+            FindToggle(item)?.Focus();
+    }
+
+    private static ToggleButton? FindToggle(DependencyObject parent)
+    {
+        for (var i = 0; i < System.Windows.Media.VisualTreeHelper.GetChildrenCount(parent); i++)
+        {
+            var child = System.Windows.Media.VisualTreeHelper.GetChild(parent, i);
+            if ((child as ToggleButton ?? FindToggle(child)) is { } found) return found;
+        }
+        return null;
+    }
+
+    private void OnExcludeClick(object sender, RoutedEventArgs e)
+    {
+        if (_vm.Entry is not { } entry) return;
+        var text = entry.Text.Length > 60 ? entry.Text[..60] + "…" : entry.Text;
+        if (AppDialog.Confirm(Window.GetWindow(this), Loc.Get("Str_Memory_ExcludeTitle"),
+                Loc.Format("Str_Memory_ExcludeBodyFormat", text), Loc.Get("Str_Memory_Exclude"), isDelete: true)
+            && _vm.Entry?.Note.RequestId == entry.Note.RequestId)
+            _vm.ReviewCommand.Execute("Exclude");
     }
 
     private void OnEntryMoreClick(object sender, RoutedEventArgs e)

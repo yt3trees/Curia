@@ -395,6 +395,7 @@ public static class MemoryHelpDialog
         {
             (Loc.Get("Str_Memory_SharingTab"), Loc.Get("Str_Memory_HelpTab2Desc"), SymbolRegular.Share20),
             (Loc.Get("Str_Memory_Review"), Loc.Get("Str_Memory_HelpTab3Desc"), SymbolRegular.CheckmarkSquare20),
+            (Loc.Get("Str_Memory_HistoryTab"), Loc.Get("Str_Memory_HelpTab4Desc"), SymbolRegular.History20),
             (Loc.Get("Str_Memory_RecordsTab"), Loc.Get("Str_Memory_HelpTab1Desc"), SymbolRegular.FolderOpen20),
         };
 

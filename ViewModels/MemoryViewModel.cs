@@ -88,7 +88,7 @@ public partial class MemoryViewModel : ObservableObject
     [ObservableProperty] private bool mcpHandoffs;
     [ObservableProperty] private MemoryEntry? entry;
     [ObservableProperty] private List<MemoryEntry> visibleEntries = [];
-    [ObservableProperty] private string handoffFilter = "Inbox";
+    [ObservableProperty] private string handoffFilter = "Accepted";
     [ObservableProperty] private string entryError = "";
     [ObservableProperty] private string correction = "";
     [ObservableProperty] private MemorySnapshot? snapshot;
@@ -119,13 +119,39 @@ public partial class MemoryViewModel : ObservableObject
     public bool IsFilesSection => SelectedSection == "Files";
     public bool IsSharingSection => SelectedSection == "Sharing";
     public bool IsReviewSection => SelectedSection == "Review";
-    public bool IsConnectionOff => Snapshot is { Options.Enabled: false };
-    public bool IsOverviewVisible => !IsSharingDetail && IsConnectionEnabled;
-    public bool IsSharingOffVisible => !IsSharingDetail && IsConnectionOff;
-    /// <summary>The mode is only a setting. This is true once an AI tool actually sent something.</summary>
-    public bool HasReceived => IsConnectionEnabled && (Snapshot!.Entries.Count > 0 || Snapshot.LastProbe != null);
-    public string ConnectionBadgeTooltip => Loc.Get(!IsConnectionEnabled ? "Str_Memory_ConnectionTooltip"
-        : HasReceived ? "Str_Memory_ConnectionReceivedTooltip" : "Str_Memory_ConnectionUnconfirmedTooltip");
+    public bool IsHistorySection => SelectedSection == "History";
+    /// <summary>The raw text AI tools read, in place of the records.</summary>
+    public bool IsRawVisible => IsSharingSection && IsSharingDetail;
+    public bool IsListVisible => !IsFilesSection && !IsRawVisible;
+    public bool IsRecordsView => IsHistorySection || IsSharingSection || (IsReviewSection && IsHandoffsReview);
+
+    public string ConnectionBadgeTooltip => Loc.Get("Str_Memory_ConnectionTooltip");
+    private int SetupMissingCount => Overview?.Tools.Count(t => t.Ready == false) ?? 0;
+    /// <summary>Whether the setup files are in place. Curia cannot see whether a tool really read them.</summary>
+    public string ConnectionState => Overview == null || _setupCheck == null ? "Off" : SetupMissingCount > 0 ? "Setup" : "Ready";
+
+    /// <summary>Shown above the records only when something keeps them from being shared.</summary>
+    public string ConnectionNotice => Snapshot?.Options switch
+    {
+        null => "",
+        { Enabled: false } => Loc.Get("Str_Memory_NoticeOff"),
+        { ShareHandoffs: false } => Loc.Get("Str_Memory_NoticeHandoffsOff"),
+        _ when SetupMissingCount > 0 => Loc.Format("Str_Memory_NoticeSetupFormat",
+            string.Join(Loc.Get("Str_Memory_ListSeparator"), Overview!.Tools.Where(t => t.Ready == false).Select(t => t.Name))),
+        _ => ""
+    };
+
+    public string ShareHeadline => Snapshot switch
+    {
+        null => "",
+        { Delivered.Count: 0 } => Loc.Get("Str_Memory_ShareHeadlineNone"),
+        { Delivered.Count: 1 } => Loc.Get("Str_Memory_ShareHeadlineOne"),
+        _ => Loc.Format("Str_Memory_ShareHeadlineFormat", Snapshot.Delivered.Count)
+    };
+
+    public string ShareSubline => !IsConnectionEnabled ? ""
+        : Snapshot!.SharedTasks.Count > 0 ? Loc.Format("Str_Memory_ShareSublineTasksFormat", Snapshot.SharedTasks.Count)
+        : Loc.Get("Str_Memory_ShareSubline");
     public bool IsHandoffsReview => SelectedReviewKind == "Handoffs";
     public bool IsProposalsReview => SelectedReviewKind == "Proposals";
     public bool IsDuplicatesReview => SelectedReviewKind == "Duplicates";
@@ -137,9 +163,11 @@ public partial class MemoryViewModel : ObservableObject
     public bool IsConnectionEnabled => Snapshot?.Options.Enabled == true;
     public string ConnectionBadgeLabel => Snapshot?.Options switch
     {
-        null or { Enabled: false } => Loc.Get("Str_Memory_ConnectionOff"),
-        { Intake: false, Tasks: false } => Loc.Get("Str_Memory_ReadOnly"),
-        _ => Loc.Get("Str_Memory_TwoWay")
+        null => Loc.Get("Str_Memory_Connection"),
+        { Enabled: false } => Loc.Get("Str_Memory_ConnectionOff"),
+        _ when _setupCheck == null => Loc.Get("Str_Memory_ConnectionChecking"),
+        _ when SetupMissingCount > 0 => Loc.Format("Str_Memory_ConnectionSetupFormat", SetupMissingCount),
+        _ => Loc.Format("Str_Memory_ConnectionReadyFormat", Overview?.Tools.Count ?? 0)
     };
     public bool HasUnsavedConnection
     {
@@ -200,11 +228,6 @@ public partial class MemoryViewModel : ObservableObject
     public bool HasNoVisibleEntries => VisibleEntries.Count == 0;
 
     public bool IsInboxFilter => HandoffFilter == "Inbox";
-    public bool IsAcceptedFilter => HandoffFilter == "Accepted";
-    public bool IsDoneFilter => HandoffFilter == "Done";
-    public string InboxFilterLabel => FilterLabel("Str_Memory_FilterInbox", "Inbox");
-    public string AcceptedFilterLabel => FilterLabel("Str_Memory_FilterAccepted", "Accepted");
-    public string DoneFilterLabel => FilterLabel("Str_Memory_FilterDone", "Done");
     public string EmptyFilterTitle => Loc.Get($"Str_Memory_Empty{HandoffFilter}Title");
     public string EmptyFilterHint => Loc.Get($"Str_Memory_Empty{HandoffFilter}Hint");
 
@@ -219,7 +242,8 @@ public partial class MemoryViewModel : ObservableObject
     public bool IsEntryLocked => Entry != null && !IsEntryOpen;
     public bool IsEntryRejectable => IsEntryOpen || Entry?.State == "Stale";
     public bool IsEntryApproved => Entry?.State == "Approved";
-    public bool HasEntryActions => IsEntryRejectable || IsEntryApproved;
+    /// <summary>Excluding is rarely needed and cannot be undone, so it is in the menu.</summary>
+    public bool HasEntryMenu => IsEntryOpen || IsEntryApproved;
     public bool IsEntryDirty => IsEntryOpen && Correction != Entry!.Text;
     public string EntryCategoryLabel => IsEntryApproved
         ? ApproveCategories.FirstOrDefault(c => c.Key == Entry!.Category)?.Label ?? "" : "";
@@ -279,51 +303,50 @@ public partial class MemoryViewModel : ObservableObject
     [RelayCommand]
     private void SelectSection(string section)
     {
-        if (section is not ("Files" or "Sharing" or "Review")) return;
+        if (section is not ("Files" or "Sharing" or "Review" or "History")) return;
         SelectedSection = section;
         IsSharingDetail = false;
+        IsConnectionOpen = false;
         // Clicking the selected segment must not clear it.
         OnSelectedSectionChanged(section);
-        if (section != "Review") return;
-        HandoffFilter = "Inbox";
-        AutoSelectNonEmptyReviewKind();
+        if (section == "Review") AutoSelectNonEmptyReviewKind();
     }
 
-    /// <summary>Shows the raw resume, the exclusion rules or the setup text behind the connections view.</summary>
+    /// <summary>Shows the raw resume, the exclusion rules or the setup text behind the records.</summary>
     [RelayCommand]
     private void ShowSharingDetail(string? name)
     {
         SelectedSection = "Sharing";
         IsSharingDetail = true;
+        IsConnectionOpen = false;
         SelectedSharingItem = SharingItems.FirstOrDefault(i => i.Source.Name == name) ?? SelectedSharingItem;
     }
 
     [RelayCommand]
     private void CloseSharingDetail() => IsSharingDetail = false;
 
-    [RelayCommand]
-    private void OpenDeliveredEntry(string? id)
+    /// <summary>Turns sharing of one record on or off. The list keeps its order, so the row does not move away.</summary>
+    public async Task SetSharedAsync(string id, bool shared)
     {
-        if (Snapshot?.Entries.FirstOrDefault(e => e.Note.RequestId == id) is not { } target) return;
-        SelectedSection = "Review";
-        SelectedReviewKind = "Handoffs";
-        HandoffFilter = FilterOf(target);
-        Entry = VisibleEntries.FirstOrDefault(e => e.Note.RequestId == id);
+        if (!Ready || Snapshot?.Entries.FirstOrDefault(e => e.Note.RequestId == id) is not { } target) return;
+        // Show why it is or is not shared, unless an edit of another record would be lost.
+        if (!IsEntryDirty) Entry = VisibleEntries.FirstOrDefault(e => e.Note.RequestId == id) ?? Entry;
+        await ReloadAsync(false, action: shared ? "Unhold" : "Hold", target: target);
     }
 
     private void RebuildOverview()
     {
         Overview = Snapshot is { Options.Enabled: true } data
             ? MemoryOverview.Build(data, _setupCheck, ReviewBadgeCount) : null;
-        foreach (var name in new[] { nameof(IsConnectionOff), nameof(IsOverviewVisible), nameof(IsSharingOffVisible),
-            nameof(HasReceived), nameof(ConnectionBadgeTooltip) })
+        foreach (var name in new[] { nameof(ConnectionState), nameof(ConnectionNotice), nameof(ConnectionBadgeLabel),
+            nameof(ConnectionBadgeTooltip), nameof(ShareHeadline), nameof(ShareSubline) })
             OnPropertyChanged(name);
     }
 
     partial void OnIsSharingDetailChanged(bool value)
     {
-        OnPropertyChanged(nameof(IsOverviewVisible));
-        OnPropertyChanged(nameof(IsSharingOffVisible));
+        OnPropertyChanged(nameof(IsRawVisible));
+        OnPropertyChanged(nameof(IsListVisible));
     }
 
     [RelayCommand]
@@ -412,30 +435,26 @@ public partial class MemoryViewModel : ObservableObject
         SelectedReviewKind = reviewKind;
     }
 
-    [RelayCommand]
-    private void SelectHandoffFilter(string filter)
-    {
-        if (filter is not ("Inbox" or "Accepted" or "Done")) return;
-        HandoffFilter = filter;
-        // Clicking the selected segment must not clear it.
-        NotifyHandoffListChanged();
-    }
-
     private static string FilterOf(MemoryEntry e) => e.State switch
     {
         "Review" or "Stale" => "Inbox",
-        "Daily" => "Accepted",
+        "Daily" or "Approved" => "Accepted",
         _ => "Done"
     };
 
-    private string FilterLabel(string key, string filter)
+    /// <summary>What is shared next comes first. With keepOrder the rows stay where they are and new ones go on top.</summary>
+    private void RebuildVisibleEntries(IReadOnlyList<string>? keepOrder = null)
     {
-        var count = Snapshot?.Entries.Count(e => FilterOf(e) == filter) ?? 0;
-        return count > 0 ? $"{Loc.Get(key)} ({count})" : Loc.Get(key);
+        var list = (Snapshot?.Entries ?? []).Where(e => FilterOf(e) == HandoffFilter);
+        if (HandoffFilter == "Accepted")
+        {
+            var order = keepOrder?.ToList();
+            list = order != null ? list.OrderBy(e => order.IndexOf(e.Note.RequestId))
+                : list.OrderBy(e => e.Delivery == "Focus" ? 0 : e.IsDelivered ? 1 : e.Held ? 3 : 2);
+        }
+        else list = list.OrderBy(_ => 0);
+        VisibleEntries = ((IOrderedEnumerable<MemoryEntry>)list).ThenByDescending(e => e.Received).ToList();
     }
-
-    private void RebuildVisibleEntries() => VisibleEntries = Snapshot?.Entries
-        .Where(e => FilterOf(e) == HandoffFilter).OrderByDescending(e => e.Received).ToList() ?? [];
 
     /// <summary>Keeps the same record selected while it is listed, otherwise moves on to the one below it.</summary>
     private void SelectEntry(string? id, IReadOnlyList<string> previousOrder)
@@ -458,8 +477,7 @@ public partial class MemoryViewModel : ObservableObject
     private void NotifyHandoffListChanged()
     {
         foreach (var name in new[] { nameof(HasVisibleEntries), nameof(HasNoVisibleEntries), nameof(IsInboxFilter),
-            nameof(IsAcceptedFilter), nameof(IsDoneFilter), nameof(InboxFilterLabel), nameof(AcceptedFilterLabel),
-            nameof(DoneFilterLabel), nameof(EmptyFilterTitle), nameof(EmptyFilterHint), nameof(CanRejectAllStale),
+            nameof(EmptyFilterTitle), nameof(EmptyFilterHint), nameof(CanRejectAllStale),
             nameof(RejectAllStaleLabel) })
             OnPropertyChanged(name);
     }
@@ -651,6 +669,11 @@ public partial class MemoryViewModel : ObservableObject
         OnPropertyChanged(nameof(IsFilesSection));
         OnPropertyChanged(nameof(IsSharingSection));
         OnPropertyChanged(nameof(IsReviewSection));
+        OnPropertyChanged(nameof(IsHistorySection));
+        OnPropertyChanged(nameof(IsRawVisible));
+        OnPropertyChanged(nameof(IsListVisible));
+        OnPropertyChanged(nameof(IsRecordsView));
+        HandoffFilter = value switch { "Review" => "Inbox", "History" => "Done", "Sharing" => "Accepted", _ => HandoffFilter };
     }
 
     partial void OnSelectedReviewKindChanged(string value)
@@ -658,6 +681,7 @@ public partial class MemoryViewModel : ObservableObject
         OnPropertyChanged(nameof(IsHandoffsReview));
         OnPropertyChanged(nameof(IsProposalsReview));
         OnPropertyChanged(nameof(IsDuplicatesReview));
+        OnPropertyChanged(nameof(IsRecordsView));
     }
 
     partial void OnRootChanged(string value)
@@ -822,8 +846,10 @@ public partial class MemoryViewModel : ObservableObject
         OnPropertyChanged(nameof(HasUnsavedConnection));
         NotifyReviewCountsChanged();
         RebuildOverview();
-        RebuildVisibleEntries();
+        RebuildVisibleEntries(_keepOrder);
     }
+
+    private IReadOnlyList<string>? _keepOrder;
 
     partial void OnCorrectionChanged(string value) => OnPropertyChanged(nameof(IsEntryDirty));
 
@@ -838,7 +864,7 @@ public partial class MemoryViewModel : ObservableObject
         OnPropertyChanged(nameof(IsEntryLocked));
         OnPropertyChanged(nameof(IsEntryRejectable));
         OnPropertyChanged(nameof(IsEntryApproved));
-        OnPropertyChanged(nameof(HasEntryActions));
+        OnPropertyChanged(nameof(HasEntryMenu));
         OnPropertyChanged(nameof(IsEntryDirty));
         OnPropertyChanged(nameof(EntryCategoryLabel));
         OnPropertyChanged(nameof(ApproveOutcome));
@@ -1609,7 +1635,7 @@ public partial class MemoryViewModel : ObservableObject
         if (Ready && !HasReviewInteraction && Snapshot?.Options.Enabled == true) _ = ReloadAsync(false, passive: true);
     }
 
-    private async Task ReloadAsync(bool changed, MemoryOptions? save = null, string action = "", bool passive = false)
+    private async Task ReloadAsync(bool changed, MemoryOptions? save = null, string action = "", bool passive = false, MemoryEntry? target = null)
     {
         _read?.Cancel();
         var request = ++_generation;
@@ -1618,7 +1644,7 @@ public partial class MemoryViewModel : ObservableObject
         var ct = source.Token;
         var p = Project;
         var id = Id;
-        var selected = Entry;
+        var selected = target ?? Entry;
         var text = Correction;
         var order = changed ? [] : VisibleEntries.Select(e => e.Note.RequestId).ToList();
         var wasReady = Ready;
@@ -1654,9 +1680,11 @@ public partial class MemoryViewModel : ObservableObject
             if (passive && HasReviewInteraction) { Ready = wasReady; return; }
             // The list drops its selection when the records are replaced, so remember it.
             var openEntry = Entry;
-            var draft = action == "" && IsEntryDirty ? Correction : null;
+            var draft = (action == "" || target != null) && IsEntryDirty ? Correction : null;
             _setupCheck = setup;
+            _keepOrder = target != null || passive ? order : null;
             Snapshot = data;
+            _keepOrder = null;
             if (_probeId != null && data.LastProbe?.StartsWith(_probeId + " · ", StringComparison.Ordinal) == true)
             {
                 ConnectionReport = "Test handoff received · " + data.LastProbe[(_probeId.Length + 3)..];
@@ -1685,7 +1713,7 @@ public partial class MemoryViewModel : ObservableObject
                 ? Loc.Format("Str_Memory_IntakeErrorsFormat", data.IntakeErrors.Count, string.Join(", ", data.IntakeErrors.Take(3)))
                 : items.Count == 0 ? Loc.Get("Str_Memory_NoFilesYet") : "";
             Ready = true;
-            if (action != "") EntryAdvanced?.Invoke();
+            if (action != "" && target == null) EntryAdvanced?.Invoke();
         }
         catch (OperationCanceledException) { }
         catch (Exception ex)
@@ -1693,7 +1721,7 @@ public partial class MemoryViewModel : ObservableObject
             if (request == _generation)
             {
                 Status = ex.Message;
-                if (action != "") EntryError = ex.Message;
+                if (action != "" && target == null) EntryError = ex.Message;
                 if (save != null) ConnectionReport = ex.Message;
                 if (!changed && Snapshot != null) Ready = wasReady;
             }

@@ -161,16 +161,14 @@
     <sys:String x:Key="Str_Editor_ApplySelected">Apply selected</sys:String>
 
     <!-- ===== Memory page ===== -->
-    <sys:String x:Key="Str_Memory_ExcludeFromMemory">Exclude from memory</sys:String>
     <sys:String x:Key="Str_Memory_KeepAsFollowUp">Keep as separate follow-up</sys:String>
-    <sys:String x:Key="Str_Memory_ConnectionTooltip">Configure Claude Code, GitHub Copilot, Codex, and Antigravity connection</sys:String>
+    <sys:String x:Key="Str_Memory_ConnectionTooltip">Open how AI tools are connected, what arrived, and the settings</sys:String>
     <sys:String x:Key="Str_Memory_RefreshTooltip">Refresh memory and regenerate previews</sys:String>
     <sys:String x:Key="Str_Memory_RefreshAutomation">Refresh memory</sys:String>
     <sys:String x:Key="Str_Memory_Title">Memory</sys:String>
     <sys:String x:Key="Str_Memory_Project">Project</sys:String>
     <sys:String x:Key="Str_Memory_Workstream">Workstream</sys:String>
-    <sys:String x:Key="Str_Memory_CloseConnectionTooltip">Close connection settings</sys:String>
-    <sys:String x:Key="Str_Memory_AiConnection">AI Connection</sys:String>
+    <sys:String x:Key="Str_Memory_AiConnection">Connection to AI tools</sys:String>
     <sys:String x:Key="Str_Memory_Unsaved">Unsaved</sys:String>
     <sys:String x:Key="Str_Memory_SharingMode">Sharing mode for Claude Code, GitHub Copilot, Codex, and Antigravity</sys:String>
     <sys:String x:Key="Str_Memory_ReadOnly">Read-only</sys:String>
@@ -204,9 +202,7 @@
     <sys:String x:Key="Str_Memory_NoFilesTitle">No memory files match this filter.</sys:String>
     <sys:String x:Key="Str_Memory_NoFilesHint">Try clearing the search query or switching to All categories.</sys:String>
     <sys:String x:Key="Str_Memory_ClearFilter">Clear filter</sys:String>
-    <sys:String x:Key="Str_Memory_NoHandoffsTitle">No handoffs to review.</sys:String>
-    <sys:String x:Key="Str_Memory_NoHandoffsHint">When Claude Code, GitHub Copilot, Codex, or Antigravity submits a handoff note, it will appear here for approval or editing.</sys:String>
-    <sys:String x:Key="Str_Memory_OpenConnectionSettings">Open connection settings</sys:String>
+    <sys:String x:Key="Str_Memory_OpenConnectionSettings">Open connection</sys:String>
     <sys:String x:Key="Str_Memory_SelectHandoff">Select a handoff on the left to review its details.</sys:String>
     <sys:String x:Key="Str_Memory_SummaryEditable">Summary (editable before saving)</sys:String>
     <sys:String x:Key="Str_Memory_Reject">Reject</sys:String>
@@ -250,19 +246,16 @@
     <sys:String x:Key="Str_Memory_ApproveBlockedStale">Cannot approve: an evidence file changed later or is missing. Reject it, or ask the AI to submit it again.</sys:String>
     <sys:String x:Key="Str_Memory_ApproveEvidenceChanged">Not approved: an evidence file changed or is missing. Refresh to see the current state.</sys:String>
     <sys:String x:Key="Str_Memory_CorrectionInvalid">The summary was not saved. Use up to 600 characters without line breaks or secrets.</sys:String>
-    <sys:String x:Key="Str_Memory_FilterInbox">To review</sys:String>
-    <sys:String x:Key="Str_Memory_FilterAccepted">Accepted</sys:String>
-    <sys:String x:Key="Str_Memory_FilterDone">Done</sys:String>
-    <sys:String x:Key="Str_Memory_EmptyInboxTitle">All caught up</sys:String>
-    <sys:String x:Key="Str_Memory_EmptyInboxHint">Records that need your review will appear here.</sys:String>
-    <sys:String x:Key="Str_Memory_EmptyAcceptedTitle">No automatically accepted records</sys:String>
-    <sys:String x:Key="Str_Memory_EmptyAcceptedHint">Records without issues arrive here without review.</sys:String>
-    <sys:String x:Key="Str_Memory_EmptyDoneTitle">No handled records</sys:String>
-    <sys:String x:Key="Str_Memory_EmptyDoneHint">Records move here after you approve or reject them.</sys:String>
+    <sys:String x:Key="Str_Memory_EmptyInboxTitle">Nothing to review</sys:String>
+    <sys:String x:Key="Str_Memory_EmptyInboxHint">Records that need your decision will appear here.</sys:String>
+    <sys:String x:Key="Str_Memory_EmptyAcceptedTitle">No records to share yet</sys:String>
+    <sys:String x:Key="Str_Memory_EmptyAcceptedHint">Records from AI tools arrive here when nothing is wrong with them. The ones that need a decision go to To review.</sys:String>
+    <sys:String x:Key="Str_Memory_EmptyDoneTitle">No history yet</sys:String>
+    <sys:String x:Key="Str_Memory_EmptyDoneHint">Records move here after you reject or exclude them.</sys:String>
     <sys:String x:Key="Str_Memory_ClosedRetentionFormat">Rejected, excluded and superseded records move to a monthly history file (history/closed-yyyy-MM.md) after {0} days. Approved records stay.</sys:String>
     <sys:String x:Key="Str_Memory_RejectAllStaleFormat">Reject all {0} with changed evidence</sys:String>
     <sys:String x:Key="Str_Memory_RejectAllStaleTitleFormat">Reject {0} records with changed evidence?</sys:String>
-    <sys:String x:Key="Str_Memory_RejectAllStaleBody">Rejected records are not shared with AI and cannot return to review. You can still read them under Done.</sys:String>
+    <sys:String x:Key="Str_Memory_RejectAllStaleBody">Rejected records are not shared with AI and cannot return to review. You can still read them under History.</sys:String>
     <sys:String x:Key="Str_Memory_Summary">Summary</sys:String>
     <sys:String x:Key="Str_Memory_LinkNotFoundFormat">The linked file is not on this page: {0}</sys:String>
     <sys:String x:Key="Str_Memory_ApproveOutcomeFormat">Approving lists this in {0} and the MEMORY.md index. Your own decision logs and tasks do not change.</sys:String>
@@ -288,11 +281,11 @@
     <sys:String x:Key="Str_Memory_TextToSave">Text to save</sys:String>
 
     <!-- ===== Memory view model ===== -->
-    <sys:String x:Key="Str_Memory_ConnectionOff">Connection off</sys:String>
-    <sys:String x:Key="Str_Memory_Review">Received</sys:String>
-    <sys:String x:Key="Str_Memory_ReviewWithCountFormat">Received ({0} to review)</sys:String>
-    <sys:String x:Key="Str_Memory_Handoffs">Handoffs</sys:String>
-    <sys:String x:Key="Str_Memory_HandoffsWithCountFormat">Handoffs ({0})</sys:String>
+    <sys:String x:Key="Str_Memory_ConnectionOff">Connection: Off</sys:String>
+    <sys:String x:Key="Str_Memory_Review">To review</sys:String>
+    <sys:String x:Key="Str_Memory_ReviewWithCountFormat">To review {0}</sys:String>
+    <sys:String x:Key="Str_Memory_Handoffs">Records</sys:String>
+    <sys:String x:Key="Str_Memory_HandoffsWithCountFormat">Records ({0})</sys:String>
     <sys:String x:Key="Str_Memory_TaskProposals">Task proposals</sys:String>
     <sys:String x:Key="Str_Memory_TaskProposalsWithCountFormat">Task proposals ({0})</sys:String>
     <sys:String x:Key="Str_Memory_Duplicates">Duplicates</sys:String>
@@ -355,7 +348,7 @@
     <sys:String x:Key="Str_Memory_HelpTooltip">How Memory works (diagram &amp; guide)</sys:String>
     <sys:String x:Key="Str_Memory_HelpAutomation">Open Memory help</sys:String>
     <sys:String x:Key="Str_Memory_RecordsTab">Files</sys:String>
-    <sys:String x:Key="Str_Memory_SharingTab">Connections</sys:String>
+    <sys:String x:Key="Str_Memory_SharingTab">Shared with AI</sys:String>
     <sys:String x:Key="Str_Memory_CategoryAll">All categories</sys:String>
     <sys:String x:Key="Str_Memory_CategoryCore">Core files</sys:String>
     <sys:String x:Key="Str_Memory_CategoryDecisions">Decision logs</sys:String>
@@ -386,9 +379,6 @@
     <sys:String x:Key="Str_Memory_OpenInExplorerTooltip">Open in Explorer</sys:String>
     <sys:String x:Key="Str_Memory_CopiedStatus">Copied content to clipboard.</sys:String>
     <sys:String x:Key="Str_Memory_SelectFilePrompt">Select a file on the left to read its content.</sys:String>
-    <sys:String x:Key="Str_Memory_SharingBanner">What is passing between Curia and your AI tools: what they read next, and which tools have sent records.</sys:String>
-    <sys:String x:Key="Str_Memory_SharingOffTitle">AI sharing is turned off for this project.</sys:String>
-    <sys:String x:Key="Str_Memory_SharingOffHint">Turn on Read-only or Two-way mode in AI Connection settings to generate a resume summary for Claude Code, GitHub Copilot, Codex, or Antigravity.</sys:String>
     <sys:String x:Key="Str_Memory_SharingResumeTitle">Resume summary sent to AI</sys:String>
     <sys:String x:Key="Str_Memory_SharingResumeSub">Raw text Claude Code, Copilot, Codex &amp; Antigravity read on resume (focus.generated.md)</sys:String>
     <sys:String x:Key="Str_Memory_SharingExclusionsTitle">Excluded from AI (privacy policy)</sys:String>
@@ -425,16 +415,16 @@ Antigravity</sys:String>
     <sys:String x:Key="Str_Memory_HelpNode3Note">Reads summary &amp; reports back</sys:String>
     <sys:String x:Key="Str_Memory_HelpTabsTitle">What each tab is for</sys:String>
     <sys:String x:Key="Str_Memory_HelpTab1Desc">Browse and search the project's Markdown files by category. Only tasks in tasks.md are shared with AI.</sys:String>
-    <sys:String x:Key="Str_Memory_HelpTab2Desc">See what AI reads next, what each tool has sent, and what is not shared. Start here.</sys:String>
-    <sys:String x:Key="Str_Memory_HelpTab3Desc">Approve or reject records from AI tools. Each one shows whether AI reads it next, and why. Task proposals and duplicates are here too.</sys:String>
+    <sys:String x:Key="Str_Memory_HelpTab2Desc">The records AI reads next. Turn a switch off to stop sharing a record; it is kept and you can turn it back on. Start here.</sys:String>
+    <sys:String x:Key="Str_Memory_HelpTab3Desc">Records that need your decision. They leave the list once you approve or reject them. Task proposals and duplicates are here too.</sys:String>
     <sys:String x:Key="Str_Memory_HelpModesTitle">Connection modes</sys:String>
     <sys:String x:Key="Str_Memory_HelpModeOffDesc">No sharing with external AI tools. Use this page purely to browse your project records.</sys:String>
     <sys:String x:Key="Str_Memory_HelpModeReadOnlyDesc">Shares the generated resume summary with AI tools, but does not accept incoming handoffs or task proposals.</sys:String>
-    <sys:String x:Key="Str_Memory_HelpModeTwoWayDesc">Shares the summary and receives records and task proposals under Received. This is a setting: check Connections to see whether anything has actually arrived.</sys:String>
+    <sys:String x:Key="Str_Memory_HelpModeTwoWayDesc">Shares the summary and receives records and task proposals. This is a setting: open Connection at the top right to see whether anything has actually arrived.</sys:String>
     <sys:String x:Key="Str_Memory_HelpTipTitle">Quick tips</sys:String>
     <sys:String x:Key="Str_Memory_HelpTipBody" xml:space="preserve">- When decision logs grow large, collapse the group header, use the search box, or filter by Decision logs.&#10;- Use "Open in Editor" on any editable file to modify it directly in Curia.</sys:String>
     <sys:String x:Key="Str_Memory_RecordsBanner">Files of this project. Only open tasks in tasks.md are shared with AI. Focus, summary, issues and decision logs you wrote are not.</sys:String>
-    <sys:String x:Key="Str_Memory_ReviewBanner">Records and task changes from AI tools. Records with no issue are accepted automatically and may be shared before you approve them. Asana, tasks.md and your own files do not change until you approve.</sys:String>
+    <sys:String x:Key="Str_Memory_ReviewBanner">Only what needs your decision. Until you approve, nothing here is shared with AI and Asana and tasks.md do not change.</sys:String>
     <sys:String x:Key="Str_Memory_HelpClaudeSub">Terminal</sys:String>
     <sys:String x:Key="Str_Memory_HelpCopilotSub">VS Code Chat / CLI</sys:String>
     <sys:String x:Key="Str_Memory_HelpArrowOutLabel">Read resume summary</sys:String>
@@ -555,7 +545,7 @@ Antigravity</sys:String>
     <sys:String x:Key="Str_Memory_ActivityHelpPoint1Title">Never sent to external AI</sys:String>
     <sys:String x:Key="Str_Memory_ActivityHelpPoint1Desc">Excluded from focus.generated.md. Visible only to you inside Curia.</sys:String>
     <sys:String x:Key="Str_Memory_ActivityHelpPoint2Title">No inferred decisions</sys:String>
-    <sys:String x:Key="Str_Memory_ActivityHelpPoint2Desc">Shows raw activity counts only. Decisions are recorded only after you approve them under Received.</sys:String>
+    <sys:String x:Key="Str_Memory_ActivityHelpPoint2Desc">Shows raw activity counts only. Decisions are recorded only after you approve a received record.</sys:String>
     <sys:String x:Key="Str_Memory_ActivityHelpTipTitle">When this is useful</sys:String>
     <sys:String x:Key="Str_Memory_ActivityHelpTipBody">Quickly spot when uncommitted files or recent work folders are piling up while your tasks or Focus have not been updated yet.</sys:String>
 
@@ -577,11 +567,11 @@ Antigravity</sys:String>
     <!-- ===== Memory Project Records item help dialogs ===== -->
     <!-- Record 1: MEMORY.md (Index) -->
     <sys:String x:Key="Str_Memory_RecIndexHelpTitle">MEMORY.md (Auto-generated index)</sys:String>
-    <sys:String x:Key="Str_Memory_RecIndexHelpSubtitle">Not an AI scratchpad — Curia mechanically generates this index solely from entries you approved in the Received tab.</sys:String>
+    <sys:String x:Key="Str_Memory_RecIndexHelpSubtitle">Not an AI scratchpad — Curia mechanically generates this index solely from records you approved.</sys:String>
     <sys:String x:Key="Str_Memory_RecIndexFlowTitle">How MEMORY.md is generated</sys:String>
     <sys:String x:Key="Str_Memory_RecIndexStep1Title">1. AI submits a candidate</sys:String>
     <sys:String x:Key="Str_Memory_RecIndexStep1Desc">Claude Code, Copilot, Codex, or Antigravity submits a decision or lesson via curia-remember (pending approval).</sys:String>
-    <sys:String x:Key="Str_Memory_RecIndexStep2Title">2. You approve under Received</sys:String>
+    <sys:String x:Key="Str_Memory_RecIndexStep2Title">2. You approve a record</sys:String>
     <sys:String x:Key="Str_Memory_RecIndexStep2Desc">Classify as Fact, Lesson, Preference, or Decision to commit it to ledger.json.</sys:String>
     <sys:String x:Key="Str_Memory_RecIndexStep3Title">3. Index is generated</sys:String>
     <sys:String x:Key="Str_Memory_RecIndexStep3Desc">Curia rebuilds category files and this linked MEMORY.md index automatically.</sys:String>
@@ -595,9 +585,9 @@ Antigravity</sys:String>
     <sys:String x:Key="Str_Memory_RecIndexCuriaBadge">Generated after approval</sys:String>
     <sys:String x:Key="Str_Memory_RecIndexCuriaBody" xml:space="preserve">- Mechanically built only from items you approved
 - Evidence is rechecked and flagged Stale if files change
-- No manual editing needed; manage items under Received</sys:String>
+- No manual editing needed; approve or exclude records instead</sys:String>
     <sys:String x:Key="Str_Memory_RecIndexTipTitle">Why it starts with only "# Approved memory"</sys:String>
-    <sys:String x:Key="Str_Memory_RecIndexTipBody">Until you approve at least one handoff in the Received tab, only the heading appears. Approved entries are linked here automatically.</sys:String>
+    <sys:String x:Key="Str_Memory_RecIndexTipBody">Until you approve at least one record under To review or Shared with AI, only the heading appears. Approved entries are linked here automatically.</sys:String>
 
     <!-- Record 2: current_focus.md -->
     <sys:String x:Key="Str_Memory_RecFocusHelpTitle">current_focus.md (Current focus)</sys:String>
@@ -623,13 +613,13 @@ Antigravity</sys:String>
     <sys:String x:Key="Str_Memory_RecDailyHelpSubtitle">Markdown files organized by date (daily/) and approved category (memory/).</sys:String>
     <sys:String x:Key="Str_Memory_RecDailyFlowTitle">How they are generated</sys:String>
     <sys:String x:Key="Str_Memory_RecDailySrcTitle">Approved notes &amp; task deltas</sys:String>
-    <sys:String x:Key="Str_Memory_RecDailySrcSub">Entries approved under Received plus observed task changes</sys:String>
+    <sys:String x:Key="Str_Memory_RecDailySrcSub">Records you approved plus observed task changes</sys:String>
     <sys:String x:Key="Str_Memory_RecDailyMidTitle">ledger.json</sys:String>
     <sys:String x:Key="Str_Memory_RecDailyMidSub">Structured store managed by Curia</sys:String>
     <sys:String x:Key="Str_Memory_RecDailyOutTitle">daily/ &amp; memory/</sys:String>
     <sys:String x:Key="Str_Memory_RecDailyOutSub">Generates dated logs and Fact / Lesson / Preference Markdown files</sys:String>
     <sys:String x:Key="Str_Memory_RecDailyTipTitle">Read-only generated files</sys:String>
-    <sys:String x:Key="Str_Memory_RecDailyTipBody">Files marked "Auto-generated (read-only)" are rebuilt by Curia. To edit or exclude an item, manage it from the Received tab.</sys:String>
+    <sys:String x:Key="Str_Memory_RecDailyTipBody">Files marked "Auto-generated (read-only)" are rebuilt by Curia. To exclude a record, use its menu under Shared with AI.</sys:String>
 
     <!-- Record 5: Decision logs -->
     <sys:String x:Key="Str_Memory_RecDecisionHelpTitle">Decision logs (decision_log/)</sys:String>
@@ -910,12 +900,7 @@ Antigravity</sys:String>
     <sys:String x:Key="Str_GitRepos_GitLogTitle">Git log</sys:String>
 
     <!-- ===== Memory connections view ===== -->
-    <sys:String x:Key="Str_Memory_BackToOverview">Back to connections</sys:String>
-    <sys:String x:Key="Str_Memory_ShowRawResume">View raw text</sys:String>
-    <sys:String x:Key="Str_Memory_ShowLocalDetails">View local details</sys:String>
-    <sys:String x:Key="Str_Memory_OpenRecord">Open record</sys:String>
-    <sys:String x:Key="Str_Memory_ConnectionReceivedTooltip">At least one AI tool has sent something. Click to open connection settings.</sys:String>
-    <sys:String x:Key="Str_Memory_ConnectionUnconfirmedTooltip">Sharing is on, but nothing has arrived from an AI tool yet. Click to open connection settings.</sys:String>
+    <sys:String x:Key="Str_Memory_ShowRawResume">View the text AI reads</sys:String>
     <sys:String x:Key="Str_Memory_IntakeErrorsFormat">{0} files could not be received: {1}</sys:String>
     <sys:String x:Key="Str_Memory_OverviewCountFormat">{0}</sys:String>
     <sys:String x:Key="Str_Memory_OverviewReceived">Received from AI</sys:String>
@@ -926,19 +911,8 @@ Antigravity</sys:String>
     <sys:String x:Key="Str_Memory_OverviewHandledFormat">Approved {0} · Auto-accepted {1} · Closed {2}</sys:String>
     <sys:String x:Key="Str_Memory_OverviewDelivered">Records AI reads next</sys:String>
     <sys:String x:Key="Str_Memory_OverviewTasksFormat">Plus {0} tasks</sys:String>
-    <sys:String x:Key="Str_Memory_OverviewResumeTitle">What AI reads when it resumes</sys:String>
-    <sys:String x:Key="Str_Memory_OverviewUpdatedFormat">Content updated {0} · Every AI tool reads the same content</sys:String>
-    <sys:String x:Key="Str_Memory_OverviewNoDelivered">No records to share. Accepted records appear here.</sys:String>
-    <sys:String x:Key="Str_Memory_OverviewTasksTitle">Open tasks (tasks.md)</sys:String>
-    <sys:String x:Key="Str_Memory_OverviewNoTasks">No tasks to share.</sys:String>
-    <sys:String x:Key="Str_Memory_OverviewTaskInProgress">In progress</sys:String>
-    <sys:String x:Key="Str_Memory_OverviewTaskDueFormat">Due {0}</sys:String>
-    <sys:String x:Key="Str_Memory_OverviewMoreTasksFormat">{0} more are not included (up to 6)</sys:String>
-    <sys:String x:Key="Str_Memory_OverviewWithheldTitle">Not shared</sys:String>
-    <sys:String x:Key="Str_Memory_OverviewWithheldFiles">current_focus.md, summary, issues and decision logs you wrote</sys:String>
-    <sys:String x:Key="Str_Memory_OverviewWithheldFormat">{0} received records. Open each one under Received to see why.</sys:String>
     <sys:String x:Key="Str_Memory_OverviewToolsTitle">Status by tool</sys:String>
-    <sys:String x:Key="Str_Memory_OverviewToolsHint">Curia only sees what an AI tool sends, not whether it read the summary. Use "Copy test prompt" in connection settings to check an unconfirmed tool.</sys:String>
+    <sys:String x:Key="Str_Memory_OverviewToolsHint">Curia only sees what an AI tool sends, not whether it read the summary. Use "Copy test prompt" in the settings below to check an unconfirmed tool.</sys:String>
     <sys:String x:Key="Str_Memory_ToolSetupReady">Setup files in place</sys:String>
     <sys:String x:Key="Str_Memory_ToolSetupMissing">Setup files missing or different</sys:String>
     <sys:String x:Key="Str_Memory_ToolSetupChecking">Checking setup files</sys:String>
@@ -949,10 +923,8 @@ Antigravity</sys:String>
     <sys:String x:Key="Str_Memory_ToolStateSetup">Needs setup</sys:String>
     <sys:String x:Key="Str_Memory_ToolStateUnknown">Unconfirmed</sys:String>
     <sys:String x:Key="Str_Memory_ToolStateReadOnly">Receiving off</sys:String>
-    <sys:String x:Key="Str_Memory_DeliveryYes">AI reads this next</sys:String>
-    <sys:String x:Key="Str_Memory_DeliveryNo">Not shared with AI</sys:String>
-    <sys:String x:Key="Str_Memory_DeliveryFocus">Resume point</sys:String>
-    <sys:String x:Key="Str_Memory_DeliveryRelated">Related record</sys:String>
+    <sys:String x:Key="Str_Memory_DeliveryYes">Shared next time</sys:String>
+    <sys:String x:Key="Str_Memory_DeliveryNo">Not included this time</sys:String>
     <sys:String x:Key="Str_Memory_DeliveryDescFocus">Shared first because it is the newest record with a next step, or the newest record when none has one.</sys:String>
     <sys:String x:Key="Str_Memory_DeliveryDescRelated">Shared because it is approved, or has the same task or evidence as the first record.</sys:String>
     <sys:String x:Key="Str_Memory_DeliveryDescClosed">This record was rejected, excluded or replaced.</sys:String>
@@ -961,14 +933,39 @@ Antigravity</sys:String>
     <sys:String x:Key="Str_Memory_DeliveryDescHandoffsOff">Sharing received records is off in connection settings.</sys:String>
     <sys:String x:Key="Str_Memory_DeliveryDescAdvanced">A newer record continues this one.</sys:String>
     <sys:String x:Key="Str_Memory_DeliveryDescTaskDone">Its task is completed.</sys:String>
-    <sys:String x:Key="Str_Memory_DeliveryDescLimit">It is related, but the limit on records or length was reached.</sys:String>
+    <sys:String x:Key="Str_Memory_DeliveryDescLimit">It is related, but the limit (4 records, or the length) was reached. Turning off another record may make room.</sys:String>
     <sys:String x:Key="Str_Memory_DeliveryDescUnrelated">It shares no task or evidence with the first record. It can be shared once approved.</sys:String>
     <sys:String x:Key="Str_Memory_DeliveryDescOff">The AI connection is off.</sys:String>
-    <sys:String x:Key="Str_Memory_OpenReceived">Open received records</sys:String>
     <sys:String x:Key="Str_Memory_OverviewReadersTitle">AI tools that read</sys:String>
     <sys:String x:Key="Str_Memory_OverviewReadersHint">Every tool reads this same file when it resumes.</sys:String>
     <sys:String x:Key="Str_Memory_ToolFlowCountFormat">{0} received</sys:String>
     <sys:String x:Key="Str_Memory_OverviewSendersTitle">AI tools that send</sys:String>
     <sys:String x:Key="Str_Memory_ToolReaderReady">Set up</sys:String>
     <sys:String x:Key="Str_Memory_ToolReaderChecking">Checking</sys:String>
+    <sys:String x:Key="Str_Memory_Connection">Connection</sys:String>
+    <sys:String x:Key="Str_Memory_ConnectionChecking">Connection: Checking</sys:String>
+    <sys:String x:Key="Str_Memory_ConnectionSetupFormat">Connection: {0} tools need setup</sys:String>
+    <sys:String x:Key="Str_Memory_ConnectionReadyFormat">Connection: {0} tools set up</sys:String>
+    <sys:String x:Key="Str_Memory_ConnectionBack">Back to records</sys:String>
+    <sys:String x:Key="Str_Memory_ConnectionSettings">Connection settings</sys:String>
+    <sys:String x:Key="Str_Memory_NoticeOff">AI sharing is off, so no records are shared. Choose Read-only or Two-way in the connection settings.</sys:String>
+    <sys:String x:Key="Str_Memory_NoticeHandoffsOff">Sharing of records is off, so none are shared even when the switch is on. Choose Two-way in the connection settings.</sys:String>
+    <sys:String x:Key="Str_Memory_NoticeSetupFormat">Setup files for {0} are missing or different, so records may not be read. Save the connection settings again.</sys:String>
+    <sys:String x:Key="Str_Memory_ListSeparator" xml:space="preserve">, </sys:String>
+    <sys:String x:Key="Str_Memory_ShareHeadlineNone">No records will be shared next time</sys:String>
+    <sys:String x:Key="Str_Memory_ShareHeadlineOne">1 record will be shared next time</sys:String>
+    <sys:String x:Key="Str_Memory_ShareHeadlineFormat">{0} records will be shared next time</sys:String>
+    <sys:String x:Key="Str_Memory_ShareSubline">AI tools read this when they resume work. Every tool gets the same content.</sys:String>
+    <sys:String x:Key="Str_Memory_ShareSublineTasksFormat">AI tools read this when they resume work, together with {0} open tasks.</sys:String>
+    <sys:String x:Key="Str_Memory_ShareSwitch">Share with AI</sys:String>
+    <sys:String x:Key="Str_Memory_BackToRecords">Back to records</sys:String>
+    <sys:String x:Key="Str_Memory_HistoryTab">History</sys:String>
+    <sys:String x:Key="Str_Memory_HistoryBanner">Records that were rejected, excluded or replaced. They are not shared with AI.</sys:String>
+    <sys:String x:Key="Str_Memory_ExcludeMenu">Exclude from memory…</sys:String>
+    <sys:String x:Key="Str_Memory_Exclude">Exclude</sys:String>
+    <sys:String x:Key="Str_Memory_ExcludeTitle">Exclude this record from memory?</sys:String>
+    <sys:String x:Key="Str_Memory_ExcludeBodyFormat" xml:space="preserve">"{0}"&#10;&#10;It will no longer be shared with AI, and this cannot be undone. You can still read it under History. To only stop sharing it, turn off its switch in the list instead.</sys:String>
+    <sys:String x:Key="Str_Memory_DeliveryHeld">Not shared (the record is kept)</sys:String>
+    <sys:String x:Key="Str_Memory_HelpTab4Desc">Records that were rejected, excluded or replaced. For reference only; not shared with AI.</sys:String>
+    <sys:String x:Key="Str_Memory_DeliveryDescHeld">You turned its switch off. Turn it on to make it available again.</sys:String>
 </ResourceDictionary>

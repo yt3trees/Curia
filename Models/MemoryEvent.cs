@@ -13,11 +13,15 @@ public sealed record MemoryEvent(
 public sealed record MemoryEntry(
     MemoryEvent Note, DateTimeOffset Received, string State, int Version,
     string[] EvidenceVersions, string? Category = null, string? Correction = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] DateTimeOffset? Closed = null)
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] DateTimeOffset? Closed = null,
+    // The user took the record out of the resume. Its state is kept, so this can be undone.
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool Held = false)
 {
     /// <summary>Why this record is or is not in the generated resume. Set on snapshots only, never saved.</summary>
     [JsonIgnore] public string Delivery { get; init; } = "";
     [JsonIgnore] public bool IsDelivered => Delivery is "Focus" or "Related";
+    /// <summary>The user's choice only. Whether it fits in the resume this time is <see cref="Delivery"/>.</summary>
+    [JsonIgnore] public bool IsShared => !Held;
     [JsonIgnore] public string Text => Correction ?? Note.Summary;
     [JsonIgnore] public string Label => $"{State} · {Note.Source} · {Text}";
 }
