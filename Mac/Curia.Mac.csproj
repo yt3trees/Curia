@@ -3,7 +3,7 @@
   <!-- Mac 版 (Avalonia)。開発中の確認用に Windows でも起動できる。 -->
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
-    <TargetFramework>net9.0</TargetFramework>
+    <TargetFramework>net10.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyName>Curia.Mac</AssemblyName>

@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-Curia is a Windows desktop app (WPF + .NET 9) for managing multiple parallel projects from a system tray. Users toggle visibility with a global hotkey (Ctrl+Shift+P); normal window-close hides the app, Shift+Close exits it.
+Curia is a Windows desktop app (WPF + .NET 10) for managing multiple parallel projects from a system tray. Users toggle visibility with a global hotkey (Ctrl+Shift+P); normal window-close hides the app, Shift+Close exits it.
 
 ## Build & Publish
 
@@ -46,7 +46,7 @@ Ask the user first:
 - Deleting files
 - Modifying files outside the repository root
 
-Requirements: Windows, .NET 9 SDK, Git CLI, PowerShell 7+. Python 3.10+ is optional (Asana sync).
+Requirements: Windows, .NET 10 SDK, Git CLI, PowerShell 7+. Python 3.10+ is optional (Asana sync).
 
 ## Key Entry Points
 
@@ -205,5 +205,5 @@ System.Windows.Shell.WindowChrome.SetWindowChrome(dialog,
 - `wpf-ui` 3.x - Fluent Design controls and navigation
 - `AvalonEdit` 6.x - Syntax-highlighted Markdown editor
 - `CommunityToolkit.Mvvm` 8.x - MVVM source generators
-- `Microsoft.Extensions.DependencyInjection` 9.x - DI container
+- `Microsoft.Extensions.DependencyInjection` 10.x - DI container
 - `DiffPlex` - Line-level diff computation for Editor diff view mode

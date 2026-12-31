@@ -2,7 +2,7 @@
 
 [English README](README.md)
 
-![.NET 9](https://img.shields.io/badge/.NET-9-512BD4?logo=dotnet)
+![.NET 10](https://img.shields.io/badge/.NET-10-512BD4?logo=dotnet)
 ![wpf-ui](https://img.shields.io/badge/wpf--ui-3.x-0078D4)
 ![Platform](https://img.shields.io/badge/platform-Windows-0078D4?logo=windows)
 ![License](https://img.shields.io/badge/license-MIT-green)
@@ -140,10 +140,10 @@ Asana 連携は任意です。タスク管理ツールを使わなくても、�
 
 - Windows 10 / 11
 - Git
-- ソースからビルドする場合のみ .NET 9 SDK が必要 (リリース版は自己完結型のためランタイム不要)
-- Mac 版 (macOS 13 以降、Avalonia 製) は開発中です。リリースにはまだ含まれません。.NET 9 SDK を入れた Mac で `bash Mac/Packaging/build-app.sh` を実行するとビルドできます
+- ソースからビルドする場合のみ .NET 10 SDK が必要 (リリース版は自己完結型のためランタイム不要)
+- Mac 版 (macOS 13 以降、Avalonia 製) は開発中です。リリースにはまだ含まれません。.NET 10 SDK を入れた Mac で `bash Mac/Packaging/build-app.sh` を実行するとビルドできます
 
-技術スタック: .NET 9 + WPF, wpf-ui 3.x, AvalonEdit, CommunityToolkit.Mvvm, DiffPlex
+技術スタック: .NET 10 + WPF, wpf-ui 3.x, AvalonEdit, CommunityToolkit.Mvvm, DiffPlex
 
 ## ドキュメント
 

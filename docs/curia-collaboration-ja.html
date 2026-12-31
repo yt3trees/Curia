@@ -524,7 +524,7 @@ Curia の設定領域/                    個人用・案件共有の対象外
 <p>パスは許可済みの解決先と照合し、再帰的な全ディスク検索は行わない。プレビューと外部 AI 出力は同じ公開判定を使う。全文検索は現在の案件と閲覧権限で絞った後に行う。長い日誌は段階的に読み込み、キーボードで一覧選択・本文移動・戻るを操作できるようにする。英語 UI、ライト・ダーク両テーマで確認する。</p>
 <h3 class="subhead">実装時に守るリポジトリの前提</h3>
 <div class="grid">
-<div class="box"><h3>Windows / WPF</h3><p>.NET 9、MVVM、CommunityToolkit.Mvvm。サービスは App.xaml.cs の DI に登録。変更通知は既存の WeakReferenceMessenger を活用。画面文言は英語。ダイアログはリポジトリのテーマと規約に従う。</p></div>
+<div class="box"><h3>Windows / WPF</h3><p>.NET 10、MVVM、CommunityToolkit.Mvvm。サービスは App.xaml.cs の DI に登録。変更通知は既存の WeakReferenceMessenger を活用。画面文言は英語。ダイアログはリポジトリのテーマと規約に従う。</p></div>
 <div class="box"><h3>AI の有効化</h3><p>AiEnabled が false なら LLM を呼ばない。UI は IsAiEnabled と AiEnabledChangedMessage に連動。接続テストの条件を維持し、LlmClientService に CancellationToken を渡す。</p></div>
 <div class="box"><h3>データと権限</h3><p>設定パスは ConfigService から解決。実データの移行や外部タスク更新を試験に使わない。Git 操作、パッケージ導入・更新、削除、リポジトリ外の変更は AGENTS.md の許可条件を確認する。</p></div>
 </div>
