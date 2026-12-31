@@ -2,7 +2,7 @@
 
 [日本語版はこちら](README-ja.md)
 
-![.NET 9](https://img.shields.io/badge/.NET-9-512BD4?logo=dotnet)
+![.NET 10](https://img.shields.io/badge/.NET-10-512BD4?logo=dotnet)
 ![wpf-ui](https://img.shields.io/badge/wpf--ui-3.x-0078D4)
 ![Platform](https://img.shields.io/badge/platform-Windows-0078D4?logo=windows)
 ![License](https://img.shields.io/badge/license-MIT-green)
@@ -140,10 +140,10 @@ Required config files are created automatically in `%USERPROFILE%\.curia\` when 
 
 - Windows 10 / 11
 - Git
-- .NET 9 SDK is needed only when building from source (release builds are self-contained and require no runtime)
-- A Mac version (macOS 13 or later, built with Avalonia) is in development. It is not in the releases yet; on a Mac with the .NET 9 SDK, build it with `bash Mac/Packaging/build-app.sh`
+- .NET 10 SDK is needed only when building from source (release builds are self-contained and require no runtime)
+- A Mac version (macOS 13 or later, built with Avalonia) is in development. It is not in the releases yet; on a Mac with the .NET 10 SDK, build it with `bash Mac/Packaging/build-app.sh`
 
-Tech stack: .NET 9 + WPF, wpf-ui 3.x, AvalonEdit, CommunityToolkit.Mvvm, DiffPlex
+Tech stack: .NET 10 + WPF, wpf-ui 3.x, AvalonEdit, CommunityToolkit.Mvvm, DiffPlex
 
 ## Documentation
 
