@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.IO;
 using System.Text.RegularExpressions;
 using CommunityToolkit.Mvvm.ComponentModel;
+using Curia.Platform;
 using CommunityToolkit.Mvvm.Input;
 using CommunityToolkit.Mvvm.Messaging;
 using Curia.Helpers;
@@ -408,12 +409,12 @@ public partial class MemoryViewModel : ObservableObject
         {
             if (System.IO.File.Exists(path))
             {
-                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("explorer.exe", $"/select,\"{path}\"") { UseShellExecute = true });
+                OsShell.RevealFile(path);
                 return;
             }
             var dir = Directory.Exists(path) ? path : Path.GetDirectoryName(path);
             if (!string.IsNullOrWhiteSpace(dir) && Directory.Exists(dir))
-                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("explorer.exe", $"\"{dir}\"") { UseShellExecute = true });
+                OsShell.OpenFolder(dir);
         }
         catch (Exception ex) { Status = ex.Message; }
     }
@@ -424,7 +425,7 @@ public partial class MemoryViewModel : ObservableObject
         if (SelectedFileItem == null || string.IsNullOrWhiteSpace(SelectedFileItem.Body)) return;
         try
         {
-            System.Windows.Clipboard.SetText(SelectedFileItem.Body);
+            AppUi.SetClipboardText(SelectedFileItem.Body);
             Status = Loc.Get("Str_Memory_CopiedStatus");
         }
         catch (Exception ex) { Status = ex.Message; }
@@ -436,7 +437,7 @@ public partial class MemoryViewModel : ObservableObject
         if (SelectedSharingItem == null || string.IsNullOrWhiteSpace(SelectedSharingItem.Body)) return;
         try
         {
-            System.Windows.Clipboard.SetText(SelectedSharingItem.Body);
+            AppUi.SetClipboardText(SelectedSharingItem.Body);
             Status = Loc.Get("Str_Memory_CopiedStatus");
         }
         catch (Exception ex) { Status = ex.Message; }
@@ -790,7 +791,7 @@ public partial class MemoryViewModel : ObservableObject
                         var isGit = Directory.Exists(Path.Combine(full, ".git")) || System.IO.File.Exists(Path.Combine(full, ".git"));
                         if (onlyGit && !isGit) continue;
 
-                        var rel = Path.GetRelativePath(projectRoot, full).Replace('/', '\\');
+                        var rel = Path.GetRelativePath(projectRoot, full);
                         var label = isGit ? $"{rel} (Git)" : rel;
                         repos.Add((label, full, isGit));
                     }
@@ -807,7 +808,7 @@ public partial class MemoryViewModel : ObservableObject
             foreach (var selected in GetSelectedRoots())
             {
                 if (!seen.Add(selected)) continue;
-                var rel = Path.GetRelativePath(projectRoot, selected).Replace('/', '\\');
+                var rel = Path.GetRelativePath(projectRoot, selected);
                 var label = rel.StartsWith("..", StringComparison.Ordinal) || Path.IsPathRooted(rel) ? selected : rel;
                 items.Add(new WorkRootCandidate(label, selected));
             }
@@ -1633,7 +1634,7 @@ public partial class MemoryViewModel : ObservableObject
             var prompt = "Use curia-resume to report only the project, workstream and generation time. " +
                 "If unavailable or mismatched, stop." + (Intake ?
                 $" Then use curia-remember once via the authorized route with request_id {id}, summary exactly 'Curia connection test', verification reported, evidence [], no task or next. This is a connection test." : "");
-            System.Windows.Clipboard.SetText(prompt);
+            AppUi.SetClipboardText(prompt);
             _probeId = Intake ? id : null;
             ConnectionReport = "Paste the copied prompt in the assistant at the work root. " +
                 (Intake ? "Waiting for a test handoff. If none arrives, check the client's bridge permissions or MCP setup." :

@@ -1,0 +1,138 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:Curia.ViewModels;assembly=Curia.Core"
+             xmlns:models="clr-namespace:Curia.Models;assembly=Curia.Core"
+             xmlns:services="clr-namespace:Curia.Services;assembly=Curia.Core"
+             xmlns:ic="using:FluentIcons.Avalonia"
+             xmlns:local="using:Curia.Mac.Views.Pages"
+             x:Class="Curia.Mac.Views.Pages.MemoryFilesView"
+             x:DataType="vm:MemoryViewModel">
+    <Grid RowDefinitions="Auto,Auto,*">
+        <!-- 役割の 1 行説明 -->
+        <DockPanel Grid.Row="0" Margin="0,0,0,12">
+            <ic:SymbolIcon DockPanel.Dock="Left" Symbol="FolderOpen" FontSize="15" Foreground="{DynamicResource AppSubtext0}"
+                           Margin="0,1,8,0" VerticalAlignment="Top"/>
+            <TextBlock Text="{DynamicResource Str_Memory_RecordsBanner}" Classes="FieldHint" Margin="0" TextWrapping="Wrap"/>
+        </DockPanel>
+
+        <!-- 絞り込み -->
+        <DockPanel Grid.Row="1" Margin="0,0,0,12">
+            <ComboBox DockPanel.Dock="Left" Classes="InputComboBox" MinWidth="160" Margin="0,0,8,0"
+                      ItemsSource="{Binding CategoryOptions}" SelectedItem="{Binding SelectedCategory}"
+                      DisplayMemberBinding="{Binding Label, x:DataType=vm:MemoryCategoryOption}"
+                      ToolTip.Tip="{DynamicResource Str_Memory_FilterByCategory}" AutomationProperties.Name="{DynamicResource Str_Memory_Category}"/>
+            <Button DockPanel.Dock="Right" Classes="TextButton" Content="{DynamicResource Str_Memory_ClearFilter}" Margin="8,0,0,0"
+                    Command="{Binding ClearSearchCommand}" IsVisible="{Binding HasQuery}"/>
+            <TextBox Classes="InputUiTextBox" PlaceholderText="{DynamicResource Str_Memory_SearchPlaceholder}" Text="{Binding Query}"/>
+        </DockPanel>
+
+        <!-- 記録がないとき -->
+        <Border Grid.Row="2" Classes="Card" IsVisible="{Binding HasNoFiles}">
+            <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" MaxWidth="420">
+                <TextBlock Text="{DynamicResource Str_Memory_NoFilesTitle}" FontSize="16" FontWeight="SemiBold" HorizontalAlignment="Center"/>
+                <TextBlock Text="{DynamicResource Str_Memory_NoFilesHint}" Classes="FieldHint" HorizontalAlignment="Center"
+                           TextAlignment="Center" TextWrapping="Wrap" Margin="0,8,0,16"/>
+                <Button Classes="SecondaryButton" Content="{DynamicResource Str_Memory_ClearFilter}" HorizontalAlignment="Center"
+                        Command="{Binding ClearSearchCommand}" IsVisible="{Binding HasQuery}"/>
+            </StackPanel>
+        </Border>
+
+        <!-- 左にまとまりごとの一覧、右に本文 -->
+        <Grid Grid.Row="2" IsVisible="{Binding HasFiles}">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="340" MinWidth="240"/>
+                <ColumnDefinition Width="16"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+
+            <Border Grid.Column="0" Classes="Card" Padding="8,8,4,8">
+                <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+                    <ItemsControl ItemsSource="{Binding FileGroups}" Margin="0,0,12,0">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:MemoryFileGroup">
+                                <StackPanel Margin="0,0,0,8">
+                                    <ToggleButton Classes="groupHeader" IsChecked="{Binding IsExpanded, Mode=TwoWay}">
+                                        <DockPanel>
+                                            <Panel DockPanel.Dock="Left" Margin="0,0,6,0" VerticalAlignment="Center">
+                                                <ic:SymbolIcon Symbol="ChevronRight" FontSize="14" Foreground="{DynamicResource AppSubtext0}" IsVisible="{Binding !IsExpanded}"/>
+                                                <ic:SymbolIcon Symbol="ChevronDown" FontSize="14" Foreground="{DynamicResource AppSubtext0}" IsVisible="{Binding IsExpanded}"/>
+                                            </Panel>
+                                            <Border DockPanel.Dock="Right" CornerRadius="10" Padding="7,1"
+                                                    Background="{DynamicResource AppSurface2}" VerticalAlignment="Center">
+                                                <TextBlock Text="{Binding TotalCount}" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource AppSubtext0}"/>
+                                            </Border>
+                                            <TextBlock Text="{Binding Title}" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center"
+                                                       Foreground="{DynamicResource AppSubtext0}"/>
+                                        </DockPanel>
+                                    </ToggleButton>
+                                    <StackPanel Margin="0,4,0,0" IsVisible="{Binding IsExpanded}">
+                                        <ItemsControl ItemsSource="{Binding VisibleItems}">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate x:DataType="vm:MemoryFileItem">
+                                                    <Button Classes="fileRow" Classes.selected="{Binding IsSelected}"
+                                                            Command="{Binding $parent[local:MemoryFilesView].((vm:MemoryViewModel)DataContext).SelectFileItemCommand}"
+                                                            CommandParameter="{Binding}">
+                                                        <DockPanel>
+                                                            <Border DockPanel.Dock="Left" Classes="Badge" Margin="0,0,8,0" VerticalAlignment="Center">
+                                                                <TextBlock Text="{Binding BadgeText}" Classes="BadgeText"/>
+                                                            </Border>
+                                                            <TextBlock Text="{Binding DisplayTitle}" VerticalAlignment="Center"
+                                                                       TextTrimming="CharacterEllipsis" FontSize="13.5"/>
+                                                        </DockPanel>
+                                                    </Button>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                        <Button Classes="TextButton" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Margin="0,2,0,4"
+                                                Content="{Binding MoreToggleLabel}" Command="{Binding ToggleShowAllCommand}"
+                                                IsVisible="{Binding HasMoreToggle}"/>
+                                    </StackPanel>
+                                </StackPanel>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </ScrollViewer>
+            </Border>
+
+            <Border Grid.Column="2" Classes="Card" Padding="16">
+                <Grid>
+                    <TextBlock Text="{DynamicResource Str_Memory_SelectFilePrompt}" Classes="FieldHint"
+                               HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding !HasSelectedFile}"/>
+                    <DockPanel IsVisible="{Binding HasSelectedFile}">
+                        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,12">
+                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top" Margin="12,0,0,0">
+                                <Button Classes="SecondaryButton" Width="32" Padding="0" Margin="0,0,8,0"
+                                        Command="{Binding OpenFileInExplorerCommand}" IsEnabled="{Binding CanOpenFileInExplorer}"
+                                        ToolTip.Tip="{DynamicResource Str_Memory_OpenInExplorerTooltip}"
+                                        AutomationProperties.Name="{DynamicResource Str_Memory_OpenInExplorerTooltip}">
+                                    <ic:SymbolIcon Symbol="FolderOpen" FontSize="18"/>
+                                </Button>
+                                <Button Classes="SecondaryButton" Content="{DynamicResource Str_Memory_CopyContent}"
+                                        Command="{Binding CopyFileContentCommand}" IsEnabled="{Binding CanCopyFile}"/>
+                                <Button Classes="PrimaryButton" Content="{DynamicResource Str_Memory_OpenInEditor}" Margin="8,0,0,0"
+                                        Command="{Binding EditorCommand}" IsVisible="{Binding CanOpenEditor}"/>
+                            </StackPanel>
+                            <StackPanel>
+                                <WrapPanel>
+                                    <TextBlock Text="{Binding SelectedFileItem.DisplayTitle}" FontSize="17" FontWeight="SemiBold"
+                                               TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                                    <Border Classes="Badge" Margin="10,0,0,0" VerticalAlignment="Center">
+                                        <TextBlock Text="{Binding SelectedFileItem.StatusBadgeText}" Classes="BadgeText"/>
+                                    </Border>
+                                    <Button x:Name="RecordHelpButton" Classes="IconButton" Width="28" Height="28" Padding="0" Margin="6,0,0,0"
+                                            VerticalAlignment="Center"
+                                            ToolTip.Tip="{DynamicResource Str_Memory_SharingItemHelpTooltip}"
+                                            AutomationProperties.Name="{DynamicResource Str_Memory_SharingItemHelpAutomation}">
+                                        <ic:SymbolIcon Symbol="QuestionCircle" FontSize="16" Foreground="{DynamicResource AppSubtext0}"/>
+                                    </Button>
+                                </WrapPanel>
+                                <TextBlock Text="{Binding SelectedFileItem.DetailsText}" Classes="FieldHint" TextWrapping="Wrap" Margin="0,4,0,0"/>
+                            </StackPanel>
+                        </DockPanel>
+                        <ContentControl x:Name="RecordHost"/>
+                    </DockPanel>
+                </Grid>
+            </Border>
+        </Grid>
+    </Grid>
+</UserControl>

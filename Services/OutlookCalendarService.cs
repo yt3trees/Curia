@@ -42,7 +42,7 @@ public class OutlookCalendarService
     {
         try
         {
-            return Type.GetTypeFromProgID("Outlook.Application") != null;
+            return OperatingSystem.IsWindows() && Type.GetTypeFromProgID("Outlook.Application") != null;
         }
         catch
         {

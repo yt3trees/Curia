@@ -1,0 +1,60 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:Curia.ViewModels;assembly=Curia.Core"
+             xmlns:ic="using:FluentIcons.Avalonia"
+             x:Class="Curia.Mac.Views.Pages.WikiLintView"
+             x:DataType="vm:WikiViewModel">
+    <UserControl.Styles>
+        <Style Selector="ListBox.lint > ListBoxItem">
+            <Setter Property="Height" Value="NaN"/>
+            <Setter Property="MinHeight" Value="40"/>
+            <Setter Property="Padding" Value="16,8"/>
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+        </Style>
+    </UserControl.Styles>
+    <Border Classes="Card" Padding="0,8">
+        <DockPanel>
+            <Grid DockPanel.Dock="Top" Height="32" Margin="16,0" ColumnDefinitions="120,120,*">
+                <TextBlock Classes="ColumnHeaderText" Text="{DynamicResource Str_Wiki_ColSeverity}"/>
+                <TextBlock Grid.Column="1" Classes="ColumnHeaderText" Text="{DynamicResource Str_Wiki_ColCategory}"/>
+                <TextBlock Grid.Column="2" Classes="ColumnHeaderText" Text="{DynamicResource Str_Wiki_ColIssue}"/>
+            </Grid>
+            <Border DockPanel.Dock="Bottom" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource AppBorderSubtle}" Padding="16,12"
+                    IsVisible="{Binding !LintIssues.Count}">
+                <StackPanel Orientation="Horizontal">
+                    <Arc Width="20" Height="20" Margin="0,0,8,0" StrokeThickness="2.5" SweepAngle="270" Stroke="{DynamicResource AppBlue}"
+                         IsVisible="{Binding IsLinting}" Classes.spinner="{Binding IsLinting}"/>
+                    <TextBlock Text="{Binding LintEmptyText}" FontSize="14" LineHeight="20" VerticalAlignment="Center"
+                               Foreground="{DynamicResource AppSubtext0}"/>
+                </StackPanel>
+            </Border>
+            <ListBox Classes="TableRow lint" ItemsSource="{Binding LintIssues}" Background="Transparent" BorderThickness="0" Padding="0"
+                     AutomationProperties.Name="{DynamicResource Str_Wiki_IssuesList}" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                <ListBox.ItemTemplate>
+                    <DataTemplate DataType="vm:WikiLintIssueViewModel">
+                        <Grid ColumnDefinitions="120,120,*">
+                            <Border Classes="Badge" HorizontalAlignment="Left" VerticalAlignment="Top"
+                                    Classes.BadgeError="{Binding Severity, Converter={x:Static ObjectConverters.Equal}, ConverterParameter=High}"
+                                    Classes.BadgeWarning="{Binding Severity, Converter={x:Static ObjectConverters.Equal}, ConverterParameter=Medium}">
+                                <StackPanel Orientation="Horizontal">
+                                    <Panel Margin="0,0,4,0" VerticalAlignment="Center">
+                                        <ic:SymbolIcon Symbol="ErrorCircle" FontSize="16" Foreground="{DynamicResource AppRed}"
+                                                       IsVisible="{Binding Severity, Converter={x:Static ObjectConverters.Equal}, ConverterParameter=High}"/>
+                                        <ic:SymbolIcon Symbol="Warning" FontSize="16" Foreground="{DynamicResource AppPeach}"
+                                                       IsVisible="{Binding Severity, Converter={x:Static ObjectConverters.Equal}, ConverterParameter=Medium}"/>
+                                        <ic:SymbolIcon Symbol="Info" FontSize="16" Foreground="{DynamicResource AppSubtext0}"
+                                                       IsVisible="{Binding Severity, Converter={x:Static ObjectConverters.Equal}, ConverterParameter=Low}"/>
+                                    </Panel>
+                                    <TextBlock Classes="BadgeText" Text="{Binding Severity}"/>
+                                </StackPanel>
+                            </Border>
+                            <TextBlock Grid.Column="1" Text="{Binding Category}" ToolTip.Tip="{Binding Category}" FontSize="14" LineHeight="20"
+                                       Margin="0,2,16,0" TextTrimming="CharacterEllipsis"/>
+                            <TextBlock Grid.Column="2" Text="{Binding Description}" FontSize="14" LineHeight="20" Margin="0,2" TextWrapping="Wrap"/>
+                        </Grid>
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+            </ListBox>
+        </DockPanel>
+    </Border>
+</UserControl>

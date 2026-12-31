@@ -188,6 +188,9 @@ public class LlmClientService
                 StandardOutputEncoding = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false),
                 StandardErrorEncoding  = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false),
             };
+            // npm 版の CLI は node を PATH から探す
+            if (!OperatingSystem.IsWindows())
+                psi.Environment["PATH"] = Curia.Platform.OsShell.UnixSearchPath;
             if (useStdin)
                 psi.StandardInputEncoding = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false);
 
@@ -283,6 +286,10 @@ public class LlmClientService
 
     private static (string fileName, List<string> prefixArgs) ResolveCliCommand(string exe)
     {
+        // Mac は拡張子も cmd シムも無いので、PATH 上の実行ファイルをそのまま起動する
+        if (!OperatingSystem.IsWindows())
+            return (Curia.Platform.OsShell.FindUnixExecutable(exe), []);
+
         var pathEnv = Environment.GetEnvironmentVariable("PATH") ?? "";
         var directExtensions = new[] { ".exe", ".com" };
         var shimExtensions   = new[] { ".cmd", ".bat" };

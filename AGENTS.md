@@ -22,7 +22,16 @@ dotnet publish -p:PublishProfile=SingleFile
 
 Run the publish command from the repository root. The `publish.cmd` wrapper uses `pause`, so invoke dotnet directly in non-interactive shells.
 
-There are no automated tests in this repository.
+Tests are console programs. Run each with `dotnet run --project`: `Tests/Collaboration`, `Tests/UpdateTests`, `Tests/CoreTests`.
+
+### Mac version
+
+`Core/Curia.Core.csproj` holds the UI-independent code (Models, Services, ViewModels; linked from their usual folders) and is shared by the Windows app and the Mac app in `Mac/` (Avalonia).
+
+- Do not use WPF or WinForms types in shared code. Use `AppUi` (dispatcher, dialogs, strings) and `OsShell` (paths, links, opening folders) from `Core/Platform/`.
+- Register shared services in `Core/Platform/CoreServiceRegistration.cs`; Windows-only ones stay in `App.xaml.cs`.
+- When you change a page in `Views/`, make the same change in `Mac/Views/`. See `Mac/PORTING.md`.
+- Check with `dotnet build Mac/Curia.Mac.csproj`; `Mac/Packaging/build-app.sh` makes the .app on macOS.
 
 ## Safety & Permissions
 

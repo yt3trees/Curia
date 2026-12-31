@@ -11,7 +11,7 @@ using WinForms = System.Windows.Forms;
 
 namespace Curia.Services;
 
-public class TrayService : IDisposable
+public class TrayService : ITrayService, IDisposable
 {
     private WinForms.NotifyIcon? _notifyIcon;
     private WinForms.ToolStripMenuItem? _showMenuItem;
@@ -38,6 +38,7 @@ public class TrayService : IDisposable
     public Action? OnExitRequested { get; set; }
 
     public BitmapSource? DiamondBitmapSource { get; private set; }
+    object? ITrayService.AppIcon => DiamondBitmapSource;
 
     public void Initialize(Window window)
     {

@@ -75,7 +75,7 @@ public class SharedPinService
 
         var relative = TryGetSharedRelativePath(sharedRoot, pf.FullPath);
         if (relative != null)
-            entry.RelativePath = relative;
+            entry.RelativePath = Curia.Platform.OsShell.ToSharedPath(relative);
         else
             entry.AbsolutePath = pf.FullPath;
 
@@ -100,7 +100,7 @@ public class SharedPinService
     /// <summary>共有ピンエントリをこの PC 上のフルパスに解決する。</summary>
     public static string ResolveFullPath(string projectPath, SharedPinEntry entry)
         => entry.RelativePath != null
-            ? Path.Combine(projectPath, "shared", entry.RelativePath)
+            ? Path.Combine(projectPath, "shared", Curia.Platform.OsShell.FromSharedPath(entry.RelativePath))
             : entry.AbsolutePath ?? "";
 
     private static string? TryGetSharedRelativePath(string sharedRoot, string fullPath)

@@ -4,6 +4,7 @@ using System.Globalization;
 using System.IO;
 using System.Text.RegularExpressions;
 using CommunityToolkit.Mvvm.ComponentModel;
+using Curia.Platform;
 using CommunityToolkit.Mvvm.Input;
 using CommunityToolkit.Mvvm.Messaging;
 using Curia.Helpers;
@@ -581,7 +582,7 @@ public partial class TimelineViewModel : ObservableObject
         if (entry.EntryType == "Work")
         {
             if (Directory.Exists(entry.FilePath))
-                Process.Start("explorer.exe", $"\"{entry.FilePath}\"");
+                OsShell.OpenFolder(entry.FilePath);
             return;
         }
 

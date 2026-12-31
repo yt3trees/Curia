@@ -1,0 +1,276 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:Curia.ViewModels;assembly=Curia.Core"
+             xmlns:models="clr-namespace:Curia.Models;assembly=Curia.Core"
+             xmlns:services="clr-namespace:Curia.Services;assembly=Curia.Core"
+             xmlns:ic="using:FluentIcons.Avalonia"
+             xmlns:local="using:Curia.Mac.Views.Pages"
+             x:Class="Curia.Mac.Views.Pages.MemoryPage"
+             x:DataType="vm:MemoryViewModel"
+             Foreground="{DynamicResource AppText}">
+    <UserControl.Styles>
+        <!-- 状態の色 -->
+        <Style Selector="Border.Badge.blue">
+            <Setter Property="Background" Value="{DynamicResource SoftBlueBg}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource SoftBlueBorder}"/>
+        </Style>
+        <Style Selector="Border.Badge.yellow">
+            <Setter Property="Background" Value="{DynamicResource SoftYellowBg}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource SoftYellowBorder}"/>
+        </Style>
+        <Style Selector="Border.Badge.green">
+            <Setter Property="Background" Value="{DynamicResource SoftGreenBg}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource SoftGreenBorder}"/>
+        </Style>
+        <Style Selector="Border.Badge.red">
+            <Setter Property="Background" Value="{DynamicResource SoftRedBg}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource SoftRedBorder}"/>
+        </Style>
+        <Style Selector="ic|SymbolIcon.stateIcon">
+            <Setter Property="Foreground" Value="{DynamicResource AppSubtext0}"/>
+        </Style>
+        <Style Selector="ic|SymbolIcon.stateIcon.blue">
+            <Setter Property="Foreground" Value="{DynamicResource AppBlue}"/>
+        </Style>
+        <Style Selector="ic|SymbolIcon.stateIcon.yellow">
+            <Setter Property="Foreground" Value="{DynamicResource AppYellow}"/>
+        </Style>
+        <Style Selector="ic|SymbolIcon.stateIcon.green">
+            <Setter Property="Foreground" Value="{DynamicResource AppGreen}"/>
+        </Style>
+        <Style Selector="ic|SymbolIcon.stateIcon.red">
+            <Setter Property="Foreground" Value="{DynamicResource AppRed}"/>
+        </Style>
+        <Style Selector="TextBlock.delivery.on">
+            <Setter Property="Foreground" Value="{DynamicResource AppText}"/>
+        </Style>
+
+        <!-- 2 行以上になる一覧の行 -->
+        <Style Selector="ListBox.flexRows ListBoxItem">
+            <Setter Property="Height" Value="NaN"/>
+            <Setter Property="MinHeight" Value="40"/>
+            <Setter Property="Padding" Value="12,8"/>
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+        </Style>
+        <!-- 確認待ちの提案だけ選べる -->
+        <Style Selector="ListBox.proposals ListBoxItem">
+            <Setter Property="IsEnabled" Value="{ReflectionBinding State, Converter={x:Static ObjectConverters.Equal}, ConverterParameter=Pending}"/>
+        </Style>
+
+        <Style Selector="ToggleSwitch.share">
+            <Setter Property="MinWidth" Value="0"/>
+        </Style>
+        <Style Selector="TextBlock.approveDesc">
+            <Setter Property="IsVisible" Value="False"/>
+        </Style>
+        <Style Selector="ComboBoxItem TextBlock.approveDesc">
+            <Setter Property="IsVisible" Value="True"/>
+        </Style>
+
+        <!-- 接続図の件数。押すとその記録のタブを開く -->
+        <Style Selector="Button.countLink">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="CornerRadius" Value="8"/>
+            <Setter Property="MinHeight" Value="32"/>
+            <Setter Property="Padding" Value="8,0,4,0"/>
+            <Setter Property="HorizontalAlignment" Value="Stretch"/>
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+            <Setter Property="Cursor" Value="Hand"/>
+        </Style>
+        <Style Selector="Button.countLink:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource AppGhostHover}"/>
+        </Style>
+        <Style Selector="Button.countLink TextBlock">
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+        <Style Selector="Button.countLink TextBlock.count">
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Margin" Value="8,0,0,0"/>
+            <Setter Property="Foreground" Value="{DynamicResource AppBlue}"/>
+        </Style>
+        <Style Selector="Button.countLink ic|SymbolIcon.chevron">
+            <Setter Property="FontSize" Value="16"/>
+            <Setter Property="Margin" Value="4,0,0,0"/>
+            <Setter Property="Foreground" Value="{DynamicResource AppBlue}"/>
+        </Style>
+
+        <!-- 作業フォルダーの候補 -->
+        <Style Selector="Button.rootChip">
+            <Setter Property="Background" Value="{DynamicResource AppSurface1}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource AppBorderSubtle}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="6"/>
+            <Setter Property="Padding" Value="10,4"/>
+            <Setter Property="Foreground" Value="{DynamicResource AppSubtext0}"/>
+            <Setter Property="Cursor" Value="Hand"/>
+        </Style>
+        <Style Selector="Button.rootChip:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource AppSurface1}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource AppBlue}"/>
+            <Setter Property="Foreground" Value="{DynamicResource AppText}"/>
+        </Style>
+        <Style Selector="Button.rootChip.selected">
+            <Setter Property="Background" Value="{DynamicResource SoftBlueBg}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource AppBlue}"/>
+            <Setter Property="Foreground" Value="{DynamicResource AppText}"/>
+        </Style>
+        <Style Selector="Button.rootChip.selected:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource SoftBlueBg}"/>
+        </Style>
+
+        <!-- まとまりの見出し -->
+        <Style Selector="ToggleButton.groupHeader">
+            <Setter Property="Height" Value="32"/>
+            <Setter Property="Padding" Value="8,0"/>
+            <Setter Property="CornerRadius" Value="8"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="HorizontalAlignment" Value="Stretch"/>
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+            <Setter Property="Cursor" Value="Hand"/>
+        </Style>
+        <Style Selector="ToggleButton.groupHeader /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="Transparent"/>
+        </Style>
+        <Style Selector="ToggleButton.groupHeader:checked /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Foreground" Value="{DynamicResource AppText}"/>
+        </Style>
+        <Style Selector="ToggleButton.groupHeader:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource AppGhostHover}"/>
+        </Style>
+        <Style Selector="ToggleButton.groupHeader:pressed /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource AppGhostPressed}"/>
+        </Style>
+
+        <!-- 選べるファイルの行 -->
+        <Style Selector="Button.fileRow">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="CornerRadius" Value="8"/>
+            <Setter Property="Padding" Value="10,7"/>
+            <Setter Property="Margin" Value="0,1"/>
+            <Setter Property="HorizontalAlignment" Value="Stretch"/>
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+            <Setter Property="Cursor" Value="Hand"/>
+        </Style>
+        <Style Selector="Button.fileRow:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource AppRowHover}"/>
+        </Style>
+        <!-- 選択中は左の線 -->
+        <Style Selector="Button.fileRow.selected /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource SoftBlueBg}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource AppBlue}"/>
+            <Setter Property="BorderThickness" Value="3,0,0,0"/>
+            <Setter Property="Padding" Value="7,7,10,7"/>
+        </Style>
+    </UserControl.Styles>
+
+    <Grid RowDefinitions="56,Auto,Auto,*,Auto">
+        <!-- ===== 1. 見出しの帯 ===== -->
+        <DockPanel Grid.Row="0" Margin="24,0">
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="16,0,0,0">
+                <Button Classes="SecondaryButton" Command="{Binding ToggleConnectionCommand}" ToolTip.Tip="{Binding ConnectionBadgeTooltip}">
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <Ellipse Classes="connection" Width="8" Height="8" Margin="0,0,8,0" VerticalAlignment="Center"
+                                 Classes.ready="{Binding ConnectionState, Converter={x:Static ObjectConverters.Equal}, ConverterParameter=Ready}"
+                                 Classes.setup="{Binding ConnectionState, Converter={x:Static ObjectConverters.Equal}, ConverterParameter=Setup}">
+                            <Ellipse.Styles>
+                                <Style Selector="Ellipse.connection">
+                                    <Setter Property="Fill" Value="{DynamicResource AppOverlay0}"/>
+                                </Style>
+                                <Style Selector="Ellipse.connection.ready">
+                                    <Setter Property="Fill" Value="{DynamicResource AppGreen}"/>
+                                </Style>
+                                <Style Selector="Ellipse.connection.setup">
+                                    <Setter Property="Fill" Value="{DynamicResource AppYellow}"/>
+                                </Style>
+                            </Ellipse.Styles>
+                        </Ellipse>
+                        <TextBlock Text="{Binding ConnectionBadgeLabel}" VerticalAlignment="Center"/>
+                    </StackPanel>
+                </Button>
+                <Button Classes="SecondaryButton" Width="32" Padding="0" Margin="8,0,0,0" Command="{Binding RefreshCommand}"
+                        ToolTip.Tip="{DynamicResource Str_Memory_RefreshTooltip}"
+                        AutomationProperties.Name="{DynamicResource Str_Memory_RefreshAutomation}">
+                    <ic:SymbolIcon Symbol="ArrowSync" FontSize="18" Foreground="{DynamicResource AppText}"/>
+                </Button>
+                <Button x:Name="HelpButton" Classes="SecondaryButton" Width="32" Padding="0" Margin="8,0,0,0"
+                        ToolTip.Tip="{DynamicResource Str_Memory_HelpTooltip}"
+                        AutomationProperties.Name="{DynamicResource Str_Memory_HelpAutomation}">
+                    <ic:SymbolIcon Symbol="QuestionCircle" FontSize="18" Foreground="{DynamicResource AppText}"/>
+                </Button>
+            </StackPanel>
+
+            <TextBlock Text="{DynamicResource Str_Memory_Title}" FontSize="22" LineHeight="28" FontWeight="Bold" VerticalAlignment="Center"/>
+            <Grid Margin="16,0,0,0" VerticalAlignment="Center">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" MaxWidth="240"/>
+                    <ColumnDefinition Width="8"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <ComboBox Grid.Column="0" Classes="InputComboBox" HorizontalAlignment="Stretch"
+                          ItemsSource="{Binding Projects}" SelectedItem="{Binding Project}"
+                          DisplayMemberBinding="{Binding DisplayName, x:DataType=models:ProjectInfo}"
+                          ToolTip.Tip="{DynamicResource Str_Memory_Project}" AutomationProperties.Name="{DynamicResource Str_Memory_Project}"/>
+                <ComboBox Grid.Column="2" Classes="InputComboBox" MinWidth="136"
+                          ItemsSource="{Binding Streams}" SelectedItem="{Binding Stream}" IsVisible="{Binding HasWorkstreams}"
+                          ToolTip.Tip="{DynamicResource Str_Memory_Workstream}" AutomationProperties.Name="{DynamicResource Str_Memory_Workstream}"/>
+            </Grid>
+        </DockPanel>
+
+        <!-- ===== 2. 接続。開いている間はタブの代わりに出す ===== -->
+        <local:MemoryConnectionView x:Name="ConnectionView" Grid.Row="3" IsVisible="{Binding IsConnectionOpen}"/>
+
+        <!-- ===== 3. タブ (AI に渡す / 確認 / 履歴 / ファイル) ===== -->
+        <DockPanel Grid.Row="2" Margin="24,0,24,12" LastChildFill="False" IsVisible="{Binding !IsConnectionOpen}">
+            <Border DockPanel.Dock="Left" Classes="SegmentTrack">
+                <StackPanel Orientation="Horizontal">
+                    <ToggleButton Classes="SegmentItem" Content="{DynamicResource Str_Memory_SharingTab}"
+                                  local:MemoryUi.Checked="{Binding IsSharingSection}"
+                                  Command="{Binding SelectSectionCommand}" CommandParameter="Sharing"/>
+                    <ToggleButton Classes="SegmentItem" Content="{Binding ReviewSectionLabel}"
+                                  local:MemoryUi.Checked="{Binding IsReviewSection}"
+                                  Command="{Binding SelectSectionCommand}" CommandParameter="Review"/>
+                    <ToggleButton Classes="SegmentItem" Content="{DynamicResource Str_Memory_HistoryTab}"
+                                  local:MemoryUi.Checked="{Binding IsHistorySection}"
+                                  Command="{Binding SelectSectionCommand}" CommandParameter="History"/>
+                    <ToggleButton Classes="SegmentItem" Content="{DynamicResource Str_Memory_RecordsTab}"
+                                  local:MemoryUi.Checked="{Binding IsFilesSection}"
+                                  Command="{Binding SelectSectionCommand}" CommandParameter="Files"/>
+                </StackPanel>
+            </Border>
+
+            <Button DockPanel.Dock="Right" Classes="SecondaryButton" Content="{DynamicResource Str_Memory_OpenWiki}" Margin="16,0,0,0"
+                    Command="{Binding WikiCommand}" IsVisible="{Binding IsFilesSection}"/>
+
+            <!-- 確認の中の切り替え -->
+            <Border DockPanel.Dock="Right" Classes="SegmentTrack" Margin="16,0,0,0" IsVisible="{Binding IsReviewSection}">
+                <StackPanel Orientation="Horizontal">
+                    <ToggleButton Classes="SegmentItem" Content="{Binding HandoffsTabLabel}"
+                                  local:MemoryUi.Checked="{Binding IsHandoffsReview}"
+                                  Command="{Binding SelectReviewKindCommand}" CommandParameter="Handoffs"/>
+                    <ToggleButton Classes="SegmentItem" Content="{Binding ProposalsTabLabel}"
+                                  local:MemoryUi.Checked="{Binding IsProposalsReview}"
+                                  Command="{Binding SelectReviewKindCommand}" CommandParameter="Proposals"/>
+                    <ToggleButton Classes="SegmentItem" Content="{Binding DuplicatesTabLabel}"
+                                  local:MemoryUi.Checked="{Binding IsDuplicatesReview}"
+                                  Command="{Binding SelectReviewKindCommand}" CommandParameter="Duplicates"/>
+                </StackPanel>
+            </Border>
+        </DockPanel>
+
+        <!-- ===== 4. 本体 ===== -->
+        <Grid Grid.Row="3" Margin="24,0,24,16" IsVisible="{Binding !IsConnectionOpen}">
+            <local:MemoryFilesView x:Name="FilesView" IsVisible="{Binding IsFilesSection}"/>
+            <local:MemoryRawView x:Name="RawView" IsVisible="{Binding IsRawVisible}"/>
+            <local:MemoryListView x:Name="ListView" IsVisible="{Binding IsListVisible}"/>
+        </Grid>
+
+        <!-- ===== 5. 状況の 1 行 ===== -->
+        <TextBlock Grid.Row="4" Margin="24,0,24,12" Text="{Binding Status}" Classes="FieldHint" TextWrapping="Wrap"
+                   IsVisible="{Binding HasStatus}"/>
+    </Grid>
+</UserControl>

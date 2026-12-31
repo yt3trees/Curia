@@ -303,7 +303,7 @@ public class ContextCompressionLayerService
                         return;
                     }
                     logs.Add($"[WARN] Junction has wrong target (actual={actualFull ?? "null"}). Recreating...");
-                    Directory.Delete(linkPath);
+                    Curia.Platform.OsShell.DeleteDirectoryLink(linkPath);
                 }
                 catch (Exception ex)
                 {
@@ -337,46 +337,16 @@ public class ContextCompressionLayerService
 
         try
         {
-            // Unicode パス (日本語等) やアポストロフィ等を含む場合もインジェクションなく正確に扱うため、
-            // スクリプト本文は固定とし、パスは環境変数経由で PowerShell に渡す。
-            // cmd.exe の mklink /j は OEM コードページ経由で Unicode を失うため使わない
-            const string psCommand = "$ErrorActionPreference = 'Stop'; New-Item -ItemType Junction -Path $env:CURIA_JUNCTION_LINK -Target $env:CURIA_JUNCTION_TARGET -Force | Out-Null";
-            var encoded = Convert.ToBase64String(System.Text.Encoding.Unicode.GetBytes(psCommand));
-
-            var psi = new ProcessStartInfo
-            {
-                FileName = "powershell.exe",
-                Arguments = $"-NonInteractive -NoProfile -EncodedCommand {encoded}",
-                CreateNoWindow = true,
-                UseShellExecute = false,
-                RedirectStandardOutput = true,
-                RedirectStandardError = true,
-            };
-            psi.Environment["CURIA_JUNCTION_LINK"] = Path.GetFullPath(linkPath);
-            psi.Environment["CURIA_JUNCTION_TARGET"] = Path.GetFullPath(targetPath);
-
-            using var process = Process.Start(psi);
-            string stdout = "";
-            string stderr = "";
-            if (process != null)
-            {
-                var stdoutTask = process.StandardOutput.ReadToEndAsync();
-                var stderrTask = process.StandardError.ReadToEndAsync();
-                process.WaitForExit();
-                stdout = stdoutTask.GetAwaiter().GetResult();
-                stderr = stderrTask.GetAwaiter().GetResult();
-            }
-
-            if (process is { ExitCode: 0 })
+            var (created, reason) = Curia.Platform.OsShell.CreateDirectoryLink(linkPath, targetPath);
+            if (created)
             {
                 logs.Add($"[CREATE] {linkPath} -> {targetPath}");
             }
             else
             {
-                var detail = (stdout + stderr).Trim();
-                Debug.WriteLine($"[EnsureJunction] PowerShell failed: exit={process?.ExitCode} out={stdout} err={stderr}");
+                Debug.WriteLine($"[EnsureJunction] failed: {reason}");
                 logs.Add($"[WARN] Failed to create junction: {linkPath}" +
-                         (string.IsNullOrEmpty(detail) ? "" : $" ({detail})"));
+                         (string.IsNullOrEmpty(reason) ? "" : $" ({reason})"));
             }
         }
         catch (Exception ex)

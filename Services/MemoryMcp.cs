@@ -100,6 +100,15 @@ public sealed partial class MemoryService
             throw new IOException("Invalid task change.");
     }
 
+    // Mac の現在フォルダーはリンクをたどった形で返るので、両方を実際のパスで比べる
+    private static bool SameDirectory(string root, string cwd)
+    {
+        static string Normalize(string path) => OperatingSystem.IsWindows()
+            ? Path.TrimEndingDirectorySeparator(Path.GetFullPath(path))
+            : Curia.Platform.OsShell.PhysicalPath(path);
+        return string.Equals(Normalize(root), Normalize(cwd), StringComparison.OrdinalIgnoreCase);
+    }
+
     // Stdio only. Runs before the WPF single-instance mutex and never starts timers or the main window.
     public static void Serve(ConfigService config, string connection)
     {
@@ -119,7 +128,7 @@ public sealed partial class MemoryService
                 var options = Load<MemoryOptions?>(settings, null);
                 var cwd = Path.TrimEndingDirectorySeparator(Path.GetFullPath(Environment.CurrentDirectory));
                 if (options is not { Enabled:true } || !(options.Tasks || options.Intake && options.McpHandoffs) ||
-                    !options.AllRoots().Any(r => string.Equals(Path.TrimEndingDirectorySeparator(Path.GetFullPath(r)), cwd, StringComparison.OrdinalIgnoreCase)))
+                    !options.AllRoots().Any(r => SameDirectory(r, cwd)))
                     throw new IOException();
                 var args = request["params"];
                 object result = request["method"]?.ToString() switch

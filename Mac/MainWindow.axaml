@@ -1,0 +1,48 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="clr-namespace:Curia.ViewModels;assembly=Curia.Core"
+        xmlns:controls="using:Curia.Mac.Views.Controls"
+        x:Class="Curia.Mac.MainWindow"
+        x:DataType="vm:MainWindowViewModel"
+        Title="Curia" Icon="/Assets/app.ico"
+        Width="1360" Height="900" MinWidth="800" MinHeight="500"
+        WindowStartupLocation="CenterScreen"
+        Background="{DynamicResource AppBackground}"
+        Foreground="{DynamicResource AppText}" FontSize="14">
+    <Grid ColumnDefinitions="Auto,*">
+        <Border Background="{DynamicResource AppMantle}" BorderBrush="{DynamicResource AppBorderSubtle}" BorderThickness="0,0,1,0">
+            <DockPanel Width="200" Margin="8,12">
+                <ListBox x:Name="FooterNav" DockPanel.Dock="Bottom" Background="Transparent">
+                    <!-- 既定の仮想化パネルは項目の IsVisible を true に戻すため使わない -->
+                    <ListBox.ItemsPanel><ItemsPanelTemplate><StackPanel /></ItemsPanelTemplate></ListBox.ItemsPanel>
+                </ListBox>
+                <ListBox x:Name="MainNav" Background="Transparent">
+                    <!-- 既定の仮想化パネルは項目の IsVisible を true に戻すため使わない -->
+                    <ListBox.ItemsPanel><ItemsPanelTemplate><StackPanel /></ItemsPanelTemplate></ListBox.ItemsPanel>
+                </ListBox>
+            </DockPanel>
+        </Border>
+        <DockPanel Grid.Column="1">
+            <!-- ステータスバー (Editor のときだけ表示) -->
+            <Border DockPanel.Dock="Bottom" Height="32" IsVisible="{Binding IsEditorActive}"
+                    Background="{DynamicResource AppMantle}" BorderBrush="{DynamicResource AppBorderSubtle}" BorderThickness="0,1,0,0">
+                <StackPanel Orientation="Horizontal" Margin="24,0" Spacing="16">
+                    <StackPanel.Styles>
+                        <Style Selector="TextBlock">
+                            <Setter Property="Foreground" Value="{DynamicResource AppSubtext0}" />
+                            <Setter Property="FontSize" Value="12" />
+                            <Setter Property="VerticalAlignment" Value="Center" />
+                        </Style>
+                    </StackPanel.Styles>
+                    <TextBlock Text="{Binding StatusProject}" />
+                    <TextBlock Text="{Binding StatusFile}" />
+                    <TextBlock Text="{Binding StatusEncoding}" />
+                    <TextBlock x:Name="StatusDirtyText" />
+                </StackPanel>
+            </Border>
+            <ContentControl x:Name="PageHost" />
+        </DockPanel>
+        <!-- 知らせ (右上)。各画面の上の帯 (高さ 56) の下から出す -->
+        <controls:ToastHost x:Name="Toasts" Grid.Column="1" Margin="0,56,24,0" HorizontalAlignment="Right" VerticalAlignment="Top" />
+    </Grid>
+</Window>

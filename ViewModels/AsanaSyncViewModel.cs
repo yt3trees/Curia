@@ -3,8 +3,8 @@ using System.IO;
 using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
-using System.Windows;
 using CommunityToolkit.Mvvm.ComponentModel;
+using Curia.Platform;
 using CommunityToolkit.Mvvm.Input;
 using CommunityToolkit.Mvvm.Messaging;
 using Curia.Models;
@@ -405,7 +405,7 @@ public partial class AsanaSyncViewModel : ObservableObject
         _syncTimer = new System.Timers.Timer(IntervalMin * 60_000.0);
         _syncTimer.Elapsed += (_, _) =>
         {
-            Application.Current.Dispatcher.InvokeAsync(async () =>
+            AppUi.InvokeAsync(async () =>
             {
                 AppendOutput($"\n=== {Loc.Get("Str_Asana_LogScheduledSync")} ===\n");
                 await RunSyncAsync();
@@ -417,7 +417,7 @@ public partial class AsanaSyncViewModel : ObservableObject
 
     private void AppendOutput(string text)
     {
-        Application.Current.Dispatcher.InvokeAsync(() =>
+        AppUi.InvokeAsync(() =>
         {
             _lineBuffer += text;
             int newlineIdx;

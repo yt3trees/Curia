@@ -1,0 +1,209 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:Curia.ViewModels;assembly=Curia.Core"
+             xmlns:models="clr-namespace:Curia.Models;assembly=Curia.Core"
+             xmlns:ic="using:FluentIcons.Avalonia"
+             x:Class="Curia.Mac.Views.Pages.GitReposPage"
+             x:DataType="vm:GitReposViewModel">
+
+    <UserControl.Styles>
+        <!-- 表の行。面と選択の印は行が持つ -->
+        <Style Selector="ListBox.repoList ListBoxItem">
+            <Setter Property="Height" Value="48"/>
+            <Setter Property="MinHeight" Value="48"/>
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+            <Setter Property="VerticalContentAlignment" Value="Stretch"/>
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border BorderThickness="0,1,0,0" BorderBrush="{DynamicResource AppBorderSubtle}">
+                        <Panel Background="Transparent">
+                            <Border Name="Bd"/>
+                            <Border Name="State"/>
+                            <Border Name="Mark" Width="4" HorizontalAlignment="Left"
+                                    Background="{DynamicResource color.accent}" IsVisible="False"/>
+                            <ContentPresenter Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}"
+                                              HorizontalContentAlignment="Stretch" VerticalContentAlignment="Center"/>
+                        </Panel>
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+        </Style>
+        <Style Selector="ListBox.repoList ListBoxItem:pointerover /template/ Border#State">
+            <Setter Property="Background" Value="{DynamicResource AppRowHover}"/>
+        </Style>
+        <Style Selector="ListBox.repoList ListBoxItem:selected /template/ Border#Bd">
+            <Setter Property="Background" Value="{DynamicResource SoftBlueBg}"/>
+        </Style>
+        <Style Selector="ListBox.repoList ListBoxItem:selected /template/ Border#Mark">
+            <Setter Property="IsVisible" Value="True"/>
+        </Style>
+        <Style Selector="ListBox.repoList ListBoxItem:selected:pointerover /template/ Border#State">
+            <Setter Property="Background" Value="{DynamicResource AppGhostHover}"/>
+        </Style>
+        <Style Selector="ListBox.repoList ListBoxItem:focus-visible /template/ Border#State">
+            <Setter Property="BorderThickness" Value="2"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource color.focus}"/>
+        </Style>
+
+        <!-- 列の見出し。押すと並べ替える -->
+        <Style Selector="Button.repoHeader">
+            <Setter Property="Height" Value="32"/>
+            <Setter Property="MinHeight" Value="0"/>
+            <Setter Property="Padding" Value="8,0"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Foreground" Value="{DynamicResource AppSubtext0}"/>
+            <Setter Property="HorizontalAlignment" Value="Stretch"/>
+            <Setter Property="HorizontalContentAlignment" Value="Left"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+        </Style>
+        <Style Selector="Grid.repoRow TextBlock">
+            <Setter Property="FontSize" Value="14"/>
+            <Setter Property="Foreground" Value="{DynamicResource AppText}"/>
+            <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+        <Style Selector="Grid.repoRow TextBlock.sub">
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="Foreground" Value="{DynamicResource AppSubtext0}"/>
+        </Style>
+        <Style Selector="Grid.repoRow ic|SymbolIcon">
+            <Setter Property="FontSize" Value="20"/>
+            <Setter Property="Foreground" Value="{DynamicResource AppSubtext0}"/>
+        </Style>
+        <Style Selector="Arc.spinner">
+            <Style.Animations>
+                <Animation Duration="0:0:1" IterationCount="INFINITE">
+                    <KeyFrame Cue="0%"><Setter Property="RotateTransform.Angle" Value="0"/></KeyFrame>
+                    <KeyFrame Cue="100%"><Setter Property="RotateTransform.Angle" Value="360"/></KeyFrame>
+                </Animation>
+            </Style.Animations>
+        </Style>
+    </UserControl.Styles>
+
+    <Grid RowDefinitions="56,*,Auto">
+
+        <!-- ===== 上の帯 ===== -->
+        <DockPanel Margin="24,0">
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="8,0,0,0">
+                <Button Classes="SecondaryButton" Content="{DynamicResource Str_GitRepos_CopyCloneScript}"
+                        Command="{Binding CopyCloneScriptCommand}" IsEnabled="{Binding !IsScanning}"
+                        ToolTip.Tip="{DynamicResource Str_GitRepos_CopyCloneScriptTooltip}"/>
+                <Button Classes="PrimaryButton" Content="{DynamicResource Str_GitRepos_Scan}" Margin="8,0,0,0"
+                        Command="{Binding ScanCommand}" IsEnabled="{Binding !IsScanning}"
+                        ToolTip.Tip="{DynamicResource Str_GitRepos_ScanTooltip}"/>
+                <Button Classes="IconButton" Margin="8,0,0,0"
+                        ToolTip.Tip="{DynamicResource Str_GitRepos_More}" AutomationProperties.Name="{DynamicResource Str_GitRepos_More}">
+                    <Button.Flyout>
+                        <MenuFlyout Placement="Bottom">
+                            <MenuItem Header="{DynamicResource Str_GitRepos_SaveToCloud}" Command="{Binding SaveToCloudCommand}"
+                                      IsEnabled="{Binding !IsScanning}" ToolTip.Tip="{DynamicResource Str_GitRepos_SaveToCloudTooltip}"/>
+                            <MenuItem Header="{DynamicResource Str_GitRepos_LoadFromCloud}" Command="{Binding LoadFromCloudCommand}"
+                                      IsEnabled="{Binding !IsScanning}" ToolTip.Tip="{DynamicResource Str_GitRepos_LoadFromCloudTooltip}"/>
+                        </MenuFlyout>
+                    </Button.Flyout>
+                    <ic:SymbolIcon Symbol="MoreHorizontal" FontSize="20" Foreground="{DynamicResource AppSubtext0}"/>
+                </Button>
+            </StackPanel>
+            <TextBlock DockPanel.Dock="Left" Text="{DynamicResource Str_GitRepos_Title}" FontSize="22" FontWeight="Bold" LineHeight="28"
+                       Foreground="{DynamicResource AppText}" VerticalAlignment="Center" Margin="0,0,16,0"/>
+            <Grid HorizontalAlignment="Right" VerticalAlignment="Center">
+                <Border Width="200"/>
+                <ComboBox Classes="InputComboBox" HorizontalAlignment="Stretch"
+                          ItemsSource="{Binding Projects}" SelectedItem="{Binding SelectedProject}"
+                          DisplayMemberBinding="{Binding DisplayName, x:DataType=models:ProjectInfo}"
+                          AutomationProperties.Name="{DynamicResource Str_GitRepos_Project}"/>
+                <TextBlock Text="{DynamicResource Str_GitRepos_ChooseProject}" IsHitTestVisible="False" FontSize="14"
+                           Foreground="{DynamicResource AppSubtext0}" VerticalAlignment="Center" Margin="12,0,32,0"
+                           TextTrimming="CharacterEllipsis"
+                           IsVisible="{Binding SelectedProject, Converter={x:Static ObjectConverters.IsNull}}"/>
+            </Grid>
+        </DockPanel>
+
+        <!-- ===== 一覧 ===== -->
+        <Grid Grid.Row="1" Margin="24,0">
+            <Border Classes="Card" Padding="0,4,0,12" VerticalAlignment="Top" IsVisible="{Binding !!Repos.Count}">
+                <DockPanel>
+                    <Grid DockPanel.Dock="Top" ColumnDefinitions="180,*,130,104,112">
+                        <Button Name="NameHeader" Classes="repoHeader" Padding="16,0,8,0" Tag="RepoName" Click="OnHeaderClick"/>
+                        <Button Name="RemoteHeader" Grid.Column="1" Classes="repoHeader" Tag="RemoteOrigin" Click="OnHeaderClick"/>
+                        <Button Name="BranchHeader" Grid.Column="2" Classes="repoHeader" Tag="Branch" Click="OnHeaderClick"/>
+                        <Button Name="CommitHeader" Grid.Column="3" Classes="repoHeader" Tag="LastCommitDate" Click="OnHeaderClick"/>
+                    </Grid>
+                    <ListBox Name="RepoList" Classes="repoList" SelectionMode="Single"
+                             ItemsSource="{Binding Repos}" SelectedItem="{Binding SelectedRepo}"
+                             Background="Transparent" BorderThickness="0" Padding="0"
+                             ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate x:DataType="vm:GitRepoItem">
+                                <Grid Classes="repoRow" ColumnDefinitions="180,*,130,104,112">
+                                    <StackPanel Margin="16,0,8,0" VerticalAlignment="Center">
+                                        <TextBlock Text="{Binding RepoName}" ToolTip.Tip="{Binding RelativePath}"
+                                                   FontWeight="SemiBold" LineHeight="20"/>
+                                        <TextBlock Classes="sub" Text="{Binding ProjectName}" LineHeight="16"/>
+                                    </StackPanel>
+                                    <TextBlock Grid.Column="1" Margin="8,0" Text="{Binding RemoteText}" ToolTip.Tip="{Binding RemoteToolTip}"/>
+                                    <TextBlock Grid.Column="2" Margin="8,0" Text="{Binding Branch}" ToolTip.Tip="{Binding Branch}"/>
+                                    <TextBlock Grid.Column="3" Margin="8,0" Text="{Binding LastCommitText}" FontFeatures="tnum"/>
+                                    <StackPanel Grid.Column="4" Orientation="Horizontal" HorizontalAlignment="Right"
+                                                VerticalAlignment="Center" Margin="0,0,8,0">
+                                        <Button Classes="IconButton"
+                                                Command="{Binding $parent[ListBox].((vm:GitReposViewModel)DataContext).OpenRepoFolderCommand}"
+                                                CommandParameter="{Binding}"
+                                                ToolTip.Tip="{DynamicResource Str_GitRepos_OpenFolderTooltip}"
+                                                AutomationProperties.Name="{DynamicResource Str_GitRepos_OpenFolderTooltip}">
+                                            <ic:SymbolIcon Symbol="FolderOpen"/>
+                                        </Button>
+                                        <Button Classes="IconButton"
+                                                Command="{Binding $parent[ListBox].((vm:GitReposViewModel)DataContext).OpenRepoTerminalCommand}"
+                                                CommandParameter="{Binding}"
+                                                ToolTip.Tip="{DynamicResource Str_GitRepos_OpenTerminal}"
+                                                AutomationProperties.Name="{DynamicResource Str_GitRepos_OpenTerminal}">
+                                            <ic:SymbolIcon Symbol="WindowConsole"/>
+                                        </Button>
+                                        <Button Classes="IconButton" Click="OnShowGitLog"
+                                                ToolTip.Tip="{DynamicResource Str_GitRepos_ShowGitLog}"
+                                                AutomationProperties.Name="{DynamicResource Str_GitRepos_ShowGitLog}">
+                                            <ic:SymbolIcon Symbol="History"/>
+                                        </Button>
+                                    </StackPanel>
+                                </Grid>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </DockPanel>
+            </Border>
+
+            <!-- 空のとき -->
+            <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" MaxWidth="400">
+                <StackPanel.IsVisible>
+                    <MultiBinding Converter="{x:Static BoolConverters.And}">
+                        <Binding Path="!Repos.Count"/>
+                        <Binding Path="!IsScanning"/>
+                    </MultiBinding>
+                </StackPanel.IsVisible>
+                <TextBlock Text="{DynamicResource Str_GitRepos_EmptyTitle}" FontSize="17" FontWeight="SemiBold" LineHeight="24"
+                           Foreground="{DynamicResource AppText}" HorizontalAlignment="Center"/>
+                <TextBlock Text="{DynamicResource Str_GitRepos_EmptyHint}"
+                           FontSize="14" LineHeight="20" TextWrapping="Wrap" TextAlignment="Center"
+                           Foreground="{DynamicResource AppSubtext0}" Margin="0,4,0,0"/>
+            </StackPanel>
+
+            <!-- 調べているとき -->
+            <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" IsVisible="{Binding IsScanning}">
+                <Arc Width="32" Height="32" StrokeThickness="3" SweepAngle="270" Stroke="{DynamicResource AppBlue}"
+                     Classes.spinner="{Binding IsScanning}"/>
+                <TextBlock Text="{DynamicResource Str_GitRepos_Scanning}" FontSize="14" LineHeight="20" Margin="0,8,0,0"
+                           Foreground="{DynamicResource AppSubtext0}" HorizontalAlignment="Center"/>
+            </StackPanel>
+        </Grid>
+
+        <!-- 結果の文 -->
+        <TextBlock Grid.Row="2" Text="{Binding StatusText}" ToolTip.Tip="{Binding StatusText}"
+                   FontSize="12" LineHeight="16" TextTrimming="CharacterEllipsis"
+                   Foreground="{DynamicResource AppSubtext0}" Margin="24,8,24,16"/>
+    </Grid>
+</UserControl>

@@ -6,20 +6,14 @@ using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
-using System.Windows;
-using System.Windows.Controls;
 using CommunityToolkit.Mvvm.ComponentModel;
+using Curia.Platform;
 using CommunityToolkit.Mvvm.Input;
 using CommunityToolkit.Mvvm.Messaging;
-using Wpf.Ui;
-using Wpf.Ui.Controls;
 using System.Threading;
 using Curia.Models;
 using Curia.Helpers;
 using Curia.Services;
-using Curia.Views.Controls;
-using Curia.Views.Pages;
-using TextBlock = System.Windows.Controls.TextBlock;
 
 namespace Curia.ViewModels;
 
@@ -50,7 +44,7 @@ public partial class EditorViewModel : ObservableObject
     private readonly DecisionLogGeneratorService _decisionLogService;
     private readonly MeetingNotesService _meetingNotesService;
     private readonly ToastService _toastService;
-    private readonly TrayService _trayService;
+    private readonly ITrayService _trayService;
     private string? _pendingFileToOpen;
     // NavigateToProjectAndOpenFile で指定されたファイル。LoadProjectsAsync が消費するまで保持する。
     // _pendingFileToOpen は OnSelectedProjectChanged でクリアされるが、その後 LoadProjectsAsync が
@@ -184,7 +178,7 @@ public partial class EditorViewModel : ObservableObject
         ConfigService configService,
         DecisionLogGeneratorService decisionLogService,
         MeetingNotesService meetingNotesService,
-        TrayService trayService,
+        ITrayService trayService,
         ToastService toastService)
     {
         _encodingService = encodingService;
@@ -632,7 +626,7 @@ public partial class EditorViewModel : ObservableObject
         if (FlushEditor != null) await FlushEditor();
         if (IsDirty)
         {
-            var discard = AppDialog.Confirm(AppDialog.FindOwner(),
+            var discard = AppUi.Confirm(
                 Loc.Format("Str_Editor_DiscardChangesTitleFormat", Path.GetFileName(CurrentFile)),
                 Loc.Get("Str_Editor_DiscardChangesMessage"),
                 Loc.Get("Str_Common_DiscardChangesAction"), isDelete: true,
@@ -698,14 +692,14 @@ public partial class EditorViewModel : ObservableObject
         {
             if (!string.IsNullOrWhiteSpace(CurrentFile) && File.Exists(CurrentFile))
             {
-                Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{CurrentFile}\"") { UseShellExecute = true });
+                OsShell.RevealFile(CurrentFile);
                 return;
             }
             var dir = !string.IsNullOrWhiteSpace(CurrentFile)
                 ? Path.GetDirectoryName(CurrentFile)
                 : SelectedProject?.Path;
             if (!string.IsNullOrWhiteSpace(dir) && Directory.Exists(dir))
-                Process.Start(new ProcessStartInfo("explorer.exe", $"\"{dir}\"") { UseShellExecute = true });
+                OsShell.OpenFolder(dir);
         }
         catch (Exception ex)
         {
@@ -1173,7 +1167,7 @@ Option :
         if (node == null || node.IsDirectory) return;
         if (!node.FullPath.Contains("decision_log")) return;
 
-        if (!AppDialog.Confirm(AppDialog.FindOwner(), Loc.Format("Str_Editor_DeleteTitleFormat", node.Name),
+        if (!AppUi.Confirm(Loc.Format("Str_Editor_DeleteTitleFormat", node.Name),
                 Loc.Get("Str_Editor_DeleteDecisionLogMessage"),
                 Loc.Get("Str_Editor_DeleteLogAction"), isDelete: true)) return;
 
@@ -1331,7 +1325,7 @@ Option :
 
     private static string SanitizeFileName(string fileName)
     {
-        var invalidChars = Path.GetInvalidFileNameChars();
+        var invalidChars = OsShell.InvalidFileNameChars;
         var cleaned = new string(fileName
             .Select(ch => invalidChars.Contains(ch) ? '_' : ch)
             .ToArray())

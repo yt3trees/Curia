@@ -1,0 +1,81 @@
+name: Build Curia for Mac
+on:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: mac-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  mac:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '9.0.x'
+
+      - name: Build
+        run: dotnet build Mac/Curia.Mac.csproj -c Release
+
+      - name: Create demo config
+        run: |
+          set -euo pipefail
+          demo="$RUNNER_TEMP/demo"
+          context="$demo/projects/Alpha/_ai-context/context"
+          mkdir -p "$demo/config" "$demo/cloud" "$demo/vault" "$context/decision_log" \
+            "$demo/projects/Alpha/development/source" "$demo/projects/Alpha/shared"
+          printf '# Current Focus\n\n- Try the Mac build\n' > "$context/current_focus.md"
+          printf '# Project Summary\n\nDemo project.\n' > "$context/project_summary.md"
+          printf '# Tasks\n\n- [ ] Check the screenshots\n' > "$context/tasks.md"
+          cat > "$demo/config/settings.json" <<JSON
+          {"LocalProjectsRoot":"$demo/projects","CloudSyncRoot":"$demo/cloud","ObsidianVaultRoot":"$demo/vault","Language":"ja","AiEnabled":false}
+          JSON
+          echo "CURIA_CONFIG_DIR=$demo/config" >> "$GITHUB_ENV"
+
+      - name: Take screenshots
+        timeout-minutes: 5
+        run: dotnet Mac/bin/Release/net9.0/Curia.Mac.dll --screenshot "$RUNNER_TEMP/screenshots"
+
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Curia-mac-screenshots
+          path: ${{ runner.temp }}/screenshots
+          if-no-files-found: warn
+
+      - name: Build app bundle
+        run: bash Mac/Packaging/build-app.sh osx-arm64
+
+      - name: Upload app
+        uses: actions/upload-artifact@v4
+        with:
+          name: Curia-osx-arm64
+          path: dist/Curia-osx-arm64.zip
+          if-no-files-found: error
+
+      - name: Launch the app
+        timeout-minutes: 3
+        run: |
+          set -euo pipefail
+          # 配る zip を展開して起動する (署名が zip を通っても壊れないことも確かめる)
+          dir="$RUNNER_TEMP/launch"
+          mkdir -p "$dir"
+          ditto -x -k dist/Curia-osx-arm64.zip "$dir"
+          codesign --verify --deep --strict "$dir/Curia.app"
+          # open で起動したアプリには環境変数が渡らないので、実行ファイルを直接起動する
+          "$dir/Curia.app/Contents/MacOS/Curia.Mac" > "$dir/curia.log" 2>&1 < /dev/null &
+          pid=$!
+          sleep 15
+          if ! kill -0 "$pid" 2>/dev/null; then
+            status=0
+            wait "$pid" || status=$?
+            echo "Curia exited early (status $status)"
+            cat "$dir/curia.log"
+            exit 1
+          fi
+          cat "$dir/curia.log"
+          kill "$pid"

@@ -1,0 +1,80 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:Curia.ViewModels;assembly=Curia.Core"
+             xmlns:models="clr-namespace:Curia.Models;assembly=Curia.Core"
+             xmlns:services="clr-namespace:Curia.Services;assembly=Curia.Core"
+             xmlns:ic="using:FluentIcons.Avalonia"
+             xmlns:local="using:Curia.Mac.Views.Pages"
+             x:Class="Curia.Mac.Views.Pages.MemoryRawView"
+             x:DataType="vm:MemoryViewModel">
+    <!-- AI ツールが読む生の文章、除外の決まり、設定の手順 -->
+    <Grid RowDefinitions="Auto,*">
+        <Button Classes="SecondaryButton" HorizontalAlignment="Left" Margin="0,0,0,12" Command="{Binding CloseSharingDetailCommand}">
+            <StackPanel Orientation="Horizontal">
+                <ic:SymbolIcon Symbol="ArrowLeft" FontSize="16" Margin="0,0,8,0"/>
+                <TextBlock Text="{DynamicResource Str_Memory_BackToRecords}" VerticalAlignment="Center"/>
+            </StackPanel>
+        </Button>
+        <Grid Grid.Row="1">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="340" MinWidth="240"/>
+                <ColumnDefinition Width="16"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+
+            <Border Grid.Column="0" Classes="Card" Padding="8">
+                <ListBox Classes="PickList flexRows" ItemsSource="{Binding SharingItems}" SelectedItem="{Binding SelectedSharingItem}"
+                         ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate x:DataType="vm:MemoryFileItem">
+                            <StackPanel Margin="0,2">
+                                <DockPanel Margin="0,0,0,4">
+                                    <Border DockPanel.Dock="Right" VerticalAlignment="Center" Margin="8,0,0,0" Classes="Badge"
+                                            Classes.blue="{Binding IsSharedWithAi}">
+                                        <TextBlock Text="{Binding BadgeText}" Classes="BadgeText"/>
+                                    </Border>
+                                    <TextBlock Text="{Binding DisplayTitle}" FontSize="14" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                                </DockPanel>
+                                <TextBlock Text="{Binding SecondaryText}" Classes="FieldHint" FontSize="12" TextWrapping="Wrap"/>
+                            </StackPanel>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </Border>
+
+            <Border Grid.Column="2" Classes="Card" Padding="16">
+                <DockPanel IsVisible="{Binding HasSelectedSharingItem}">
+                    <DockPanel DockPanel.Dock="Top" Margin="0,0,0,12">
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top" Margin="12,0,0,0">
+                            <Button Classes="SecondaryButton" Width="32" Padding="0" Margin="0,0,8,0"
+                                    Command="{Binding OpenSharingItemInExplorerCommand}" IsVisible="{Binding CanOpenSharingItemInExplorer}"
+                                    ToolTip.Tip="{DynamicResource Str_Memory_OpenInExplorerTooltip}"
+                                    AutomationProperties.Name="{DynamicResource Str_Memory_OpenInExplorerTooltip}">
+                                <ic:SymbolIcon Symbol="FolderOpen" FontSize="18"/>
+                            </Button>
+                            <Button Classes="SecondaryButton" Content="{DynamicResource Str_Memory_CopyContent}"
+                                    Command="{Binding CopySharingContentCommand}" IsEnabled="{Binding CanCopySharingItem}"/>
+                        </StackPanel>
+                        <StackPanel>
+                            <WrapPanel>
+                                <TextBlock Text="{Binding SelectedSharingItem.DisplayTitle}" FontSize="17" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                <Border Margin="10,0,0,0" VerticalAlignment="Center" Classes="Badge"
+                                        Classes.blue="{Binding SelectedSharingItem.IsSharedWithAi, FallbackValue=False}">
+                                    <TextBlock Text="{Binding SelectedSharingItem.StatusBadgeText}" Classes="BadgeText"/>
+                                </Border>
+                                <Button x:Name="SharingHelpButton" Classes="IconButton" Width="28" Height="28" Padding="0" Margin="6,0,0,0"
+                                        VerticalAlignment="Center"
+                                        ToolTip.Tip="{DynamicResource Str_Memory_SharingItemHelpTooltip}"
+                                        AutomationProperties.Name="{DynamicResource Str_Memory_SharingItemHelpAutomation}">
+                                    <ic:SymbolIcon Symbol="QuestionCircle" FontSize="16" Foreground="{DynamicResource AppSubtext0}"/>
+                                </Button>
+                            </WrapPanel>
+                            <TextBlock Text="{Binding SelectedSharingItem.DetailsText}" Classes="FieldHint" TextWrapping="Wrap" Margin="0,4,0,0"/>
+                        </StackPanel>
+                    </DockPanel>
+                    <ContentControl x:Name="SharingHost"/>
+                </DockPanel>
+            </Border>
+        </Grid>
+    </Grid>
+</UserControl>

@@ -32,7 +32,8 @@ public sealed class UpdateClient
         _cache = cache;
     }
 
-    public bool Enabled => _build is not null;
+    // 配布物と更新プログラムは Windows 用だけ
+    public bool Enabled => _build is not null && OperatingSystem.IsWindows();
     public string CurrentVersion => _build?.Version ?? "dev";
     public string CurrentChannel => _build?.Channel ?? "stable";
 

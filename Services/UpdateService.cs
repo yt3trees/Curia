@@ -1,9 +1,9 @@
 using System.Diagnostics;
 using System.IO;
-using System.Windows.Threading;
 using CommunityToolkit.Mvvm.Messaging;
 using Curia.Helpers;
 using Curia.Models;
+using Curia.Platform;
 
 namespace Curia.Services;
 
@@ -22,7 +22,7 @@ public sealed class UpdateService : IDisposable
     private readonly CancellationTokenSource _lifetime = new();
     private CancellationTokenSource? _checkCts;
     private int _checkGeneration;
-    private DispatcherTimer? _updateTimer;
+    private IUiTimer? _updateTimer;
     private bool _started;
     private bool _preparingExit;
     private bool _startupHandshakeSignaled;
@@ -138,8 +138,7 @@ public sealed class UpdateService : IDisposable
             return; // Do not automatically retry the failed update on this launch.
         }
 
-        _updateTimer = new DispatcherTimer { Interval = TimeSpan.FromHours(6) };
-        _updateTimer.Tick += (_, _) => _ = CheckForUpdatesAsync();
+        _updateTimer = AppUi.CreateTimer(TimeSpan.FromHours(6), () => _ = CheckForUpdatesAsync());
         _updateTimer.Start();
         _ = CheckForUpdatesAsync();
     }

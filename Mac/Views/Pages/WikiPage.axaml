@@ -1,0 +1,241 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:Curia.ViewModels;assembly=Curia.Core"
+             xmlns:models="clr-namespace:Curia.Models;assembly=Curia.Core"
+             xmlns:ic="using:FluentIcons.Avalonia"
+             xmlns:local="using:Curia.Mac.Views.Pages"
+             x:Class="Curia.Mac.Views.Pages.WikiPage"
+             x:DataType="vm:WikiViewModel"
+             Foreground="{DynamicResource AppText}">
+    <UserControl.Styles>
+        <Style Selector="Arc.spinner">
+            <Style.Animations>
+                <Animation Duration="0:0:1" IterationCount="INFINITE">
+                    <KeyFrame Cue="0%"><Setter Property="RotateTransform.Angle" Value="0"/></KeyFrame>
+                    <KeyFrame Cue="100%"><Setter Property="RotateTransform.Angle" Value="360"/></KeyFrame>
+                </Animation>
+            </Style.Animations>
+        </Style>
+    </UserControl.Styles>
+
+    <Grid x:Name="Root" RowDefinitions="56,Auto,*" Background="Transparent">
+        <!-- ===== 上の帯 ===== -->
+        <DockPanel Margin="24,0">
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="16,0,0,0">
+                <StackPanel Orientation="Horizontal" IsVisible="{Binding ShowLanding}">
+                    <Button Classes="SecondaryButton" Width="32" Padding="0" Command="{Binding RefreshWikiCardsCommand}"
+                            IsEnabled="{Binding !IsLoading}" ToolTip.Tip="{DynamicResource Str_Wiki_RefreshList}"
+                            AutomationProperties.Name="{DynamicResource Str_Wiki_RefreshList}">
+                        <ic:SymbolIcon Symbol="ArrowSync" FontSize="20" Foreground="{DynamicResource AppText}"/>
+                    </Button>
+                    <Button Classes="PrimaryButton" Margin="8,0,0,0" Content="{DynamicResource Str_Wiki_NewDomain}"
+                            Command="{Binding ShowCreateDomainCommand}" ToolTip.Tip="{DynamicResource Str_Wiki_NewDomainTooltip}"/>
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" IsVisible="{Binding ShowWiki}">
+                    <Button Classes="SecondaryButton" Width="32" Padding="0" Command="{Binding OpenFolderCommand}"
+                            ToolTip.Tip="{DynamicResource Str_Wiki_OpenFolderTooltip}"
+                            AutomationProperties.Name="{DynamicResource Str_Wiki_OpenFolderTooltip}">
+                        <ic:SymbolIcon Symbol="FolderOpen" FontSize="20" Foreground="{DynamicResource AppText}"/>
+                    </Button>
+                    <Button Classes="SecondaryButton" Width="32" Padding="0" Margin="8,0,0,0" Command="{Binding OpenTerminalCommand}"
+                            ToolTip.Tip="{DynamicResource Str_Wiki_OpenTerminalTooltip}"
+                            AutomationProperties.Name="{DynamicResource Str_Wiki_OpenTerminal}">
+                        <Button.ContextMenu>
+                            <ContextMenu>
+                                <MenuItem Header="Claude" Tag="claude" Click="OnTermMenuAgent"/>
+                                <MenuItem Header="Antigravity" Tag="agy" Click="OnTermMenuAgent"/>
+                                <MenuItem Header="Codex" Tag="codex" Click="OnTermMenuAgent"/>
+                                <MenuItem Header="Copilot" Tag="copilot" Click="OnTermMenuAgent"/>
+                            </ContextMenu>
+                        </Button.ContextMenu>
+                        <ic:SymbolIcon Symbol="WindowConsole" FontSize="20" Foreground="{DynamicResource AppText}"/>
+                    </Button>
+                    <Panel IsVisible="{Binding IsAiEnabled}">
+                        <Button x:Name="ImportButton" Classes="PrimaryButton" Margin="8,0,0,0" Content="{DynamicResource Str_Wiki_ImportSource}"
+                                ToolTip.Tip="{DynamicResource Str_Wiki_ImportSourceTooltip}" IsVisible="{Binding IsPagesTab}"/>
+                    </Panel>
+                    <Button Classes="PrimaryButton" Margin="8,0,0,0" Content="{DynamicResource Str_Wiki_RunLint}"
+                            Command="{Binding RunLintCommand}" IsEnabled="{Binding !IsLinting}"
+                            ToolTip.Tip="{DynamicResource Str_Wiki_RunLintTooltip}" IsVisible="{Binding IsLintTab}"/>
+                    <Button Classes="IconButton" Margin="8,0,0,0" ToolTip.Tip="{DynamicResource Str_Wiki_More}"
+                            AutomationProperties.Name="{DynamicResource Str_Wiki_MoreActions}">
+                        <Button.Flyout>
+                            <MenuFlyout Placement="BottomEdgeAlignedRight">
+                                <MenuItem Header="{DynamicResource Str_Wiki_MenuNewDomain}" Command="{Binding ShowCreateDomainCommand}"/>
+                                <MenuItem Header="{DynamicResource Str_Wiki_MenuReloadPages}" Command="{Binding ReloadCategoriesCommand}"/>
+                            </MenuFlyout>
+                        </Button.Flyout>
+                        <ic:SymbolIcon Symbol="MoreHorizontal" FontSize="20"/>
+                    </Button>
+                </StackPanel>
+            </StackPanel>
+
+            <Button Classes="IconButton" Margin="0,0,8,0" Command="{Binding ReturnToWikiLandingCommand}"
+                    ToolTip.Tip="{DynamicResource Str_Wiki_BackToList}" AutomationProperties.Name="{DynamicResource Str_Wiki_BackToList}"
+                    IsVisible="{Binding !ShowLanding}">
+                <ic:SymbolIcon Symbol="ArrowLeft" FontSize="20"/>
+            </Button>
+            <TextBlock Text="{DynamicResource Str_Wiki_Title}" FontSize="22" LineHeight="28" FontWeight="Bold" VerticalAlignment="Center"/>
+            <Grid Margin="16,0,0,0" VerticalAlignment="Center" IsVisible="{Binding ShowSelectors}">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="3*" MaxWidth="200"/>
+                    <ColumnDefinition Width="8"/>
+                    <ColumnDefinition Width="2*" MaxWidth="160"/>
+                    <ColumnDefinition Width="0"/>
+                </Grid.ColumnDefinitions>
+                <ComboBox x:Name="ProjectBox" Classes="InputComboBox" ItemsSource="{Binding Projects}" SelectedItem="{Binding SelectedProject}"
+                          DisplayMemberBinding="{Binding Name, x:DataType=models:ProjectInfo}"
+                          ToolTip.Tip="{DynamicResource Str_Wiki_Project}" AutomationProperties.Name="{DynamicResource Str_Wiki_Project}"/>
+                <ComboBox x:Name="DomainBox" Grid.Column="2" Classes="InputComboBox" ItemsSource="{Binding Domains}" SelectedItem="{Binding SelectedDomain}"
+                          ToolTip.Tip="{DynamicResource Str_Wiki_Domain}" AutomationProperties.Name="{DynamicResource Str_Wiki_Domain}"
+                          IsVisible="{Binding !!Domains.Count}"/>
+            </Grid>
+        </DockPanel>
+
+        <!-- ===== 2段目：面の切り替えと、直前の結果 ===== -->
+        <DockPanel Grid.Row="1" Margin="24,0,24,12" IsVisible="{Binding ShowWiki}">
+            <Border Classes="SegmentTrack">
+                <StackPanel Orientation="Horizontal">
+                    <RadioButton Classes="SegmentItem" Content="{DynamicResource Str_Wiki_TabPages}" IsChecked="{Binding IsPagesTab, Mode=OneWay}" Command="{Binding SwitchToPagesCommand}"/>
+                    <RadioButton Classes="SegmentItem" Content="{DynamicResource Str_Wiki_TabQuery}" IsChecked="{Binding IsQueryTab, Mode=OneWay}" Command="{Binding SwitchToQueryCommand}"/>
+                    <RadioButton Classes="SegmentItem" Content="{DynamicResource Str_Wiki_TabLint}" IsChecked="{Binding IsLintTab, Mode=OneWay}" Command="{Binding SwitchToLintCommand}"/>
+                    <RadioButton Classes="SegmentItem" Content="{DynamicResource Str_Wiki_TabPrompts}" IsChecked="{Binding IsPromptsTab, Mode=OneWay}" Command="{Binding SwitchToPromptsCommand}"/>
+                </StackPanel>
+            </Border>
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" IsVisible="{Binding IsLintTab}">
+                <ToggleButton Classes="FilterChip" Margin="8,0,0,0" IsChecked="{Binding ShowLintHigh}"
+                              Content="{Binding LintHighLabel}" AutomationProperties.Name="{DynamicResource Str_Wiki_SeverityHigh}"/>
+                <ToggleButton Classes="FilterChip" Margin="8,0,0,0" IsChecked="{Binding ShowLintMedium}"
+                              Content="{Binding LintMediumLabel}" AutomationProperties.Name="{DynamicResource Str_Wiki_SeverityMedium}"/>
+                <ToggleButton Classes="FilterChip" Margin="8,0,0,0" IsChecked="{Binding ShowLintLow}"
+                              Content="{Binding LintLowLabel}" AutomationProperties.Name="{DynamicResource Str_Wiki_SeverityLow}"/>
+            </StackPanel>
+            <TextBlock Text="{Binding LintLastRunText}" ToolTip.Tip="{Binding LintLastRunText}" TextTrimming="CharacterEllipsis"
+                       Margin="12,0,0,0" FontSize="12" VerticalAlignment="Center" Foreground="{DynamicResource AppSubtext0}"
+                       IsVisible="{Binding IsLintTab}"/>
+            <StackPanel Orientation="Horizontal" Margin="12,0,0,0" VerticalAlignment="Center" Background="Transparent"
+                        ToolTip.Tip="{DynamicResource Str_Wiki_AiOffTooltip}" IsVisible="{Binding !IsAiEnabled}">
+                <ic:SymbolIcon Symbol="Info" FontSize="16" Foreground="{DynamicResource AppSubtext0}"/>
+                <TextBlock Text="{DynamicResource Str_Wiki_AiOff}" Margin="4,0,0,0" FontSize="12" VerticalAlignment="Center"
+                           Foreground="{DynamicResource AppSubtext0}"/>
+            </StackPanel>
+            <TextBlock Text="{Binding StatusText}" ToolTip.Tip="{Binding StatusText}" Margin="16,0,0,0"
+                       FontSize="12" VerticalAlignment="Center" TextAlignment="Right" TextTrimming="CharacterEllipsis"
+                       AutomationProperties.LiveSetting="Polite" Foreground="{DynamicResource AppSubtext0}"/>
+        </DockPanel>
+
+        <!-- ===== 一覧 ===== -->
+        <Grid Grid.Row="2" Margin="24,0,24,24" IsVisible="{Binding ShowLanding}">
+            <Border Classes="Card" Padding="0,8" VerticalAlignment="Top" IsVisible="{Binding HasWikiCards}">
+                <DockPanel>
+                    <Grid DockPanel.Dock="Top" Height="32" Margin="16,0" ColumnDefinitions="176,*,80,112,20">
+                        <TextBlock Classes="ColumnHeaderText" Text="{DynamicResource Str_Wiki_Domain}"/>
+                        <TextBlock Grid.Column="1" Classes="ColumnHeaderText" Text="{DynamicResource Str_Wiki_Project}"/>
+                        <TextBlock Grid.Column="2" Classes="ColumnHeaderText" Text="{DynamicResource Str_Wiki_TabPages}" TextAlignment="Right"/>
+                        <TextBlock Grid.Column="3" Classes="ColumnHeaderText" Text="{DynamicResource Str_Wiki_ColUpdated}" Margin="16,0,0,0"/>
+                    </Grid>
+                    <ScrollViewer HorizontalScrollBarVisibility="Disabled" Focusable="False">
+                        <ItemsControl x:Name="CardList" ItemsSource="{Binding WikiCards}" AutomationProperties.Name="{DynamicResource Str_Wiki_WikisList}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate DataType="vm:WikiCardViewModel">
+                                    <Button Classes="RowButton" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                                            Command="{Binding $parent[UserControl].((vm:WikiViewModel)DataContext).SelectWikiCommand}"
+                                            CommandParameter="{Binding}" AutomationProperties.Name="{Binding CardTitle}">
+                                        <Grid ColumnDefinitions="176,*,80,112,20">
+                                            <TextBlock Text="{Binding Domain}" ToolTip.Tip="{Binding Domain}" FontSize="14" FontWeight="SemiBold"
+                                                       Margin="0,0,16,0" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                                            <TextBlock Grid.Column="1" Text="{Binding ProjectName}" ToolTip.Tip="{Binding ProjectName}" FontSize="14"
+                                                       TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                                            <TextBlock Grid.Column="2" Text="{Binding PageCount}" FontSize="14" TextAlignment="Right" VerticalAlignment="Center"/>
+                                            <TextBlock Grid.Column="3" Text="{Binding UpdatedDateText}" ToolTip.Tip="{Binding LastUpdatedText}" FontSize="14"
+                                                       Margin="16,0,0,0" VerticalAlignment="Center"/>
+                                            <ic:SymbolIcon Grid.Column="4" Symbol="ChevronRight" FontSize="20" Foreground="{DynamicResource AppSubtext0}"/>
+                                        </Grid>
+                                    </Button>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+                </DockPanel>
+            </Border>
+
+            <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="400">
+                <StackPanel.IsVisible>
+                    <MultiBinding Converter="{x:Static BoolConverters.And}">
+                        <Binding Path="!HasWikiCards"/>
+                        <Binding Path="!IsLoading"/>
+                    </MultiBinding>
+                </StackPanel.IsVisible>
+                <TextBlock Text="{DynamicResource Str_Wiki_NoWikisTitle}" FontSize="17" LineHeight="24" FontWeight="SemiBold" TextAlignment="Center"/>
+                <TextBlock Text="{DynamicResource Str_Wiki_NoWikisHint}" FontSize="14" LineHeight="20" Foreground="{DynamicResource AppSubtext0}"
+                           TextWrapping="Wrap" Margin="0,4,0,0" TextAlignment="Center"/>
+            </StackPanel>
+
+            <Panel IsVisible="{Binding IsLoading}">
+                <Border Background="{DynamicResource AppBase}" Margin="0,0,0,-24"/>
+                <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+                    <Arc Width="32" Height="32" StrokeThickness="3" SweepAngle="270" Stroke="{DynamicResource AppBlue}" Classes.spinner="{Binding IsLoading}"/>
+                    <TextBlock Text="{DynamicResource Str_Wiki_LoadingWikis}" Margin="0,8,0,0" FontSize="14" Foreground="{DynamicResource AppSubtext0}"/>
+                </StackPanel>
+            </Panel>
+        </Grid>
+
+        <!-- ===== Projectだけ選んだとき ===== -->
+        <StackPanel Grid.Row="2" HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="400" IsVisible="{Binding ShowDomainChoice}">
+            <TextBlock Text="{DynamicResource Str_Wiki_ChooseDomainTitle}" FontSize="17" LineHeight="24" FontWeight="SemiBold" TextAlignment="Center"/>
+            <TextBlock Text="{DynamicResource Str_Wiki_ChooseDomainHint}" FontSize="14" LineHeight="20" Foreground="{DynamicResource AppSubtext0}"
+                       TextWrapping="Wrap" Margin="0,4,0,16" TextAlignment="Center"/>
+            <Button Classes="PrimaryButton" HorizontalAlignment="Center" Content="{DynamicResource Str_Wiki_NewDomain}"
+                    Command="{Binding ShowCreateDomainCommand}"/>
+        </StackPanel>
+
+        <!-- ===== 作るとき ===== -->
+        <Border Grid.Row="2" Classes="Card" Width="400" Margin="24,0,24,24" HorizontalAlignment="Center" VerticalAlignment="Center"
+                IsVisible="{Binding ShowCreateForm}">
+            <StackPanel>
+                <TextBlock Text="{DynamicResource Str_Wiki_NewWikiDomainTitle}" FontSize="17" LineHeight="24" FontWeight="SemiBold" Margin="0,0,0,16"/>
+                <TextBlock Classes="FieldLabel" Text="{DynamicResource Str_Wiki_Project}"/>
+                <ComboBox x:Name="NewProjectBox" Classes="InputComboBox" AutomationProperties.Name="{DynamicResource Str_Wiki_ProjectOfNewDomain}"
+                          ItemsSource="{Binding Projects}" SelectedItem="{Binding SelectedProject}"
+                          DisplayMemberBinding="{Binding Name, x:DataType=models:ProjectInfo}"/>
+                <TextBlock Classes="FieldLabel" Margin="0,16,0,8" Text="{DynamicResource Str_Wiki_DomainName}"/>
+                <TextBox Classes="InputTextBox" AutomationProperties.Name="{DynamicResource Str_Wiki_DomainName}" Text="{Binding NewWikiDomain}"/>
+                <TextBlock Text="{DynamicResource Str_Wiki_DomainExample}" Margin="0,4,0,0" FontSize="12" LineHeight="16"
+                           Foreground="{DynamicResource AppSubtext0}"/>
+                <TextBlock Text="{Binding StatusText}" Margin="0,12,0,0" FontSize="14" LineHeight="20" TextWrapping="Wrap"
+                           AutomationProperties.LiveSetting="Polite" Foreground="{DynamicResource AppPeach}"
+                           IsVisible="{Binding StatusText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,16,0,0">
+                    <Button Classes="SecondaryButton" Content="{DynamicResource Str_Common_Cancel}" Command="{Binding CancelCreateDomainCommand}"
+                            IsVisible="{Binding IsCreatingNewDomain}"/>
+                    <Button Classes="PrimaryButton" Margin="8,0,0,0" Content="{DynamicResource Str_Wiki_CreateDomain}"
+                            Command="{Binding InitializeWikiCommand}"/>
+                </StackPanel>
+            </StackPanel>
+        </Border>
+
+        <!-- ===== 4 つの面 ===== -->
+        <Grid Grid.Row="2" IsVisible="{Binding ShowWiki}">
+            <local:WikiPagesView x:Name="PagesView" Margin="24,0,24,24" IsVisible="{Binding IsPagesTab}"/>
+            <local:WikiQueryView x:Name="QueryView" Margin="24,0,24,24" IsVisible="{Binding IsQueryTab}"/>
+            <local:WikiLintView Margin="24,0,24,24" VerticalAlignment="Top" IsVisible="{Binding IsLintTab}"/>
+            <local:WikiPromptsView Margin="24,0,24,24" IsVisible="{Binding IsPromptsTab}"/>
+        </Grid>
+
+        <!-- ===== 取り込み中。画面全体を覆う ===== -->
+        <Border Grid.RowSpan="3" Background="#66000000" IsVisible="{Binding IsImporting}">
+            <Border HorizontalAlignment="Center" VerticalAlignment="Center" Width="400" CornerRadius="12" Padding="16"
+                    Background="{DynamicResource AppSurface1}">
+                <DockPanel>
+                    <Arc DockPanel.Dock="Left" Width="20" Height="20" Margin="0,2,12,0" VerticalAlignment="Top" StrokeThickness="2.5"
+                         SweepAngle="270" Stroke="{DynamicResource AppBlue}" Classes.spinner="{Binding IsImporting}"/>
+                    <StackPanel>
+                        <TextBlock Text="{DynamicResource Str_Wiki_ImportingSource}" FontSize="14" LineHeight="20" FontWeight="SemiBold"/>
+                        <TextBlock Text="{Binding StatusText}" Margin="0,4,0,0" FontSize="14" LineHeight="20" TextWrapping="Wrap"
+                                   AutomationProperties.LiveSetting="Polite" Foreground="{DynamicResource AppSubtext0}"/>
+                    </StackPanel>
+                </DockPanel>
+            </Border>
+        </Border>
+    </Grid>
+</UserControl>

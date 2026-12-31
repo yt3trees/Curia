@@ -1,0 +1,243 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:Curia.ViewModels;assembly=Curia.Core"
+             xmlns:models="clr-namespace:Curia.Models;assembly=Curia.Core"
+             xmlns:services="clr-namespace:Curia.Services;assembly=Curia.Core"
+             xmlns:ic="using:FluentIcons.Avalonia"
+             xmlns:local="using:Curia.Mac.Views.Pages"
+             x:Class="Curia.Mac.Views.Pages.MemoryConnectionView"
+             x:DataType="vm:MemoryViewModel">
+    <ScrollViewer Margin="24,0,8,16" HorizontalScrollBarVisibility="Disabled">
+        <StackPanel Margin="0,0,16,0">
+            <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
+                <Button Classes="SecondaryButton" Command="{Binding ToggleConnectionCommand}">
+                    <StackPanel Orientation="Horizontal">
+                        <ic:SymbolIcon Symbol="ArrowLeft" FontSize="16" Margin="0,0,8,0"/>
+                        <TextBlock Text="{DynamicResource Str_Memory_ConnectionBack}" VerticalAlignment="Center"/>
+                    </StackPanel>
+                </Button>
+                <TextBlock Text="{DynamicResource Str_Memory_AiConnection}" FontSize="17" FontWeight="SemiBold" Margin="16,0,0,0"
+                           VerticalAlignment="Center"/>
+            </StackPanel>
+
+            <!-- 流れ: 記録を送るツール、Curia、再開時に同じツールが読むもの。破線はまだ何も通っていない -->
+            <Grid Margin="0,0,0,16" ColumnDefinitions="1.1*,*,48,*" IsVisible="{Binding IsConnectionEnabled}">
+                <StackPanel Grid.Column="0" VerticalAlignment="Center">
+                    <TextBlock Text="{DynamicResource Str_Memory_OverviewSendersTitle}" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,4"
+                               TextWrapping="Wrap"/>
+                    <ItemsControl ItemsSource="{Binding Overview.Tools}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:MemoryToolStatus">
+                                <Grid Margin="0,4" ColumnDefinitions="*,48">
+                                    <Border Classes="CardInner" Background="{DynamicResource AppSurface0}" Padding="16,8">
+                                        <StackPanel>
+                                            <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                                            <TextBlock Text="{Binding FlowLabel}" Classes="FieldHint"/>
+                                        </StackPanel>
+                                    </Border>
+                                    <local:MemoryFlowArrow Grid.Column="1" Margin="4,0" IsActive="{Binding HasReceived}"/>
+                                </Grid>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+
+                <Border Grid.Column="1" Classes="Card" Margin="0,4" Background="{DynamicResource SoftBlueBg}"
+                        BorderBrush="{DynamicResource AppBlue}" BorderThickness="1">
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="Curia" FontSize="16" FontWeight="SemiBold"/>
+                        <DockPanel Margin="0,12,0,0">
+                            <TextBlock DockPanel.Dock="Right" Text="{Binding Overview.ReceivedCount}" FontWeight="SemiBold"/>
+                            <TextBlock Text="{DynamicResource Str_Memory_OverviewReceived}" TextTrimming="CharacterEllipsis"/>
+                        </DockPanel>
+                        <TextBlock Text="{Binding Overview.ReceivedDetail}" Classes="FieldHint" TextWrapping="Wrap"/>
+                        <Button Classes="countLink" Margin="-8,8,-8,0" Command="{Binding SelectSectionCommand}" CommandParameter="Review"
+                                AutomationProperties.HelpText="{Binding Overview.PendingCount}">
+                            <DockPanel>
+                                <ic:SymbolIcon DockPanel.Dock="Right" Classes="chevron" Symbol="ChevronRight"/>
+                                <TextBlock DockPanel.Dock="Right" Classes="count" Text="{Binding Overview.PendingCount}"/>
+                                <TextBlock Text="{DynamicResource Str_Memory_Review}" TextTrimming="CharacterEllipsis"/>
+                            </DockPanel>
+                        </Button>
+                        <Button Classes="countLink" Margin="-8,0" Command="{Binding SelectSectionCommand}" CommandParameter="Sharing"
+                                AutomationProperties.HelpText="{Binding Overview.AcceptedCount}">
+                            <DockPanel>
+                                <ic:SymbolIcon DockPanel.Dock="Right" Classes="chevron" Symbol="ChevronRight"/>
+                                <TextBlock DockPanel.Dock="Right" Classes="count" Text="{Binding Overview.AcceptedCount}"/>
+                                <TextBlock Text="{DynamicResource Str_Memory_SharingTab}" TextTrimming="CharacterEllipsis"/>
+                            </DockPanel>
+                        </Button>
+                        <Button Classes="countLink" Margin="-8,0" Command="{Binding SelectSectionCommand}" CommandParameter="History"
+                                AutomationProperties.HelpText="{Binding Overview.HistoryCount}">
+                            <DockPanel>
+                                <ic:SymbolIcon DockPanel.Dock="Right" Classes="chevron" Symbol="ChevronRight"/>
+                                <TextBlock DockPanel.Dock="Right" Classes="count" Text="{Binding Overview.HistoryCount}"/>
+                                <TextBlock Text="{DynamicResource Str_Memory_HistoryTab}" TextTrimming="CharacterEllipsis"/>
+                            </DockPanel>
+                        </Button>
+                    </StackPanel>
+                </Border>
+
+                <local:MemoryFlowArrow Grid.Column="2" Margin="4,0" IsActive="{Binding Overview.HasResumeContent, FallbackValue=False}"/>
+
+                <Border Grid.Column="3" Classes="Card" Margin="0,4">
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="{DynamicResource Str_Memory_OverviewReadersTitle}" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                        <TextBlock Text="focus.generated.md" FontFamily="Menlo, Consolas" TextTrimming="CharacterEllipsis" Margin="0,4,0,0"/>
+                        <Button Classes="countLink" Margin="-8,4,-8,0" Command="{Binding SelectSectionCommand}" CommandParameter="Sharing"
+                                AutomationProperties.HelpText="{Binding Overview.DeliveredCount}">
+                            <DockPanel>
+                                <ic:SymbolIcon DockPanel.Dock="Right" Classes="chevron" Symbol="ChevronRight"/>
+                                <TextBlock DockPanel.Dock="Right" Classes="count" Text="{Binding Overview.DeliveredCount}"/>
+                                <TextBlock Text="{DynamicResource Str_Memory_OverviewDelivered}" TextTrimming="CharacterEllipsis"/>
+                            </DockPanel>
+                        </Button>
+                        <TextBlock Text="{Binding Overview.DeliveredDetail}" Classes="FieldHint" TextWrapping="Wrap"/>
+                        <TextBlock Text="{DynamicResource Str_Memory_OverviewReadersHint}" Classes="FieldHint" TextWrapping="Wrap" Margin="0,12,0,0"/>
+                        <ItemsControl ItemsSource="{Binding Overview.Tools}" Margin="0,4,0,0">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="vm:MemoryToolStatus">
+                                    <DockPanel Margin="0,2" Background="Transparent" ToolTip.Tip="{Binding Detail}">
+                                        <TextBlock DockPanel.Dock="Right" Text="{Binding SetupLabel}" Classes="FieldHint" VerticalAlignment="Center" Margin="8,0,0,0"/>
+                                        <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis"/>
+                                    </DockPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </Border>
+            </Grid>
+
+            <Border Classes="Card">
+                <StackPanel>
+                    <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
+                        <TextBlock Text="{DynamicResource Str_Memory_ConnectionSettings}" FontSize="16" FontWeight="SemiBold"
+                                   VerticalAlignment="Center"/>
+                        <Border Classes="BadgeWarning" Margin="12,0,0,0" IsVisible="{Binding HasUnsavedConnection}">
+                            <TextBlock Text="{DynamicResource Str_Memory_Unsaved}" Classes="BadgeText"/>
+                        </Border>
+                    </StackPanel>
+
+                    <!-- 3 段階の共有モード -->
+                    <TextBlock Text="{DynamicResource Str_Memory_SharingMode}" Classes="FieldLabel" Margin="0,0,0,8"/>
+                    <DockPanel Margin="0,0,0,8">
+                        <Border DockPanel.Dock="Left" Classes="SegmentTrack" VerticalAlignment="Top">
+                            <StackPanel Orientation="Horizontal">
+                                <ToggleButton Classes="SegmentItem" Content="{DynamicResource Str_Common_Off}"
+                                              local:MemoryUi.Checked="{Binding IsModeOff}"
+                                              Command="{Binding SetConnectionModeCommand}" CommandParameter="Off"/>
+                                <ToggleButton Classes="SegmentItem" Content="{DynamicResource Str_Memory_ReadOnly}"
+                                              local:MemoryUi.Checked="{Binding IsModeReadOnly}"
+                                              Command="{Binding SetConnectionModeCommand}" CommandParameter="ReadOnly"/>
+                                <ToggleButton Classes="SegmentItem" Content="{DynamicResource Str_Memory_TwoWay}"
+                                              local:MemoryUi.Checked="{Binding IsModeTwoWay}"
+                                              Command="{Binding SetConnectionModeCommand}" CommandParameter="TwoWay"/>
+                            </StackPanel>
+                        </Border>
+                        <TextBlock VerticalAlignment="Center" Margin="12,0,0,0" Classes="FieldHint" TextWrapping="Wrap"
+                                   Text="{DynamicResource Str_Memory_SharingModeHint}"/>
+                    </DockPanel>
+
+                    <!-- 作業フォルダー -->
+                    <TextBlock Text="{DynamicResource Str_Memory_WorkRoot}" Classes="FieldLabel" Margin="0,8,0,4"/>
+                    <Grid ColumnDefinitions="*,Auto">
+                        <TextBox Classes="InputTextBox" Text="{Binding Root}" ToolTip.Tip="{DynamicResource Str_Memory_WorkRootTooltip}"/>
+                        <Button x:Name="BrowseWorkRootButton" Grid.Column="1" Classes="SecondaryButton" Margin="8,0,0,0"
+                                Content="{DynamicResource Str_Memory_WorkRootBrowse}"/>
+                    </Grid>
+                    <ItemsControl ItemsSource="{Binding WorkRootCandidates}" Margin="0,8,0,0" IsVisible="{Binding HasWorkRootCandidates}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <WrapPanel/>
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:WorkRootCandidate">
+                                <Button Classes="rootChip" Classes.selected="{Binding IsSelected}" Margin="0,0,6,6"
+                                        ToolTip.Tip="{Binding FullPath}"
+                                        Command="{Binding $parent[ItemsControl].((vm:MemoryViewModel)DataContext).SelectWorkRootCommand}"
+                                        CommandParameter="{Binding FullPath}">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="✓ " FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource AppBlue}"
+                                                   IsVisible="{Binding IsSelected}"/>
+                                        <TextBlock Classes="chipText" Text="{Binding Label}" FontSize="12"/>
+                                    </StackPanel>
+                                </Button>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+
+                    <!-- 操作の行 -->
+                    <DockPanel Margin="0,12,0,0">
+                        <Button DockPanel.Dock="Right" Classes="TextButton" VerticalAlignment="Top" Command="{Binding ToggleAdvancedConnectionCommand}">
+                            <Panel>
+                                <TextBlock Text="{DynamicResource Str_Memory_AdvancedOptions}" IsVisible="{Binding !ShowAdvancedConnection}"/>
+                                <TextBlock Text="{DynamicResource Str_Memory_HideAdvanced}" IsVisible="{Binding ShowAdvancedConnection}"/>
+                            </Panel>
+                        </Button>
+                        <WrapPanel>
+                            <Button Classes="PrimaryButton" Content="Save &amp; set up" Margin="0,0,8,0"
+                                    Command="{Binding SetupConnectionCommand}" IsEnabled="{Binding Enabled}"
+                                    ToolTip.Tip="Save sharing settings, install missing instructions and skills, then check local files."/>
+                            <Button Classes="SecondaryButton" Content="{DynamicResource Str_Memory_SaveSettings}" Command="{Binding SaveCommand}"/>
+                            <Button Classes="SecondaryButton" Content="Test connection" Margin="8,0,0,0"
+                                    Command="{Binding TestConnectionCommand}" IsEnabled="{Binding Ready}"/>
+                            <Button Classes="SecondaryButton" Content="Copy test prompt" Margin="8,0,0,0"
+                                    Command="{Binding CopyTestPromptCommand}" IsEnabled="{Binding Ready}"/>
+                        </WrapPanel>
+                    </DockPanel>
+                    <TextBlock Classes="FieldHint" TextWrapping="Wrap" Margin="0,6,0,0" Text="{Binding ConnectionReport}"/>
+                    <WrapPanel Margin="0,8,0,0" IsVisible="{Binding IsConnectionEnabled}">
+                        <Button Classes="TextButton" Content="{DynamicResource Str_Memory_SharingExclusionsTitle}" Margin="0,0,8,0"
+                                Command="{Binding ShowSharingDetailCommand}" CommandParameter="Exclusions"/>
+                        <Button Classes="TextButton" Content="{DynamicResource Str_Memory_SharingSetupTitle}"
+                                Command="{Binding ShowSharingDetailCommand}" CommandParameter="Project instructions"/>
+                    </WrapPanel>
+
+                    <!-- 詳細な指定 (通常は隠す) -->
+                    <Border Classes="CardInner" Margin="0,12,0,0" IsVisible="{Binding ShowAdvancedConnection}">
+                        <StackPanel>
+                            <TextBlock Text="{DynamicResource Str_Memory_FineGrainedOptions}" Classes="FieldLabel" Margin="0,0,0,8"/>
+                            <WrapPanel>
+                                <CheckBox Classes="InputCheckBox" Margin="0,0,16,4" Content="{DynamicResource Str_Memory_ShareTaskIds}" IsChecked="{Binding Enabled}"/>
+                                <CheckBox Classes="InputCheckBox" Margin="0,0,16,4" Content="{DynamicResource Str_Memory_IncludeTitles}" IsChecked="{Binding ShareTitles}"/>
+                                <CheckBox Classes="InputCheckBox" Margin="0,0,16,4" Content="{DynamicResource Str_Memory_AllowIntake}" IsChecked="{Binding Intake}"/>
+                                <CheckBox Classes="InputCheckBox" Margin="0,0,16,4" Content="{DynamicResource Str_Memory_ShareDailyHandoffs}" IsChecked="{Binding ShareHandoffs}"/>
+                                <CheckBox Classes="InputCheckBox" Margin="0,0,16,4" Content="{DynamicResource Str_Memory_UseMcpIntake}" IsChecked="{Binding McpHandoffs}" IsEnabled="{Binding Intake}"/>
+                                <CheckBox Classes="InputCheckBox" Margin="0,0,16,4" Content="{DynamicResource Str_Memory_AllowMcpProposals}" IsChecked="{Binding Tasks}"/>
+                            </WrapPanel>
+                            <TextBlock Text="{DynamicResource Str_Memory_LocalStorageFolder}" Classes="FieldHint" Margin="0,8,0,4"/>
+                            <TextBox Classes="ReadOnlyTextBox" IsReadOnly="True" Text="{Binding Snapshot.Folder, Mode=OneWay}"/>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </Border>
+
+            <Border Classes="Card" Margin="0,16,0,0" IsVisible="{Binding IsConnectionEnabled}">
+                <StackPanel>
+                    <TextBlock Text="{DynamicResource Str_Memory_OverviewToolsTitle}" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,4"/>
+                    <TextBlock Classes="FieldHint" Margin="0,0,0,12" TextWrapping="Wrap" Text="{DynamicResource Str_Memory_OverviewToolsHint}"/>
+                    <ItemsControl ItemsSource="{Binding Overview.Tools}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:MemoryToolStatus">
+                                <Border BorderBrush="{DynamicResource AppBorderSubtle}" BorderThickness="0,1,0,0" Padding="0,12">
+                                    <DockPanel>
+                                        <Border DockPanel.Dock="Right" Margin="16,0,0,0" VerticalAlignment="Center" Classes="Badge"
+                                                Classes.green="{Binding State, Converter={x:Static ObjectConverters.Equal}, ConverterParameter=Received}"
+                                                Classes.yellow="{Binding State, Converter={x:Static ObjectConverters.Equal}, ConverterParameter=Setup}">
+                                            <TextBlock Text="{Binding StateLabel}" Classes="BadgeText"/>
+                                        </Border>
+                                        <StackPanel>
+                                            <TextBlock Text="{Binding Name}" FontWeight="SemiBold"/>
+                                            <TextBlock Text="{Binding Detail}" Classes="FieldHint" TextWrapping="Wrap" Margin="0,2,0,0"/>
+                                        </StackPanel>
+                                    </DockPanel>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

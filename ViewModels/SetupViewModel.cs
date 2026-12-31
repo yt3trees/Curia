@@ -4,15 +4,14 @@ using System.IO;
 using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
-using System.Windows;
 using System.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
+using Curia.Platform;
 using CommunityToolkit.Mvvm.Input;
 using CommunityToolkit.Mvvm.Messaging;
 using Curia.Helpers;
 using Curia.Models;
 using Curia.Services;
-using Curia.Views.Controls;
 
 namespace Curia.ViewModels;
 
@@ -337,7 +336,7 @@ public partial class SetupViewModel : ObservableObject
         }
 
         var moves = _discoveryService.GetProjectMoves(project, toTier: null);
-        if (!dryRun && !AppDialog.Confirm(AppDialog.FindOwner(), Loc.Format("Str_Setup_ArchiveConfirmTitleFormat", project.DisplayName),
+        if (!dryRun && !AppUi.Confirm(Loc.Format("Str_Setup_ArchiveConfirmTitleFormat", project.DisplayName),
                 DescribeMoves(moves) + "\n\n" + Loc.Get("Str_Setup_ArchiveConfirmSuffix"), Loc.Get("Str_Setup_ArchiveProjectAction"), isDelete: false)) return;
 
         await RunScript(async () =>
@@ -386,7 +385,7 @@ public partial class SetupViewModel : ObservableObject
 
         var toTier = ConvertTargetTier;
         var moves = _discoveryService.GetProjectMoves(project, toTier);
-        if (!dryRun && !AppDialog.Confirm(AppDialog.FindOwner(), Loc.Format("Str_Setup_ConvertConfirmTitleFormat", project.DisplayName, toTier),
+        if (!dryRun && !AppUi.Confirm(Loc.Format("Str_Setup_ConvertConfirmTitleFormat", project.DisplayName, toTier),
                 DescribeMoves(moves) + "\n\n" + Loc.Get("Str_Setup_ConvertConfirmSuffix"), Loc.Get("Str_Setup_ConvertTierAction"), isDelete: false)) return;
 
         await RunScript(async () =>
@@ -510,9 +509,9 @@ public partial class SetupViewModel : ObservableObject
         if (item == null || IsRunning) return;
 
         var confirmed = item.IsClosed
-            ? AppDialog.Confirm(AppDialog.FindOwner(), Loc.Format("Str_Setup_ReopenConfirmTitleFormat", item.Id),
+            ? AppUi.Confirm(Loc.Format("Str_Setup_ReopenConfirmTitleFormat", item.Id),
                 Loc.Get("Str_Setup_ReopenConfirmMessage"), Loc.Get("Str_Setup_ReopenWorkstreamAction"), isDelete: false)
-            : AppDialog.Confirm(AppDialog.FindOwner(), Loc.Format("Str_Setup_CloseConfirmTitleFormat", item.Id),
+            : AppUi.Confirm(Loc.Format("Str_Setup_CloseConfirmTitleFormat", item.Id),
                 Loc.Get("Str_Setup_CloseConfirmMessage"), Loc.Get("Str_Setup_CloseWorkstreamAction"), isDelete: false);
         if (!confirmed) return;
 

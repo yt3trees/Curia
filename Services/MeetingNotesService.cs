@@ -896,7 +896,7 @@ public class MeetingNotesService
     private static string SanitizeTopic(string topic)
     {
         if (string.IsNullOrWhiteSpace(topic)) return "decision";
-        var invalid = Path.GetInvalidFileNameChars();
+        var invalid = Curia.Platform.OsShell.InvalidFileNameChars;
         return new string(topic.Select(c => invalid.Contains(c) ? '_' : c).ToArray()).Trim('_', ' ');
     }
 

@@ -1,0 +1,119 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:Curia.ViewModels;assembly=Curia.Core"
+             xmlns:ic="using:FluentIcons.Avalonia"
+             xmlns:controls="using:Curia.Mac.Views.Controls"
+             x:Class="Curia.Mac.Views.Pages.WeeklySchedulePage"
+             x:DataType="vm:WeeklyScheduleViewModel"
+             Background="{DynamicResource AppBackground}">
+
+    <UserControl.Styles>
+        <Style Selector="Border.taskRow">
+            <Setter Property="Background" Value="Transparent"/>
+        </Style>
+        <Style Selector="Border.taskRow:pointerover">
+            <Setter Property="Background" Value="{DynamicResource AppRowHover}"/>
+        </Style>
+        <Style Selector="TextBlock.taskTitle">
+            <Setter Property="Foreground" Value="{DynamicResource AppText}"/>
+        </Style>
+        <Style Selector="TextBlock.taskTitle.scheduled">
+            <Setter Property="Foreground" Value="{DynamicResource AppSubtext0}"/>
+        </Style>
+    </UserControl.Styles>
+
+    <Grid RowDefinitions="56,*">
+
+        <!-- ── 上の帯 ── -->
+        <Grid Margin="24,0" ColumnDefinitions="Auto,*,Auto">
+            <TextBlock Text="{Binding WeekRangeText}"
+                       FontSize="22" FontWeight="Bold" LineHeight="28" FontFeatures="tnum"
+                       Foreground="{DynamicResource AppText}" VerticalAlignment="Center"/>
+            <TextBlock Grid.Column="1"
+                       Text="{Binding StatusText}" ToolTip.Tip="{Binding StatusText}"
+                       FontSize="14" TextTrimming="CharacterEllipsis"
+                       Foreground="{DynamicResource AppSubtext0}"
+                       HorizontalAlignment="Right" VerticalAlignment="Center" Margin="16,0,8,0"/>
+            <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                <Button Classes="SecondaryButton" Content="{DynamicResource Str_Common_Today}"
+                        Command="{Binding TodayCommand}"/>
+                <Button Classes="SecondaryButton" Width="32" Padding="0" Margin="8,0,0,0"
+                        Command="{Binding PrevWeekCommand}"
+                        ToolTip.Tip="{DynamicResource Str_Schedule_PrevWeek}" AutomationProperties.Name="{DynamicResource Str_Schedule_PrevWeek}">
+                    <ic:SymbolIcon Symbol="ChevronLeft" FontSize="20" Foreground="{DynamicResource AppText}"/>
+                </Button>
+                <Button Classes="SecondaryButton" Width="32" Padding="0" Margin="8,0,0,0"
+                        Command="{Binding NextWeekCommand}"
+                        ToolTip.Tip="{DynamicResource Str_Schedule_NextWeek}" AutomationProperties.Name="{DynamicResource Str_Schedule_NextWeek}">
+                    <ic:SymbolIcon Symbol="ChevronRight" FontSize="20" Foreground="{DynamicResource AppText}"/>
+                </Button>
+            </StackPanel>
+        </Grid>
+
+        <Grid Grid.Row="1" Margin="24,0,24,24" ColumnDefinitions="240,24,*">
+
+            <!-- ── 左: タスクの一覧 ── -->
+            <Border Classes="Card" Padding="8,16,8,8">
+                <DockPanel>
+                    <TextBlock DockPanel.Dock="Top" Text="{DynamicResource Str_Schedule_Tasks}"
+                               FontSize="14" FontWeight="SemiBold" LineHeight="20"
+                               Foreground="{DynamicResource AppText}" Margin="8,0"/>
+                    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                        <StackPanel Margin="0,0,8,0">
+                            <ItemsControl ItemsSource="{Binding TaskListGroups}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:TaskViewGroup">
+                                        <StackPanel>
+                                            <TextBlock Text="{Binding ProjectShortName}" ToolTip.Tip="{Binding ProjectShortName}"
+                                                       FontSize="12" FontWeight="SemiBold" LineHeight="16"
+                                                       TextTrimming="CharacterEllipsis"
+                                                       Foreground="{DynamicResource AppSubtext0}" Margin="8,12,8,4"/>
+                                            <ItemsControl ItemsSource="{Binding Items}">
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate x:DataType="vm:TaskViewItem">
+                                                        <Border Classes="taskRow" Height="32" CornerRadius="8" Padding="4,0,8,0"
+                                                                Cursor="Hand" ToolTip.Tip="{Binding Task.DisplayMainTitle}"
+                                                                PointerPressed="OnTaskPointerPressed">
+                                                            <DockPanel>
+                                                                <ic:SymbolIcon DockPanel.Dock="Left" Symbol="ReOrderDotsVertical" FontSize="16"
+                                                                               Foreground="{DynamicResource AppSubtext0}"
+                                                                               VerticalAlignment="Center"/>
+                                                                <TextBlock DockPanel.Dock="Right" Text="{Binding Task.DueLabel}"
+                                                                           FontSize="12" FontFeatures="tnum"
+                                                                           Foreground="{DynamicResource AppSubtext0}"
+                                                                           VerticalAlignment="Center" Margin="8,0,0,0"/>
+                                                                <ic:SymbolIcon DockPanel.Dock="Right"
+                                                                               Symbol="CalendarCheckmark" FontSize="16"
+                                                                               Foreground="{DynamicResource AppSubtext0}"
+                                                                               ToolTip.Tip="{DynamicResource Str_Schedule_ScheduledThisWeek}"
+                                                                               AutomationProperties.Name="{DynamicResource Str_Schedule_ScheduledThisWeek}"
+                                                                               VerticalAlignment="Center" Margin="4,0,0,0"
+                                                                               IsVisible="{Binding IsScheduledThisWeek}"/>
+                                                                <TextBlock Classes="taskTitle" Classes.scheduled="{Binding IsScheduledThisWeek}"
+                                                                           Text="{Binding Task.DisplayMainTitle}"
+                                                                           FontSize="14" TextTrimming="CharacterEllipsis"
+                                                                           VerticalAlignment="Center" Margin="4,0,0,0"/>
+                                                            </DockPanel>
+                                                        </Border>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <TextBlock Text="{DynamicResource Str_Schedule_DragHint}"
+                                       FontSize="12" LineHeight="16" TextWrapping="Wrap"
+                                       Foreground="{DynamicResource AppSubtext0}" Margin="8,16,8,8"/>
+                        </StackPanel>
+                    </ScrollViewer>
+                </DockPanel>
+            </Border>
+
+            <!-- ── 右: 予定表 ── -->
+            <Border Grid.Column="2" Classes="Card" Padding="0,0,0,8">
+                <controls:WeekGridControl x:Name="WeekGrid"/>
+            </Border>
+        </Grid>
+    </Grid>
+</UserControl>

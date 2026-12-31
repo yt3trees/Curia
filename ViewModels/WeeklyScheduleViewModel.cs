@@ -224,7 +224,7 @@ public partial class WeeklyScheduleViewModel : ObservableObject
                 .Select(g => new UnscheduledTaskGroup(g.Key, g.ToList()))
                 .ToList();
 
-            System.Windows.Application.Current.Dispatcher.Invoke(() =>
+            Curia.Platform.AppUi.Invoke(() =>
             {
                 if (loadVersion != _loadVersion)
                     return;

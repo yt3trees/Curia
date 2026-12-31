@@ -1468,7 +1468,7 @@ public partial class AgentHubViewModel : ObservableObject
         {
             var full = Path.Combine(projectRoot, relative);
             if (Directory.Exists(full))
-                candidates.Add(relative.Replace('/', '\\'));
+                candidates.Add(relative.Replace('/', Path.DirectorySeparatorChar));
         }
 
         var scanRoots = new[]
@@ -1486,7 +1486,7 @@ public partial class AgentHubViewModel : ObservableObject
                 if (name.StartsWith(".", StringComparison.Ordinal))
                     continue;
 
-                var relative = Path.GetRelativePath(projectRoot, dir).Replace('/', '\\');
+                var relative = Path.GetRelativePath(projectRoot, dir);
                 if (!candidates.Contains(relative, StringComparer.OrdinalIgnoreCase))
                     candidates.Add(relative);
             }

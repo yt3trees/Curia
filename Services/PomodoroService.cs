@@ -234,7 +234,7 @@ public class PomodoroService : IDisposable
     {
         try
         {
-            System.Windows.Application.Current?.Dispatcher.InvokeAsync(() => Tick?.Invoke(remaining));
+            Curia.Platform.AppUi.InvokeAsync(() => Tick?.Invoke(remaining));
         }
         catch (Exception ex)
         {
@@ -246,7 +246,7 @@ public class PomodoroService : IDisposable
     {
         try
         {
-            System.Windows.Application.Current?.Dispatcher.InvokeAsync(() =>
+            Curia.Platform.AppUi.InvokeAsync(() =>
                 SessionCompleted?.Invoke(session));
         }
         catch (Exception ex)

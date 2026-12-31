@@ -1,0 +1,42 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Mac 版 (Avalonia)。開発中の確認用に Windows でも起動できる。 -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net9.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>Curia.Mac</AssemblyName>
+    <RootNamespace>Curia.Mac</RootNamespace>
+    <Version>0.0.6</Version>
+    <ApplicationIcon>..\Assets\app.ico</ApplicationIcon>
+    <NoWarn>$(NoWarn);AVLN3001</NoWarn>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
+    <DefaultItemExcludes>$(DefaultItemExcludes);bin\**;obj\**;Packaging\**</DefaultItemExcludes>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Avalonia" Version="12.2.2" />
+    <PackageReference Include="Avalonia.Desktop" Version="12.2.2" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="12.2.2" />
+    <PackageReference Include="Avalonia.Headless" Version="12.2.2" />
+    <PackageReference Include="Avalonia.AvaloniaEdit" Version="12.0.0" />
+    <PackageReference Include="FluentIcons.Avalonia" Version="2.1.348" />
+    <PackageReference Include="Markdig" Version="0.*" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Core\Curia.Core.csproj" />
+  </ItemGroup>
+
+  <!-- 文字列と配色は Windows 版と同じファイルを読む -->
+  <ItemGroup>
+    <EmbeddedResource Include="..\Resources\Strings\*.xaml" LogicalName="Strings/%(Filename)%(Extension)" WithCulture="false" />
+    <EmbeddedResource Include="Strings\*.xaml" LogicalName="Strings/%(Filename)%(Extension)" WithCulture="false" />
+    <EmbeddedResource Include="..\Resources\Themes\Unified.Dark.xaml" LogicalName="Themes/Unified.Dark.xaml" />
+    <EmbeddedResource Include="..\Assets\Markdown.xshd" LogicalName="Markdown.xshd" />
+    <AvaloniaResource Include="..\Assets\app.ico" Link="Assets\app.ico" />
+  </ItemGroup>
+
+</Project>

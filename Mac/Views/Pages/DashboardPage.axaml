@@ -1,0 +1,1011 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:Curia.ViewModels;assembly=Curia.Core"
+             xmlns:models="clr-namespace:Curia.Models;assembly=Curia.Core"
+             xmlns:svc="clr-namespace:Curia.Services;assembly=Curia.Core"
+             xmlns:ic="using:FluentIcons.Avalonia"
+             xmlns:local="using:Curia.Mac.Views.Pages"
+             x:Class="Curia.Mac.Views.Pages.DashboardPage"
+             x:DataType="vm:DashboardViewModel"
+             Background="{DynamicResource AppBackground}">
+
+    <UserControl.Resources>
+        <!-- ===== Menus. 1 つずつ作り、全部の行で共有する ===== -->
+        <ContextMenu x:Key="PageMenu" x:DataType="vm:DashboardViewModel">
+            <MenuItem Header="{DynamicResource Str_Dashboard_Refresh}" Click="OnRefreshClick" />
+            <MenuItem Header="{Binding AutoRefreshLabel}" SubmenuOpened="OnAutoRefreshMenuOpened">
+                <MenuItem Header="{DynamicResource Str_Common_Off}" Tag="0" ToggleType="CheckBox" Click="OnAutoRefreshMenuClick" />
+                <MenuItem Header="{DynamicResource Str_Dashboard_AutoRefresh10}" Tag="10" ToggleType="CheckBox" Click="OnAutoRefreshMenuClick" />
+                <MenuItem Header="{DynamicResource Str_Dashboard_AutoRefresh15}" Tag="15" ToggleType="CheckBox" Click="OnAutoRefreshMenuClick" />
+                <MenuItem Header="{DynamicResource Str_Dashboard_AutoRefresh30}" Tag="30" ToggleType="CheckBox" Click="OnAutoRefreshMenuClick" />
+                <MenuItem Header="{DynamicResource Str_Dashboard_AutoRefresh60}" Tag="60" ToggleType="CheckBox" Click="OnAutoRefreshMenuClick" />
+            </MenuItem>
+            <MenuItem Header="{Binding HiddenMenuLabel}" ToggleType="CheckBox" IsChecked="{Binding ShowHidden, Mode=OneWay}"
+                      Click="OnToggleShowHidden" />
+            <Separator />
+            <MenuItem Header="{DynamicResource Str_Dashboard_CaptureLog}" Click="OnShowCaptureLogClick" />
+            <MenuItem Header="{DynamicResource Str_Dashboard_ProposalScanLog}" Click="OnOpenProposalScanLogClick" />
+            <MenuItem Header="{DynamicResource Str_Dashboard_ScanProposalsNow}" Click="OnProposalScanForceClick" IsVisible="{Binding IsAiEnabled}" />
+        </ContextMenu>
+
+        <ContextMenu x:Key="PinsMenu">
+            <MenuItem Header="{DynamicResource Str_Dashboard_ClearPinnedFolders}" Click="OnClearPinnedFolders" />
+        </ContextMenu>
+
+        <ContextMenu x:Key="PinMenu" x:DataType="models:PinnedFolder">
+            <MenuItem Header="{DynamicResource Str_Dashboard_OpenFolder}" Click="OnOpenPinnedFolderClick" />
+            <Separator />
+            <MenuItem Header="{DynamicResource Str_Dashboard_ShareToRemote}" Click="OnSharePinClick"
+                      ToolTip.Tip="{DynamicResource Str_Dashboard_ShareToRemoteTooltip}" IsVisible="{Binding !IsShared}" />
+            <MenuItem Header="{DynamicResource Str_Dashboard_RemoveFromRemote}" Click="OnUnsharePinClick"
+                      ToolTip.Tip="{DynamicResource Str_Dashboard_RemoveFromRemoteTooltip}" IsVisible="{Binding IsShared}" />
+            <Separator />
+            <MenuItem Header="{DynamicResource Str_Dashboard_Unpin}" Click="OnUnpinFromMenuClick" />
+        </ContextMenu>
+
+        <ContextMenu x:Key="FolderMenu">
+            <MenuItem Header="{DynamicResource Str_Dashboard_OpenInVSCode}" Click="OnDirMenuVSCode" />
+            <MenuItem Header="{DynamicResource Str_Dashboard_OpenWorkRoot}" Click="OnDirMenuWorkRoot" />
+            <MenuItem Header="{DynamicResource Str_Dashboard_CreateTodayWorkFolder}" Click="OnDirMenuCreateTodayGeneralWork" />
+            <Separator />
+            <MenuItem Header="{DynamicResource Str_Dashboard_PinWorkFolderMenu}" Click="OnDirMenuPinGeneralWorkFolder" />
+        </ContextMenu>
+
+        <ContextMenu x:Key="TerminalMenu">
+            <MenuItem Header="{DynamicResource Str_Dashboard_AgentClaude}" Tag="claude" Click="OnTermMenuAgent" />
+            <MenuItem Header="{DynamicResource Str_Dashboard_AgentAntigravity}" Tag="agy" Click="OnTermMenuAgent" />
+            <MenuItem Header="{DynamicResource Str_Dashboard_AgentCodex}" Tag="codex" Click="OnTermMenuAgent" />
+            <MenuItem Header="{DynamicResource Str_Dashboard_AgentCopilot}" Tag="copilot" Click="OnTermMenuAgent" />
+        </ContextMenu>
+
+        <!-- AI の項目の出し分けは OnProjectMenuOpened -->
+        <ContextMenu x:Key="ProjectMenu" x:DataType="vm:ProjectCardViewModel" Opened="OnProjectMenuOpened">
+            <MenuItem Header="{DynamicResource Str_Dashboard_ContextBriefing}" Tag="ai" Click="OnBriefingClickAsync" />
+            <MenuItem Header="{DynamicResource Str_Dashboard_UpdateFocus}" Tag="focus" Click="OnAutoUpdateFocusClickAsync"
+                      ToolTip.Tip="{DynamicResource Str_Dashboard_UpdateFocusTooltip}"
+                      IsEnabled="{Binding !IsAutoUpdatingFocus}" />
+            <Separator Tag="ai" />
+            <MenuItem Header="{DynamicResource Str_Dashboard_Memory}" Click="OnMemoryClick" />
+            <MenuItem Header="{DynamicResource Str_Dashboard_Decisions}" Click="OnProjectDecisionLogClick" />
+            <MenuItem Header="{DynamicResource Str_Dashboard_UncommittedChanges}" Click="OnUncommittedBadgeClick"
+                      IsVisible="{Binding HasUncommittedChanges}" />
+            <MenuItem Header="{DynamicResource Str_Dashboard_TeamView}" Click="OnTeamViewClick" IsVisible="{Binding HasTeamView}" />
+            <Separator />
+            <MenuItem Header="{DynamicResource Str_Dashboard_OpenInVSCode}" Click="OnDirMenuVSCode" />
+            <MenuItem Header="{DynamicResource Str_Dashboard_OpenWorkRoot}" Click="OnDirMenuWorkRoot" />
+            <MenuItem Header="{DynamicResource Str_Dashboard_CreateTodayWorkFolder}" Click="OnDirMenuCreateTodayGeneralWork" />
+            <MenuItem Header="{DynamicResource Str_Dashboard_OpenTerminalWith}">
+                <MenuItem Header="{DynamicResource Str_Dashboard_AgentClaude}" Tag="claude" Click="OnTermMenuAgent" />
+                <MenuItem Header="{DynamicResource Str_Dashboard_AgentAntigravity}" Tag="agy" Click="OnTermMenuAgent" />
+                <MenuItem Header="{DynamicResource Str_Dashboard_AgentCodex}" Tag="codex" Click="OnTermMenuAgent" />
+                <MenuItem Header="{DynamicResource Str_Dashboard_AgentCopilot}" Tag="copilot" Click="OnTermMenuAgent" />
+            </MenuItem>
+            <Separator />
+            <MenuItem Header="{DynamicResource Str_Dashboard_PinWorkFolderMenu}" Click="OnDirMenuPinGeneralWorkFolder" />
+            <MenuItem Header="{DynamicResource Str_Dashboard_PinFolderByPath}" Click="OnPinGeneralWorkFolderByPathClick" />
+            <Separator />
+            <MenuItem Header="{DynamicResource Str_Dashboard_MoveProjectUp}" Tag="up" Click="OnMoveProjectUpClick" />
+            <MenuItem Header="{DynamicResource Str_Dashboard_MoveProjectDown}" Tag="down" Click="OnMoveProjectDownClick" />
+            <Separator />
+            <MenuItem Header="{DynamicResource Str_Dashboard_HideProject}" Click="OnHideProject" IsVisible="{Binding !IsHidden}" />
+            <MenuItem Header="{DynamicResource Str_Dashboard_ShowProject}" Click="OnUnhideProject" IsVisible="{Binding IsHidden}" />
+        </ContextMenu>
+
+        <ContextMenu x:Key="WorkstreamFolderMenu">
+            <MenuItem Header="{DynamicResource Str_Dashboard_CreateTodayWorkFolder}" Click="OnCreateWorkstreamTodayFolderClick" />
+        </ContextMenu>
+
+        <ContextMenu x:Key="WorkstreamPinMenu">
+            <MenuItem Header="{DynamicResource Str_Dashboard_PinFolderByPath}" Click="OnPinWorkstreamFolderByPathClick" />
+        </ContextMenu>
+
+        <ContextMenu x:Key="TodayMenu" x:DataType="vm:DashboardViewModel">
+            <!-- 選択肢は開くときに入れる -->
+            <MenuItem Header="{DynamicResource Str_Dashboard_Workstream}" SubmenuOpened="OnWorkstreamMenuOpened">
+                <MenuItem Header="{DynamicResource Str_Dashboard_AllWorkstreams}" />
+            </MenuItem>
+            <MenuItem Header="{Binding ShowAllButtonLabel}" Command="{Binding ToggleShowAllCommand}" />
+            <MenuItem Header="{DynamicResource Str_Dashboard_UnsnoozeAll}" Click="OnUnsnoozeAllClick" IsEnabled="{Binding HasSnoozed}" />
+            <Separator />
+            <MenuItem Header="{DynamicResource Str_Dashboard_Refresh}" Click="OnTodayQueueRefreshClick" />
+            <MenuItem Header="{DynamicResource Str_Dashboard_CheckQuietProjectsNow}" Click="OnSilenceAlertForceRefreshClick" IsVisible="{Binding IsAiEnabled}" />
+        </ContextMenu>
+
+        <ContextMenu x:Key="TaskMenu" x:DataType="svc:TodayQueueTask">
+            <MenuItem Header="{DynamicResource Str_Dashboard_MarkAsDone}" Click="OnTodayQueueDoneClick" IsVisible="{Binding CanComplete}" />
+            <MenuItem Header="{DynamicResource Str_Dashboard_SnoozeUntilTomorrow}" Click="OnTodayQueueSnoozeClick" />
+            <MenuItem Header="{DynamicResource Str_Dashboard_CheckAgainOn}" Click="OnCheckAgainClick" />
+            <MenuItem Header="{DynamicResource Str_Dashboard_RenameTask}" Click="OnRenameTaskClick" IsEnabled="{Binding CanComplete}" />
+            <MenuItem Header="{DynamicResource Str_Dashboard_OpenInAsana}" Click="OnTodayQueueOpenAsana" IsVisible="{Binding HasAsanaUrl}" />
+            <Separator />
+            <MenuItem Header="{DynamicResource Str_Dashboard_ChangeDueDate}" Click="OnTodayQueueChangeDueDateClick" />
+        </ContextMenu>
+
+        <!-- ===== 押せるセルや文字の行。hover までは文字だけに見せる ===== -->
+        <ControlTheme x:Key="CellButton" TargetType="Button">
+            <Setter Property="Foreground" Value="{DynamicResource AppText}" />
+            <Setter Property="FontSize" Value="14" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="HorizontalContentAlignment" Value="Right" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+            <Setter Property="FocusAdorner">
+                <FocusAdornerTemplate>
+                    <Border Margin="-4" CornerRadius="8" BorderThickness="2" BorderBrush="{DynamicResource color.focus}"
+                            AdornerLayer.IsClipEnabled="False" IsHitTestVisible="False" />
+                </FocusAdornerTemplate>
+            </Setter>
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Panel Background="Transparent">
+                        <Border Name="State" CornerRadius="4" Margin="-4,0" />
+                        <ContentPresenter Name="PART_ContentPresenter" Content="{TemplateBinding Content}"
+                                          ContentTemplate="{TemplateBinding ContentTemplate}"
+                                          Foreground="{TemplateBinding Foreground}"
+                                          HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                          VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}" />
+                    </Panel>
+                </ControlTemplate>
+            </Setter>
+            <Style Selector="^:pointerover /template/ Border#State">
+                <Setter Property="Background" Value="{DynamicResource AppGhostHover}" />
+            </Style>
+            <Style Selector="^:pressed /template/ Border#State">
+                <Setter Property="Background" Value="{DynamicResource AppGhostPressed}" />
+            </Style>
+        </ControlTheme>
+
+        <!-- ===== 提案や知らせをまとめる 1 行。押すと下に一覧を開く ===== -->
+        <ControlTheme x:Key="NoteToggle" TargetType="ToggleButton">
+            <Setter Property="Height" Value="32" />
+            <Setter Property="Margin" Value="12,0,12,8" />
+            <Setter Property="FontSize" Value="14" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="Foreground" Value="{DynamicResource AppText}" />
+            <Setter Property="Background" Value="{DynamicResource SoftBlueBg}" />
+            <Setter Property="FocusAdorner">
+                <FocusAdornerTemplate>
+                    <Border Margin="-4" CornerRadius="12" BorderThickness="2" BorderBrush="{DynamicResource color.focus}"
+                            AdornerLayer.IsClipEnabled="False" IsHitTestVisible="False" />
+                </FocusAdornerTemplate>
+            </Setter>
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Panel Background="Transparent">
+                        <Border CornerRadius="8" Background="{TemplateBinding Background}" />
+                        <Border Name="State" CornerRadius="8" />
+                        <DockPanel Margin="8,0">
+                            <ic:SymbolIcon Name="Chevron" DockPanel.Dock="Right" FontSize="16" VerticalAlignment="Center"
+                                           Margin="4,0,0,0" Foreground="{DynamicResource AppText}" />
+                            <TextBlock Name="Action" DockPanel.Dock="Right" VerticalAlignment="Center" Margin="8,0,0,0"
+                                       Foreground="{DynamicResource AppBlue}" />
+                            <ContentPresenter Content="{TemplateBinding Content}" Foreground="{TemplateBinding Foreground}"
+                                              VerticalAlignment="Center" />
+                        </DockPanel>
+                    </Panel>
+                </ControlTemplate>
+            </Setter>
+            <Style Selector="^ /template/ ic|SymbolIcon#Chevron">
+                <Setter Property="Symbol" Value="ChevronDown" />
+            </Style>
+            <Style Selector="^ /template/ TextBlock#Action">
+                <Setter Property="Text" Value="{DynamicResource Str_Dashboard_Review}" />
+            </Style>
+            <Style Selector="^:checked /template/ ic|SymbolIcon#Chevron">
+                <Setter Property="Symbol" Value="ChevronUp" />
+            </Style>
+            <Style Selector="^:checked /template/ TextBlock#Action">
+                <Setter Property="Text" Value="{DynamicResource Str_Common_Close}" />
+            </Style>
+            <Style Selector="^:pointerover /template/ Border#State">
+                <Setter Property="Background" Value="{DynamicResource AppGhostHover}" />
+            </Style>
+            <Style Selector="^:pressed /template/ Border#State">
+                <Setter Property="Background" Value="{DynamicResource AppGhostPressed}" />
+            </Style>
+        </ControlTheme>
+
+        <!-- ===== Today の行: 高さ 48、角 12 ===== -->
+        <ControlTheme x:Key="TodayRow" TargetType="ListBoxItem" x:DataType="svc:TodayQueueTask">
+            <Setter Property="IsTabStop" Value="False" />
+            <Setter Property="IsEnabled" Value="{Binding IsIdle}" />
+            <Setter Property="ContextMenu" Value="{StaticResource TaskMenu}" />
+            <Setter Property="ToolTip.Tip" Value="{Binding RowToolTip}" />
+            <Setter Property="AutomationProperties.Name" Value="{Binding DisplayMainTitle}" />
+            <Setter Property="Height" Value="48" />
+            <Setter Property="Margin" Value="4,0" />
+            <Setter Property="FocusAdorner">
+                <FocusAdornerTemplate>
+                    <Border Margin="2" CornerRadius="12" BorderThickness="2" BorderBrush="{DynamicResource color.focus}"
+                            AdornerLayer.IsClipEnabled="False" IsHitTestVisible="False" />
+                </FocusAdornerTemplate>
+            </Setter>
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Panel Background="Transparent">
+                        <Border Name="Bd" CornerRadius="12" />
+                        <Border Name="State" CornerRadius="12" />
+                        <ContentPresenter Name="PART_ContentPresenter" Margin="12,0,4,0" VerticalAlignment="Center"
+                                          Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}" />
+                    </Panel>
+                </ControlTemplate>
+            </Setter>
+            <Style Selector="^:selected /template/ Border#Bd">
+                <Setter Property="Background" Value="{DynamicResource AppSurface1}" />
+            </Style>
+            <Style Selector="^:pointerover /template/ Border#State">
+                <Setter Property="Background" Value="{DynamicResource AppRowHover}" />
+            </Style>
+        </ControlTheme>
+
+        <!-- 期限のまとまりの見出し。選べない -->
+        <ControlTheme x:Key="TodayHeaderRow" TargetType="ListBoxItem">
+            <Setter Property="IsTabStop" Value="False" />
+            <Setter Property="Focusable" Value="False" />
+            <Setter Property="IsHitTestVisible" Value="False" />
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <ContentPresenter Name="PART_ContentPresenter" Content="{TemplateBinding Content}"
+                                      ContentTemplate="{TemplateBinding ContentTemplate}" />
+                </ControlTemplate>
+            </Setter>
+        </ControlTheme>
+    </UserControl.Resources>
+
+    <UserControl.Styles>
+        <Style Selector="Arc.spinner">
+            <Setter Property="Width" Value="16" />
+            <Setter Property="Height" Value="16" />
+            <Setter Property="StrokeThickness" Value="2" />
+            <Setter Property="SweepAngle" Value="270" />
+            <Setter Property="StrokeLineCap" Value="Round" />
+            <Setter Property="Stroke" Value="{DynamicResource AppBlue}" />
+            <Style.Animations>
+                <Animation Duration="0:0:1" IterationCount="Infinite">
+                    <KeyFrame Cue="0%"><Setter Property="RotateTransform.Angle" Value="0" /></KeyFrame>
+                    <KeyFrame Cue="100%"><Setter Property="RotateTransform.Angle" Value="360" /></KeyFrame>
+                </Animation>
+            </Style.Animations>
+        </Style>
+        <Style Selector="TextBlock.tabular">
+            <Setter Property="FontFeatures" Value="+tnum" />
+        </Style>
+
+        <!-- 行と区切り線 -->
+        <Style Selector="Border.row">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderBrush" Value="{DynamicResource AppBorderSubtle}" />
+            <Setter Property="BorderThickness" Value="0,1,0,0" />
+        </Style>
+        <Style Selector="Border.row:pointerover">
+            <Setter Property="Background" Value="{DynamicResource AppRowHover}" />
+        </Style>
+        <Style Selector="Border.row.dropBefore">
+            <Setter Property="BorderBrush" Value="{DynamicResource color.accent}" />
+            <Setter Property="BorderThickness" Value="0,2,0,0" />
+        </Style>
+        <Style Selector="Border.row.dropAfter">
+            <Setter Property="BorderBrush" Value="{DynamicResource color.accent}" />
+            <Setter Property="BorderThickness" Value="0,0,0,2" />
+        </Style>
+
+        <Style Selector="Button.chevron ic|SymbolIcon">
+            <Setter Property="Symbol" Value="ChevronRight" />
+        </Style>
+        <Style Selector="Button.chevron.open ic|SymbolIcon">
+            <Setter Property="Symbol" Value="ChevronDown" />
+        </Style>
+
+        <!-- 名前の下の行 -->
+        <Style Selector="ic|SymbolIcon.subIcon">
+            <Setter Property="IsVisible" Value="False" />
+        </Style>
+        <Style Selector="ic|SymbolIcon.subIcon.link">
+            <Setter Property="IsVisible" Value="True" />
+            <Setter Property="Symbol" Value="LinkDismiss" />
+            <Setter Property="Foreground" Value="{DynamicResource AppRed}" />
+        </Style>
+        <Style Selector="ic|SymbolIcon.subIcon.uncommitted">
+            <Setter Property="IsVisible" Value="True" />
+            <Setter Property="Symbol" Value="Branch" />
+            <Setter Property="Foreground" Value="{DynamicResource AppYellow}" />
+        </Style>
+        <Style Selector="TextBlock.subText">
+            <Setter Property="Foreground" Value="{DynamicResource AppSubtext0}" />
+        </Style>
+        <Style Selector="TextBlock.subText.link, TextBlock.subText.uncommitted">
+            <Setter Property="Foreground" Value="{DynamicResource AppText}" />
+        </Style>
+
+        <Style Selector="Button.updating">
+            <Setter Property="Opacity" Value="0" />
+            <Setter Property="IsHitTestVisible" Value="False" />
+        </Style>
+
+        <!-- 30 日の活動 -->
+        <Style Selector="Border.bar">
+            <Setter Property="Height" Value="8" />
+            <Setter Property="Background" Value="{DynamicResource AppSurface2}" />
+        </Style>
+        <Style Selector="Border.bar.active">
+            <Setter Property="Height" Value="14" />
+            <Setter Property="Background" Value="{DynamicResource color.accent}" />
+        </Style>
+
+        <!-- ピン -->
+        <Style Selector="Border.pinChip">
+            <Setter Property="BorderBrush" Value="Transparent" />
+        </Style>
+        <Style Selector="Border.pinChip.drop">
+            <Setter Property="BorderBrush" Value="{DynamicResource AppBlue}" />
+        </Style>
+        <Style Selector="ic|SymbolIcon.pinIcon">
+            <Setter Property="Symbol" Value="Pin" />
+            <Setter Property="Foreground" Value="{DynamicResource AppSubtext0}" />
+        </Style>
+        <Style Selector="ic|SymbolIcon.pinIcon.missing">
+            <Setter Property="Symbol" Value="Warning" />
+            <Setter Property="Foreground" Value="{DynamicResource AppYellow}" />
+        </Style>
+        <Style Selector="TextBlock.pinText">
+            <Setter Property="Foreground" Value="{DynamicResource AppText}" />
+        </Style>
+        <Style Selector="TextBlock.pinText.missing">
+            <Setter Property="Foreground" Value="{DynamicResource AppSubtext0}" />
+        </Style>
+
+        <!-- Memory の知らせ -->
+        <Style Selector="Button.memoryNote">
+            <Setter Property="Height" Value="NaN" />
+            <Setter Property="Margin" Value="12,0,12,8" />
+            <Setter Property="Padding" Value="8" />
+            <Setter Property="Background" Value="{DynamicResource AppSurface1}" />
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        </Style>
+        <Style Selector="ic|SymbolIcon.memoryIcon">
+            <Setter Property="Symbol" Value="History" />
+            <Setter Property="Foreground" Value="{DynamicResource AppBlue}" />
+        </Style>
+        <Style Selector="ic|SymbolIcon.memoryIcon.review">
+            <Setter Property="Symbol" Value="ClipboardTaskList" />
+            <Setter Property="Foreground" Value="{DynamicResource AppYellow}" />
+        </Style>
+        <Style Selector="ic|SymbolIcon.memoryIcon.failed">
+            <Setter Property="Symbol" Value="ErrorCircle" />
+            <Setter Property="Foreground" Value="{DynamicResource AppRed}" />
+        </Style>
+        <Style Selector="TextBlock.memoryKind">
+            <Setter Property="Text" Value="{DynamicResource Str_Dashboard_MemoryResume}" />
+        </Style>
+        <Style Selector="TextBlock.memoryKind.review">
+            <Setter Property="Text" Value="{DynamicResource Str_Dashboard_MemoryReview}" />
+        </Style>
+        <Style Selector="TextBlock.memoryCount">
+            <Setter Property="IsVisible" Value="False" />
+        </Style>
+        <Style Selector="TextBlock.memoryCount.review">
+            <Setter Property="IsVisible" Value="True" />
+        </Style>
+        <Style Selector="TextBlock.memoryCount.failed">
+            <Setter Property="IsVisible" Value="False" />
+        </Style>
+        <Style Selector="TextBlock.memoryBody">
+            <Setter Property="IsVisible" Value="True" />
+        </Style>
+        <Style Selector="TextBlock.memoryBody.review">
+            <Setter Property="IsVisible" Value="False" />
+        </Style>
+        <Style Selector="TextBlock.memoryBody.failed">
+            <Setter Property="IsVisible" Value="False" />
+        </Style>
+
+        <Style Selector="ic|SymbolIcon.severity">
+            <Setter Property="Foreground" Value="{DynamicResource AppOverlay0}" />
+        </Style>
+        <Style Selector="ic|SymbolIcon.severity.high">
+            <Setter Property="Foreground" Value="{DynamicResource AppRed}" />
+        </Style>
+        <Style Selector="ic|SymbolIcon.severity.medium">
+            <Setter Property="Foreground" Value="{DynamicResource AppYellow}" />
+        </Style>
+
+        <!-- Today の行の中身。hover、選択、フォーカスで期限の代わりにボタンを出す -->
+        <Style Selector="StackPanel.rowButtons">
+            <Setter Property="IsVisible" Value="False" />
+        </Style>
+        <Style Selector="ListBoxItem:pointerover StackPanel.rowButtons, ListBoxItem:selected StackPanel.rowButtons, ListBoxItem:focus-within StackPanel.rowButtons">
+            <Setter Property="IsVisible" Value="True" />
+        </Style>
+        <Style Selector="ListBoxItem:pointerover TextBlock.due, ListBoxItem:selected TextBlock.due, ListBoxItem:focus-within TextBlock.due">
+            <Setter Property="IsVisible" Value="False" />
+        </Style>
+        <Style Selector="Button.done ic|SymbolIcon">
+            <Setter Property="Symbol" Value="Circle" />
+        </Style>
+        <Style Selector="Button.done:pointerover ic|SymbolIcon">
+            <Setter Property="Symbol" Value="CheckmarkCircle" />
+        </Style>
+        <Style Selector="Arc.busyRing">
+            <Setter Property="IsVisible" Value="False" />
+        </Style>
+        <Style Selector="TextBlock.taskTitle">
+            <Setter Property="Foreground" Value="{DynamicResource AppText}" />
+        </Style>
+        <Style Selector="TextBlock.taskSub">
+            <Setter Property="Foreground" Value="{DynamicResource AppSubtext0}" />
+        </Style>
+        <Style Selector="Grid.busy Button.done">
+            <Setter Property="Opacity" Value="0" />
+            <Setter Property="IsHitTestVisible" Value="False" />
+        </Style>
+        <Style Selector="Grid.busy Arc.busyRing">
+            <Setter Property="IsVisible" Value="True" />
+        </Style>
+        <Style Selector="ListBoxItem Grid.busy StackPanel.rowButtons">
+            <Setter Property="IsVisible" Value="False" />
+        </Style>
+        <Style Selector="Grid.busy TextBlock.taskTitle, Grid.busy TextBlock.taskSub">
+            <Setter Property="Foreground" Value="{DynamicResource state.disabledText}" />
+        </Style>
+
+        <Style Selector="ic|SymbolIcon.lateIcon">
+            <Setter Property="IsVisible" Value="False" />
+        </Style>
+        <Style Selector="ic|SymbolIcon.lateIcon.late">
+            <Setter Property="IsVisible" Value="True" />
+        </Style>
+        <Style Selector="TextBlock.groupName">
+            <Setter Property="Foreground" Value="{DynamicResource AppSubtext0}" />
+        </Style>
+        <Style Selector="TextBlock.groupName.late">
+            <Setter Property="Foreground" Value="{DynamicResource AppText}" />
+        </Style>
+    </UserControl.Styles>
+
+    <Grid x:Name="RootGrid" RowDefinitions="56,*">
+
+        <!-- ===== Top bar ===== -->
+        <Grid Margin="24,0" ColumnDefinitions="*,Auto">
+            <TextBlock Text="{DynamicResource Str_Dashboard_Title}" FontSize="22" FontWeight="Bold" LineHeight="28"
+                       VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource AppText}" />
+            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                <Button x:Name="PomodoroInterruptBtn" Classes="IconButton" IsVisible="False"
+                        ToolTip.Tip="{DynamicResource Str_Dashboard_StopPomodoro}" AutomationProperties.Name="{DynamicResource Str_Dashboard_StopPomodoro}"
+                        Click="OnPomodoroInterruptClick">
+                    <ic:SymbolIcon Symbol="Stop" FontSize="20" />
+                </Button>
+                <Button x:Name="PomodoroBtn" Classes="SecondaryButton" Margin="8,0,0,0"
+                        ToolTip.Tip="{DynamicResource Str_Dashboard_PomodoroTooltip}"
+                        AutomationProperties.Name="{DynamicResource Str_Dashboard_PomodoroTimer}"
+                        Click="OnPomodoroClick">
+                    <StackPanel Orientation="Horizontal">
+                        <ic:SymbolIcon x:Name="PomodoroIcon" Symbol="Timer" FontSize="20" Margin="0,0,8,0" />
+                        <TextBlock x:Name="PomodoroTimerText" Classes="tabular" Text="25:00" VerticalAlignment="Center" />
+                    </StackPanel>
+                </Button>
+                <Border Width="1" Height="20" Margin="12,0,4,0" VerticalAlignment="Center"
+                        Background="{DynamicResource AppBorderSubtle}" IsVisible="{Binding IsAiEnabled}" />
+                <Button Classes="SecondaryButton" Margin="8,0,0,0" Content="{DynamicResource Str_Dashboard_PlanMyDay}"
+                        ToolTip.Tip="{DynamicResource Str_Dashboard_PlanMyDayTooltip}"
+                        Click="OnTimeBlockClickAsync" IsVisible="{Binding IsAiEnabled}" />
+                <Button Classes="PrimaryButton" Margin="8,0,0,0" Content="{DynamicResource Str_Dashboard_WhatsNext}"
+                        ToolTip.Tip="{DynamicResource Str_Dashboard_WhatsNextTooltip}"
+                        Click="OnWhatsNextClickAsync" IsVisible="{Binding IsAiEnabled}" />
+                <Button x:Name="PageMoreBtn" Classes="IconButton" Margin="8,0,0,0"
+                        ContextMenu="{StaticResource PageMenu}" Click="OnMoreClick"
+                        ToolTip.Tip="{DynamicResource Str_Dashboard_More}" AutomationProperties.Name="{DynamicResource Str_Dashboard_MoreActions}">
+                    <ic:SymbolIcon Symbol="MoreHorizontal" FontSize="20" />
+                </Button>
+            </StackPanel>
+        </Grid>
+
+        <!-- ===== Body. 広いときは左右、狭いときは上下 (UpdateLayoutMode) ===== -->
+        <Grid x:Name="BodyGrid" Grid.Row="1" Margin="24,0,24,24" RowDefinitions="*,0,0" ColumnDefinitions="*,24,360">
+
+            <!-- ===== Projects ===== -->
+            <Grid x:Name="ProjectsPane" RowDefinitions="Auto,*">
+
+                <Grid Height="32" Margin="0,0,0,12" ColumnDefinitions="*,Auto,Auto">
+                    <TextBlock Text="{DynamicResource Str_Dashboard_Projects}" FontSize="17" FontWeight="SemiBold" LineHeight="24"
+                               VerticalAlignment="Center" Foreground="{DynamicResource AppText}" />
+                    <Border Grid.Column="1" Classes="SegmentTrack">
+                        <StackPanel Orientation="Horizontal">
+                            <RadioButton GroupName="ProjectView" Classes="SegmentItem"
+                                         Content="{Binding AllProjectsLabel}"
+                                         IsChecked="{Binding !ShowNeedsAttentionOnly, Mode=TwoWay}" />
+                            <RadioButton GroupName="ProjectView" Classes="SegmentItem"
+                                         Content="{Binding NeedsAttentionLabel}"
+                                         ToolTip.Tip="{DynamicResource Str_Dashboard_NeedsAttentionTooltip}"
+                                         IsChecked="{Binding ShowNeedsAttentionOnly, Mode=TwoWay}" />
+                        </StackPanel>
+                    </Border>
+                    <Button Grid.Column="2" Classes="IconButton" Margin="8,0,0,0"
+                            ContextMenu="{StaticResource PinsMenu}" Click="OnMoreClick"
+                            ToolTip.Tip="{DynamicResource Str_Dashboard_PinnedFolders}" AutomationProperties.Name="{DynamicResource Str_Dashboard_PinnedFolderActions}"
+                            IsVisible="{Binding HasPinnedFolders}">
+                        <ic:SymbolIcon Symbol="MoreHorizontal" FontSize="20" />
+                    </Button>
+                </Grid>
+
+                <!-- スクロールバーはカードの右のすき間に置く -->
+                <ScrollViewer x:Name="ProjectsScroll" Grid.Row="1" Margin="0,0,-16,0" Padding="0,0,16,0"
+                              HorizontalScrollBarVisibility="Disabled">
+                    <StackPanel>
+                        <StackPanel x:Name="PinsArea" Margin="0,0,0,8">
+                            <ItemsControl ItemsSource="{Binding PinnedFolders}">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <WrapPanel />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate DataType="models:PinnedFolder">
+                                        <Border Classes="pinChip" Margin="0,0,8,8" CornerRadius="8" BorderThickness="1"
+                                                DragDrop.AllowDrop="True">
+                                            <Button Classes="LinearPillUiButton" Height="30" Padding="8,0"
+                                                    Foreground="{DynamicResource AppText}"
+                                                    ContextMenu="{StaticResource PinMenu}" Click="OnOpenPinnedFolderClick">
+                                                <ToolTip.Tip>
+                                                    <StackPanel>
+                                                        <TextBlock Text="{Binding ProjectLabel}" />
+                                                        <TextBlock Text="{Binding FullPath}" />
+                                                    </StackPanel>
+                                                </ToolTip.Tip>
+                                                <StackPanel Orientation="Horizontal">
+                                                    <ic:SymbolIcon Classes="pinIcon" Classes.missing="{Binding !FolderExists}" FontSize="20" Margin="0,0,4,0" />
+                                                    <TextBlock Classes="pinText" Classes.missing="{Binding !FolderExists}" Text="{Binding Folder}"
+                                                               MaxWidth="200" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                                    <ic:SymbolIcon Symbol="Cloud" FontSize="16" Margin="4,0,0,0"
+                                                                   Foreground="{DynamicResource AppSubtext0}"
+                                                                   ToolTip.Tip="{DynamicResource Str_Dashboard_SharedToRemoteTooltip}"
+                                                                   IsVisible="{Binding IsShared}" />
+                                                </StackPanel>
+                                            </Button>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <Button Classes="TextButton" HorizontalAlignment="Left" Margin="0,0,0,8"
+                                    Click="OnImportRemotePinsClick"
+                                    ToolTip.Tip="{DynamicResource Str_Dashboard_ImportRemotePinsTooltip}"
+                                    IsVisible="{Binding HasRemotePinCandidates}">
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <ic:SymbolIcon Symbol="CloudArrowDown" FontSize="20" />
+                                    <TextBlock Text="{Binding RemotePinImportLabel}" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </Button>
+                        </StackPanel>
+
+                        <Border Classes="Card" Padding="0,8">
+                            <StackPanel>
+                                <Grid Height="32" Margin="8,0" ColumnDefinitions="20,*,56,68,98,104">
+                                    <TextBlock Grid.Column="1" Classes="ColumnHeaderText" Text="{DynamicResource Str_Dashboard_ColumnProject}" />
+                                    <TextBlock Grid.Column="2" Classes="ColumnHeaderText" Text="{DynamicResource Str_Dashboard_ColumnFocus}" TextAlignment="Right"
+                                               ToolTip.Tip="{DynamicResource Str_Dashboard_FocusColumnTooltip}" />
+                                    <TextBlock Grid.Column="3" Classes="ColumnHeaderText" Text="{DynamicResource Str_Dashboard_ColumnSummary}" TextAlignment="Right"
+                                               ToolTip.Tip="{DynamicResource Str_Dashboard_SummaryColumnTooltip}" />
+                                    <TextBlock Grid.Column="4" Classes="ColumnHeaderText" Text="{DynamicResource Str_Dashboard_Column30Days}" Margin="8,0,0,0"
+                                               ToolTip.Tip="{DynamicResource Str_Dashboard_ActivityColumnTooltip}" />
+                                </Grid>
+
+                                <ItemsControl x:Name="ProjectList" ItemsSource="{Binding Projects}">
+                                    <ItemsControl.ItemTemplate>
+                                        <!-- ===== Project row: 高さ 56 ===== -->
+                                        <DataTemplate DataType="vm:ProjectCardViewModel">
+                                            <StackPanel>
+                                                <Border Classes="row projectRow" Height="56" Padding="8,0" DragDrop.AllowDrop="True">
+                                                    <Grid ColumnDefinitions="20,*,56,68,98,104">
+                                                        <!-- 押せるのは 32、レイアウト上は 16 -->
+                                                        <Button Classes="IconButton chevron" Classes.open="{Binding IsWorkstreamExpanded}"
+                                                                Grid.ColumnSpan="2" Margin="-8,0,-4,0" HorizontalAlignment="Left"
+                                                                Click="OnToggleWorkstream" IsVisible="{Binding HasWorkstreams}"
+                                                                ToolTip.Tip="{DynamicResource Str_Dashboard_Workstreams}"
+                                                                AutomationProperties.Name="{DynamicResource Str_Dashboard_Workstreams}">
+                                                            <ic:SymbolIcon FontSize="16" />
+                                                        </Button>
+
+                                                        <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="4,0,0,0">
+                                                            <TextBlock Text="{Binding Info.Name}" ToolTip.Tip="{Binding DisplayName}"
+                                                                       FontSize="14" FontWeight="SemiBold" LineHeight="20"
+                                                                       TextTrimming="CharacterEllipsis" Foreground="{DynamicResource AppText}" />
+                                                            <Button Theme="{StaticResource CellButton}" HorizontalAlignment="Left"
+                                                                    HorizontalContentAlignment="Left" Click="OnProjectSubLineClick"
+                                                                    ToolTip.Tip="{Binding SubToolTip}">
+                                                                <DockPanel>
+                                                                    <ic:SymbolIcon Symbol="EyeOff" FontSize="16" Margin="0,0,4,0"
+                                                                                   Foreground="{DynamicResource AppSubtext0}"
+                                                                                   ToolTip.Tip="{DynamicResource Str_Dashboard_Hidden}"
+                                                                                   IsVisible="{Binding IsHidden}" />
+                                                                    <ic:SymbolIcon Classes="subIcon" FontSize="16" Margin="0,0,4,0"
+                                                                                   Classes.link="{Binding IssueKind, Converter={x:Static ObjectConverters.Equal}, ConverterParameter=link}"
+                                                                                   Classes.uncommitted="{Binding IssueKind, Converter={x:Static ObjectConverters.Equal}, ConverterParameter=uncommitted}" />
+                                                                    <TextBlock Classes="subText" Text="{Binding SubText}" FontSize="12" LineHeight="16"
+                                                                               Classes.link="{Binding IssueKind, Converter={x:Static ObjectConverters.Equal}, ConverterParameter=link}"
+                                                                               Classes.uncommitted="{Binding IssueKind, Converter={x:Static ObjectConverters.Equal}, ConverterParameter=uncommitted}"
+                                                                               VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                                                </DockPanel>
+                                                            </Button>
+                                                        </StackPanel>
+
+                                                        <Button Grid.Column="2" Theme="{StaticResource CellButton}" Height="32" Margin="8,0,0,0"
+                                                                Classes.updating="{Binding IsAutoUpdatingFocus}" Click="OnOpenFocusClick"
+                                                                ToolTip.Tip="{DynamicResource Str_Dashboard_OpenFocusTooltip}"
+                                                                AutomationProperties.Name="{Binding FocusName}">
+                                                            <StackPanel Orientation="Horizontal">
+                                                                <ic:SymbolIcon Symbol="Warning" FontSize="16" Margin="-16,0,4,0" VerticalAlignment="Center"
+                                                                               Foreground="{DynamicResource AppYellow}" IsVisible="{Binding IsFocusOld}" />
+                                                                <TextBlock Classes="tabular" Text="{Binding FocusAgeText}" />
+                                                            </StackPanel>
+                                                        </Button>
+                                                        <Arc Grid.Column="2" Classes="spinner" HorizontalAlignment="Right"
+                                                             ToolTip.Tip="{DynamicResource Str_Dashboard_UpdatingFocus}"
+                                                             IsVisible="{Binding IsAutoUpdatingFocus}" />
+
+                                                        <Button Grid.Column="3" Theme="{StaticResource CellButton}" Height="32" Margin="8,0,0,0"
+                                                                Click="OnOpenSummaryClick"
+                                                                ToolTip.Tip="{DynamicResource Str_Dashboard_OpenSummaryTooltip}"
+                                                                AutomationProperties.Name="{Binding SummaryName}">
+                                                            <TextBlock Classes="tabular" Text="{Binding SummaryAgeText}" />
+                                                        </Button>
+
+                                                        <Button Grid.Column="4" Theme="{StaticResource CellButton}" Height="32" Margin="8,0,0,0"
+                                                                HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
+                                                                Click="OnActivityBarClick"
+                                                                ToolTip.Tip="{DynamicResource Str_Dashboard_OpenTimeline}"
+                                                                AutomationProperties.Name="{Binding ActivityName}">
+                                                            <ItemsControl ItemsSource="{Binding ActivityDays}">
+                                                                <ItemsControl.ItemsPanel>
+                                                                    <ItemsPanelTemplate>
+                                                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Height="16" />
+                                                                    </ItemsPanelTemplate>
+                                                                </ItemsControl.ItemsPanel>
+                                                                <ItemsControl.ItemTemplate>
+                                                                    <DataTemplate DataType="vm:ActivityDay">
+                                                                        <Border Classes="bar" Classes.active="{Binding IsActive}" Width="2" Margin="0,0,1,0"
+                                                                                CornerRadius="1" VerticalAlignment="Bottom" />
+                                                                    </DataTemplate>
+                                                                </ItemsControl.ItemTemplate>
+                                                            </ItemsControl>
+                                                        </Button>
+
+                                                        <StackPanel Grid.Column="5" Orientation="Horizontal" Margin="8,0,0,0">
+                                                            <Button Classes="IconButton" Click="OnOpenDirClick"
+                                                                    ContextMenu="{StaticResource FolderMenu}"
+                                                                    ToolTip.Tip="{DynamicResource Str_Dashboard_OpenFolderTooltip}"
+                                                                    AutomationProperties.Name="{DynamicResource Str_Dashboard_OpenFolder}">
+                                                                <ic:SymbolIcon Symbol="FolderOpen" FontSize="20" />
+                                                            </Button>
+                                                            <Button Classes="IconButton" Click="OnTermClick"
+                                                                    ContextMenu="{StaticResource TerminalMenu}"
+                                                                    ToolTip.Tip="{DynamicResource Str_Dashboard_OpenTerminalTooltip}"
+                                                                    AutomationProperties.Name="{DynamicResource Str_Dashboard_OpenTerminal}">
+                                                                <ic:SymbolIcon Symbol="WindowConsole" FontSize="20" />
+                                                            </Button>
+                                                            <Button Classes="IconButton" Click="OnMoreClick"
+                                                                    ContextMenu="{StaticResource ProjectMenu}"
+                                                                    ToolTip.Tip="{DynamicResource Str_Dashboard_More}"
+                                                                    AutomationProperties.Name="{DynamicResource Str_Dashboard_MoreActions}">
+                                                                <ic:SymbolIcon Symbol="MoreHorizontal" FontSize="20" />
+                                                            </Button>
+                                                        </StackPanel>
+                                                    </Grid>
+                                                </Border>
+
+                                                <StackPanel IsVisible="{Binding IsWorkstreamExpanded}">
+                                                    <ItemsControl ItemsSource="{Binding Workstreams}">
+                                                        <ItemsControl.ItemTemplate>
+                                                            <!-- ===== Workstream row: 高さ 40、列は Project の行と同じ ===== -->
+                                                            <DataTemplate DataType="vm:WorkstreamCardItem">
+                                                                <Border Classes="row" Height="40" Padding="44,0,8,0">
+                                                                    <Grid ColumnDefinitions="*,56,166,104">
+                                                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                                            <TextBlock Text="{Binding Label}" FontSize="14" ToolTip.Tip="{Binding Label}"
+                                                                                       TextTrimming="CharacterEllipsis" Foreground="{DynamicResource AppText}" />
+                                                                            <TextBlock Text="{DynamicResource Str_Dashboard_ClosedSuffix}" FontSize="12"
+                                                                                       VerticalAlignment="Center" Margin="4,0,0,0"
+                                                                                       Foreground="{DynamicResource AppSubtext0}" IsVisible="{Binding IsClosed}" />
+                                                                        </StackPanel>
+                                                                        <Button Grid.Column="1" Theme="{StaticResource CellButton}" Height="32" Margin="8,0,0,0"
+                                                                                Click="OnOpenWorkstreamFocusClick"
+                                                                                ToolTip.Tip="{DynamicResource Str_Dashboard_OpenFocusTooltip}"
+                                                                                AutomationProperties.Name="{DynamicResource Str_Dashboard_OpenWorkstreamFocusAutomation}">
+                                                                            <StackPanel Orientation="Horizontal">
+                                                                                <ic:SymbolIcon Symbol="Warning" FontSize="16" Margin="-16,0,4,0" VerticalAlignment="Center"
+                                                                                               Foreground="{DynamicResource AppYellow}" IsVisible="{Binding IsFocusOld}" />
+                                                                                <TextBlock Classes="tabular" Text="{Binding FocusAgeText}" />
+                                                                            </StackPanel>
+                                                                        </Button>
+                                                                        <Button Grid.Column="2" Theme="{StaticResource CellButton}" Height="32"
+                                                                                HorizontalAlignment="Left" Margin="32,0,0,0"
+                                                                                HorizontalContentAlignment="Left" FontSize="12"
+                                                                                Foreground="{DynamicResource AppSubtext0}"
+                                                                                Click="OnWorkstreamDecisionLogClick"
+                                                                                ToolTip.Tip="{DynamicResource Str_Dashboard_ViewDecisions}"
+                                                                                Content="{Binding DecisionText}" />
+                                                                        <StackPanel Grid.Column="3" Orientation="Horizontal" Margin="8,0,0,0">
+                                                                            <Button Classes="IconButton" Click="OnOpenWorkstreamWorkRootClick"
+                                                                                    ContextMenu="{StaticResource WorkstreamFolderMenu}"
+                                                                                    ToolTip.Tip="{DynamicResource Str_Dashboard_OpenWorkFolderTooltip}"
+                                                                                    AutomationProperties.Name="{DynamicResource Str_Dashboard_OpenWorkFolder}">
+                                                                                <ic:SymbolIcon Symbol="FolderOpen" FontSize="20" />
+                                                                            </Button>
+                                                                            <Button Classes="IconButton" Click="OnPinWorkstreamFolderClick"
+                                                                                    ContextMenu="{StaticResource WorkstreamPinMenu}"
+                                                                                    ToolTip.Tip="{DynamicResource Str_Dashboard_PinWorkFolderTooltip}"
+                                                                                    AutomationProperties.Name="{DynamicResource Str_Dashboard_PinWorkFolder}">
+                                                                                <ic:SymbolIcon Symbol="Pin" FontSize="20" />
+                                                                            </Button>
+                                                                            <Button Classes="IconButton" Click="OnWorkstreamTeamViewClick"
+                                                                                    ToolTip.Tip="{DynamicResource Str_Dashboard_TeamView}"
+                                                                                    AutomationProperties.Name="{DynamicResource Str_Dashboard_TeamView}"
+                                                                                    IsVisible="{Binding HasTeamView}">
+                                                                                <ic:SymbolIcon Symbol="People" FontSize="20" />
+                                                                            </Button>
+                                                                        </StackPanel>
+                                                                    </Grid>
+                                                                </Border>
+                                                            </DataTemplate>
+                                                        </ItemsControl.ItemTemplate>
+                                                    </ItemsControl>
+                                                    <Border Classes="row" Height="40" Padding="32,0,8,0" Background="Transparent"
+                                                            IsVisible="{Binding HasClosedWorkstreams}">
+                                                        <Button Classes="TextButton" HorizontalAlignment="Left"
+                                                                Click="OnToggleShowClosedWorkstreams" Content="{Binding ClosedWorkstreamsLabel}" />
+                                                    </Border>
+                                                </StackPanel>
+                                            </StackPanel>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                                <TextBlock Text="{Binding ProjectsMessage}" Margin="28,16" FontSize="14" LineHeight="20"
+                                           TextWrapping="Wrap" Foreground="{DynamicResource AppSubtext0}"
+                                           IsVisible="{Binding HasProjectsMessage}" />
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </ScrollViewer>
+
+                <!-- Loading -->
+                <Border Grid.Row="1" Background="#66000000" CornerRadius="20" IsVisible="{Binding IsLoading}">
+                    <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+                        <Arc Classes="spinner" Width="32" Height="32" StrokeThickness="3" HorizontalAlignment="Center" />
+                        <TextBlock Text="{DynamicResource Str_Dashboard_LoadingProjects}" Margin="0,12,0,0" FontSize="14"
+                                   Foreground="{DynamicResource AppText}" HorizontalAlignment="Center" />
+                    </StackPanel>
+                </Border>
+            </Grid>
+
+            <!-- ===== Today ===== -->
+            <Border x:Name="TodayPane" Grid.Column="2" Classes="Card" Padding="0,0,0,8">
+                <Grid RowDefinitions="Auto,*">
+
+                    <Border BorderBrush="{DynamicResource AppBorderSubtle}" BorderThickness="0,0,0,1" Padding="20,12,12,12">
+                        <Grid ColumnDefinitions="*,Auto,Auto,Auto">
+                            <TextBlock Text="{DynamicResource Str_Common_Today}" FontSize="17" FontWeight="SemiBold" LineHeight="24"
+                                       VerticalAlignment="Center" Foreground="{DynamicResource AppText}"
+                                       Background="Transparent" ToolTip.Tip="{Binding TodayQueueStatus}" />
+                            <ComboBox Grid.Column="1" Classes="InputComboBox" Width="152" VerticalAlignment="Center"
+                                      ItemsSource="{Binding ProjectFilterItems}"
+                                      SelectedItem="{Binding SelectedProjectFilter, Mode=TwoWay}"
+                                      ToolTip.Tip="{Binding SelectedProjectFilter}"
+                                      AutomationProperties.Name="{DynamicResource Str_Dashboard_FilterByProject}" />
+                            <Button Grid.Column="2" Classes="IconButton" Margin="8,0,0,0"
+                                    Background="{DynamicResource AppPillSurface}" Foreground="{DynamicResource AppText}"
+                                    Click="OnAddTaskClick"
+                                    ToolTip.Tip="{DynamicResource Str_Dashboard_AddNewTask}" AutomationProperties.Name="{DynamicResource Str_Dashboard_AddNewTask}">
+                                <ic:SymbolIcon Symbol="Add" FontSize="20" />
+                            </Button>
+                            <Button x:Name="TodayMoreBtn" Grid.Column="3" Classes="IconButton" Margin="8,0,0,0"
+                                    ContextMenu="{StaticResource TodayMenu}" Click="OnMoreClick"
+                                    ToolTip.Tip="{DynamicResource Str_Dashboard_More}" AutomationProperties.Name="{DynamicResource Str_Dashboard_MoreTodayActions}">
+                                <ic:SymbolIcon Symbol="MoreHorizontal" FontSize="20" />
+                            </Button>
+                        </Grid>
+                    </Border>
+
+                    <ScrollViewer x:Name="TodayScroll" Grid.Row="1" HorizontalScrollBarVisibility="Disabled">
+                        <StackPanel Margin="0,8,0,0">
+                            <!-- Memory: 再開位置と、確認待ちの項目 -->
+                            <ItemsControl ItemsSource="{Binding MemoryHighlights}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate DataType="svc:MemoryHighlight">
+                                        <Button Classes="SecondaryButton memoryNote" ToolTip.Tip="{Binding Details}"
+                                                AutomationProperties.Name="{Binding Text}"
+                                                Click="OnMemoryHighlightClick" Tag="{Binding}">
+                                            <DockPanel>
+                                                <ic:SymbolIcon Classes="memoryIcon" Classes.review="{Binding Review}" Classes.failed="{Binding Failed}"
+                                                               FontSize="20" Margin="0,0,8,0" VerticalAlignment="Top" />
+                                                <StackPanel>
+                                                    <DockPanel>
+                                                        <TextBlock Classes="memoryKind" Classes.review="{Binding Review}" DockPanel.Dock="Left"
+                                                                   FontSize="14" FontWeight="SemiBold" LineHeight="20" Foreground="{DynamicResource AppText}" />
+                                                        <TextBlock Classes="memoryCount" Classes.review="{Binding Review}" Classes.failed="{Binding Failed}"
+                                                                   DockPanel.Dock="Right" Text="{Binding Count}" Margin="8,0,0,0"
+                                                                   FontSize="12" VerticalAlignment="Center" Foreground="{DynamicResource AppSubtext0}" />
+                                                        <TextBlock Text="{Binding Scope}" Margin="8,0,0,0" FontSize="12" VerticalAlignment="Center"
+                                                                   TextTrimming="CharacterEllipsis" Foreground="{DynamicResource AppSubtext0}" />
+                                                    </DockPanel>
+                                                    <TextBlock Classes="memoryBody" Classes.review="{Binding Review}" Classes.failed="{Binding Failed}"
+                                                               Text="{Binding Body}" FontSize="12" LineHeight="16" Margin="0,4,0,0"
+                                                               TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis"
+                                                               Foreground="{DynamicResource AppSubtext0}" />
+                                                    <TextBlock Text="{DynamicResource Str_Dashboard_MemoryRefreshFailed}" FontSize="12" LineHeight="16"
+                                                               Margin="0,4,0,0" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis"
+                                                               Foreground="{DynamicResource AppSubtext0}" IsVisible="{Binding Failed}" />
+                                                </StackPanel>
+                                            </DockPanel>
+                                        </Button>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+
+                            <!-- メニューの中に隠れてしまう絞り込み -->
+                            <Grid Height="32" Margin="20,0,12,8" ColumnDefinitions="Auto,*,Auto" IsVisible="{Binding HasWorkstreamFilter}">
+                                <ic:SymbolIcon Symbol="Filter" FontSize="20" Foreground="{DynamicResource AppSubtext0}" />
+                                <TextBlock Grid.Column="1" Text="{Binding SelectedWorkstreamFilter}" Margin="8,0"
+                                           VerticalAlignment="Center" TextTrimming="CharacterEllipsis" FontSize="14"
+                                           Foreground="{DynamicResource AppText}" />
+                                <Button Grid.Column="2" Classes="TextButton" Padding="8,0" Content="{DynamicResource Str_Dashboard_Clear}"
+                                        ToolTip.Tip="{DynamicResource Str_Dashboard_ShowAllWorkstreams}" Click="OnClearWorkstreamFilterClick" />
+                            </Grid>
+
+                            <!-- Focus 更新の提案 -->
+                            <StackPanel IsVisible="{Binding HasPendingProposals}">
+                                <ToggleButton Theme="{StaticResource NoteToggle}" IsChecked="{Binding IsProposalsOpen, Mode=TwoWay}"
+                                              AutomationProperties.Name="{Binding ProposalSummary}">
+                                    <DockPanel>
+                                        <ic:SymbolIcon Symbol="Sparkle" FontSize="20" Margin="0,0,8,0" Foreground="{DynamicResource AppBlue}" />
+                                        <TextBlock Text="{Binding ProposalSummary}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                    </DockPanel>
+                                </ToggleButton>
+                                <ItemsControl ItemsSource="{Binding PendingProposals}" IsVisible="{Binding IsProposalsOpen}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate DataType="models:ProposalItem">
+                                            <Border Classes="CardInner" Margin="12,0,12,8" Cursor="Hand"
+                                                    Tag="{Binding}" PointerReleased="OnProposalRowClickAsync">
+                                                <StackPanel>
+                                                    <DockPanel>
+                                                        <TextBlock DockPanel.Dock="Right" Text="{Binding CreatedAgoText, Mode=OneWay}"
+                                                                   FontSize="12" Margin="8,0,0,0" VerticalAlignment="Center"
+                                                                   Foreground="{DynamicResource AppSubtext0}" />
+                                                        <TextBlock Text="{Binding Title}" ToolTip.Tip="{Binding Title}" FontSize="14"
+                                                                   FontWeight="SemiBold" LineHeight="20"
+                                                                   TextTrimming="CharacterEllipsis" Foreground="{DynamicResource AppText}" />
+                                                    </DockPanel>
+                                                    <TextBlock Text="{Binding SummaryFirstLine, Mode=OneWay}" FontSize="12" LineHeight="16"
+                                                               TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis"
+                                                               ToolTip.Tip="{Binding Summary}" Margin="0,4,0,0"
+                                                               Foreground="{DynamicResource AppSubtext0}" />
+                                                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,8,0,0">
+                                                        <Button Classes="SecondaryButton" Background="{DynamicResource AppSurface2}"
+                                                                Content="{DynamicResource Str_Dashboard_Reject}" Tag="{Binding}" Click="OnProposalRejectClickAsync" />
+                                                        <Button Classes="SecondaryButton" Background="{DynamicResource AppSurface2}"
+                                                                Margin="8,0,0,0" Content="{DynamicResource Str_Dashboard_Review}" Tag="{Binding}" Click="OnProposalReviewClickAsync" />
+                                                    </StackPanel>
+                                                </StackPanel>
+                                            </Border>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+
+                            <!-- 動きのないプロジェクトの知らせ -->
+                            <StackPanel IsVisible="{Binding HasSilenceAlerts}">
+                                <ToggleButton Theme="{StaticResource NoteToggle}" Background="{DynamicResource SoftYellowBg}"
+                                              IsChecked="{Binding IsSilenceAlertsOpen, Mode=TwoWay}"
+                                              AutomationProperties.Name="{Binding SilenceAlertSummary}">
+                                    <DockPanel>
+                                        <ic:SymbolIcon Symbol="Warning" FontSize="20" Margin="0,0,8,0" Foreground="{DynamicResource AppYellow}" />
+                                        <TextBlock Text="{Binding SilenceAlertSummary}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                    </DockPanel>
+                                </ToggleButton>
+                                <ItemsControl ItemsSource="{Binding SilenceAlerts}" IsVisible="{Binding IsSilenceAlertsOpen}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate DataType="models:SilenceAlert">
+                                            <Border Classes="CardInner" Margin="12,0,12,8">
+                                                <StackPanel>
+                                                    <DockPanel>
+                                                        <ic:SymbolIcon Symbol="Warning" Classes="severity" FontSize="20" Margin="0,0,4,0"
+                                                                       Classes.high="{Binding Severity, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static models:SilenceSeverity.High}}"
+                                                                       Classes.medium="{Binding Severity, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static models:SilenceSeverity.Medium}}"
+                                                                       ToolTip.Tip="{Binding Severity}" />
+                                                        <TextBlock Text="{Binding ProjectDisplayName}" ToolTip.Tip="{Binding ProjectDisplayName}" FontSize="14"
+                                                                   FontWeight="SemiBold" LineHeight="20" VerticalAlignment="Center"
+                                                                   TextTrimming="CharacterEllipsis" Foreground="{DynamicResource AppText}" />
+                                                    </DockPanel>
+                                                    <TextBlock Text="{Binding Reason}" FontSize="12" LineHeight="16" TextWrapping="Wrap"
+                                                               Margin="0,4,0,0" Foreground="{DynamicResource AppSubtext0}" />
+                                                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,8,0,0">
+                                                        <Button Classes="TextButton" Content="{DynamicResource Str_Dashboard_Dismiss}"
+                                                                Tag="{Binding}" Click="OnSilenceAlertDismissClick" />
+                                                        <Button Classes="TextButton" Content="{DynamicResource Str_Dashboard_Snooze}"
+                                                                Tag="{Binding}" Click="OnSilenceAlertSnoozeClick" />
+                                                        <Button Classes="SecondaryButton" Background="{DynamicResource AppSurface2}"
+                                                                Margin="8,0,0,0" Content="{DynamicResource Str_Common_Open}" Tag="{Binding}" Click="OnSilenceAlertOpenClick" />
+                                                    </StackPanel>
+                                                </StackPanel>
+                                            </Border>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+
+                            <!-- タスク。上の知らせと一緒にスクロールするので、自分のスクロールは持たない -->
+                            <ListBox x:Name="TodayList" Background="Transparent" BorderThickness="0" Padding="0"
+                                     KeyboardNavigation.TabNavigation="Continue"
+                                     AutomationProperties.Name="{DynamicResource Str_Dashboard_TodayTasks}">
+                                <ListBox.Template>
+                                    <ControlTemplate>
+                                        <ItemsPresenter Name="PART_ItemsPresenter" />
+                                    </ControlTemplate>
+                                </ListBox.Template>
+                                <ListBox.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <StackPanel />
+                                    </ItemsPanelTemplate>
+                                </ListBox.ItemsPanel>
+                                <ListBox.DataTemplates>
+                                    <DataTemplate DataType="local:TodayGroupHeader">
+                                        <StackPanel Orientation="Horizontal" Margin="20,8,20,4">
+                                            <ic:SymbolIcon Symbol="Warning" Classes="lateIcon" Classes.late="{Binding IsOverdue}" FontSize="16"
+                                                           Margin="0,0,4,0" Foreground="{DynamicResource AppRed}" />
+                                            <TextBlock Classes="groupName" Classes.late="{Binding IsOverdue}" Text="{Binding Name}"
+                                                       FontSize="12" LineHeight="16" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                        </StackPanel>
+                                    </DataTemplate>
+                                    <!-- ===== Today: タスク 1 件 ===== -->
+                                    <DataTemplate DataType="svc:TodayQueueTask">
+                                        <Grid ColumnDefinitions="32,*,Auto" Classes.busy="{Binding IsBusy}">
+                                            <Button Classes="IconButton done" Click="OnTodayQueueDoneClick" IsVisible="{Binding CanComplete}"
+                                                    ToolTip.Tip="{DynamicResource Str_Dashboard_MarkAsDone}"
+                                                    AutomationProperties.Name="{DynamicResource Str_Dashboard_MarkAsDone}">
+                                                <ic:SymbolIcon FontSize="20" />
+                                            </Button>
+                                            <Arc Classes="spinner busyRing" HorizontalAlignment="Center" />
+                                            <StackPanel Grid.Column="1" Margin="4,0" VerticalAlignment="Center">
+                                                <TextBlock Classes="taskTitle" Text="{Binding DisplayMainTitle}" FontSize="14" LineHeight="20"
+                                                           TextTrimming="CharacterEllipsis" />
+                                                <TextBlock Classes="taskSub" Text="{Binding DisplaySubText}" FontSize="12" LineHeight="16"
+                                                           TextTrimming="CharacterEllipsis" />
+                                            </StackPanel>
+                                            <TextBlock Grid.Column="2" Classes="tabular due" Text="{Binding DueShortLabel}" FontSize="12"
+                                                       VerticalAlignment="Center" Margin="0,0,8,0" Foreground="{DynamicResource AppSubtext0}" />
+                                            <StackPanel Grid.Column="2" Classes="rowButtons" Orientation="Horizontal">
+                                                <Button Classes="IconButton" Click="OnTodayQueueSnoozeClick"
+                                                        ToolTip.Tip="{DynamicResource Str_Dashboard_SnoozeUntilTomorrow}"
+                                                        AutomationProperties.Name="{DynamicResource Str_Dashboard_SnoozeUntilTomorrow}">
+                                                    <ic:SymbolIcon Symbol="AlertSnooze" FontSize="20" />
+                                                </Button>
+                                                <Button Classes="IconButton" Click="OnTodayQueueOpenAsana" IsVisible="{Binding HasAsanaUrl}"
+                                                        ToolTip.Tip="{DynamicResource Str_Dashboard_OpenInAsana}"
+                                                        AutomationProperties.Name="{DynamicResource Str_Dashboard_OpenInAsana}">
+                                                    <ic:SymbolIcon Symbol="Open" FontSize="20" />
+                                                </Button>
+                                            </StackPanel>
+                                        </Grid>
+                                    </DataTemplate>
+                                </ListBox.DataTemplates>
+                            </ListBox>
+
+                            <TextBlock Text="{Binding TodayMessage}" Margin="20,16" FontSize="14" LineHeight="20" TextWrapping="Wrap"
+                                       Foreground="{DynamicResource AppSubtext0}" IsVisible="{Binding HasTodayMessage}" />
+
+                            <Button Classes="TextButton" HorizontalAlignment="Left" Margin="8,8,8,0"
+                                    Content="{Binding ShowAllButtonLabel}" Command="{Binding ToggleShowAllCommand}"
+                                    IsVisible="{Binding CanToggleShowAll}" />
+
+                            <Grid Height="32" Margin="20,8,8,0" ColumnDefinitions="Auto,*,Auto" IsVisible="{Binding HasSnoozed}">
+                                <ic:SymbolIcon Symbol="AlertSnooze" FontSize="20" Foreground="{DynamicResource AppSubtext0}" />
+                                <TextBlock Grid.Column="1" Text="{Binding SnoozeSummary}" Margin="8,0" FontSize="14"
+                                           VerticalAlignment="Center" Foreground="{DynamicResource AppSubtext0}" />
+                                <Button Grid.Column="2" Classes="TextButton" Content="{DynamicResource Str_Dashboard_UnsnoozeAll}"
+                                        ToolTip.Tip="{DynamicResource Str_Dashboard_UnsnoozeAllTooltip}" Click="OnUnsnoozeAllClick" />
+                            </Grid>
+                        </StackPanel>
+                    </ScrollViewer>
+                </Grid>
+            </Border>
+        </Grid>
+    </Grid>
+</UserControl>

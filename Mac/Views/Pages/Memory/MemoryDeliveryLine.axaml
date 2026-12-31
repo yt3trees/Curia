@@ -1,0 +1,19 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:Curia.ViewModels;assembly=Curia.Core"
+             xmlns:models="clr-namespace:Curia.Models;assembly=Curia.Core"
+             xmlns:services="clr-namespace:Curia.Services;assembly=Curia.Core"
+             xmlns:ic="using:FluentIcons.Avalonia"
+             xmlns:local="using:Curia.Mac.Views.Pages"
+             x:Class="Curia.Mac.Views.Pages.MemoryDeliveryLine"
+             x:DataType="models:MemoryEntry">
+    <!-- 次に AI が読む要約に入るかどうか -->
+    <StackPanel Orientation="Horizontal">
+        <Panel Margin="0,0,4,0" VerticalAlignment="Center">
+            <ic:SymbolIcon Symbol="EyeOff" FontSize="14" Foreground="{DynamicResource AppSubtext0}" IsVisible="{Binding !IsDelivered}"/>
+            <ic:SymbolIcon Symbol="Share" FontSize="14" Foreground="{DynamicResource AppBlue}" IsVisible="{Binding IsDelivered}"/>
+        </Panel>
+        <TextBlock Classes="FieldHint delivery" Classes.on="{Binding IsDelivered}" VerticalAlignment="Center" Margin="0"
+                   local:MemoryUi.TextKey="{Binding Converter={x:Static local:MemoryConverters.DeliveryKey}}"/>
+    </StackPanel>
+</UserControl>

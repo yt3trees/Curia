@@ -7,18 +7,13 @@ using System.Linq;
 using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
-using System.Windows;
-using System.Windows.Controls;
 using CommunityToolkit.Mvvm.ComponentModel;
+using Curia.Platform;
 using CommunityToolkit.Mvvm.Input;
 using CommunityToolkit.Mvvm.Messaging;
-using Wpf.Ui;
-using Wpf.Ui.Controls;
 using Curia.Helpers;
 using Curia.Models;
 using Curia.Services;
-using Curia.Views.Pages;
-using TextBlock = System.Windows.Controls.TextBlock;
 
 namespace Curia.ViewModels;
 
@@ -29,7 +24,6 @@ public partial class CommandPaletteViewModel : ObservableObject
     private readonly SetupViewModel _setupViewModel;
     private readonly TimelineViewModel _timelineViewModel;
     private readonly StandupGeneratorService _standupGeneratorService;
-    private readonly IContentDialogService _contentDialogService;
 
     [ObservableProperty]
     private string searchText = "";
@@ -60,15 +54,13 @@ public partial class CommandPaletteViewModel : ObservableObject
         ProjectDiscoveryService discoveryService,
         SetupViewModel setupViewModel,
         TimelineViewModel timelineViewModel,
-        StandupGeneratorService standupGeneratorService,
-        IContentDialogService contentDialogService)
+        StandupGeneratorService standupGeneratorService)
     {
         _configService = configService;
         _discoveryService = discoveryService;
         _setupViewModel = setupViewModel;
         _timelineViewModel = timelineViewModel;
         _standupGeneratorService = standupGeneratorService;
-        _contentDialogService = contentDialogService;
 
         IsAiEnabled = _configService.LoadSettings().AiEnabled;
         WeakReferenceMessenger.Default.Register<AiEnabledChangedMessage>(this,
@@ -150,16 +142,16 @@ public partial class CommandPaletteViewModel : ObservableObject
     private List<CommandItem> BuildStaticCommands()
     {
         var commands = new List<CommandItem>();
-        AddTabCommand(commands, Loc.Get("Str_Palette_TabDashboard"), typeof(DashboardPage), "Ctrl+1");
-        AddTabCommand(commands, Loc.Get("Str_Palette_TabEditor"), typeof(EditorPage), "Ctrl+2");
-        AddTabCommand(commands, Loc.Get("Str_Palette_TabTimeline"), typeof(TimelinePage), "Ctrl+4");
-        AddTabCommand(commands, Loc.Get("Str_Palette_TabMemory"), typeof(MemoryPage));
-        AddTabCommand(commands, Loc.Get("Str_Palette_TabWiki"), typeof(WikiPage), "Ctrl+5");
-        AddTabCommand(commands, Loc.Get("Str_Palette_TabGitRepos"), typeof(GitReposPage), "Ctrl+6");
-        AddTabCommand(commands, Loc.Get("Str_Palette_TabAsanaSync"), typeof(AsanaSyncPage), "Ctrl+7");
-        AddTabCommand(commands, Loc.Get("Str_Palette_TabAgentHub"), typeof(AgentHubPage), "Ctrl+8");
-        AddTabCommand(commands, Loc.Get("Str_Palette_TabSetup"), typeof(SetupPage));
-        AddTabCommand(commands, Loc.Get("Str_Palette_TabSettings"), typeof(SettingsPage), "Ctrl+9");
+        AddTabCommand(commands, Loc.Get("Str_Palette_TabDashboard"), AppPage.Dashboard, "Ctrl+1");
+        AddTabCommand(commands, Loc.Get("Str_Palette_TabEditor"), AppPage.Editor, "Ctrl+2");
+        AddTabCommand(commands, Loc.Get("Str_Palette_TabTimeline"), AppPage.Timeline, "Ctrl+4");
+        AddTabCommand(commands, Loc.Get("Str_Palette_TabMemory"), AppPage.Memory);
+        AddTabCommand(commands, Loc.Get("Str_Palette_TabWiki"), AppPage.Wiki, "Ctrl+5");
+        AddTabCommand(commands, Loc.Get("Str_Palette_TabGitRepos"), AppPage.GitRepos, "Ctrl+6");
+        AddTabCommand(commands, Loc.Get("Str_Palette_TabAsanaSync"), AppPage.AsanaSync, "Ctrl+7");
+        AddTabCommand(commands, Loc.Get("Str_Palette_TabAgentHub"), AppPage.AgentHub, "Ctrl+8");
+        AddTabCommand(commands, Loc.Get("Str_Palette_TabSetup"), AppPage.Setup);
+        AddTabCommand(commands, Loc.Get("Str_Palette_TabSettings"), AppPage.Settings, "Ctrl+9");
 
         commands.Add(new CommandItem
         {
@@ -197,7 +189,7 @@ public partial class CommandPaletteViewModel : ObservableObject
                 Action = (w) => {
                     _setupViewModel.SelectedTabIndex = 1; // Check tab
                     _setupViewModel.CheckProjectName = proj.Name;
-                    w.RootNavigation.Navigate(typeof(SetupPage));
+                    w.NavigateTo(AppPage.Setup);
                 }
             });
 
@@ -216,7 +208,7 @@ public partial class CommandPaletteViewModel : ObservableObject
                 Label = Loc.Format("Str_Palette_CmdTermFormat", localName),
                 Category = "project",
                 Display = "[>]  " + Loc.Format("Str_Palette_CmdTermFormat", displayName),
-                Action = (w) => OpenTerminalAtPath(localPath)
+                Action = (w) => { if (Directory.Exists(localPath)) OsShell.OpenTerminal(localPath); }
             });
 
             // > dir ProjectName (root)
@@ -225,7 +217,7 @@ public partial class CommandPaletteViewModel : ObservableObject
                 Label = Loc.Format("Str_Palette_CmdDirFormat", localName),
                 Category = "dir",
                 Display = "[dir]  " + Loc.Format("Str_Palette_CmdDirFormat", displayName),
-                Action = (_) => { if (Directory.Exists(localPath)) OpenExplorer(localPath); }
+                Action = (_) => { if (Directory.Exists(localPath)) OsShell.OpenFolder(localPath); }
             });
 
             // dir <subfolder> ProjectName
@@ -246,7 +238,7 @@ public partial class CommandPaletteViewModel : ObservableObject
                     Label = Loc.Format("Str_Palette_CmdDirSubfolderFormat", tag, localName),
                     Category = "dir",
                     Display = $"[dir]  {tag} / {displayName}",
-                    Action = (_) => OpenExplorer(capturedPath)
+                    Action = (_) => OsShell.OpenFolder(capturedPath)
                 });
             }
 
@@ -271,7 +263,7 @@ public partial class CommandPaletteViewModel : ObservableObject
                         _timelineViewModel.SelectedProject = match;
                     else
                         _timelineViewModel.NavigateToProjectKey = proj.HiddenKey;
-                    w.RootNavigation.Navigate(typeof(TimelinePage));
+                    w.NavigateTo(AppPage.Timeline);
                 }
             });
 
@@ -312,10 +304,10 @@ public partial class CommandPaletteViewModel : ObservableObject
         _commandsBuiltTime = DateTime.Now;
 
         // パレットが開いている場合にリストを更新する
-        await System.Windows.Application.Current.Dispatcher.InvokeAsync(UpdateFilter);
+        await AppUi.InvokeAsync(UpdateFilter);
     }
 
-    private void AddTabCommand(List<CommandItem> commands, string label, Type pageType, string shortcut = "")
+    private void AddTabCommand(List<CommandItem> commands, string label, AppPage page, string shortcut = "")
     {
         commands.Add(new CommandItem
         {
@@ -325,7 +317,7 @@ public partial class CommandPaletteViewModel : ObservableObject
             Shortcut = shortcut,
             Action = (w) =>
             {
-                w.RootNavigation.Navigate(pageType);
+                w.NavigateTo(page);
                 w.BringToFront();
             }
         });
@@ -399,79 +391,11 @@ public partial class CommandPaletteViewModel : ObservableObject
     }
 
 
-    private static void OpenExplorer(string folderPath)
-        => Process.Start(new ProcessStartInfo("explorer.exe", $"\"{folderPath}\"") { UseShellExecute = true });
-
-    private void OpenTerminalAtPath(string path)
-    {
-        if (!Directory.Exists(path)) return;
-
-        try
-        {
-            Process.Start(new ProcessStartInfo
-            {
-                FileName = "wt.exe",
-                Arguments = $"-d \"{path}\"",
-                UseShellExecute = true
-            });
-        }
-        catch
-        {
-            try
-            {
-                Process.Start(new ProcessStartInfo
-                {
-                    FileName = "pwsh.exe",
-                    Arguments = $"-NoExit -Command \"Set-Location '{path}'\"",
-                    UseShellExecute = true
-                });
-            }
-            catch
-            {
-                try
-                {
-                    Process.Start(new ProcessStartInfo
-                    {
-                        FileName = "powershell.exe",
-                        Arguments = $"-NoExit -Command \"Set-Location '{path}'\"",
-                        UseShellExecute = true
-                    });
-                }
-                catch { }
-            }
-        }
-    }
-
-    private async Task<string?> ShowResumeDialogAsync(string projectName)
-    {
-        var inputControl = new Wpf.Ui.Controls.TextBox
-        {
-            PlaceholderText = Loc.Get("Str_Palette_ResumePlaceholder"),
-            Margin = new Thickness(0, 8, 0, 0)
-        };
-
-        var dialog = new Wpf.Ui.Controls.ContentDialog
-        {
-            Title = Loc.Format("Str_Palette_ResumeTitleFormat", projectName),
-            Content = new StackPanel
-            {
-                Children = {
-                    new TextBlock { Text = Loc.Get("Str_Palette_ResumePrompt"), Foreground = (System.Windows.Media.Brush)Application.Current.Resources["AppText"] },
-                    inputControl
-                }
-            },
-            PrimaryButtonText = Loc.Get("Str_Common_Ok"),
-            CloseButtonText = Loc.Get("Str_Common_Cancel"),
-            DefaultButton = Wpf.Ui.Controls.ContentDialogButton.Primary
-        };
-
-        var result = await _contentDialogService.ShowAsync(dialog, default);
-        if (result == Wpf.Ui.Controls.ContentDialogResult.Primary)
-        {
-            return inputControl.Text.Trim();
-        }
-        return null;
-    }
+    private static async Task<string?> ShowResumeDialogAsync(string projectName)
+        => (await AppUi.PromptAsync(
+            Loc.Format("Str_Palette_ResumeTitleFormat", projectName),
+            Loc.Get("Str_Palette_ResumePrompt"),
+            Loc.Get("Str_Palette_ResumePlaceholder")))?.Trim();
 
     private void InvokeResumeWork(string projPath, string featureName)
     {
@@ -487,7 +411,7 @@ public partial class CommandPaletteViewModel : ObservableObject
             Directory.CreateDirectory(workDir);
         }
 
-        OpenExplorer(workDir);
-        OpenTerminalAtPath(workDir);
+        OsShell.OpenFolder(workDir);
+        OsShell.OpenTerminal(workDir);
     }
 }

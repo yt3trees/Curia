@@ -716,6 +716,7 @@ public class AgentDeploymentService
 
     private static string ResolvePhysicalPath(string path)
     {
+        if (!OperatingSystem.IsWindows()) return Curia.Platform.OsShell.PhysicalPath(path);
         var fullPath = Path.GetFullPath(path);
         var root = Path.GetPathRoot(fullPath);
         if (string.IsNullOrEmpty(root)) return Path.TrimEndingDirectorySeparator(fullPath);
@@ -747,10 +748,11 @@ public class AgentDeploymentService
     {
         if (string.IsNullOrWhiteSpace(targetSubPath))
             return "";
-        var normalized = targetSubPath.Replace('/', '\\').Trim();
-        while (normalized.StartsWith('\\'))
+        var normalized = targetSubPath.Replace('/', Path.DirectorySeparatorChar)
+            .Replace('\\', Path.DirectorySeparatorChar).Trim();
+        while (normalized.StartsWith(Path.DirectorySeparatorChar))
             normalized = normalized[1..];
-        return normalized.TrimEnd('\\');
+        return normalized.TrimEnd(Path.DirectorySeparatorChar);
     }
 
     private static string NormalizeAgentContent(AgentDefinition def, string content, CliTarget cli)

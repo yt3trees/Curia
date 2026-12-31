@@ -1,0 +1,47 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:Curia.ViewModels;assembly=Curia.Core"
+             xmlns:ic="using:FluentIcons.Avalonia"
+             x:Class="Curia.Mac.Views.Pages.WikiPromptFields"
+             x:DataType="vm:WikiViewModel">
+    <UserControl.Styles>
+        <Style Selector="TextBox.prompt">
+            <Setter Property="AcceptsReturn" Value="True"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+            <Setter Property="VerticalContentAlignment" Value="Top"/>
+            <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Auto"/>
+        </Style>
+    </UserControl.Styles>
+    <DockPanel>
+        <TextBlock x:Name="Heading" DockPanel.Dock="Top" FontSize="17" LineHeight="24" FontWeight="SemiBold" Margin="0,0,0,12"/>
+        <DockPanel DockPanel.Dock="Bottom" Margin="0,16,0,0">
+            <Button DockPanel.Dock="Right" Classes="PrimaryButton" Margin="8,0,0,0" Content="{DynamicResource Str_Wiki_SavePrompts}"
+                    Command="{Binding SavePromptSettingsCommand}" IsEnabled="{Binding !IsPromptReadOnly}"
+                    ToolTip.Tip="{DynamicResource Str_Wiki_SavePromptsTooltip}"/>
+            <Button x:Name="ResetButton" DockPanel.Dock="Right" Classes="SecondaryButton" Margin="16,0,0,0"
+                    Content="{DynamicResource Str_Wiki_ResetPrompts}" IsEnabled="{Binding !IsPromptReadOnly}"
+                    ToolTip.Tip="{DynamicResource Str_Wiki_ResetPromptsTooltip}"/>
+            <TextBlock Text="{Binding PromptStatusText}" ToolTip.Tip="{Binding PromptStatusText}" FontSize="12" LineHeight="16"
+                       TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
+                       AutomationProperties.LiveSetting="Polite" Foreground="{DynamicResource AppSubtext0}" IsVisible="{Binding !IsPromptReadOnly}"/>
+        </DockPanel>
+        <!-- 余白 4 は欄のフォーカス枠の分 -->
+        <ScrollViewer Focusable="False" Margin="-4,0" HorizontalScrollBarVisibility="Disabled">
+            <StackPanel Margin="4,4,4,4">
+                <TextBlock Classes="FieldLabel" Text="{DynamicResource Str_Wiki_SystemPrefix}"/>
+                <TextBox x:Name="Prefix" Classes="InputTextBox prompt" Height="96" IsReadOnly="{Binding IsPromptReadOnly}"
+                         AutomationProperties.Name="{DynamicResource Str_Wiki_SystemPrefix}"/>
+                <StackPanel Orientation="Horizontal" Margin="0,16,0,8">
+                    <ic:SymbolIcon Symbol="LockClosed" FontSize="16" Margin="0,0,4,0" Foreground="{DynamicResource AppSubtext0}"/>
+                    <TextBlock Classes="FieldLabel" Margin="0" Text="{DynamicResource Str_Wiki_DefaultSystemPrompt}"/>
+                </StackPanel>
+                <TextBox x:Name="Default" Classes="InputTextBox prompt" Height="160" IsReadOnly="True"
+                         AutomationProperties.Name="{DynamicResource Str_Wiki_DefaultSystemPromptName}"
+                         ToolTip.Tip="{DynamicResource Str_Wiki_DefaultSystemPromptTooltip}"/>
+                <TextBlock Classes="FieldLabel" Margin="0,16,0,8" Text="{DynamicResource Str_Wiki_SystemSuffix}"/>
+                <TextBox x:Name="Suffix" Classes="InputTextBox prompt" Height="96" IsReadOnly="{Binding IsPromptReadOnly}"
+                         AutomationProperties.Name="{DynamicResource Str_Wiki_SystemSuffix}"/>
+            </StackPanel>
+        </ScrollViewer>
+    </DockPanel>
+</UserControl>

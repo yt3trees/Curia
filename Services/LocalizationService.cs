@@ -8,24 +8,15 @@ namespace Curia.Services;
 /// <summary>
 /// アプリの表示言語 (en / ja) を管理し、Resources/Strings/*.xaml を差し替える。
 /// </summary>
-public class LocalizationService
+public class LocalizationService : ILocalizationService
 {
     private static readonly string[] Areas = ["Common", "Dashboard", "Editor", "Agent", "Dialogs"];
 
     public string CurrentLanguage { get; private set; } = "en";
 
-    /// <summary>
-    /// 言語を正規化する ("ja" で始まる値は "ja"、それ以外は "en")。
-    /// </summary>
-    public static string NormalizeLanguage(string? language)
-        => !string.IsNullOrWhiteSpace(language)
-           && language.TrimStart().StartsWith("ja", StringComparison.OrdinalIgnoreCase)
-            ? "ja"
-            : "en";
-
     public void ApplyLanguage(string language)
     {
-        var normalized = NormalizeLanguage(language);
+        var normalized = Loc.NormalizeLanguage(language);
         CurrentLanguage = normalized;
         Loc.CurrentLanguage = normalized;
         SwapStringDictionaries(normalized);

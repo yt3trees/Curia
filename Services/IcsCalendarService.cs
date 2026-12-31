@@ -143,7 +143,7 @@ public class IcsCalendarService
         return sb.ToString();
     }
 
-    private static IReadOnlyList<OutlookEvent> ParseWeekEvents(
+    internal static IReadOnlyList<OutlookEvent> ParseWeekEvents(
         string icsContent, DateTime weekStart)
     {
         var weekEnd  = weekStart.AddDays(7);
@@ -186,9 +186,9 @@ public class IcsCalendarService
                     continue;
 
                 bool isAllDay = !vEvent.DtStart.HasTime;
-                var end = occ.Period.EndTime != null
-                    ? ToLocal(occ.Period.EndTime, calendar)
-                    : (isAllDay ? start.AddDays(1) : start.AddHours(1));
+                // Ical.Net 5 の Period.EndTime は長さで表された回では null になるので、計算済みの終了時刻を使う
+                var end = occ.Period.EffectiveEndTime is { } endTime ? ToLocal(endTime, calendar) : start;
+                if (end <= start) end = isAllDay ? start.AddDays(1) : start.AddHours(1);
 
                 // 週と重なるか（複数日イベントや週跨ぎ予定を保持）
                 if (start >= weekEnd || end <= weekStart) continue;

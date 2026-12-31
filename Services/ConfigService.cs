@@ -476,9 +476,9 @@ public class ConfigService
     private static AppSettings NormalizeSettings(AppSettings settings)
     {
         // EnvironmentVariables 展開
-        settings.LocalProjectsRoot = Environment.ExpandEnvironmentVariables(settings.LocalProjectsRoot ?? "");
-        settings.CloudSyncRoot = Environment.ExpandEnvironmentVariables(settings.CloudSyncRoot ?? "");
-        settings.ObsidianVaultRoot = Environment.ExpandEnvironmentVariables(settings.ObsidianVaultRoot ?? "");
+        settings.LocalProjectsRoot = Curia.Platform.OsShell.ExpandPath(settings.LocalProjectsRoot ?? "");
+        settings.CloudSyncRoot = Curia.Platform.OsShell.ExpandPath(settings.CloudSyncRoot ?? "");
+        settings.ObsidianVaultRoot = Curia.Platform.OsShell.ExpandPath(settings.ObsidianVaultRoot ?? "");
 
         // デフォルト補正
         settings.Hotkey ??= new HotkeyConfig();
@@ -562,14 +562,14 @@ public class ConfigService
     {
         foreach (var profile in profiles)
         {
-            profile.ClaudeBasePath = Environment.ExpandEnvironmentVariables(profile.ClaudeBasePath ?? "");
-            profile.CodexBasePath = Environment.ExpandEnvironmentVariables(profile.CodexBasePath ?? "");
-            profile.CopilotBasePath = Environment.ExpandEnvironmentVariables(profile.CopilotBasePath ?? "");
-            profile.AntigravityBasePath = Environment.ExpandEnvironmentVariables(profile.AntigravityBasePath ?? "");
-            profile.ClaudeRuleFilePath = Environment.ExpandEnvironmentVariables(profile.ClaudeRuleFilePath ?? "");
-            profile.CodexRuleFilePath = Environment.ExpandEnvironmentVariables(profile.CodexRuleFilePath ?? "");
-            profile.CopilotRuleFilePath = Environment.ExpandEnvironmentVariables(profile.CopilotRuleFilePath ?? "");
-            profile.AntigravityRuleFilePath = Environment.ExpandEnvironmentVariables(profile.AntigravityRuleFilePath ?? "");
+            profile.ClaudeBasePath = Curia.Platform.OsShell.ExpandPath(profile.ClaudeBasePath ?? "");
+            profile.CodexBasePath = Curia.Platform.OsShell.ExpandPath(profile.CodexBasePath ?? "");
+            profile.CopilotBasePath = Curia.Platform.OsShell.ExpandPath(profile.CopilotBasePath ?? "");
+            profile.AntigravityBasePath = Curia.Platform.OsShell.ExpandPath(profile.AntigravityBasePath ?? "");
+            profile.ClaudeRuleFilePath = Curia.Platform.OsShell.ExpandPath(profile.ClaudeRuleFilePath ?? "");
+            profile.CodexRuleFilePath = Curia.Platform.OsShell.ExpandPath(profile.CodexRuleFilePath ?? "");
+            profile.CopilotRuleFilePath = Curia.Platform.OsShell.ExpandPath(profile.CopilotRuleFilePath ?? "");
+            profile.AntigravityRuleFilePath = Curia.Platform.OsShell.ExpandPath(profile.AntigravityRuleFilePath ?? "");
         }
     }
 }

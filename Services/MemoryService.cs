@@ -184,7 +184,10 @@ public sealed partial class MemoryService(ConfigService config, ProjectDiscovery
 
     private static bool ValidId(string? id) => id != null && Regex.IsMatch(id, @"\A[a-zA-Z0-9_-]{1,80}\z");
     private static bool Safe(string? value, int limit) => !string.IsNullOrWhiteSpace(value)
-        && value.Length <= limit && !value.Any(char.IsControl) && !Unsafe.IsMatch(value);
+        && value.Length <= limit && !value.Any(char.IsControl) && !Unsafe.IsMatch(value)
+        // Mac の絶対パスも残さない
+        && (OperatingSystem.IsWindows() || !UnixHomePath.IsMatch(value));
+    internal static readonly Regex UnixHomePath = new(@"(?<![\w.])(?:~|/Users|/home|/Volumes|/private)/");
 
     private static string[] Check(MemoryEvent e, MemoryScope scope, string root)
         => Check(e, scope, [root]);

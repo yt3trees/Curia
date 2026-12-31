@@ -10,7 +10,7 @@ public class MeetingFollowupService : IDisposable
 {
     private readonly OutlookCalendarService _outlookCalendarService;
     private readonly IcsCalendarService _icsCalendarService;
-    private readonly TrayService _trayService;
+    private readonly ITrayService _trayService;
     private readonly ConfigService _configService;
     private readonly ProjectDiscoveryService _discoveryService;
     private readonly TodayQueueService _todayQueueService;
@@ -26,7 +26,7 @@ public class MeetingFollowupService : IDisposable
     public MeetingFollowupService(
         OutlookCalendarService outlookCalendarService,
         IcsCalendarService icsCalendarService,
-        TrayService trayService,
+        ITrayService trayService,
         ConfigService configService,
         ProjectDiscoveryService discoveryService,
         TodayQueueService todayQueueService)

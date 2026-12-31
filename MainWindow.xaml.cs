@@ -20,7 +20,7 @@ using WpfApplication = System.Windows.Application;
 
 namespace Curia;
 
-public partial class MainWindow : FluentWindow
+public partial class MainWindow : FluentWindow, IAppShell
 {
     private readonly IServiceProvider _serviceProvider;
     private readonly HotkeyService _hotkeyService;
@@ -530,7 +530,23 @@ public partial class MainWindow : FluentWindow
         Dispatcher.InvokeAsync(() => _serviceProvider.GetRequiredService<MemoryViewModel>().OpenAsync(project, ws, section));
     }
 
-    internal void ShowErrorToast(string message)
+    public void NavigateTo(AppPage page) => RootNavigation.Navigate(page switch
+    {
+        AppPage.Editor => typeof(EditorPage),
+        AppPage.Schedule => typeof(WeeklySchedulePage),
+        AppPage.Timeline => typeof(TimelinePage),
+        AppPage.Memory => typeof(MemoryPage),
+        AppPage.Wiki => typeof(WikiPage),
+        AppPage.GitRepos => typeof(GitReposPage),
+        AppPage.AsanaSync => typeof(AsanaSyncPage),
+        AppPage.AgentHub => typeof(AgentHubPage),
+        AppPage.AgentChat => typeof(AgentChatPage),
+        AppPage.Setup => typeof(SetupPage),
+        AppPage.Settings => typeof(SettingsPage),
+        _ => typeof(DashboardPage),
+    });
+
+    public void ShowErrorToast(string message)
     {
         if (Dispatcher.CheckAccess())
             _toastService.ShowError(message);

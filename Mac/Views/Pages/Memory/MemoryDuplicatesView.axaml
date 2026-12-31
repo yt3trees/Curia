@@ -1,0 +1,104 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:Curia.ViewModels;assembly=Curia.Core"
+             xmlns:models="clr-namespace:Curia.Models;assembly=Curia.Core"
+             xmlns:services="clr-namespace:Curia.Services;assembly=Curia.Core"
+             xmlns:ic="using:FluentIcons.Avalonia"
+             xmlns:local="using:Curia.Mac.Views.Pages"
+             x:Class="Curia.Mac.Views.Pages.MemoryDuplicatesView"
+             x:DataType="vm:MemoryViewModel">
+    <Grid>
+        <Border Classes="Card" IsVisible="{Binding HasNoConsolidationCandidates}">
+            <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" MaxWidth="440">
+                <TextBlock Text="{DynamicResource Str_Memory_NoDuplicatesTitle}" FontSize="16" FontWeight="SemiBold" HorizontalAlignment="Center"/>
+                <TextBlock Text="{DynamicResource Str_Memory_NoDuplicatesHint}" Classes="FieldHint" HorizontalAlignment="Center"
+                           TextAlignment="Center" TextWrapping="Wrap" Margin="0,8,0,0"/>
+            </StackPanel>
+        </Border>
+
+        <Grid IsVisible="{Binding HasConsolidationCandidates}">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="340" MinWidth="240"/>
+                <ColumnDefinition Width="16"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+
+            <Border Grid.Column="0" Classes="Card" Padding="8">
+                <ListBox Classes="PickList flexRows" ItemsSource="{Binding ConsolidationCandidates}"
+                         SelectedItem="{Binding ConsolidationCandidate, Mode=TwoWay}"
+                         ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate x:DataType="services:ConsolidationCandidate">
+                            <TextBlock Text="{Binding Label}" TextTrimming="CharacterEllipsis"/>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </Border>
+
+            <Border Grid.Column="2" Classes="Card" Padding="16">
+                <Grid>
+                    <TextBlock Text="{DynamicResource Str_Memory_SelectDuplicate}" Classes="FieldHint"
+                               HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding !HasConsolidationCandidate}"/>
+                    <ScrollViewer IsVisible="{Binding HasConsolidationCandidate}" HorizontalScrollBarVisibility="Disabled">
+                        <StackPanel>
+                            <TextBlock Text="{Binding ConsolidationReasonLine}" Classes="FieldHint" TextWrapping="Wrap" Margin="0,0,0,12"/>
+
+                            <Border Classes="CardInner" Margin="0,0,0,8">
+                                <StackPanel>
+                                    <TextBlock Text="{DynamicResource Str_Memory_KeepRecord}" Classes="FieldLabel" Margin="0,0,0,4"/>
+                                    <TextBlock Text="{Binding ConsolidationCandidate.Keep.Text}" TextWrapping="Wrap"/>
+                                    <ItemsControl ItemsSource="{Binding ConsolidationCandidate.Keep.Note.Evidence}" Margin="0,4,0,0">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate x:DataType="x:String">
+                                                <TextBlock Text="{Binding}" FontFamily="Menlo, Consolas, Yu Gothic UI" FontSize="12"
+                                                           Foreground="{DynamicResource AppSubtext0}" TextWrapping="Wrap"/>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </StackPanel>
+                            </Border>
+
+                            <Border Classes="CardInner" Margin="0,0,0,12">
+                                <StackPanel>
+                                    <TextBlock Text="{DynamicResource Str_Memory_FoldRecord}" Classes="FieldLabel" Margin="0,0,0,4"/>
+                                    <TextBlock Text="{Binding ConsolidationCandidate.Fold.Text}" TextWrapping="Wrap"/>
+                                    <ItemsControl ItemsSource="{Binding ConsolidationCandidate.Fold.Note.Evidence}" Margin="0,4,0,0">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate x:DataType="x:String">
+                                                <TextBlock Text="{Binding}" FontFamily="Menlo, Consolas, Yu Gothic UI" FontSize="12"
+                                                           Foreground="{DynamicResource AppSubtext0}" TextWrapping="Wrap"/>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </StackPanel>
+                            </Border>
+
+                            <TextBlock Text="{DynamicResource Str_Memory_MergedText}" Classes="FieldLabel" Margin="0,0,0,4"/>
+                            <TextBox Classes="MultilineTextBox" AcceptsReturn="True" TextWrapping="Wrap" Text="{Binding MergedText}"
+                                     MinHeight="64" MaxHeight="120"/>
+
+                            <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
+                                <Button Classes="SecondaryButton" Content="{DynamicResource Str_Memory_PreviewMerge}"
+                                        Command="{Binding PreviewConsolidationCommand}" IsEnabled="{Binding CanPreviewConsolidation}"/>
+                                <Button Classes="PrimaryButton" Content="{DynamicResource Str_Memory_ConfirmMerge}" Margin="8,0,0,0"
+                                        Command="{Binding ConfirmConsolidationCommand}" IsEnabled="{Binding CanConfirmConsolidation}"/>
+                            </StackPanel>
+
+                            <Border Classes="CardInner" Margin="0,12,0,0" IsVisible="{Binding HasConsolidationPreview}">
+                                <StackPanel>
+                                    <TextBlock Text="{Binding ConsolidationPreview.Summary}" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,0,0,4"/>
+                                    <TextBlock Text="{Binding ConsolidationPreview.ReasonLine}" Classes="FieldHint" TextWrapping="Wrap"/>
+                                    <TextBlock Text="{Binding ConsolidationPreview.KeepLine}" Classes="FieldHint" TextWrapping="Wrap" Margin="0,4,0,0"/>
+                                    <TextBlock Text="{Binding ConsolidationPreview.FoldLine}" Classes="FieldHint" TextWrapping="Wrap" Margin="0,2,0,0"/>
+                                    <TextBlock Text="{DynamicResource Str_Memory_TextToSave}" Classes="FieldLabel" Margin="0,8,0,4"/>
+                                    <TextBox Classes="ReadOnlyTextBox" IsReadOnly="True" AcceptsReturn="True" TextWrapping="Wrap" MaxHeight="96"
+                                             Text="{Binding ConsolidationPreview.MergedText, Mode=OneWay}"/>
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+                    </ScrollViewer>
+                </Grid>
+            </Border>
+        </Grid>
+    </Grid>
+</UserControl>

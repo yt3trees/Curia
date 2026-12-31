@@ -4,8 +4,8 @@ using System.IO;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using System.Windows;
 using CommunityToolkit.Mvvm.ComponentModel;
+using Curia.Platform;
 using CommunityToolkit.Mvvm.Input;
 using CommunityToolkit.Mvvm.Messaging;
 using Curia.Models;
@@ -185,8 +185,8 @@ public partial class GitReposViewModel : ObservableObject
             return new GitRepoJsonEntry
             {
                 Name = r.RepoName,
-                RelativePath = r.RelativePath,
-                RelPath = relPath,
+                RelativePath = OsShell.ToSharedPath(r.RelativePath),
+                RelPath = Path.IsPathRooted(relPath) ? relPath : OsShell.ToSharedPath(relPath),
                 RemoteOrigin = r.RemoteOrigin,
                 Branch = r.Branch,
                 LastCommitDate = r.LastCommitDate,
@@ -243,8 +243,8 @@ public partial class GitReposViewModel : ObservableObject
                 {
                     ProjectName = e.ProjectName,
                     RepoName = e.Name,
-                    RelativePath = e.RelativePath,
-                    FullPath = e.RelPath,
+                    RelativePath = OsShell.FromSharedPath(e.RelativePath),
+                    FullPath = OsShell.FromSharedPath(e.RelPath),
                     RemoteOrigin = e.RemoteOrigin,
                     Branch = e.Branch,
                     LastCommitDate = e.LastCommitDate,
@@ -296,7 +296,7 @@ public partial class GitReposViewModel : ObservableObject
 
         try
         {
-            System.Windows.Clipboard.SetText(sb.ToString());
+            AppUi.SetClipboardText(sb.ToString());
             SetStatus("Str_GitRepos_CloneScriptCopiedFormat", Repos.Count);
         }
         catch (Exception ex)
@@ -324,12 +324,7 @@ public partial class GitReposViewModel : ObservableObject
 
         try
         {
-            Process.Start(new ProcessStartInfo
-            {
-                FileName = "explorer.exe",
-                Arguments = $"\"{resolvedPath}\"",
-                UseShellExecute = true,
-            });
+            OsShell.OpenFolder(resolvedPath);
             SetStatus("Str_GitRepos_OpenedFormat", target.RepoName);
         }
         catch (Exception ex)
@@ -355,9 +350,7 @@ public partial class GitReposViewModel : ObservableObject
             return;
         }
 
-        if (TryStart("wt.exe", $"-d \"{resolvedPath}\"") ||
-            TryStart("pwsh.exe", $"-NoExit -Command \"Set-Location '{resolvedPath}'\"") ||
-            TryStart("powershell.exe", $"-NoExit -Command \"Set-Location '{resolvedPath}'\""))
+        if (OsShell.OpenTerminal(resolvedPath))
         {
             SetStatus("Str_GitRepos_TerminalOpenedFormat", target.RepoName);
             return;
@@ -467,18 +460,5 @@ public partial class GitReposViewModel : ObservableObject
         }
 
         return repo.FullPath;
-    }
-
-    private static bool TryStart(string exe, string args)
-    {
-        try
-        {
-            Process.Start(new ProcessStartInfo(exe, args) { UseShellExecute = true });
-            return true;
-        }
-        catch
-        {
-            return false;
-        }
     }
 }

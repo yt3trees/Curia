@@ -1,7 +1,7 @@
 using System.Collections.ObjectModel;
 using System.Diagnostics;
-using System.Windows.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
+using Curia.Platform;
 
 namespace Curia.Services;
 
@@ -29,7 +29,7 @@ public partial class ToastItem : ObservableObject
     public bool CanAct => !IsBusy;
 
     internal Func<ToastItem, Task>? Action { get; set; }
-    internal DispatcherTimer? Timer { get; set; }
+    internal IUiTimer? Timer { get; set; }
     internal bool IsPaused { get; set; }
 }
 
@@ -91,8 +91,7 @@ public partial class ToastService : ObservableObject
         item.ActionLabel = action == null ? "" : actionLabel;
 
         if (kind != ToastKind.Success || action != null) return;
-        item.Timer = new DispatcherTimer { Interval = SuccessDuration };
-        item.Timer.Tick += (_, _) => Close(item);
+        item.Timer = AppUi.CreateTimer(SuccessDuration, () => Close(item));
         if (!item.IsPaused) item.Timer.Start();
     }
 

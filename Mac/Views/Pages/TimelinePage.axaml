@@ -1,0 +1,390 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:Curia.ViewModels;assembly=Curia.Core"
+             xmlns:ic="using:FluentIcons.Avalonia"
+             x:Class="Curia.Mac.Views.Pages.TimelinePage"
+             x:DataType="vm:TimelineViewModel">
+
+    <UserControl.Styles>
+        <!-- 記録の一覧。行の面は中身が持つ -->
+        <Style Selector="ListBox.entries ListBoxItem" x:DataType="vm:TimelineEntryItem">
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="MinHeight" Value="0"/>
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+            <Setter Property="Focusable" Value="{Binding !IsHeader}"/>
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Panel>
+                        <ContentPresenter Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}"
+                                          HorizontalContentAlignment="Stretch"/>
+                        <Border Name="Focus" BorderBrush="{DynamicResource color.focus}" BorderThickness="2"
+                                IsVisible="False" IsHitTestVisible="False"/>
+                    </Panel>
+                </ControlTemplate>
+            </Setter>
+        </Style>
+        <Style Selector="ListBox.entries ListBoxItem:focus-visible /template/ Border#Focus">
+            <Setter Property="IsVisible" Value="True"/>
+        </Style>
+        <Style Selector="Border.entryRow">
+            <Setter Property="Background" Value="Transparent"/>
+        </Style>
+        <Style Selector="Border.entryRow:pointerover">
+            <Setter Property="Background" Value="{DynamicResource AppRowHover}"/>
+        </Style>
+
+        <!-- グラフのマス -->
+        <Style Selector="Border.cell">
+            <Setter Property="Width" Value="20"/>
+            <Setter Property="Height" Value="16"/>
+            <Setter Property="Margin" Value="0,0,4,0"/>
+            <Setter Property="CornerRadius" Value="4"/>
+            <Setter Property="Background" Value="{DynamicResource AppSurface1}"/>
+        </Style>
+        <Style Selector="Border.cell.active">
+            <Setter Property="Background" Value="{DynamicResource AppSurface2}"/>
+            <Setter Property="Cursor" Value="Hand"/>
+        </Style>
+        <Style Selector="Border.cell.focus">
+            <Setter Property="Background" Value="{DynamicResource SoftBlueBg}"/>
+        </Style>
+        <Style Selector="Border.cell.decision">
+            <Setter Property="Background" Value="{DynamicResource color.accentFill}"/>
+        </Style>
+        <Style Selector="Border.cell > TextBlock">
+            <Setter Property="Foreground" Value="{DynamicResource AppText}"/>
+        </Style>
+        <Style Selector="Border.cell.decision > TextBlock">
+            <Setter Property="Foreground" Value="{DynamicResource color.onFill}"/>
+        </Style>
+
+        <!-- 凡例 -->
+        <Style Selector="Border.legendCell">
+            <Setter Property="Width" Value="16"/>
+            <Setter Property="Height" Value="16"/>
+            <Setter Property="CornerRadius" Value="4"/>
+            <Setter Property="Background" Value="{DynamicResource AppSurface2}"/>
+        </Style>
+        <Style Selector="Border.legendCell > TextBlock">
+            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="LineHeight" Value="16"/>
+            <Setter Property="Foreground" Value="{DynamicResource AppText}"/>
+            <Setter Property="HorizontalAlignment" Value="Center"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+        <Style Selector="TextBlock.legendText">
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="Foreground" Value="{DynamicResource AppText}"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="Margin" Value="4,0,16,0"/>
+        </Style>
+        <Style Selector="Arc.spinner">
+            <Style.Animations>
+                <Animation Duration="0:0:1" IterationCount="INFINITE">
+                    <KeyFrame Cue="0%"><Setter Property="RotateTransform.Angle" Value="0"/></KeyFrame>
+                    <KeyFrame Cue="100%"><Setter Property="RotateTransform.Angle" Value="360"/></KeyFrame>
+                </Animation>
+            </Style.Animations>
+        </Style>
+    </UserControl.Styles>
+
+    <Grid RowDefinitions="56,Auto,*,Auto">
+
+        <!-- ===== 上の帯 ===== -->
+        <Grid Margin="24,0">
+            <TextBlock Text="{DynamicResource Str_Timeline_Title}" FontSize="22" FontWeight="Bold" LineHeight="28"
+                       Foreground="{DynamicResource AppText}" VerticalAlignment="Center"/>
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                <ComboBox Classes="InputComboBox" Width="200"
+                          AutomationProperties.Name="{DynamicResource Str_Timeline_Project}" ToolTip.Tip="{DynamicResource Str_Timeline_Project}"
+                          ItemsSource="{Binding ProjectChoices}"
+                          SelectedItem="{Binding SelectedProjectChoice}"
+                          DisplayMemberBinding="{Binding Label, x:DataType=vm:TimelineProjectChoice}"/>
+                <Border Classes="SegmentTrack" Margin="8,0,0,0" AutomationProperties.Name="{DynamicResource Str_Timeline_Period}">
+                    <StackPanel Orientation="Horizontal">
+                        <RadioButton Classes="SegmentItem" GroupName="TimelinePeriod" Content="{DynamicResource Str_Timeline_Period30}" Tag="30"
+                                     IsChecked="{Binding IsPeriod30, Mode=OneWay}" Click="OnPeriodClick"/>
+                        <RadioButton Classes="SegmentItem" GroupName="TimelinePeriod" Content="{DynamicResource Str_Timeline_Period90}" Tag="90"
+                                     IsChecked="{Binding IsPeriod90, Mode=OneWay}" Click="OnPeriodClick"/>
+                        <RadioButton Classes="SegmentItem" GroupName="TimelinePeriod" Content="{DynamicResource Str_Timeline_PeriodAll}" Tag="0"
+                                     IsChecked="{Binding IsPeriodAll, Mode=OneWay}" Click="OnPeriodClick"/>
+                    </StackPanel>
+                </Border>
+                <Button Classes="IconButton" Margin="8,0,0,0"
+                        ToolTip.Tip="{DynamicResource Str_Timeline_MoreActions}" AutomationProperties.Name="{DynamicResource Str_Timeline_MoreActions}">
+                    <Button.Flyout>
+                        <MenuFlyout Placement="Bottom">
+                            <MenuItem Header="{Binding HiddenMenuLabel}" ToggleType="CheckBox" IsChecked="{Binding ShowHidden, Mode=TwoWay}"/>
+                        </MenuFlyout>
+                    </Button.Flyout>
+                    <ic:SymbolIcon Symbol="MoreHorizontal" FontSize="20"/>
+                </Button>
+            </StackPanel>
+        </Grid>
+
+        <!-- ===== 表示の切り替えと絞り込み ===== -->
+        <DockPanel Grid.Row="1" Margin="24,0,24,12">
+            <Border DockPanel.Dock="Left" Classes="SegmentTrack" VerticalAlignment="Top">
+                <StackPanel Orientation="Horizontal">
+                    <RadioButton Classes="SegmentItem" GroupName="TimelineView" Content="{DynamicResource Str_Timeline_ViewEntries}"
+                                 IsChecked="{Binding !IsGraphView, Mode=OneWay}" Click="OnShowEntriesClick"/>
+                    <RadioButton Classes="SegmentItem" GroupName="TimelineView" Content="{DynamicResource Str_Timeline_ViewGraph}"
+                                 IsChecked="{Binding IsGraphView, Mode=OneWay}" Click="OnShowGraphClick"/>
+                </StackPanel>
+            </Border>
+
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" IsVisible="{Binding IsGraphView}">
+                <TextBlock Text="{DynamicResource Str_Timeline_Scope}" FontSize="14" Foreground="{DynamicResource AppSubtext0}"
+                           VerticalAlignment="Center" Margin="0,0,8,0"/>
+                <ComboBox Classes="InputComboBox" Width="160"
+                          AutomationProperties.Name="{DynamicResource Str_Timeline_Scope}"
+                          ItemsSource="{Binding GraphScopes}" SelectedItem="{Binding SelectedGraphScope}"/>
+            </StackPanel>
+
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" IsVisible="{Binding !IsGraphView}">
+                <ToggleButton Classes="FilterChip" Content="{DynamicResource Str_Timeline_FilterFocus}" IsChecked="{Binding ShowFocus}"/>
+                <ToggleButton Classes="FilterChip" Content="{DynamicResource Str_Timeline_FilterDecision}" IsChecked="{Binding ShowDecision}" Margin="8,0,0,0"/>
+                <ToggleButton Classes="FilterChip" Content="{DynamicResource Str_Timeline_FilterWork}" IsChecked="{Binding ShowWork}" Margin="8,0,0,0"/>
+                <ToggleButton Classes="FilterChip" Content="{DynamicResource Str_Timeline_FilterPomodoro}" IsChecked="{Binding ShowPomodoro}" Margin="8,0,0,0"/>
+            </StackPanel>
+
+            <Grid Margin="8,0,16,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" MaxWidth="240"/>
+                    <ColumnDefinition Width="0"/>
+                </Grid.ColumnDefinitions>
+                <TextBox Classes="InputUiTextBox" Text="{Binding SearchText}" VerticalAlignment="Top"
+                         PlaceholderText="{DynamicResource Str_Timeline_SearchEntries}"
+                         AutomationProperties.Name="{DynamicResource Str_Timeline_SearchEntries}"
+                         IsVisible="{Binding !IsGraphView}">
+                    <TextBox.InnerLeftContent>
+                        <ic:SymbolIcon Symbol="Search" FontSize="16" Margin="8,0,0,0" VerticalAlignment="Center"
+                                       Foreground="{DynamicResource AppSubtext0}"/>
+                    </TextBox.InnerLeftContent>
+                </TextBox>
+            </Grid>
+        </DockPanel>
+
+        <!-- ===== Entries ===== -->
+        <Grid Grid.Row="2" Margin="24,0" IsVisible="{Binding !IsGraphView}">
+            <Border Classes="Card" Padding="0,4,0,12" VerticalAlignment="Top" IsVisible="{Binding !!Entries.Count}">
+                <ListBox Name="TimelineListBox" Classes="entries" ItemsSource="{Binding Entries}" SelectionMode="Single"
+                         Background="Transparent" BorderThickness="0" Padding="0"
+                         ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate x:DataType="vm:TimelineEntryItem">
+                            <Panel>
+                                <!-- 日付の見出し。一覧の1行にして仮想化を保つ -->
+                                <DockPanel Height="32" Margin="16,4,16,0" IsVisible="{Binding IsHeader}">
+                                    <TextBlock DockPanel.Dock="Right" Text="{Binding GapText}" FontSize="12"
+                                               Foreground="{DynamicResource AppSubtext0}" VerticalAlignment="Center"/>
+                                    <TextBlock Text="{Binding DateText}" FontSize="12" FontWeight="SemiBold" FontFeatures="tnum"
+                                               Foreground="{DynamicResource AppSubtext0}" VerticalAlignment="Center"/>
+                                </DockPanel>
+
+                                <!-- 記録の行。押すと下に中身が開く -->
+                                <Border BorderThickness="0,1,0,0" BorderBrush="{DynamicResource AppBorderSubtle}" IsVisible="{Binding !IsHeader}">
+                                    <StackPanel>
+                                        <Border Classes="entryRow" Height="40" Cursor="Hand" Padding="16,0" Tapped="OnEntryRowTapped">
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="120"/>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                </Grid.ColumnDefinitions>
+                                                <StackPanel Orientation="Horizontal">
+                                                    <!-- 種類のアイコン -->
+                                                    <Panel VerticalAlignment="Center" Width="20">
+                                                        <ic:SymbolIcon Symbol="Target" FontSize="20" Foreground="{DynamicResource AppSubtext0}"
+                                                                       IsVisible="{Binding EntryType, Converter={x:Static ObjectConverters.Equal}, ConverterParameter=Focus}"/>
+                                                        <ic:SymbolIcon Symbol="Gavel" FontSize="20" Foreground="{DynamicResource AppSubtext0}"
+                                                                       IsVisible="{Binding EntryType, Converter={x:Static ObjectConverters.Equal}, ConverterParameter=Decision}"/>
+                                                        <ic:SymbolIcon Symbol="Folder" FontSize="20" Foreground="{DynamicResource AppSubtext0}"
+                                                                       IsVisible="{Binding EntryType, Converter={x:Static ObjectConverters.Equal}, ConverterParameter=Work}"/>
+                                                        <ic:SymbolIcon Symbol="Timer" FontSize="20" Foreground="{DynamicResource AppSubtext0}"
+                                                                       IsVisible="{Binding EntryType, Converter={x:Static ObjectConverters.Equal}, ConverterParameter=Pomodoro}"/>
+                                                    </Panel>
+                                                    <TextBlock Text="{Binding EntryTypeLabel}" FontSize="14" Margin="8,0,0,0"
+                                                               Foreground="{DynamicResource AppText}" VerticalAlignment="Center"/>
+                                                </StackPanel>
+                                                <TextBlock Grid.Column="1" Text="{Binding ProjectName}" ToolTip.Tip="{Binding ProjectName}"
+                                                           Width="120" FontSize="14" Margin="0,0,16,0" TextTrimming="CharacterEllipsis"
+                                                           Foreground="{DynamicResource AppText}" VerticalAlignment="Center"
+                                                           IsVisible="{Binding $parent[ListBox].((vm:TimelineViewModel)DataContext).IsCrossProjectMode}"/>
+                                                <TextBlock Grid.Column="2" Text="{Binding Preview}" ToolTip.Tip="{Binding Preview}"
+                                                           FontSize="14" TextTrimming="CharacterEllipsis"
+                                                           Foreground="{DynamicResource AppText}" VerticalAlignment="Center"/>
+                                                <Panel Grid.Column="3" Margin="8,0,0,0" VerticalAlignment="Center">
+                                                    <ic:SymbolIcon Symbol="ChevronRight" FontSize="20" Foreground="{DynamicResource AppSubtext0}"
+                                                                   IsVisible="{Binding !IsExpanded}"/>
+                                                    <ic:SymbolIcon Symbol="ChevronDown" FontSize="20" Foreground="{DynamicResource AppSubtext0}"
+                                                                   IsVisible="{Binding IsExpanded}"/>
+                                                </Panel>
+                                            </Grid>
+                                        </Border>
+                                        <Border Margin="16,0,16,12" Padding="12" CornerRadius="8" Background="{DynamicResource AppBase}"
+                                                IsVisible="{Binding IsExpanded}">
+                                            <StackPanel>
+                                                <ScrollViewer MaxHeight="160" VerticalScrollBarVisibility="Auto"
+                                                              HorizontalScrollBarVisibility="Disabled" IsScrollChainingEnabled="False">
+                                                    <SelectableTextBlock Text="{Binding ExpandedContent}"
+                                                                         FontFamily="JetBrains Mono, SF Mono, Menlo, Cascadia Mono, Consolas, monospace"
+                                                                         FontSize="12" LineHeight="16" Foreground="{DynamicResource AppText}"
+                                                                         TextWrapping="Wrap" Margin="0,0,16,0"/>
+                                                </ScrollViewer>
+                                                <Button Classes="SecondaryButton" Content="{Binding OpenButtonLabel}"
+                                                        Margin="0,12,0,0" HorizontalAlignment="Right" Click="OnOpenEntryInEditor"/>
+                                            </StackPanel>
+                                        </Border>
+                                    </StackPanel>
+                                </Border>
+                            </Panel>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </Border>
+
+            <TextBlock Text="{DynamicResource Str_Timeline_NoEntries}"
+                       FontSize="14" LineHeight="20" TextWrapping="Wrap"
+                       Foreground="{DynamicResource AppSubtext0}"
+                       HorizontalAlignment="Center" VerticalAlignment="Center">
+                <TextBlock.IsVisible>
+                    <MultiBinding Converter="{x:Static BoolConverters.And}">
+                        <Binding Path="!Entries.Count"/>
+                        <Binding Path="!IsLoading"/>
+                    </MultiBinding>
+                </TextBlock.IsVisible>
+            </TextBlock>
+
+            <Arc Width="40" Height="40" StrokeThickness="4" SweepAngle="270" Stroke="{DynamicResource AppBlue}"
+                 HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False"
+                 IsVisible="{Binding IsLoading}" Classes.spinner="{Binding IsLoading}"/>
+        </Grid>
+
+        <!-- ===== Graph ===== -->
+        <Grid Grid.Row="2" Margin="24,0" IsVisible="{Binding IsGraphView}">
+            <Border Classes="Card" VerticalAlignment="Top" IsVisible="{Binding !!HeatmapRows.Count}">
+                <Grid RowDefinitions="24,*,Auto" ColumnDefinitions="128,*">
+
+                    <TextBlock Text="{DynamicResource Str_Timeline_Project}" FontSize="12" Foreground="{DynamicResource AppSubtext0}"/>
+
+                    <ScrollViewer Name="HeatmapHeaderScrollViewer" Grid.Column="1"
+                                  HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled"
+                                  IsHitTestVisible="False" Focusable="False">
+                        <ItemsControl ItemsSource="{Binding HeatmapBuckets}" VerticalAlignment="Top">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <StackPanel Orientation="Horizontal"/>
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="vm:TimelineHeatmapBucketItem">
+                                    <!-- 日付はマスより広いので、隣にはみ出して描く -->
+                                    <Canvas Width="20" Height="16" Margin="0,0,4,0">
+                                        <TextBlock Text="{Binding ShortLabel}" FontSize="12" FontFeatures="tnum"
+                                                   Foreground="{DynamicResource AppSubtext0}"/>
+                                    </Canvas>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+
+                    <ScrollViewer Name="HeatmapProjectScrollViewer" Grid.Row="1"
+                                  HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Hidden">
+                        <!-- 下は横のスクロールバーの分を空ける -->
+                        <ItemsControl ItemsSource="{Binding HeatmapRows}" Margin="0,0,0,12">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="vm:TimelineHeatmapRowItem">
+                                    <TextBlock Text="{Binding ProjectName}" ToolTip.Tip="{Binding ProjectName}"
+                                               Height="24" Margin="0,0,8,0" FontSize="14" LineHeight="20"
+                                               Foreground="{DynamicResource AppText}" TextTrimming="CharacterEllipsis"/>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+
+                    <ScrollViewer Name="HeatmapBodyScrollViewer" Grid.Row="1" Grid.Column="1"
+                                  HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
+                        <!-- 下は横のスクロールバーの分を空ける -->
+                        <ItemsControl ItemsSource="{Binding HeatmapRows}" Margin="0,0,0,12">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="vm:TimelineHeatmapRowItem">
+                                    <ItemsControl ItemsSource="{Binding Cells}" Height="24">
+                                        <ItemsControl.ItemsPanel>
+                                            <ItemsPanelTemplate>
+                                                <StackPanel Orientation="Horizontal" Margin="0,2,0,6"/>
+                                            </ItemsPanelTemplate>
+                                        </ItemsControl.ItemsPanel>
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate x:DataType="vm:TimelineHeatmapCellItem">
+                                                <Border Classes="cell" ToolTip.Tip="{Binding ToolTipText}"
+                                                        PointerReleased="OnHeatmapCellClicked"
+                                                        Classes.active="{Binding !!Count}"
+                                                        Classes.focus="{Binding DominantType, Converter={x:Static ObjectConverters.Equal}, ConverterParameter=Focus}"
+                                                        Classes.decision="{Binding DominantType, Converter={x:Static ObjectConverters.Equal}, ConverterParameter=Decision}">
+                                                    <TextBlock Text="{Binding TypeInitial}" FontSize="11" FontWeight="SemiBold" LineHeight="16"
+                                                               HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                               IsVisible="{Binding !!Count}"/>
+                                                </Border>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+
+                    <!-- 凡例 -->
+                    <WrapPanel Grid.Row="2" Grid.ColumnSpan="2" Margin="0,16,0,0">
+                        <Border Classes="legendCell" Background="{DynamicResource SoftBlueBg}">
+                            <TextBlock Text="{DynamicResource Str_Timeline_InitialFocus}"/>
+                        </Border>
+                        <TextBlock Classes="legendText" Text="{DynamicResource Str_Timeline_FilterFocus}"/>
+                        <Border Classes="legendCell" Background="{DynamicResource color.accentFill}">
+                            <TextBlock Text="{DynamicResource Str_Timeline_InitialDecision}" Foreground="{DynamicResource color.onFill}"/>
+                        </Border>
+                        <TextBlock Classes="legendText" Text="{DynamicResource Str_Timeline_FilterDecision}"/>
+                        <Border Classes="legendCell">
+                            <TextBlock Text="{DynamicResource Str_Timeline_InitialWork}"/>
+                        </Border>
+                        <TextBlock Classes="legendText" Text="{DynamicResource Str_Timeline_FilterWork}"/>
+                        <Border Classes="legendCell">
+                            <TextBlock Text="{DynamicResource Str_Timeline_InitialPomodoro}"/>
+                        </Border>
+                        <TextBlock Classes="legendText" Text="{DynamicResource Str_Timeline_LegendPomodoroOnly}"/>
+                        <TextBlock Classes="legendText" Text="{DynamicResource Str_Timeline_LegendSelectCell}"
+                                   Foreground="{DynamicResource AppSubtext0}"/>
+                    </WrapPanel>
+                </Grid>
+            </Border>
+
+            <TextBlock Text="{Binding GraphEmptyText}"
+                       FontSize="14" LineHeight="20" TextWrapping="Wrap"
+                       Foreground="{DynamicResource AppSubtext0}"
+                       HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False">
+                <TextBlock.IsVisible>
+                    <MultiBinding Converter="{x:Static BoolConverters.And}">
+                        <Binding Path="!HeatmapRows.Count"/>
+                        <Binding Path="!IsGraphLoading"/>
+                    </MultiBinding>
+                </TextBlock.IsVisible>
+            </TextBlock>
+
+            <Arc Width="40" Height="40" StrokeThickness="4" SweepAngle="270" Stroke="{DynamicResource AppBlue}"
+                 HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False"
+                 IsVisible="{Binding IsGraphLoading}" Classes.spinner="{Binding IsGraphLoading}"/>
+        </Grid>
+
+        <!-- ===== 件数 ===== -->
+        <Grid Grid.Row="3" Margin="24,8,24,16">
+            <TextBlock Text="{Binding StatsText}" ToolTip.Tip="{Binding StatsText}"
+                       FontSize="12" LineHeight="16" TextTrimming="CharacterEllipsis"
+                       Foreground="{DynamicResource AppSubtext0}" IsVisible="{Binding !IsGraphView}"/>
+            <TextBlock Text="{Binding GraphStatsText}" ToolTip.Tip="{Binding GraphStatsText}"
+                       FontSize="12" LineHeight="16" TextTrimming="CharacterEllipsis"
+                       Foreground="{DynamicResource AppSubtext0}" IsVisible="{Binding IsGraphView}"/>
+        </Grid>
+    </Grid>
+</UserControl>

@@ -1,0 +1,1082 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:ic="using:FluentIcons.Avalonia">
+
+    <!-- ============================================================
+         Windows 版 Resources/Themes/Unified.Controls.xaml の移植。
+         - 名前付きスタイルはスタイルクラス。クラスが ControlTheme を差し替え、
+           値は ControlTheme 側に置くので、画面側の指定がそのまま勝つ。
+         - hover / pressed は面と内容の間の Border (State) で重ねる。
+         - 色は必ず DynamicResource。
+         ============================================================ -->
+    <Styles.Resources>
+
+        <!-- ===== Buttons ===== -->
+        <ControlTheme x:Key="UnifiedButton" TargetType="Button">
+            <Setter Property="FocusAdorner">
+                <FocusAdornerTemplate>
+                    <Border Margin="-4" CornerRadius="12" BorderThickness="2" BorderBrush="{DynamicResource color.focus}"
+                            AdornerLayer.IsClipEnabled="False" IsHitTestVisible="False" />
+                </FocusAdornerTemplate>
+            </Setter>
+            <Setter Property="Height" Value="32" />
+            <Setter Property="Padding" Value="12,0" />
+            <Setter Property="CornerRadius" Value="8" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Foreground" Value="{DynamicResource AppText}" />
+            <Setter Property="FontSize" Value="14" />
+            <Setter Property="FontWeight" Value="Normal" />
+            <Setter Property="HorizontalContentAlignment" Value="Center" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Panel Background="Transparent">
+                        <Border x:Name="Bd" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="{TemplateBinding CornerRadius}" />
+                        <Border x:Name="State" CornerRadius="{TemplateBinding CornerRadius}" />
+                        <ContentPresenter x:Name="PART_ContentPresenter" Padding="{TemplateBinding Padding}"
+                                          Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}"
+                                          Foreground="{TemplateBinding Foreground}" RecognizesAccessKey="True"
+                                          HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                          VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}" />
+                    </Panel>
+                </ControlTemplate>
+            </Setter>
+            <Style Selector="^:pointerover /template/ Border#State">
+                <Setter Property="Background" Value="{DynamicResource AppGhostHover}" />
+            </Style>
+            <Style Selector="^:pressed /template/ Border#State">
+                <Setter Property="Background" Value="{DynamicResource AppGhostPressed}" />
+            </Style>
+            <Style Selector="^:disabled">
+                <Setter Property="Foreground" Value="{DynamicResource state.disabledText}" />
+            </Style>
+            <Style Selector="^:disabled /template/ Border#Bd">
+                <Setter Property="Background" Value="{DynamicResource state.disabledFill}" />
+                <Setter Property="BorderBrush" Value="Transparent" />
+            </Style>
+            <Style Selector="^:disabled /template/ ContentPresenter#PART_ContentPresenter">
+                <Setter Property="Foreground" Value="{DynamicResource state.disabledText}" />
+            </Style>
+        </ControlTheme>
+
+        <!-- 塗りつぶしは黒を重ねて、白文字のコントラストを保つ -->
+        <ControlTheme x:Key="UnifiedFillButton" TargetType="Button" BasedOn="{StaticResource UnifiedButton}">
+            <Style Selector="^:pointerover /template/ Border#State">
+                <Setter Property="Background" Value="{DynamicResource state.fillHover}" />
+            </Style>
+            <Style Selector="^:pressed /template/ Border#State">
+                <Setter Property="Background" Value="{DynamicResource state.fillPress}" />
+            </Style>
+        </ControlTheme>
+
+        <ControlTheme x:Key="PrimaryButton" TargetType="Button" BasedOn="{StaticResource UnifiedFillButton}">
+            <Setter Property="Background" Value="{DynamicResource color.accentFill}" />
+            <Setter Property="Foreground" Value="{DynamicResource color.onFill}" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+        </ControlTheme>
+        <ControlTheme x:Key="SecondaryButton" TargetType="Button" BasedOn="{StaticResource UnifiedButton}">
+            <Setter Property="Background" Value="{DynamicResource AppPillSurface}" />
+            <Setter Property="Foreground" Value="{DynamicResource AppBlue}" />
+        </ControlTheme>
+        <ControlTheme x:Key="TextButton" TargetType="Button" BasedOn="{StaticResource UnifiedButton}">
+            <Setter Property="Foreground" Value="{DynamicResource AppBlue}" />
+        </ControlTheme>
+        <ControlTheme x:Key="DeleteButton" TargetType="Button" BasedOn="{StaticResource UnifiedFillButton}">
+            <Setter Property="Background" Value="{DynamicResource SoftRedBg}" />
+            <Setter Property="Foreground" Value="{DynamicResource AppRed}" />
+        </ControlTheme>
+        <ControlTheme x:Key="ConfirmDeleteButton" TargetType="Button" BasedOn="{StaticResource UnifiedFillButton}">
+            <Setter Property="Background" Value="{DynamicResource color.errorFill}" />
+            <Setter Property="Foreground" Value="{DynamicResource color.onFill}" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+        </ControlTheme>
+        <ControlTheme x:Key="IconButton" TargetType="Button" BasedOn="{StaticResource UnifiedButton}">
+            <Setter Property="Width" Value="32" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="Foreground" Value="{DynamicResource AppSubtext0}" />
+            <Setter Property="FontSize" Value="20" />
+            <Style Selector="^:pointerover">
+                <Setter Property="Foreground" Value="{DynamicResource AppText}" />
+            </Style>
+            <Style Selector="^:disabled">
+                <Setter Property="Foreground" Value="{DynamicResource state.disabledText}" />
+            </Style>
+        </ControlTheme>
+        <ControlTheme x:Key="LinearGhostIconButton" TargetType="Button" BasedOn="{StaticResource UnifiedButton}">
+            <Setter Property="Height" Value="NaN" />
+            <Setter Property="Padding" Value="8,4" />
+            <Setter Property="Foreground" Value="{DynamicResource AppSubtext0}" />
+            <Style Selector="^:pointerover">
+                <Setter Property="Foreground" Value="{DynamicResource AppText}" />
+            </Style>
+            <Style Selector="^:disabled">
+                <Setter Property="Foreground" Value="{DynamicResource state.disabledText}" />
+            </Style>
+        </ControlTheme>
+        <ControlTheme x:Key="LinearGhostUiButton" TargetType="Button" BasedOn="{StaticResource UnifiedButton}">
+            <Setter Property="Height" Value="NaN" />
+            <Setter Property="Padding" Value="12,4" />
+            <Setter Property="Foreground" Value="{DynamicResource AppSubtext0}" />
+            <Style Selector="^:pointerover">
+                <Setter Property="Foreground" Value="{DynamicResource AppText}" />
+            </Style>
+            <Style Selector="^:disabled">
+                <Setter Property="Foreground" Value="{DynamicResource state.disabledText}" />
+            </Style>
+        </ControlTheme>
+        <ControlTheme x:Key="LinearPillUiButton" TargetType="Button" BasedOn="{StaticResource UnifiedButton}">
+            <Setter Property="Height" Value="NaN" />
+            <Setter Property="Padding" Value="12,6" />
+            <Setter Property="Background" Value="{DynamicResource AppPillSurface}" />
+            <Setter Property="Foreground" Value="{DynamicResource AppBlue}" />
+        </ControlTheme>
+
+        <!-- 何かを開く行 -->
+        <ControlTheme x:Key="RowButton" TargetType="Button">
+            <Setter Property="FocusAdorner">
+                <FocusAdornerTemplate>
+                    <Border Margin="2" CornerRadius="8" BorderThickness="2" BorderBrush="{DynamicResource color.focus}"
+                            AdornerLayer.IsClipEnabled="False" IsHitTestVisible="False" />
+                </FocusAdornerTemplate>
+            </Setter>
+            <Setter Property="Height" Value="48" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Foreground" Value="{DynamicResource AppText}" />
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border BorderThickness="0,1,0,0" BorderBrush="{DynamicResource AppBorderSubtle}" Background="Transparent">
+                        <Border x:Name="State" Background="Transparent">
+                            <ContentPresenter x:Name="PART_ContentPresenter" Margin="16,0" VerticalAlignment="Center"
+                                              Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}"
+                                              Foreground="{TemplateBinding Foreground}"
+                                              HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}" />
+                        </Border>
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+            <Style Selector="^:pointerover /template/ Border#State">
+                <Setter Property="Background" Value="{DynamicResource AppRowHover}" />
+            </Style>
+            <Style Selector="^:pressed /template/ Border#State">
+                <Setter Property="Background" Value="{DynamicResource AppGhostPressed}" />
+            </Style>
+            <Style Selector="^:disabled /template/ ContentPresenter#PART_ContentPresenter">
+                <Setter Property="Foreground" Value="{DynamicResource state.disabledText}" />
+            </Style>
+        </ControlTheme>
+
+        <!-- ===== Inputs ===== -->
+        <!-- 右クリックメニューなどは Fluent のものを引き継ぎ、見た目だけ差し替える -->
+        <ControlTheme x:Key="InputTextBox" TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
+            <Setter Property="Background" Value="{DynamicResource AppBase}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource AppOverlay0}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="8" />
+            <Setter Property="Foreground" Value="{DynamicResource AppText}" />
+            <Setter Property="CaretBrush" Value="{DynamicResource AppText}" />
+            <Setter Property="SelectionBrush" Value="{DynamicResource color.accent}" />
+            <Setter Property="SelectionForegroundBrush" Value="{DynamicResource color.onFill}" />
+            <Setter Property="FontSize" Value="14" />
+            <Setter Property="MinHeight" Value="32" />
+            <Setter Property="Padding" Value="8,4" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+            <Setter Property="ClipToBounds" Value="False" />
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Panel>
+                        <Border x:Name="Ring" Margin="-4" CornerRadius="12" BorderThickness="2" IsVisible="False"
+                                BorderBrush="{DynamicResource color.focus}" IsHitTestVisible="False" />
+                        <Border x:Name="PART_BorderElement" CornerRadius="{TemplateBinding CornerRadius}"
+                                Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}">
+                            <DockPanel>
+                                <ContentPresenter DockPanel.Dock="Left" Content="{TemplateBinding InnerLeftContent}" />
+                                <ContentPresenter DockPanel.Dock="Right" Content="{TemplateBinding InnerRightContent}" />
+                                <ScrollViewer x:Name="PART_ScrollViewer"
+                                              HorizontalScrollBarVisibility="{TemplateBinding (ScrollViewer.HorizontalScrollBarVisibility)}"
+                                              VerticalScrollBarVisibility="{TemplateBinding (ScrollViewer.VerticalScrollBarVisibility)}">
+                                    <Panel Margin="{TemplateBinding Padding}">
+                                        <TextBlock x:Name="PART_Watermark" Opacity="1" Foreground="{DynamicResource AppSubtext0}"
+                                                   Text="{TemplateBinding PlaceholderText}" TextWrapping="{TemplateBinding TextWrapping}"
+                                                   HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                                   VerticalAlignment="{TemplateBinding VerticalContentAlignment}">
+                                            <TextBlock.IsVisible>
+                                                <!-- IME の変換中も案内の文字を消す -->
+                                                <MultiBinding Converter="{x:Static BoolConverters.And}">
+                                                    <Binding ElementName="PART_TextPresenter" Path="PreeditText" Converter="{x:Static StringConverters.IsNullOrEmpty}" />
+                                                    <Binding RelativeSource="{RelativeSource TemplatedParent}" Path="Text" Converter="{x:Static StringConverters.IsNullOrEmpty}" />
+                                                </MultiBinding>
+                                            </TextBlock.IsVisible>
+                                        </TextBlock>
+                                        <TextPresenter x:Name="PART_TextPresenter" Text="{TemplateBinding Text, Mode=TwoWay}"
+                                                       CaretBlinkInterval="{TemplateBinding CaretBlinkInterval}" CaretIndex="{TemplateBinding CaretIndex}"
+                                                       SelectionStart="{TemplateBinding SelectionStart}" SelectionEnd="{TemplateBinding SelectionEnd}"
+                                                       CaretBrush="{TemplateBinding CaretBrush}" SelectionBrush="{TemplateBinding SelectionBrush}"
+                                                       SelectionForegroundBrush="{TemplateBinding SelectionForegroundBrush}"
+                                                       LineHeight="{TemplateBinding LineHeight}" LetterSpacing="{TemplateBinding LetterSpacing}"
+                                                       PasswordChar="{TemplateBinding PasswordChar}" RevealPassword="{TemplateBinding RevealPassword}"
+                                                       TextAlignment="{TemplateBinding TextAlignment}" TextWrapping="{TemplateBinding TextWrapping}"
+                                                       HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                                       VerticalAlignment="{TemplateBinding VerticalContentAlignment}" />
+                                    </Panel>
+                                </ScrollViewer>
+                            </DockPanel>
+                        </Border>
+                    </Panel>
+                </ControlTemplate>
+            </Setter>
+            <Style Selector="^ /template/ Border#PART_BorderElement">
+                <Setter Property="Background" Value="{TemplateBinding Background}" />
+                <Setter Property="BorderBrush" Value="{TemplateBinding BorderBrush}" />
+                <Setter Property="BorderThickness" Value="{TemplateBinding BorderThickness}" />
+            </Style>
+            <Style Selector="^:pointerover /template/ Border#PART_BorderElement">
+                <Setter Property="Background" Value="{TemplateBinding Background}" />
+                <Setter Property="BorderBrush" Value="{TemplateBinding BorderBrush}" />
+                <Setter Property="BorderThickness" Value="{TemplateBinding BorderThickness}" />
+            </Style>
+            <Style Selector="^:focus /template/ Border#PART_BorderElement">
+                <Setter Property="Background" Value="{TemplateBinding Background}" />
+                <Setter Property="BorderBrush" Value="{TemplateBinding BorderBrush}" />
+                <Setter Property="BorderThickness" Value="{TemplateBinding BorderThickness}" />
+            </Style>
+            <Style Selector="^:focus-within /template/ Border#PART_BorderElement">
+                <Setter Property="Background" Value="{TemplateBinding Background}" />
+                <Setter Property="BorderBrush" Value="{TemplateBinding BorderBrush}" />
+                <Setter Property="BorderThickness" Value="{TemplateBinding BorderThickness}" />
+            </Style>
+            <Style Selector="^:focus /template/ Border#Ring">
+                <Setter Property="IsVisible" Value="True" />
+            </Style>
+            <Style Selector="^[IsReadOnly=True] /template/ Border#PART_BorderElement">
+                <Setter Property="Background" Value="Transparent" />
+                <Setter Property="BorderBrush" Value="{DynamicResource AppBorderSubtle}" />
+            </Style>
+            <Style Selector="^:disabled">
+                <Setter Property="Foreground" Value="{DynamicResource state.disabledText}" />
+            </Style>
+            <Style Selector="^:disabled /template/ Border#PART_BorderElement">
+                <Setter Property="Background" Value="{DynamicResource state.disabledFill}" />
+                <Setter Property="BorderBrush" Value="Transparent" />
+            </Style>
+        </ControlTheme>
+
+        <ControlTheme x:Key="MultilineTextBox" TargetType="TextBox" BasedOn="{StaticResource InputTextBox}">
+            <Setter Property="AcceptsReturn" Value="True" />
+            <Setter Property="VerticalContentAlignment" Value="Top" />
+            <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Auto" />
+        </ControlTheme>
+
+        <!-- 読むための長い文章 (ログ、依頼文、エラー)。選択できる -->
+        <ControlTheme x:Key="ReadOnlyTextBox" TargetType="TextBox" BasedOn="{StaticResource InputTextBox}">
+            <Setter Property="IsReadOnly" Value="True" />
+            <Setter Property="AcceptsReturn" Value="True" />
+            <Setter Property="Background" Value="{DynamicResource AppSurface0}" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="CornerRadius" Value="12" />
+            <Setter Property="Padding" Value="12" />
+            <Setter Property="MinHeight" Value="0" />
+            <Setter Property="FontFamily" Value="JetBrains Mono, SF Mono, Menlo, Cascadia Mono, Consolas, monospace" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="LineHeight" Value="16" />
+            <Setter Property="VerticalContentAlignment" Value="Top" />
+            <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Auto" />
+            <Style Selector="^[IsReadOnly=True] /template/ Border#PART_BorderElement">
+                <Setter Property="Background" Value="{TemplateBinding Background}" />
+                <Setter Property="BorderBrush" Value="Transparent" />
+            </Style>
+            <Style Selector="^:disabled /template/ Border#PART_BorderElement">
+                <Setter Property="Background" Value="{TemplateBinding Background}" />
+                <Setter Property="BorderBrush" Value="Transparent" />
+            </Style>
+            <Style Selector="^:focus /template/ Border#Ring">
+                <Setter Property="CornerRadius" Value="16" />
+            </Style>
+        </ControlTheme>
+
+        <ControlTheme x:Key="InputCheckBox" TargetType="CheckBox">
+            <Setter Property="FocusAdorner">
+                <FocusAdornerTemplate>
+                    <Border Margin="-4" CornerRadius="12" BorderThickness="2" BorderBrush="{DynamicResource color.focus}"
+                            AdornerLayer.IsClipEnabled="False" IsHitTestVisible="False" />
+                </FocusAdornerTemplate>
+            </Setter>
+            <Setter Property="Foreground" Value="{DynamicResource AppText}" />
+            <Setter Property="FontSize" Value="14" />
+            <Setter Property="MinHeight" Value="32" />
+            <Setter Property="Padding" Value="8,0,0,0" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <!-- 透明な背景で行全体を押せるようにする -->
+                    <Grid ColumnDefinitions="Auto,*" Background="Transparent">
+                        <Panel Width="16" Height="16" VerticalAlignment="Center">
+                            <Border x:Name="Box" CornerRadius="4" BorderThickness="1" Background="Transparent"
+                                    BorderBrush="{DynamicResource AppOverlay0}" />
+                            <Border x:Name="State" CornerRadius="4" />
+                            <Path x:Name="Check" Width="16" Height="16" Data="M 4,8.5 L 7,11.5 L 12,5" IsVisible="False"
+                                  Stroke="{DynamicResource color.onFill}" StrokeThickness="2" StrokeLineCap="Round" StrokeJoin="Round" />
+                            <Path x:Name="Mixed" Width="16" Height="16" Data="M 4,8 L 12,8" IsVisible="False"
+                                  Stroke="{DynamicResource color.onFill}" StrokeThickness="2" StrokeLineCap="Round" StrokeJoin="Round" />
+                        </Panel>
+                        <ContentPresenter x:Name="PART_ContentPresenter" Grid.Column="1" Margin="{TemplateBinding Padding}"
+                                          Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}"
+                                          Foreground="{TemplateBinding Foreground}" RecognizesAccessKey="True"
+                                          HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                          VerticalAlignment="{TemplateBinding VerticalContentAlignment}" />
+                    </Grid>
+                </ControlTemplate>
+            </Setter>
+            <Style Selector="^:checked /template/ Border#Box">
+                <Setter Property="Background" Value="{DynamicResource color.accentFill}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource color.accentFill}" />
+            </Style>
+            <Style Selector="^:checked /template/ Path#Check">
+                <Setter Property="IsVisible" Value="True" />
+            </Style>
+            <Style Selector="^:indeterminate /template/ Border#Box">
+                <Setter Property="Background" Value="{DynamicResource color.accentFill}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource color.accentFill}" />
+            </Style>
+            <Style Selector="^:indeterminate /template/ Path#Mixed">
+                <Setter Property="IsVisible" Value="True" />
+            </Style>
+            <Style Selector="^:pointerover /template/ Border#State">
+                <Setter Property="Background" Value="{DynamicResource AppGhostHover}" />
+            </Style>
+            <Style Selector="^:pressed /template/ Border#State">
+                <Setter Property="Background" Value="{DynamicResource AppGhostPressed}" />
+            </Style>
+            <Style Selector="^:disabled /template/ Border#Box">
+                <Setter Property="Background" Value="{DynamicResource state.disabledFill}" />
+                <Setter Property="BorderBrush" Value="Transparent" />
+            </Style>
+            <Style Selector="^:disabled /template/ Path">
+                <Setter Property="Stroke" Value="{DynamicResource state.disabledText}" />
+            </Style>
+            <Style Selector="^:disabled /template/ ContentPresenter#PART_ContentPresenter">
+                <Setter Property="Foreground" Value="{DynamicResource state.disabledText}" />
+            </Style>
+        </ControlTheme>
+
+        <!-- ===== Segment: 同じ内容の 2-5 個の見方。SegmentTrack の中に置く ===== -->
+        <ControlTheme x:Key="SegmentItem" TargetType="ToggleButton">
+            <Setter Property="FocusAdorner">
+                <FocusAdornerTemplate>
+                    <Border Margin="-4" CornerRadius="12" BorderThickness="2" BorderBrush="{DynamicResource color.focus}"
+                            AdornerLayer.IsClipEnabled="False" IsHitTestVisible="False" />
+                </FocusAdornerTemplate>
+            </Setter>
+            <Setter Property="Foreground" Value="{DynamicResource AppText}" />
+            <Setter Property="FontSize" Value="14" />
+            <Setter Property="Padding" Value="8,0" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="VerticalAlignment" Value="Stretch" />
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Panel Background="Transparent">
+                        <Border x:Name="Bd" CornerRadius="4" />
+                        <Border x:Name="State" CornerRadius="4" />
+                        <ContentPresenter x:Name="PART_ContentPresenter" Margin="{TemplateBinding Padding}"
+                                          HorizontalAlignment="Center" VerticalAlignment="Center"
+                                          Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}"
+                                          Foreground="{TemplateBinding Foreground}" RecognizesAccessKey="True" />
+                    </Panel>
+                </ControlTemplate>
+            </Setter>
+            <Style Selector="^:checked /template/ Border#Bd">
+                <Setter Property="Background" Value="{DynamicResource SoftBlueBg}" />
+            </Style>
+            <Style Selector="^:checked /template/ ContentPresenter#PART_ContentPresenter">
+                <Setter Property="Foreground" Value="{DynamicResource AppBlue}" />
+                <Setter Property="FontWeight" Value="SemiBold" />
+            </Style>
+            <Style Selector="^:pointerover /template/ Border#State">
+                <Setter Property="Background" Value="{DynamicResource AppGhostHover}" />
+            </Style>
+            <Style Selector="^:pressed /template/ Border#State">
+                <Setter Property="Background" Value="{DynamicResource AppGhostPressed}" />
+            </Style>
+            <Style Selector="^:disabled /template/ ContentPresenter#PART_ContentPresenter">
+                <Setter Property="Foreground" Value="{DynamicResource state.disabledText}" />
+            </Style>
+        </ControlTheme>
+
+        <!-- ===== Chip: 組み合わせられる絞り込み。選択 = チェック + SoftBlueBg ===== -->
+        <ControlTheme x:Key="FilterChip" TargetType="ToggleButton">
+            <Setter Property="FocusAdorner">
+                <FocusAdornerTemplate>
+                    <Border Margin="-4" CornerRadius="12" BorderThickness="2" BorderBrush="{DynamicResource color.focus}"
+                            AdornerLayer.IsClipEnabled="False" IsHitTestVisible="False" />
+                </FocusAdornerTemplate>
+            </Setter>
+            <Setter Property="Background" Value="{DynamicResource AppPillSurface}" />
+            <Setter Property="Foreground" Value="{DynamicResource AppText}" />
+            <Setter Property="FontSize" Value="14" />
+            <Setter Property="Height" Value="32" />
+            <Setter Property="Padding" Value="8,0" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Panel Background="Transparent">
+                        <Border x:Name="Bd" CornerRadius="8" Background="{TemplateBinding Background}" />
+                        <Border x:Name="State" CornerRadius="8" />
+                        <StackPanel Orientation="Horizontal" Margin="{TemplateBinding Padding}"
+                                    HorizontalAlignment="Center" VerticalAlignment="Center">
+                            <Path x:Name="Check" Width="16" Height="16" Margin="0,0,4,0" Data="M 4,8.5 L 7,11.5 L 12,5" IsVisible="False"
+                                  VerticalAlignment="Center" Stroke="{DynamicResource AppBlue}" StrokeThickness="2" StrokeLineCap="Round" StrokeJoin="Round" />
+                            <ContentPresenter x:Name="PART_ContentPresenter" VerticalAlignment="Center"
+                                              Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}"
+                                              Foreground="{TemplateBinding Foreground}" RecognizesAccessKey="True" />
+                        </StackPanel>
+                    </Panel>
+                </ControlTemplate>
+            </Setter>
+            <Style Selector="^:checked /template/ Border#Bd">
+                <Setter Property="Background" Value="{DynamicResource SoftBlueBg}" />
+            </Style>
+            <Style Selector="^:checked /template/ Path#Check">
+                <Setter Property="IsVisible" Value="True" />
+            </Style>
+            <Style Selector="^:checked /template/ ContentPresenter#PART_ContentPresenter">
+                <Setter Property="Foreground" Value="{DynamicResource AppBlue}" />
+            </Style>
+            <Style Selector="^:pointerover /template/ Border#State">
+                <Setter Property="Background" Value="{DynamicResource AppGhostHover}" />
+            </Style>
+            <Style Selector="^:pressed /template/ Border#State">
+                <Setter Property="Background" Value="{DynamicResource AppGhostPressed}" />
+            </Style>
+            <Style Selector="^:disabled /template/ Border#Bd">
+                <Setter Property="Background" Value="{DynamicResource state.disabledFill}" />
+            </Style>
+            <Style Selector="^:disabled /template/ Path#Check">
+                <Setter Property="Stroke" Value="{DynamicResource state.disabledText}" />
+            </Style>
+            <Style Selector="^:disabled /template/ ContentPresenter#PART_ContentPresenter">
+                <Setter Property="Foreground" Value="{DynamicResource state.disabledText}" />
+            </Style>
+        </ControlTheme>
+
+        <!-- ===== Rows ===== -->
+        <!-- クラスなしの ListBoxItem。Fluent の青い選択色は使わない -->
+        <ControlTheme x:Key="{x:Type ListBoxItem}" TargetType="ListBoxItem">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Padding" Value="12,9,12,12" />
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <ContentPresenter x:Name="PART_ContentPresenter" Padding="{TemplateBinding Padding}"
+                                      Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                                      BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="{TemplateBinding CornerRadius}"
+                                      Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}"
+                                      HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                      VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}" />
+                </ControlTemplate>
+            </Setter>
+            <Style Selector="^:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+                <Setter Property="Background" Value="{DynamicResource AppGhostHover}" />
+            </Style>
+            <Style Selector="^:selected /template/ ContentPresenter#PART_ContentPresenter">
+                <Setter Property="Background" Value="{DynamicResource SoftBlueBg}" />
+            </Style>
+        </ControlTheme>
+
+        <!-- 表の行。1 行は 40。2 行なら Height を 48 か 56 にする -->
+        <ControlTheme x:Key="TableRow" TargetType="ListBoxItem">
+            <Setter Property="FocusAdorner">
+                <FocusAdornerTemplate>
+                    <Border Margin="2" CornerRadius="8" BorderThickness="2" BorderBrush="{DynamicResource color.focus}"
+                            AdornerLayer.IsClipEnabled="False" IsHitTestVisible="False" />
+                </FocusAdornerTemplate>
+            </Setter>
+            <Setter Property="Height" Value="40" />
+            <Setter Property="Padding" Value="8,0" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+            <Setter Property="Foreground" Value="{DynamicResource AppText}" />
+            <Setter Property="FontSize" Value="14" />
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border BorderThickness="0,1,0,0" BorderBrush="{DynamicResource AppBorderSubtle}">
+                        <Panel Background="Transparent">
+                            <Border x:Name="Bd" Background="{TemplateBinding Background}" />
+                            <Border x:Name="State" />
+                            <Border x:Name="Mark" Width="4" HorizontalAlignment="Left" IsVisible="False"
+                                    Background="{DynamicResource color.accent}" />
+                            <ContentPresenter x:Name="PART_ContentPresenter" Margin="{TemplateBinding Padding}"
+                                              HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                              VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}"
+                                              Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}"
+                                              Foreground="{TemplateBinding Foreground}" />
+                        </Panel>
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+            <Style Selector="^:pointerover /template/ Border#State">
+                <Setter Property="Background" Value="{DynamicResource AppRowHover}" />
+            </Style>
+            <Style Selector="^:selected /template/ Border#Bd">
+                <Setter Property="Background" Value="{DynamicResource SoftBlueBg}" />
+            </Style>
+            <Style Selector="^:selected /template/ Border#Mark">
+                <Setter Property="IsVisible" Value="True" />
+            </Style>
+            <Style Selector="^:selected:pointerover /template/ Border#State">
+                <Setter Property="Background" Value="{DynamicResource AppGhostHover}" />
+            </Style>
+        </ControlTheme>
+
+        <!-- 小窓の選択一覧。色だけに頼らずチェックも出す -->
+        <ControlTheme x:Key="PickRow" TargetType="ListBoxItem">
+            <Setter Property="FocusAdorner">
+                <FocusAdornerTemplate>
+                    <Border Margin="2" CornerRadius="8" BorderThickness="2" BorderBrush="{DynamicResource color.focus}"
+                            AdornerLayer.IsClipEnabled="False" IsHitTestVisible="False" />
+                </FocusAdornerTemplate>
+            </Setter>
+            <Setter Property="Height" Value="40" />
+            <Setter Property="Padding" Value="8,0" />
+            <Setter Property="Foreground" Value="{DynamicResource AppText}" />
+            <Setter Property="FontSize" Value="14" />
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Panel Background="Transparent">
+                        <Border x:Name="Bd" CornerRadius="8" />
+                        <Border x:Name="State" CornerRadius="8" />
+                        <DockPanel Margin="{TemplateBinding Padding}">
+                            <!-- 非選択でも幅を確保する (WPF の Hidden) -->
+                            <Path x:Name="Check" DockPanel.Dock="Right" Width="16" Height="16" Margin="8,0,0,0" Opacity="0"
+                                  Data="M 4,8.5 L 7,11.5 L 12,5" VerticalAlignment="Center" Stroke="{DynamicResource AppBlue}" StrokeThickness="2" StrokeLineCap="Round" StrokeJoin="Round" />
+                            <ContentPresenter x:Name="PART_ContentPresenter" VerticalAlignment="Center"
+                                              Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}"
+                                              Foreground="{TemplateBinding Foreground}" />
+                        </DockPanel>
+                    </Panel>
+                </ControlTemplate>
+            </Setter>
+            <Style Selector="^:selected /template/ Border#Bd">
+                <Setter Property="Background" Value="{DynamicResource SoftBlueBg}" />
+            </Style>
+            <Style Selector="^:selected /template/ Path#Check">
+                <Setter Property="Opacity" Value="1" />
+            </Style>
+            <Style Selector="^:pointerover /template/ Border#State">
+                <Setter Property="Background" Value="{DynamicResource AppGhostHover}" />
+            </Style>
+        </ControlTheme>
+
+        <!-- コマンドパレットの行 -->
+        <ControlTheme x:Key="CommandRow" TargetType="ListBoxItem">
+            <Setter Property="Height" Value="40" />
+            <Setter Property="Focusable" Value="False" />
+            <Setter Property="Foreground" Value="{DynamicResource AppText}" />
+            <Setter Property="FontSize" Value="14" />
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Panel Background="Transparent">
+                        <Border x:Name="Bd" CornerRadius="8" />
+                        <Border x:Name="State" CornerRadius="8" />
+                        <ContentPresenter x:Name="PART_ContentPresenter" Margin="8,0" VerticalAlignment="Center"
+                                              Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}"
+                                              Foreground="{TemplateBinding Foreground}" />
+                    </Panel>
+                </ControlTemplate>
+            </Setter>
+            <Style Selector="^:selected /template/ Border#Bd">
+                <Setter Property="Background" Value="{DynamicResource SoftBlueBg}" />
+            </Style>
+            <Style Selector="^:pointerover /template/ Border#State">
+                <Setter Property="Background" Value="{DynamicResource AppGhostHover}" />
+            </Style>
+        </ControlTheme>
+
+        <!-- 内容の横に縦に並ぶ項目。選択 = 薄い青 + 左の印 -->
+        <ControlTheme x:Key="SideRow" TargetType="ListBoxItem">
+            <Setter Property="FocusAdorner">
+                <FocusAdornerTemplate>
+                    <Border Margin="2" CornerRadius="8" BorderThickness="2" BorderBrush="{DynamicResource color.focus}"
+                            AdornerLayer.IsClipEnabled="False" IsHitTestVisible="False" />
+                </FocusAdornerTemplate>
+            </Setter>
+            <Setter Property="Height" Value="40" />
+            <Setter Property="Margin" Value="0,0,0,4" />
+            <Setter Property="Foreground" Value="{DynamicResource AppText}" />
+            <Setter Property="FontSize" Value="14" />
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Panel Background="Transparent">
+                        <Border x:Name="Bd" CornerRadius="8" />
+                        <Border x:Name="State" CornerRadius="8" />
+                        <Border x:Name="Mark" Width="4" Height="16" CornerRadius="2" HorizontalAlignment="Left"
+                                Background="{DynamicResource color.accent}" IsVisible="False" />
+                        <ContentPresenter x:Name="PART_ContentPresenter" Margin="12,0" VerticalAlignment="Center"
+                                              Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}"
+                                              Foreground="{TemplateBinding Foreground}" />
+                    </Panel>
+                </ControlTemplate>
+            </Setter>
+            <Style Selector="^:pointerover /template/ Border#State">
+                <Setter Property="Background" Value="{DynamicResource AppGhostHover}" />
+            </Style>
+            <Style Selector="^:selected /template/ Border#Bd">
+                <Setter Property="Background" Value="{DynamicResource SoftBlueBg}" />
+            </Style>
+            <Style Selector="^:selected /template/ Border#Mark">
+                <Setter Property="IsVisible" Value="True" />
+            </Style>
+        </ControlTheme>
+
+        <!-- ===== Tree row: 高さ 32。子は 16 ずつ下げる ===== -->
+        <ControlTheme x:Key="TreeChevron" TargetType="ToggleButton">
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border Background="Transparent">
+                        <Panel>
+                            <ic:SymbolIcon x:Name="Closed" Symbol="ChevronRight" FontSize="16" Foreground="{DynamicResource AppSubtext0}"
+                                           HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            <ic:SymbolIcon x:Name="Open" Symbol="ChevronDown" FontSize="16" Foreground="{DynamicResource AppSubtext0}"
+                                           HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="False" />
+                        </Panel>
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+            <Style Selector="^:checked /template/ ic|SymbolIcon#Closed">
+                <Setter Property="IsVisible" Value="False" />
+            </Style>
+            <Style Selector="^:checked /template/ ic|SymbolIcon#Open">
+                <Setter Property="IsVisible" Value="True" />
+            </Style>
+        </ControlTheme>
+
+        <ControlTheme x:Key="TreeRow" TargetType="TreeViewItem">
+            <Setter Property="FocusAdorner" Value="{x:Null}" />
+            <Setter Property="Foreground" Value="{DynamicResource AppText}" />
+            <Setter Property="FontSize" Value="14" />
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <StackPanel>
+                        <Panel x:Name="Row" Height="32" Background="Transparent">
+                            <Border x:Name="Bd" CornerRadius="8" />
+                            <Border x:Name="State" CornerRadius="8" />
+                            <DockPanel Margin="8,0">
+                                <ToggleButton x:Name="PART_ExpandCollapseChevron" Theme="{StaticResource TreeChevron}"
+                                              Width="16" Margin="0,0,4,0" Focusable="False" ClickMode="Press"
+                                              AutomationProperties.Name="Expand or collapse"
+                                              IsChecked="{TemplateBinding IsExpanded, Mode=TwoWay}" />
+                                <ContentPresenter x:Name="PART_HeaderPresenter" VerticalAlignment="Center"
+                                                  Content="{TemplateBinding Header}" ContentTemplate="{TemplateBinding HeaderTemplate}"
+                                                  Foreground="{TemplateBinding Foreground}" />
+                            </DockPanel>
+                        </Panel>
+                        <ItemsPresenter x:Name="PART_ItemsPresenter" Margin="16,0,0,0" ItemsPanel="{TemplateBinding ItemsPanel}"
+                                        IsVisible="{TemplateBinding IsExpanded}" />
+                    </StackPanel>
+                </ControlTemplate>
+            </Setter>
+            <Style Selector="^:selected">
+                <Setter Property="Foreground" Value="{DynamicResource AppBlue}" />
+            </Style>
+            <Style Selector="^:selected /template/ Border#Bd">
+                <Setter Property="Background" Value="{DynamicResource SoftBlueBg}" />
+            </Style>
+            <Style Selector="^ /template/ Panel#Row:pointerover > Border#State">
+                <Setter Property="Background" Value="{DynamicResource AppGhostHover}" />
+            </Style>
+            <!-- 子がないときは場所を残して隠す -->
+            <Style Selector="^:empty /template/ ToggleButton#PART_ExpandCollapseChevron">
+                <Setter Property="Opacity" Value="0" />
+                <Setter Property="IsHitTestVisible" Value="False" />
+            </Style>
+        </ControlTheme>
+
+        <!-- ===== 40 の 1 行。押すと中身が開く ===== -->
+        <ControlTheme x:Key="FoldHeader" TargetType="ToggleButton">
+            <Setter Property="FocusAdorner">
+                <FocusAdornerTemplate>
+                    <Border Margin="2" CornerRadius="8" BorderThickness="2" BorderBrush="{DynamicResource color.focus}"
+                            AdornerLayer.IsClipEnabled="False" IsHitTestVisible="False" />
+                </FocusAdornerTemplate>
+            </Setter>
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border x:Name="State" CornerRadius="12" Background="Transparent">
+                        <DockPanel Margin="12,0">
+                            <Panel DockPanel.Dock="Right" Margin="8,0,0,0" VerticalAlignment="Center">
+                                <ic:SymbolIcon x:Name="Closed" Symbol="ChevronRight" FontSize="16" Foreground="{DynamicResource AppSubtext0}" />
+                                <ic:SymbolIcon x:Name="Open" Symbol="ChevronDown" FontSize="16" Foreground="{DynamicResource AppSubtext0}" IsVisible="False" />
+                            </Panel>
+                            <ContentPresenter x:Name="PART_ContentPresenter" VerticalAlignment="Center"
+                                              Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}" />
+                        </DockPanel>
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+            <Style Selector="^:checked /template/ ic|SymbolIcon#Closed">
+                <Setter Property="IsVisible" Value="False" />
+            </Style>
+            <Style Selector="^:checked /template/ ic|SymbolIcon#Open">
+                <Setter Property="IsVisible" Value="True" />
+            </Style>
+            <Style Selector="^:pointerover /template/ Border#State">
+                <Setter Property="Background" Value="{DynamicResource AppGhostHover}" />
+            </Style>
+            <Style Selector="^:pressed /template/ Border#State">
+                <Setter Property="Background" Value="{DynamicResource AppGhostPressed}" />
+            </Style>
+        </ControlTheme>
+
+        <ControlTheme x:Key="FoldRow" TargetType="Expander">
+            <Setter Property="Background" Value="{DynamicResource AppSurface0}" />
+            <Setter Property="Foreground" Value="{DynamicResource AppText}" />
+            <Setter Property="Focusable" Value="False" />
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border Background="{TemplateBinding Background}" CornerRadius="12">
+                        <StackPanel>
+                            <ToggleButton Theme="{StaticResource FoldHeader}" Height="40" HorizontalAlignment="Stretch"
+                                          Content="{TemplateBinding Header}" ContentTemplate="{TemplateBinding HeaderTemplate}"
+                                          AutomationProperties.Name="{TemplateBinding AutomationProperties.Name}"
+                                          IsChecked="{TemplateBinding IsExpanded, Mode=TwoWay}" />
+                            <ContentPresenter x:Name="PART_ContentPresenter" Margin="12,4,12,12"
+                                              Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}"
+                                              IsVisible="{TemplateBinding IsExpanded}" />
+                        </StackPanel>
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+        </ControlTheme>
+    </Styles.Resources>
+
+    <!-- ============================================================
+         クラスと ControlTheme の対応
+         ============================================================ -->
+    <Style Selector="Button.PrimaryButton">
+        <Setter Property="Theme" Value="{StaticResource PrimaryButton}" />
+    </Style>
+    <Style Selector="Button.SecondaryButton">
+        <Setter Property="Theme" Value="{StaticResource SecondaryButton}" />
+    </Style>
+    <Style Selector="Button.TextButton">
+        <Setter Property="Theme" Value="{StaticResource TextButton}" />
+    </Style>
+    <Style Selector="Button.DeleteButton">
+        <Setter Property="Theme" Value="{StaticResource DeleteButton}" />
+    </Style>
+    <Style Selector="Button.ConfirmDeleteButton">
+        <Setter Property="Theme" Value="{StaticResource ConfirmDeleteButton}" />
+    </Style>
+    <Style Selector="Button.IconButton">
+        <Setter Property="Theme" Value="{StaticResource IconButton}" />
+    </Style>
+    <Style Selector="Button.LinearGhostIconButton">
+        <Setter Property="Theme" Value="{StaticResource LinearGhostIconButton}" />
+    </Style>
+    <Style Selector="Button.LinearGhostUiButton">
+        <Setter Property="Theme" Value="{StaticResource LinearGhostUiButton}" />
+    </Style>
+    <Style Selector="Button.LinearPillUiButton">
+        <Setter Property="Theme" Value="{StaticResource LinearPillUiButton}" />
+    </Style>
+    <Style Selector="Button.RowButton">
+        <Setter Property="Theme" Value="{StaticResource RowButton}" />
+    </Style>
+    <Style Selector="TextBox.InputTextBox">
+        <Setter Property="Theme" Value="{StaticResource InputTextBox}" />
+    </Style>
+    <Style Selector="TextBox.MultilineTextBox">
+        <Setter Property="Theme" Value="{StaticResource MultilineTextBox}" />
+    </Style>
+    <Style Selector="TextBox.ReadOnlyTextBox">
+        <Setter Property="Theme" Value="{StaticResource ReadOnlyTextBox}" />
+    </Style>
+    <Style Selector="TextBox.InputUiTextBox, TextBox.InputPasswordBox">
+        <Setter Property="Theme" Value="{StaticResource InputTextBox}" />
+    </Style>
+    <Style Selector="CheckBox.InputCheckBox">
+        <Setter Property="Theme" Value="{StaticResource InputCheckBox}" />
+    </Style>
+    <Style Selector=":is(ToggleButton).SegmentItem">
+        <Setter Property="Theme" Value="{StaticResource SegmentItem}" />
+    </Style>
+    <Style Selector="ToggleButton.FilterChip">
+        <Setter Property="Theme" Value="{StaticResource FilterChip}" />
+    </Style>
+    <Style Selector="ListBoxItem.TableRow, ListBox.TableRow > ListBoxItem">
+        <Setter Property="Theme" Value="{StaticResource TableRow}" />
+    </Style>
+    <Style Selector="ListBoxItem.TableDataGridRow, ListBox.TableDataGridRow > ListBoxItem">
+        <Setter Property="Theme" Value="{StaticResource TableRow}" />
+    </Style>
+    <Style Selector="ListBoxItem.PickRow, ListBox.PickRow > ListBoxItem">
+        <Setter Property="Theme" Value="{StaticResource PickRow}" />
+    </Style>
+    <Style Selector="ListBoxItem.CommandRow, ListBox.CommandRow > ListBoxItem">
+        <Setter Property="Theme" Value="{StaticResource CommandRow}" />
+    </Style>
+    <Style Selector="ListBoxItem.SideRow, ListBox.SideRow > ListBoxItem">
+        <Setter Property="Theme" Value="{StaticResource SideRow}" />
+    </Style>
+    <Style Selector="ListBox.PickList > ListBoxItem">
+        <Setter Property="Theme" Value="{StaticResource PickRow}" />
+    </Style>
+    <Style Selector="TreeViewItem.TreeRow, TreeView.TreeRow TreeViewItem">
+        <Setter Property="Theme" Value="{StaticResource TreeRow}" />
+    </Style>
+    <Style Selector="Expander.FoldRow">
+        <Setter Property="Theme" Value="{StaticResource FoldRow}" />
+    </Style>
+
+    <!-- ===== Input の残り (Fluent のテンプレートを使う) ===== -->
+    <Style Selector="ComboBox.InputComboBox">
+        <Setter Property="Background" Value="{DynamicResource AppBase}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource AppOverlay0}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="8" />
+        <Setter Property="Foreground" Value="{DynamicResource AppText}" />
+        <Setter Property="FontSize" Value="14" />
+        <Setter Property="Padding" Value="8,6,8,5" />
+        <Setter Property="MinHeight" Value="32" />
+        <Setter Property="HorizontalAlignment" Value="Stretch" />
+    </Style>
+    <Style Selector="ComboBox.InputComboBox">
+        <Setter Property="FocusAdorner">
+            <FocusAdornerTemplate>
+                <Border Margin="-4" CornerRadius="12" BorderThickness="2" BorderBrush="{DynamicResource color.focus}"
+                        AdornerLayer.IsClipEnabled="False" IsHitTestVisible="False" />
+            </FocusAdornerTemplate>
+        </Setter>
+    </Style>
+    <Style Selector="ComboBox.InputComboBox /template/ Border#Background">
+        <Setter Property="Background" Value="{DynamicResource AppBase}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource AppOverlay0}" />
+        <Setter Property="BorderThickness" Value="1" />
+    </Style>
+    <Style Selector="ComboBox.InputComboBox:pointerover /template/ Border#Background">
+        <Setter Property="Background" Value="{DynamicResource AppBase}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource AppOverlay0}" />
+        <Setter Property="BorderThickness" Value="1" />
+    </Style>
+    <Style Selector="ComboBox.InputComboBox:pressed /template/ Border#Background">
+        <Setter Property="Background" Value="{DynamicResource AppBase}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource AppOverlay0}" />
+        <Setter Property="BorderThickness" Value="1" />
+    </Style>
+    <Style Selector="ComboBox.InputComboBox:focus-visible /template/ Border#Background">
+        <Setter Property="Background" Value="{DynamicResource AppBase}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource AppOverlay0}" />
+        <Setter Property="BorderThickness" Value="1" />
+    </Style>
+    <Style Selector="ComboBox.InputComboBox:dropdownopen /template/ Border#Background">
+        <Setter Property="Background" Value="{DynamicResource AppBase}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource AppOverlay0}" />
+        <Setter Property="BorderThickness" Value="1" />
+    </Style>
+    <Style Selector="ComboBox.InputComboBox:pointerover /template/ Border#Background">
+        <Setter Property="Background" Value="{DynamicResource AppSurface0Hover}" />
+    </Style>
+    <Style Selector="ComboBox.InputComboBox /template/ Border#HighlightBackground">
+        <Setter Property="IsVisible" Value="False" />
+    </Style>
+    <Style Selector="ComboBox.InputComboBox:disabled /template/ Border#Background">
+        <Setter Property="Background" Value="{DynamicResource state.disabledFill}" />
+        <Setter Property="BorderBrush" Value="Transparent" />
+    </Style>
+    <Style Selector="ComboBox.InputComboBox:disabled /template/ ContentControl#ContentPresenter">
+        <Setter Property="Foreground" Value="{DynamicResource state.disabledText}" />
+    </Style>
+    <Style Selector="ComboBox /template/ Border#PopupBorder">
+        <Setter Property="Background" Value="{DynamicResource color.float}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource AppBorderSubtle}" />
+    </Style>
+    <Style Selector="ComboBoxItem:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource AppGhostHover}" />
+        <Setter Property="Foreground" Value="{DynamicResource AppText}" />
+    </Style>
+    <Style Selector="ComboBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource SoftBlueBg}" />
+        <Setter Property="Foreground" Value="{DynamicResource AppText}" />
+    </Style>
+    <Style Selector="ComboBoxItem:selected:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource SoftBlueBg}" />
+        <Setter Property="Foreground" Value="{DynamicResource AppText}" />
+    </Style>
+    <Style Selector="ComboBoxItem:selected:focus /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource SoftBlueBg}" />
+        <Setter Property="Foreground" Value="{DynamicResource AppText}" />
+    </Style>
+    <Style Selector="ComboBoxItem:pressed /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource AppGhostPressed}" />
+        <Setter Property="Foreground" Value="{DynamicResource AppText}" />
+    </Style>
+    <Style Selector="CalendarDatePicker.InputDatePicker">
+        <Setter Property="Background" Value="{DynamicResource AppBase}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource AppOverlay0}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="8" />
+        <Setter Property="Foreground" Value="{DynamicResource AppText}" />
+        <Setter Property="FontSize" Value="14" />
+        <Setter Property="MinHeight" Value="0" />
+        <Setter Property="Height" Value="32" />
+        <Setter Property="Padding" Value="8,5,8,6" />
+    </Style>
+    <Style Selector="CalendarDatePicker.InputDatePicker /template/ Border#Background">
+        <Setter Property="Background" Value="{DynamicResource AppBase}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource AppOverlay0}" />
+    </Style>
+    <Style Selector="CalendarDatePicker.InputDatePicker:pointerover /template/ Border#Background">
+        <Setter Property="Background" Value="{DynamicResource AppBase}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource AppOverlay0}" />
+    </Style>
+    <Style Selector="CalendarDatePicker.InputDatePicker:pressed /template/ Border#Background">
+        <Setter Property="Background" Value="{DynamicResource AppBase}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource AppOverlay0}" />
+    </Style>
+    <Style Selector="CalendarDatePicker.InputDatePicker:disabled /template/ Border#Background">
+        <Setter Property="Background" Value="{DynamicResource state.disabledFill}" />
+        <Setter Property="BorderBrush" Value="Transparent" />
+    </Style>
+    <Style Selector="DatePicker.InputDatePicker">
+        <Setter Property="Background" Value="{DynamicResource AppBase}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource AppOverlay0}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="8" />
+        <Setter Property="Foreground" Value="{DynamicResource AppText}" />
+        <Setter Property="FontSize" Value="14" />
+        <Setter Property="MinHeight" Value="0" />
+        <Setter Property="Height" Value="32" />
+    </Style>
+
+    <!-- ===== Segment の土台、Badge、Card ===== -->
+    <Style Selector="Border.SegmentTrack">
+        <Setter Property="Height" Value="32" />
+        <Setter Property="Padding" Value="4" />
+        <Setter Property="CornerRadius" Value="8" />
+        <Setter Property="HorizontalAlignment" Value="Left" />
+        <Setter Property="Background" Value="{DynamicResource AppPillSurface}" />
+    </Style>
+    <Style Selector="Border.Badge, Border.BadgeInfo, Border.BadgeSuccess, Border.BadgeWarning, Border.BadgeError">
+        <Setter Property="Height" Value="24" />
+        <Setter Property="Padding" Value="8,0" />
+        <Setter Property="CornerRadius" Value="4" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="Background" Value="{DynamicResource SoftNeutralBg}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource SoftNeutralBorder}" />
+    </Style>
+    <Style Selector="Border.BadgeInfo">
+        <Setter Property="Background" Value="{DynamicResource SoftBlueBg}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource SoftBlueBorder}" />
+    </Style>
+    <Style Selector="Border.BadgeSuccess">
+        <Setter Property="Background" Value="{DynamicResource SoftGreenBg}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource SoftGreenBorder}" />
+    </Style>
+    <Style Selector="Border.BadgeWarning">
+        <Setter Property="Background" Value="{DynamicResource SoftYellowBg}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource SoftYellowBorder}" />
+    </Style>
+    <Style Selector="Border.BadgeError">
+        <Setter Property="Background" Value="{DynamicResource SoftRedBg}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource SoftRedBorder}" />
+    </Style>
+    <Style Selector="Border.Card">
+        <Setter Property="Background" Value="{DynamicResource AppSurface0}" />
+        <Setter Property="CornerRadius" Value="20" />
+        <Setter Property="Padding" Value="16" />
+    </Style>
+    <Style Selector="Border.CardInner">
+        <Setter Property="Background" Value="{DynamicResource AppSurface1}" />
+        <Setter Property="CornerRadius" Value="12" />
+        <Setter Property="Padding" Value="12" />
+    </Style>
+
+    <!-- ===== 文字 ===== -->
+    <Style Selector="TextBlock.BadgeText">
+        <Setter Property="FontSize" Value="12" />
+        <Setter Property="LineHeight" Value="16" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="Foreground" Value="{DynamicResource AppText}" />
+    </Style>
+    <Style Selector="TextBlock.FieldLabel">
+        <Setter Property="FontSize" Value="14" />
+        <Setter Property="LineHeight" Value="20" />
+        <Setter Property="Margin" Value="0,0,0,8" />
+        <Setter Property="Foreground" Value="{DynamicResource AppText}" />
+    </Style>
+    <Style Selector="TextBlock.FieldHint">
+        <Setter Property="FontSize" Value="12" />
+        <Setter Property="LineHeight" Value="16" />
+        <Setter Property="Margin" Value="0,4,0,0" />
+        <Setter Property="TextWrapping" Value="Wrap" />
+        <Setter Property="Foreground" Value="{DynamicResource AppSubtext0}" />
+    </Style>
+    <Style Selector="TextBlock.ColumnHeaderText">
+        <Setter Property="FontSize" Value="12" />
+        <Setter Property="LineHeight" Value="16" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="Foreground" Value="{DynamicResource AppSubtext0}" />
+    </Style>
+    <!-- DataGrid は使わないので、列見出しは Border に付ける -->
+    <Style Selector="Border.TableColumnHeader">
+        <Setter Property="Height" Value="32" />
+        <Setter Property="Padding" Value="8,0" />
+        <Setter Property="Background" Value="Transparent" />
+    </Style>
+    <Style Selector="Border.TableColumnHeader TextBlock">
+        <Setter Property="FontSize" Value="12" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="Foreground" Value="{DynamicResource AppSubtext0}" />
+    </Style>
+
+    <!-- ===== 一覧 ===== -->
+    <Style Selector="ListBox.PickList">
+        <Setter Property="Background" Value="{DynamicResource AppSurface0}" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="Padding" Value="4" />
+        <Setter Property="CornerRadius" Value="12" />
+        <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled" />
+    </Style>
+
+    <!-- ===== 入力エラー。ほかの状態より後に置く ===== -->
+    <Style Selector="TextBox.error /template/ Border#PART_BorderElement">
+        <Setter Property="BorderBrush" Value="{DynamicResource AppRed}" />
+    </Style>
+    <Style Selector="TextBox.error:pointerover /template/ Border#PART_BorderElement">
+        <Setter Property="BorderBrush" Value="{DynamicResource AppRed}" />
+    </Style>
+    <Style Selector="TextBox.error:focus /template/ Border#PART_BorderElement">
+        <Setter Property="BorderBrush" Value="{DynamicResource AppRed}" />
+    </Style>
+    <Style Selector="TextBox.error:focus-within /template/ Border#PART_BorderElement">
+        <Setter Property="BorderBrush" Value="{DynamicResource AppRed}" />
+    </Style>
+    <Style Selector="TextBox:error /template/ Border#PART_BorderElement">
+        <Setter Property="BorderBrush" Value="{DynamicResource AppRed}" />
+    </Style>
+    <Style Selector="ComboBox.error /template/ Border#Background">
+        <Setter Property="BorderBrush" Value="{DynamicResource AppRed}" />
+    </Style>
+    <Style Selector="ComboBox.error:pointerover /template/ Border#Background">
+        <Setter Property="BorderBrush" Value="{DynamicResource AppRed}" />
+    </Style>
+    <Style Selector="ComboBox.error:pressed /template/ Border#Background">
+        <Setter Property="BorderBrush" Value="{DynamicResource AppRed}" />
+    </Style>
+    <Style Selector="ComboBox.error:focus-visible /template/ Border#Background">
+        <Setter Property="BorderBrush" Value="{DynamicResource AppRed}" />
+    </Style>
+    <Style Selector="ComboBox.error:dropdownopen /template/ Border#Background">
+        <Setter Property="BorderBrush" Value="{DynamicResource AppRed}" />
+    </Style>
+</Styles>

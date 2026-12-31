@@ -141,6 +141,7 @@ Required config files are created automatically in `%USERPROFILE%\.curia\` when 
 - Windows 10 / 11
 - Git
 - .NET 9 SDK is needed only when building from source (release builds are self-contained and require no runtime)
+- A Mac version (macOS 13 or later, built with Avalonia) is in development. It is not in the releases yet; on a Mac with the .NET 9 SDK, build it with `bash Mac/Packaging/build-app.sh`
 
 Tech stack: .NET 9 + WPF, wpf-ui 3.x, AvalonEdit, CommunityToolkit.Mvvm, DiffPlex
 

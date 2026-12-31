@@ -3,15 +3,14 @@ using System.IO;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
-using System.Windows;
 using CommunityToolkit.Mvvm.ComponentModel;
+using Curia.Platform;
 using CommunityToolkit.Mvvm.Input;
 using CommunityToolkit.Mvvm.Messaging;
 using Curia.Models;
 using Curia.Helpers;
 using Curia.Services;
 using Curia.Services.Agent;
-using Curia.Views.Controls;
 
 namespace Curia.ViewModels;
 
@@ -267,7 +266,7 @@ public partial class AgentChatViewModel : ObservableObject
     private async Task DeleteSessionAsync(AgentChatSessionSummary? session)
     {
         if (session == null || IsRunning) return;
-        if (!AppDialog.Confirm(AppDialog.FindOwner(), Loc.Get("Str_AgentChat_DeleteConfirmTitle"),
+        if (!AppUi.Confirm(Loc.Get("Str_AgentChat_DeleteConfirmTitle"),
                 Loc.Format("Str_AgentChat_DeleteConfirmMessageFormat", session.Title),
                 Loc.Get("Str_AgentChat_DeleteChatAction"), isDelete: true)) return;
         await _historyService.DeleteSessionAsync(session.Path);
@@ -297,14 +296,7 @@ public partial class AgentChatViewModel : ObservableObject
 
     private void AddProgressMessage(AgentChatMessage message)
     {
-        if (Application.Current.Dispatcher.CheckAccess())
-        {
-            Messages.Add(message);
-        }
-        else Application.Current.Dispatcher.Invoke(() =>
-        {
-            Messages.Add(message);
-        });
+        AppUi.Invoke(() => Messages.Add(message));
     }
 
     [RelayCommand]
@@ -316,7 +308,7 @@ public partial class AgentChatViewModel : ObservableObject
     private Task<bool> RequestApprovalAsync(AgentToolCall toolCall)
     {
         if (_autoApprovedTools.Contains(toolCall.Tool)) return Task.FromResult(true);
-        return Application.Current.Dispatcher.InvokeAsync(() =>
+        return AppUi.InvokeAsync(() =>
         {
             var message = new AgentChatMessage
             {
@@ -330,7 +322,7 @@ public partial class AgentChatViewModel : ObservableObject
             PendingApproval = message;
             Messages.Add(message);
             return _approvalTcs.Task;
-        }).Task.Unwrap();
+        }).Unwrap();
     }
 
     private void ResolvePendingApproval(bool approved, AgentChatMessage? message = null)

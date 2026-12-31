@@ -17,7 +17,6 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="Ical.Net" Version="5.2.1" />
     <PackageReference Include="Markdig.Wpf" Version="0.5.0.1" />
     <PackageReference Include="WPF-UI" Version="3.*" />
     <PackageReference Include="AvalonEdit" Version="6.*" />
@@ -34,13 +33,23 @@
   </ItemGroup>
 
   <ItemGroup>
-    <EmbeddedResource Include="Assets\Markdown.xshd" />
-    <EmbeddedResource Include="Assets\MarkdownEditor\*" LogicalName="MarkdownEditor/%(Filename)%(Extension)" />
-    <EmbeddedResource Include="Assets\ContextCompressionLayer\**\*" />
-    <EmbeddedResource Include="UpdateBuild.json" LogicalName="Curia.UpdateBuild.json" Condition="Exists('UpdateBuild.json')" />
+    <ProjectReference Include="Core\Curia.Core.csproj" />
   </ItemGroup>
 
   <ItemGroup>
+    <EmbeddedResource Include="Assets\Markdown.xshd" />
+    <EmbeddedResource Include="Assets\MarkdownEditor\*" LogicalName="MarkdownEditor/%(Filename)%(Extension)" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Curia.Core (画面に依存しない部分) に入れたもの。ソースの場所は変えていない。 -->
+    <Compile Remove="Core\**;Mac\**" />
+    <EmbeddedResource Remove="Core\**;Mac\**" />
+    <None Remove="Core\**;Mac\**" />
+    <Page Remove="Core\**;Mac\**" />
+    <Compile Remove="Models\**;ViewModels\**;Services\**" />
+    <Compile Include="Services\HotkeyService.cs;Services\TrayService.cs;Services\PageService.cs;Services\LocalizationService.cs;Services\WindowsPdfOcr.cs" />
+    <Compile Remove="Helpers\AgentToolText.cs;Helpers\AsyncInitializationGate.cs;Helpers\EncodingDetector.cs;Helpers\LineEndings.cs;Helpers\Loc.cs;Helpers\ProjectListSync.cs" />
     <!-- Exclude stale nested project artifacts from previous repository layout. -->
     <Compile Remove="Tests\**\*.cs" />
     <Compile Remove="ProjectCurator.Core\**\*.cs;ProjectCurator.Desktop\**\*.cs" />

@@ -3,6 +3,7 @@ using System.IO;
 using System.Linq;
 using System.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
+using Curia.Platform;
 using CommunityToolkit.Mvvm.Input;
 using CommunityToolkit.Mvvm.Messaging;
 using Curia.Helpers;
@@ -15,13 +16,13 @@ namespace Curia.ViewModels;
 public partial class SettingsViewModel : ObservableObject
 {
     private readonly ConfigService _configService;
-    private readonly HotkeyService _hotkeyService;
-    private readonly TrayService _trayService;
+    private readonly IHotkeyService _hotkeyService;
+    private readonly ITrayService _trayService;
     private readonly LlmClientService _llmClientService;
     private readonly AgentCompatibilityService _agentCompatibilityService;
     private readonly OutlookCalendarService _outlookCalendarService;
     private readonly IcsCalendarService _icsCalendarService;
-    private readonly LocalizationService _localizationService;
+    private readonly ILocalizationService _localizationService;
     private readonly UpdateService _updateService;
     private bool _loading;
     private bool _syncingUpdateState;
@@ -190,12 +191,12 @@ public partial class SettingsViewModel : ObservableObject
         {
             var version = _updateService.Enabled
                 ? _updateService.CurrentVersion
-                : System.Reflection.Assembly.GetExecutingAssembly().GetName().Version?.ToString(3) ?? "0.0.0";
+                : Curia.Platform.AppVersion.Current?.ToString(3) ?? "0.0.0";
             return version.Length > 0 && char.IsDigit(version[0]) ? "v" + version : version;
         }
     }
 
-    public System.Windows.Media.Imaging.BitmapSource? AppIcon => _trayService.DiamondBitmapSource;
+    public object? AppIcon => _trayService.AppIcon;
 
     // ホットキー表示更新コールバック (TrayService.UpdateHotkeyDisplay を呼ぶ)
     public Action<string>? OnHotkeyDisplayChanged;
@@ -228,13 +229,13 @@ public partial class SettingsViewModel : ObservableObject
 
     public SettingsViewModel(
         ConfigService configService,
-        HotkeyService hotkeyService,
-        TrayService trayService,
+        IHotkeyService hotkeyService,
+        ITrayService trayService,
         LlmClientService llmClientService,
         AgentCompatibilityService agentCompatibilityService,
         OutlookCalendarService outlookCalendarService,
         IcsCalendarService icsCalendarService,
-        LocalizationService localizationService,
+        ILocalizationService localizationService,
         UpdateService updateService)
     {
         _configService = configService;
@@ -260,7 +261,7 @@ public partial class SettingsViewModel : ObservableObject
         }
 
         _updateService.StateChanged += () =>
-            Application.Current?.Dispatcher.BeginInvoke(new Action(RefreshUpdateState));
+            AppUi.InvokeAsync(RefreshUpdateState);
 
         Shortcuts =
         [
@@ -292,7 +293,7 @@ public partial class SettingsViewModel : ObservableObject
         try
         {
             var settings = _configService.LoadSettings();
-            Language = LocalizationService.NormalizeLanguage(settings.Language);
+            Language = Loc.NormalizeLanguage(settings.Language);
             TodayQueueLimit = settings.DashboardTodayQueueLimit;
             AutoRefreshMinutes = settings.DashboardAutoRefreshMinutes;
             LocalProjectsRoot = settings.LocalProjectsRoot;
@@ -307,7 +308,7 @@ public partial class SettingsViewModel : ObservableObject
                     shortcut.SetLocalizedNote(() => Loc.Format("Str_Settings_ShortcutUnavailableFormat", shortcut.Combo), isError: true);
             }
 
-            StartupEnabled = File.Exists(GetStartupShortcutPath());
+            StartupEnabled = OsShell.IsStartupEnabled;
 
             var asana = _configService.LoadAsanaGlobalConfig();
             AsanaToken = asana.AsanaToken;
@@ -367,9 +368,7 @@ public partial class SettingsViewModel : ObservableObject
     partial void OnStartupEnabledChanged(bool value)
     {
         if (_loading) return;
-        var shortcutPath = GetStartupShortcutPath();
-        if (value) CreateStartupShortcut(shortcutPath);
-        else RemoveStartupShortcut(shortcutPath);
+        OsShell.SetStartupEnabled(value);
     }
 
     public void SetHotkeyRecorder(Func<string, bool>? recorder) => _hotkeyService.Recorder = recorder;
@@ -703,34 +702,6 @@ public partial class SettingsViewModel : ObservableObject
         }
     }
 
-    private static string GetStartupShortcutPath()
-    {
-        var startupFolder = Environment.GetFolderPath(Environment.SpecialFolder.Startup);
-        return Path.Combine(startupFolder, "Curia.lnk");
-    }
-
-    private static void CreateStartupShortcut(string shortcutPath)
-    {
-        try
-        {
-            var exePath = Process.GetCurrentProcess().MainModule!.FileName;
-            var shellType = Type.GetTypeFromProgID("WScript.Shell");
-            if (shellType == null) return;
-            var shell = (dynamic)Activator.CreateInstance(shellType)!;
-            var shortcut = shell.CreateShortcut(shortcutPath);
-            shortcut.TargetPath = exePath;
-            shortcut.WorkingDirectory = Path.GetDirectoryName(exePath) ?? "";
-            shortcut.Save();
-        }
-        catch { }
-    }
-
-    private static void RemoveStartupShortcut(string shortcutPath)
-    {
-        try { File.Delete(shortcutPath); }
-        catch { }
-    }
-
     partial void OnLocalProjectsRootChanged(string value)
     {
         if (_loading) return;
@@ -850,7 +821,7 @@ public partial class SettingsViewModel : ObservableObject
     partial void OnLanguageChanged(string value)
     {
         if (_loading) return;
-        var normalized = LocalizationService.NormalizeLanguage(value);
+        var normalized = Loc.NormalizeLanguage(value);
         if (!string.Equals(normalized, value, StringComparison.Ordinal))
         {
             Language = normalized;
@@ -922,7 +893,7 @@ public partial class SettingsViewModel : ObservableObject
         if (string.IsNullOrWhiteSpace(url)) return;
         try
         {
-            Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
+            OsShell.OpenUrl(url);
         }
         catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException)
         {
@@ -938,7 +909,7 @@ public partial class SettingsViewModel : ObservableObject
 
         var error = OnRequestRestartForUpdate?.Invoke();
         if (!string.IsNullOrEmpty(error))
-            MessageBox.Show(error, "Curia", MessageBoxButton.OK, MessageBoxImage.Warning);
+            AppUi.ShowWarning(error);
     }
 
     private void RefreshLocalizedTexts()

@@ -1,0 +1,43 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:ic="using:FluentIcons.Avalonia"
+        x:Class="Curia.Mac.Views.Controls.AppDialog"
+        WindowDecorations="None" TransparencyLevelHint="Transparent" Background="Transparent"
+        CanResize="False" SizeToContent="Height" ShowInTaskbar="False"
+        Foreground="{DynamicResource AppText}" FontSize="14">
+    <Border CornerRadius="12" BorderThickness="1"
+            Background="{DynamicResource color.float}"
+            BorderBrush="{DynamicResource AppBorderSubtle}">
+        <Grid x:Name="Root" RowDefinitions="Auto,*,0,Auto,Auto,Auto">
+            <!-- 題名。つかんで動かせる -->
+            <Border Background="Transparent" PointerPressed="OnTitlePointerPressed">
+                <Grid Margin="24,16,16,4" ColumnDefinitions="*,Auto">
+                    <StackPanel Margin="0,4,8,4">
+                        <TextBlock x:Name="TitleText" FontSize="17" FontWeight="SemiBold" LineHeight="24" TextWrapping="Wrap" />
+                        <TextBlock x:Name="SubtitleText" LineHeight="20" TextWrapping="Wrap" IsVisible="False"
+                                   Foreground="{DynamicResource AppSubtext0}" />
+                    </StackPanel>
+                    <Button x:Name="CloseButton" Grid.Column="1" Classes="IconButton" VerticalAlignment="Top" Click="OnCloseClick"
+                            ToolTip.Tip="{DynamicResource Str_Common_CloseTooltip}"
+                            AutomationProperties.Name="{DynamicResource Str_Common_Close}">
+                        <ic:SymbolIcon Symbol="Dismiss" FontSize="20" />
+                    </Button>
+                </Grid>
+            </Border>
+            <ScrollViewer x:Name="BodyScroll" Grid.Row="1" HorizontalScrollBarVisibility="Disabled">
+                <StackPanel x:Name="Body" Margin="24,4" />
+            </ScrollViewer>
+            <Decorator x:Name="FillHost" Grid.Row="2" Margin="24,8,24,0" IsVisible="False" />
+            <StackPanel x:Name="Below" Grid.Row="3" Margin="24,0" />
+            <DockPanel x:Name="ErrorRow" Grid.Row="4" Margin="24,12,24,0" IsVisible="False">
+                <ic:SymbolIcon Symbol="ErrorCircle" FontSize="20" Margin="0,0,8,0" VerticalAlignment="Top"
+                               Foreground="{DynamicResource AppRed}" />
+                <TextBlock x:Name="ErrorText" LineHeight="20" TextWrapping="Wrap" />
+            </DockPanel>
+            <DockPanel Grid.Row="5" Margin="24,12,24,24" LastChildFill="False">
+                <StackPanel x:Name="Helpers" DockPanel.Dock="Left" Orientation="Horizontal" Margin="-12,0,0,0" />
+                <StackPanel x:Name="Actions" DockPanel.Dock="Right" Orientation="Horizontal" />
+            </DockPanel>
+        </Grid>
+    </Border>
+</Window>

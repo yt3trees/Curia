@@ -1,0 +1,56 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ic="using:FluentIcons.Avalonia"
+             xmlns:svc="clr-namespace:Curia.Services;assembly=Curia.Core"
+             x:Class="Curia.Mac.Views.Controls.ToastHost"
+             x:DataType="svc:ToastService"
+             HorizontalAlignment="Right" VerticalAlignment="Top"
+             Focusable="False">
+
+    <!-- 新しいものが上。背景を塗らないので、知らせのない所は裏の画面を操作できる -->
+    <ItemsControl ItemsSource="{Binding Items}" Focusable="False">
+        <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="svc:ToastItem">
+                <Border Width="360" Margin="0,0,0,8" Padding="16,8,8,8"
+                        CornerRadius="12" BorderThickness="1"
+                        Background="{DynamicResource color.float}"
+                        BorderBrush="{DynamicResource AppBorderSubtle}"
+                        PointerEntered="OnToastPointerChanged" PointerExited="OnToastPointerChanged"
+                        GotFocus="OnToastFocusChanged" LostFocus="OnToastFocusChanged">
+                    <Grid ColumnDefinitions="Auto,*,Auto,Auto">
+                        <Panel Margin="0,6,8,6" VerticalAlignment="Top">
+                            <ic:SymbolIcon Symbol="CheckmarkCircle" FontSize="20"
+                                           IsVisible="{Binding Kind, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static svc:ToastKind.Success}}"
+                                           Foreground="{DynamicResource AppGreen}" />
+                            <ic:SymbolIcon Symbol="ErrorCircle" FontSize="20"
+                                           IsVisible="{Binding Kind, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static svc:ToastKind.Error}}"
+                                           Foreground="{DynamicResource AppRed}" />
+                        </Panel>
+                        <TextBlock Grid.Column="1" Text="{Binding Message}"
+                                   FontSize="14" LineHeight="20" TextWrapping="Wrap"
+                                   TextTrimming="CharacterEllipsis" MaxLines="6"
+                                   ToolTip.Tip="{Binding Message}"
+                                   VerticalAlignment="Center" Margin="0,6"
+                                   Foreground="{DynamicResource AppText}"
+                                   AutomationProperties.LiveSetting="Polite" />
+                        <Button Grid.Column="2" Classes="SecondaryButton"
+                                Background="{DynamicResource AppSurface2}"
+                                Margin="8,0,0,0" VerticalAlignment="Top"
+                                Content="{Binding ActionLabel}"
+                                IsEnabled="{Binding CanAct}"
+                                IsVisible="{Binding HasAction}"
+                                Click="OnActionClick" />
+                        <Button Grid.Column="3" Classes="IconButton"
+                                Margin="4,0,0,0" VerticalAlignment="Top"
+                                ToolTip.Tip="{DynamicResource Str_Common_Close}"
+                                AutomationProperties.Name="{DynamicResource Str_Common_Close}"
+                                IsEnabled="{Binding CanAct}"
+                                Click="OnCloseClick">
+                            <ic:SymbolIcon Symbol="Dismiss" FontSize="20" />
+                        </Button>
+                    </Grid>
+                </Border>
+            </DataTemplate>
+        </ItemsControl.ItemTemplate>
+    </ItemsControl>
+</UserControl>

@@ -64,6 +64,8 @@ public class AgentPathGuard
 
     private static string ResolveExistingReparsePoints(string fullPath)
     {
+        // Mac はリンク先の途中にもリンクがある (~/Dropbox など) ので、最後までたどる
+        if (!OperatingSystem.IsWindows()) return Curia.Platform.OsShell.PhysicalPath(fullPath);
         var root = Path.GetPathRoot(fullPath);
         if (string.IsNullOrWhiteSpace(root)) return fullPath;
         var current = root;

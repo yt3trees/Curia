@@ -1,0 +1,137 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:Curia.ViewModels;assembly=Curia.Core"
+             xmlns:models="clr-namespace:Curia.Models;assembly=Curia.Core"
+             xmlns:sys="clr-namespace:System.Globalization;assembly=System.Runtime"
+             xmlns:ic="using:FluentIcons.Avalonia"
+             x:Class="Curia.Mac.Views.Pages.WikiQueryView"
+             x:DataType="vm:WikiViewModel">
+    <UserControl.Styles>
+        <Style Selector="ListBox.history > ListBoxItem">
+            <Setter Property="Height" Value="48"/>
+        </Style>
+    </UserControl.Styles>
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="2*"/>
+            <ColumnDefinition Width="24"/>
+            <ColumnDefinition Width="*" MaxWidth="280"/>
+        </Grid.ColumnDefinitions>
+
+        <DockPanel>
+            <!-- 質問の欄は下に固定 -->
+            <DockPanel DockPanel.Dock="Bottom" Margin="0,16,0,0" IsVisible="{Binding IsAiEnabled}">
+                <Button DockPanel.Dock="Right" Classes="PrimaryButton" Margin="8,0,0,0" VerticalAlignment="Bottom" MinWidth="56"
+                        Command="{Binding RunQueryCommand}" ToolTip.Tip="{DynamicResource Str_Wiki_AskTooltip}" IsEnabled="{Binding !IsQuerying}">
+                    <Panel>
+                        <TextBlock Text="{DynamicResource Str_Wiki_Ask}" IsVisible="{Binding !IsQuerying}"/>
+                        <TextBlock Text="{DynamicResource Str_Wiki_Asking}" IsVisible="{Binding IsQuerying}"/>
+                    </Panel>
+                </Button>
+                <TextBox x:Name="QueryBox" Classes="InputTextBox" Height="64" TextWrapping="Wrap" VerticalContentAlignment="Top"
+                         ScrollViewer.VerticalScrollBarVisibility="Auto" AutomationProperties.Name="{DynamicResource Str_Wiki_AskTheWiki}"
+                         PlaceholderText="{DynamicResource Str_Wiki_AskTheWiki}" Text="{Binding QueryText}"/>
+            </DockPanel>
+            <Border DockPanel.Dock="Bottom" CornerRadius="8" Padding="12,8" Margin="0,16,0,0" Background="{DynamicResource AppSurface1}"
+                    IsVisible="{Binding !IsAiEnabled}">
+                <DockPanel>
+                    <ic:SymbolIcon DockPanel.Dock="Left" Symbol="Info" FontSize="16" Margin="0,2,8,0" VerticalAlignment="Top" Foreground="{DynamicResource AppSubtext0}"/>
+                    <TextBlock Text="{DynamicResource Str_Wiki_AiOffQuery}" FontSize="14" LineHeight="20" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                </DockPanel>
+            </Border>
+
+            <Border Classes="Card">
+                <Panel>
+                    <DockPanel>
+                        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8" IsVisible="{Binding HasQueryAnswer}">
+                            <Panel DockPanel.Dock="Right" Margin="16,0,0,0" VerticalAlignment="Top" IsVisible="{Binding IsAiEnabled}">
+                                <Button Classes="SecondaryButton" Content="{DynamicResource Str_Wiki_SaveAsPage}" IsVisible="{Binding CanSaveAnswer}"
+                                        Command="{Binding SaveAnswerAsPageCommand}" ToolTip.Tip="{DynamicResource Str_Wiki_SaveAsPageTooltip}"/>
+                            </Panel>
+                            <TextBlock x:Name="TitleText" FontSize="17" LineHeight="24" FontWeight="SemiBold" Margin="0,4,0,4"
+                                       TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis"/>
+                        </DockPanel>
+                        <StackPanel DockPanel.Dock="Bottom">
+                            <StackPanel Orientation="Horizontal" Margin="0,12,0,0" IsVisible="{Binding IsQuerying}">
+                                <Arc Width="20" Height="20" StrokeThickness="2.5" SweepAngle="270" Stroke="{DynamicResource AppBlue}" Classes.spinner="{Binding IsQuerying}"/>
+                                <TextBlock Text="{DynamicResource Str_Wiki_ReadingWiki}" Margin="8,0,0,0" FontSize="14" VerticalAlignment="Center"
+                                           Foreground="{DynamicResource AppSubtext0}"/>
+                            </StackPanel>
+                            <Panel IsVisible="{Binding HasQueryAnswer}">
+                                <DockPanel Margin="0,8,0,0" IsVisible="{Binding !!QueryReferencedPages.Count}">
+                                    <TextBlock DockPanel.Dock="Left" Text="{DynamicResource Str_Wiki_References}" FontSize="12" Margin="0,12,8,0"
+                                               VerticalAlignment="Top" Foreground="{DynamicResource AppSubtext0}"/>
+                                    <ScrollViewer MaxHeight="120" Focusable="False">
+                                        <ItemsControl x:Name="ReferenceList" ItemsSource="{Binding QueryReferencedPages}"
+                                                      AutomationProperties.Name="{DynamicResource Str_Wiki_References}">
+                                            <ItemsControl.ItemsPanel>
+                                                <ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate>
+                                            </ItemsControl.ItemsPanel>
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate x:DataType="x:String">
+                                                    <Button Classes="SecondaryButton" Margin="0,4,8,4" Padding="8,0" Click="OnReferenceClick"
+                                                            ToolTip.Tip="{Binding}" AutomationProperties.Name="{Binding}">
+                                                        <StackPanel Orientation="Horizontal">
+                                                            <ic:SymbolIcon Symbol="Document" FontSize="16" Margin="0,0,4,0" Foreground="{DynamicResource AppSubtext0}"/>
+                                                            <TextBlock Text="{Binding}" MaxWidth="240" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                                                        </StackPanel>
+                                                    </Button>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </ScrollViewer>
+                                </DockPanel>
+                            </Panel>
+                        </StackPanel>
+                        <ScrollViewer x:Name="AnswerScroll" HorizontalScrollBarVisibility="Disabled" Focusable="False" IsVisible="{Binding HasQueryAnswer}">
+                            <StackPanel x:Name="Answer" Margin="0,0,0,8"/>
+                        </ScrollViewer>
+                    </DockPanel>
+                    <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="400">
+                        <StackPanel.IsVisible>
+                            <MultiBinding Converter="{x:Static BoolConverters.And}">
+                                <Binding Path="!HasQueryAnswer"/>
+                                <Binding Path="!IsQuerying"/>
+                                <Binding Path="IsAiEnabled"/>
+                            </MultiBinding>
+                        </StackPanel.IsVisible>
+                        <TextBlock Text="{DynamicResource Str_Wiki_QueryHint}" FontSize="14" LineHeight="20" Foreground="{DynamicResource AppSubtext0}"
+                                   TextWrapping="Wrap" TextAlignment="Center"/>
+                    </StackPanel>
+                </Panel>
+            </Border>
+        </DockPanel>
+
+        <Border Grid.Column="2" Classes="Card" Padding="8">
+            <DockPanel>
+                <DockPanel DockPanel.Dock="Top" Margin="0,8">
+                    <Button DockPanel.Dock="Right" Classes="IconButton" Command="{Binding ResetConversationCommand}" IsEnabled="{Binding !IsQuerying}"
+                            ToolTip.Tip="{DynamicResource Str_Wiki_NewConversation}" AutomationProperties.Name="{DynamicResource Str_Wiki_NewConversation}">
+                        <ic:SymbolIcon Symbol="ChatAdd" FontSize="20"/>
+                    </Button>
+                    <TextBlock Text="{DynamicResource Str_Wiki_History}" Margin="8,0,0,0" FontSize="14" LineHeight="20" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                </DockPanel>
+                <Button DockPanel.Dock="Bottom" Classes="SecondaryButton" HorizontalAlignment="Left" Margin="8"
+                        Content="{DynamicResource Str_Wiki_LoadMore}" Command="{Binding LoadMoreHistoryCommand}" IsVisible="{Binding HasMoreHistory}"/>
+                <Panel>
+                    <ListBox x:Name="HistoryList" Classes="SideRow history" Background="Transparent" Padding="0"
+                             ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="{DynamicResource Str_Wiki_History}"
+                             ItemsSource="{Binding QueryHistory}" SelectedItem="{Binding SelectedQueryRecord}">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate DataType="models:WikiQueryRecord">
+                                <StackPanel Background="Transparent" AutomationProperties.Name="{Binding Question}">
+                                    <TextBlock Text="{Binding Question}" ToolTip.Tip="{Binding Question}" FontSize="14" LineHeight="20"
+                                               TextTrimming="CharacterEllipsis"/>
+                                    <TextBlock Text="{Binding AskedAt, StringFormat='{}{0:MMM d, yyyy, HH:mm}', ConverterCulture={x:Static sys:CultureInfo.InvariantCulture}}"
+                                               FontSize="12" LineHeight="16" Foreground="{DynamicResource AppSubtext0}"/>
+                                </StackPanel>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                    <TextBlock Text="{DynamicResource Str_Wiki_NoHistoryHint}" FontSize="14" LineHeight="20" Foreground="{DynamicResource AppSubtext0}"
+                               TextWrapping="Wrap" Margin="8,0" IsVisible="{Binding !QueryHistory.Count}"/>
+                </Panel>
+            </DockPanel>
+        </Border>
+    </Grid>
+</UserControl>

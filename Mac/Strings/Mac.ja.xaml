@@ -1,0 +1,40 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:sys="clr-namespace:System;assembly=mscorlib">
+
+    <!-- Mac 版だけの文言。Resources/Strings/*.ja.xaml の同じキーを上書きする (ThemeResources.ApplyStrings) -->
+
+    <!-- ===== メニューバー ===== -->
+    <sys:String x:Key="Str_Tray_Exit">終了</sys:String>
+
+    <!-- ===== 設定 ===== -->
+    <sys:String x:Key="Str_Settings_Startup">ログイン時に起動</sys:String>
+    <sys:String x:Key="Str_Settings_StartupHint">ログイン時に Curia を自動的に起動します。</sys:String>
+    <sys:String x:Key="Str_Settings_BalloonNotificationHint">新しい提案を通知で知らせます。</sys:String>
+    <sys:String x:Key="Str_Settings_ShowOutlookEventsHint">Windows 版のクラシック Outlook が必要なため、Mac では使えません。設定を保存すると反映されます。</sys:String>
+    <sys:String x:Key="Str_Settings_OutlookNotFound">Mac では Outlook の予定を読み込めません。</sys:String>
+    <sys:String x:Key="Str_Settings_ShortcutUnavailableFormat">{0} は現在使用できません。macOS または別のアプリが使用しています。別のキーを選んでください。</sys:String>
+    <sys:String x:Key="Str_Settings_ShortcutInUseFormat">macOS または別のアプリが {0} を使用しています。{1}別のキーを選んでください。</sys:String>
+    <sys:String x:Key="Str_Common_HotkeyNeedModifier">ショートカットに Ctrl、Option、または Cmd を追加してください。</sys:String>
+
+    <!-- ===== エディター / Wiki / エージェントのショートカット (Mac は Cmd) ===== -->
+    <sys:String x:Key="Str_Editor_DiffTooltip">前回のバージョンと比較 (Cmd+D)</sys:String>
+    <sys:String x:Key="Str_Editor_SaveTooltip">保存 (Cmd+S)</sys:String>
+    <sys:String x:Key="Str_Wiki_SaveTooltip">保存 (Cmd+S)</sys:String>
+    <sys:String x:Key="Str_AgentChat_SendTooltip">送信 (Cmd+Enter)</sys:String>
+    <sys:String x:Key="Str_AgentChat_MessagePlaceholder">メッセージ (Cmd+Enter で送信)</sys:String>
+
+    <!-- ===== Finder ===== -->
+    <sys:String x:Key="Str_Editor_OpenInExplorerTooltip">Finder で開く</sys:String>
+    <sys:String x:Key="Str_Memory_OpenInExplorerTooltip">Finder で開く</sys:String>
+    <sys:String x:Key="Str_Timeline_OpenInExplorer">Finder で開く</sys:String>
+    <sys:String x:Key="Str_Wiki_OpenFolderTooltip">Finder でフォルダーを開く</sys:String>
+    <sys:String x:Key="Str_GitRepos_OpenFolderTooltip">Finder でフォルダーを開く</sys:String>
+    <sys:String x:Key="Str_Memory_RecCoreTipBody">右上の「エディターで開く」から直接編集でき、フォルダーボタンから Finder で実ファイルを開くこともできます。</sys:String>
+    <sys:String x:Key="Str_Memory_ResumeHelpTipBody" xml:space="preserve">- 普段は Curia をメニューバーに常駐させておくだけで自動的に最新化されます。直接編集する必要はありません。
+- この画面は「外部 AI に意図しない内容が渡っていないか」を確認するためのプレビューです。</sys:String>
+    <sys:String x:Key="Str_Memory_SetupHelpStep2Desc">CLI 起動時に --add-dir で bridge フォルダーを許可 (MCP 利用時は Curia を登録)</sys:String>
+
+    <!-- ===== エージェントハブ ===== -->
+    <sys:String x:Key="Str_AgentHub_UserFolder">ホームフォルダー (~)</sys:String>
+</ResourceDictionary>

@@ -9,14 +9,14 @@ namespace Curia.Services;
 public class ScheduleNotificationService : IDisposable
 {
     private readonly ScheduleService _scheduleService;
-    private readonly TrayService _trayService;
+    private readonly ITrayService _trayService;
 
     private System.Threading.Timer? _timer;
     private readonly HashSet<string> _notifiedKeys = [];
     private string _notifiedDate = "";
     private bool _disposed;
 
-    public ScheduleNotificationService(ScheduleService scheduleService, TrayService trayService)
+    public ScheduleNotificationService(ScheduleService scheduleService, ITrayService trayService)
     {
         _scheduleService = scheduleService;
         _trayService = trayService;

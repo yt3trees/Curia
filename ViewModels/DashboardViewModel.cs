@@ -4,6 +4,7 @@ using System.IO;
 using System.Text.RegularExpressions;
 using System.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
+using Curia.Platform;
 using CommunityToolkit.Mvvm.Input;
 using CommunityToolkit.Mvvm.Messaging;
 using Curia.Helpers;
@@ -443,7 +444,7 @@ public partial class DashboardViewModel : ObservableObject, IDisposable
     private readonly ProposalInboxService _proposalInboxService;
     private readonly SharedPinService _sharedPinService;
     private readonly ToastService _toastService;
-    private System.Windows.Threading.DispatcherTimer? _refreshTimer;
+    private IUiTimer? _refreshTimer;
     private readonly SemaphoreSlim _refreshLock = new(1, 1);
     private volatile bool _disposed;
     private readonly AsyncInitializationGate _initialization = new();
@@ -651,9 +652,9 @@ public partial class DashboardViewModel : ObservableObject, IDisposable
         _configService = configService;
         _todayQueueService = todayQueueService;
         _memory = memory;
-        memory.Refreshed += () => Application.Current?.Dispatcher.InvokeAsync(RefreshHighlights);
+        memory.Refreshed += () => AppUi.InvokeAsync(RefreshHighlights);
         _commands = commands;
-        commands.Changed += () => Application.Current?.Dispatcher.InvokeAsync(() => LoadTodayQueueAsync());
+        commands.Changed += () => AppUi.InvokeAsync(() => LoadTodayQueueAsync());
         _stateSnapshotService = stateSnapshotService;
         _silenceAlertService = silenceAlertService;
         _focusSignalCollectorService = focusSignalCollectorService;
@@ -734,7 +735,7 @@ public partial class DashboardViewModel : ObservableObject, IDisposable
 
     private void OnSilenceAlertsUpdated(List<SilenceAlert> alerts)
     {
-        System.Windows.Application.Current?.Dispatcher.Invoke(() =>
+        AppUi.Invoke(() =>
             SilenceAlerts = new ObservableCollection<SilenceAlert>(alerts));
     }
 
@@ -804,15 +805,7 @@ public partial class DashboardViewModel : ObservableObject, IDisposable
         }
     }
 
-    private static void RunOnUiThread(Action action)
-    {
-        var dispatcher = Application.Current?.Dispatcher;
-        if (dispatcher == null || dispatcher.HasShutdownStarted) return;
-        if (dispatcher.CheckAccess())
-            action();
-        else
-            dispatcher.Invoke(action);
-    }
+    private static void RunOnUiThread(Action action) => AppUi.Invoke(action);
 
     private void UpdateAllCards(
         List<(ProjectInfo Info, bool HasTeamView, string TeamTasksFile, Models.TeamViewConfig? TeamView)> cardData)
@@ -912,7 +905,7 @@ public partial class DashboardViewModel : ObservableObject, IDisposable
                 await _proposalInboxService.ExpireStaleAsync();
                 pending = await _proposalInboxService.LoadPendingAsync();
             }
-            Application.Current?.Dispatcher.Invoke(() =>
+            AppUi.Invoke(() =>
                 PendingProposals = new ObservableCollection<ProposalItem>(pending));
         }
         catch (Exception ex)
@@ -1242,26 +1235,21 @@ public partial class DashboardViewModel : ObservableObject, IDisposable
         StopAutoRefreshTimer();
         if (_disposed || AutoRefreshMinutes <= 0) return;
 
-        var dispatcher = Application.Current?.Dispatcher;
-        if (dispatcher == null || dispatcher.HasShutdownStarted) return;
+        if (!AppUi.IsAvailable) return;
 
-        if (!dispatcher.CheckAccess())
+        if (!AppUi.CheckAccess())
         {
-            dispatcher.InvokeAsync(SetupAutoRefresh);
+            AppUi.InvokeAsync(SetupAutoRefresh);
             return;
         }
 
-        _refreshTimer = new System.Windows.Threading.DispatcherTimer(
-            TimeSpan.FromMinutes(AutoRefreshMinutes),
-            System.Windows.Threading.DispatcherPriority.Background,
-            OnAutoRefreshTick,
-            dispatcher);
+        _refreshTimer = AppUi.CreateTimer(TimeSpan.FromMinutes(AutoRefreshMinutes), OnAutoRefreshTick);
         _refreshTimer.Start();
     }
 
-    private async void OnAutoRefreshTick(object? sender, EventArgs e)
+    private async void OnAutoRefreshTick()
     {
-        if (_disposed || Application.Current?.Dispatcher is not { HasShutdownStarted: false })
+        if (_disposed || !AppUi.IsAvailable)
             return;
         if (_refreshLock.CurrentCount == 0)
             return;
@@ -1279,17 +1267,14 @@ public partial class DashboardViewModel : ObservableObject, IDisposable
     {
         var timer = _refreshTimer;
         _refreshTimer = null;
-        if (timer == null) return;
-        timer.Stop();
-        timer.Tick -= OnAutoRefreshTick;
+        timer?.Stop();
     }
 
     public void Dispose()
     {
         _disposed = true;
-        var dispatcher = Application.Current?.Dispatcher;
-        if (dispatcher != null && !dispatcher.CheckAccess() && !dispatcher.HasShutdownStarted)
-            dispatcher.Invoke(StopAutoRefreshTimer);
+        if (AppUi.IsAvailable && !AppUi.CheckAccess())
+            AppUi.Invoke(StopAutoRefreshTimer);
         else
             StopAutoRefreshTimer();
     }
@@ -1308,7 +1293,7 @@ public partial class DashboardViewModel : ObservableObject, IDisposable
 
     private void ApplyFilter()
     {
-        Application.Current?.Dispatcher.Invoke(ApplyFilterCore);
+        AppUi.Invoke(ApplyFilterCore);
     }
 
     private void ApplyFilterCore()
@@ -1398,13 +1383,13 @@ public partial class DashboardViewModel : ObservableObject, IDisposable
     public void OpenDirectory(ProjectCardViewModel card)
     {
         if (Directory.Exists(card.Info.Path))
-            Process.Start("explorer.exe", $"\"{card.Info.Path}\"");
+            OsShell.OpenFolder(card.Info.Path);
     }
 
     public void OpenTerminal(ProjectCardViewModel card)
     {
         if (Directory.Exists(card.Info.Path))
-            OpenTerminalAtPath(card.Info.Path);
+            OsShell.OpenTerminal(card.Info.Path);
     }
 
     // ---------- Pinned Folders: ピン操作 ----------
@@ -1495,7 +1480,7 @@ public partial class DashboardViewModel : ObservableObject, IDisposable
         if (Directory.Exists(pf.FullPath))
         {
             pf.FolderExists = true;
-            Process.Start("explorer.exe", $"\"{pf.FullPath}\"");
+            OsShell.OpenFolder(pf.FullPath);
         }
         else
         {
@@ -1562,7 +1547,7 @@ public partial class DashboardViewModel : ObservableObject, IDisposable
 
             var candidates = await _sharedPinService.CollectCandidatesAsync(projects, pins);
 
-            Application.Current?.Dispatcher.Invoke(() =>
+            AppUi.Invoke(() =>
             {
                 foreach (var (pin, isShared, folderExists) in flags)
                 {
@@ -1685,14 +1670,14 @@ public partial class DashboardViewModel : ObservableObject, IDisposable
     public void OpenVSCode(ProjectCardViewModel card)
     {
         if (!Directory.Exists(card.Info.Path)) return;
-        TryStart("code", $"\"{card.Info.Path}\"");
+        OsShell.OpenVSCode(card.Info.Path);
     }
 
     public void OpenWorkRoot(ProjectCardViewModel card)
     {
         var workRoot = Path.Combine(card.Info.Path, "shared", "_work");
         if (Directory.Exists(workRoot))
-            Process.Start("explorer.exe", $"\"{workRoot}\"");
+            OsShell.OpenFolder(workRoot);
         else
             _toastService.ShowError(Loc.Format("Str_Dashboard_NoWorkRootFormat", card.Info.Name));
     }
@@ -1701,7 +1686,7 @@ public partial class DashboardViewModel : ObservableObject, IDisposable
     {
         var workstreamRoot = Path.Combine(card.Info.Path, "shared", "_work", workstream.Id);
         if (Directory.Exists(workstreamRoot))
-            Process.Start("explorer.exe", $"\"{workstreamRoot}\"");
+            OsShell.OpenFolder(workstreamRoot);
         else
             _toastService.ShowError(Loc.Format("Str_Dashboard_NoWorkstreamWorkFolderFormat", workstream.Label));
     }
@@ -1719,7 +1704,7 @@ public partial class DashboardViewModel : ObservableObject, IDisposable
     public void OpenAgentTerminal(ProjectCardViewModel card, string agent)
     {
         if (!Directory.Exists(card.Info.Path)) return;
-        OpenAgentAtPath(card.Info.Path, agent);
+        OsShell.OpenTerminalWithCommand(card.Info.Path, agent);
     }
 
     private string? CreateTodayWorkFolder(string projectPath, string? workstreamId, string featureName)
@@ -1761,30 +1746,6 @@ public partial class DashboardViewModel : ObservableObject, IDisposable
         if (string.IsNullOrWhiteSpace(trimmed))
             return "";
         return Regex.Replace(trimmed, @"[\\/:*?""<>|]", "_");
-    }
-
-    private static void OpenTerminalAtPath(string path)
-    {
-        if (TryStart("wt.exe", $"-d \"{path}\"")) return;
-        if (TryStart("pwsh.exe", $"-NoExit -Command \"Set-Location '{path}'\"")) return;
-        TryStart("powershell.exe", $"-NoExit -Command \"Set-Location '{path}'\"");
-    }
-
-    private static void OpenAgentAtPath(string path, string agent)
-    {
-        if (TryStart("wt.exe", $"-d \"{path}\" -- pwsh.exe -NoExit -Command \"{agent}\"")) return;
-        if (TryStart("pwsh.exe", $"-NoExit -Command \"Set-Location '{path}'; {agent}\"")) return;
-        TryStart("powershell.exe", $"-NoExit -Command \"Set-Location '{path}'; {agent}\"");
-    }
-
-    private static bool TryStart(string exe, string args)
-    {
-        try
-        {
-            Process.Start(new ProcessStartInfo(exe, args) { UseShellExecute = true });
-            return true;
-        }
-        catch { return false; }
     }
 
     public void OpenInEditor(ProjectCardViewModel card) => OnOpenInEditor?.Invoke(card.Info);

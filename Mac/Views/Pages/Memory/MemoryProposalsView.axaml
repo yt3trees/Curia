@@ -1,0 +1,88 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:Curia.ViewModels;assembly=Curia.Core"
+             xmlns:models="clr-namespace:Curia.Models;assembly=Curia.Core"
+             xmlns:services="clr-namespace:Curia.Services;assembly=Curia.Core"
+             xmlns:ic="using:FluentIcons.Avalonia"
+             xmlns:local="using:Curia.Mac.Views.Pages"
+             x:Class="Curia.Mac.Views.Pages.MemoryProposalsView"
+             x:DataType="vm:MemoryViewModel">
+    <Grid>
+        <Border Classes="Card" IsVisible="{Binding HasNoProposals}">
+            <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" MaxWidth="440">
+                <TextBlock Text="{DynamicResource Str_Memory_NoProposalsTitle}" FontSize="16" FontWeight="SemiBold" HorizontalAlignment="Center"/>
+                <TextBlock Text="{DynamicResource Str_Memory_NoProposalsHint}" Classes="FieldHint" HorizontalAlignment="Center"
+                           TextAlignment="Center" TextWrapping="Wrap" Margin="0,8,0,0"/>
+            </StackPanel>
+        </Border>
+
+        <Grid RowDefinitions="*,Auto" IsVisible="{Binding HasProposals}">
+            <Border Grid.Row="0" Classes="Card" Padding="8">
+                <ListBox x:Name="ProposalList" Classes="PickList flexRows proposals" ItemsSource="{Binding Proposals}"
+                         SelectedItem="{Binding Proposal, Mode=TwoWay}" SelectionMode="Multiple"
+                         ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate x:DataType="services:ProposalReceipt">
+                            <DockPanel>
+                                <Border DockPanel.Dock="Left" Classes="BadgeWarning" Margin="0,0,8,0" VerticalAlignment="Center">
+                                    <TextBlock Classes="BadgeText"
+                                               local:MemoryUi.TextKey="{Binding State, Converter={x:Static local:MemoryConverters.ProposalStateKey}}"/>
+                                </Border>
+                                <TextBlock Text="{Binding Label}" VerticalAlignment="Center" TextWrapping="Wrap"/>
+                            </DockPanel>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </Border>
+
+            <Border Grid.Row="1" Classes="Card" Margin="0,12,0,0" Padding="16">
+                <StackPanel>
+                    <DockPanel>
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                            <Button Classes="SecondaryButton" Content="{DynamicResource Str_Memory_PreviewChanges}"
+                                    Command="{Binding PreviewProposalsCommand}" IsEnabled="{Binding CanBulkPreview}"/>
+                            <Button Classes="PrimaryButton" Content="{DynamicResource Str_Memory_Approve}" Margin="8,0,0,0"
+                                    Command="{Binding ApproveSelectedCommand}" IsEnabled="{Binding CanBulkDecide}"/>
+                            <Button Classes="SecondaryButton" Content="{DynamicResource Str_Memory_Reject}" Margin="8,0,0,0"
+                                    Command="{Binding RejectSelectedCommand}" IsEnabled="{Binding CanBulkDecide}"/>
+                        </StackPanel>
+                        <TextBlock Text="{Binding ProposalSelectionHint}" VerticalAlignment="Center" Classes="FieldHint"/>
+                    </DockPanel>
+
+                    <Border Classes="CardInner" Margin="0,12,0,0" IsVisible="{Binding HasProposalPreview}">
+                        <StackPanel>
+                            <TextBlock Text="{Binding ProposalPreview.Summary}" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,0,0,8"/>
+                            <ScrollViewer MaxHeight="140">
+                                <ItemsControl ItemsSource="{Binding ProposalPreview.Items}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="vm:MemoryViewModel+TaskProposalPreviewItem">
+                                            <Border BorderBrush="{DynamicResource AppBorderSubtle}" BorderThickness="0,0,0,1" Padding="0,6">
+                                                <StackPanel>
+                                                    <TextBlock Text="{Binding Label}" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                                                    <TextBlock Text="{Binding DatesLine}" Classes="FieldHint" TextWrapping="Wrap"/>
+                                                    <TextBlock Text="{Binding DetailLine}" Classes="FieldHint" TextWrapping="Wrap"/>
+                                                </StackPanel>
+                                            </Border>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </ScrollViewer>
+                        </StackPanel>
+                    </Border>
+
+                    <Border Classes="CardInner" Margin="0,12,0,0" IsVisible="{Binding HasBulkResults}">
+                        <ScrollViewer MaxHeight="84">
+                            <ItemsControl ItemsSource="{Binding BulkResults}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="x:String">
+                                        <TextBlock Text="{Binding}" TextWrapping="Wrap" Foreground="{DynamicResource AppSubtext0}" Margin="0,2"/>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </ScrollViewer>
+                    </Border>
+                </StackPanel>
+            </Border>
+        </Grid>
+    </Grid>
+</UserControl>

@@ -7,15 +7,13 @@ using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using System.Windows;
 using CommunityToolkit.Mvvm.ComponentModel;
+using Curia.Platform;
 using CommunityToolkit.Mvvm.Input;
 using CommunityToolkit.Mvvm.Messaging;
 using Curia.Models;
 using Curia.Helpers;
 using Curia.Services;
-using Curia.Views;
-using Curia.Views.Controls;
 
 namespace Curia.ViewModels;
 
@@ -106,7 +104,7 @@ public partial class WikiViewModel : ObservableObject
     private readonly WikiQueryService _queryService;
     private readonly WikiLintService _lintService;
     private readonly LlmClientService _llmClient;
-    private readonly TrayService _trayService;
+    private readonly ITrayService _trayService;
 
     private CancellationTokenSource? _ingestCts;
     private CancellationTokenSource? _queryCts;
@@ -267,7 +265,7 @@ public partial class WikiViewModel : ObservableObject
         WikiQueryService queryService,
         WikiLintService lintService,
         LlmClientService llmClient,
-        TrayService trayService)
+        ITrayService trayService)
     {
         _discovery    = discovery;
         _config       = config;
@@ -831,7 +829,7 @@ public partial class WikiViewModel : ObservableObject
     }
 
     private static bool ConfirmDiscardUnsavedChanges(string targetName) =>
-        AppDialog.Confirm(AppDialog.FindOwner(),
+        AppUi.Confirm(
             Loc.Format("Str_Editor_DiscardChangesTitleFormat", targetName),
             Loc.Get("Str_Editor_DiscardChangesMessage"),
             Loc.Get("Str_Common_DiscardChangesAction"), isDelete: true,
@@ -1229,8 +1227,7 @@ public partial class WikiViewModel : ObservableObject
         if (reviewItems.Count == 0)
             return true;
 
-        var owner = Application.Current?.MainWindow;
-        if (owner == null)
+        if (!AppUi.IsAvailable)
             throw new InvalidOperationException(Loc.Get("Str_Wiki_MainWindowUnavailable"));
 
         _trayService.ShowBalloonTip(
@@ -1260,13 +1257,8 @@ public partial class WikiViewModel : ObservableObject
                 ? Loc.Format("Str_Wiki_ReviewNewPageTitleFormat", indexLabel)
                 : Loc.Format("Str_Wiki_ReviewUpdatedPageTitleFormat", indexLabel);
 
-            var dialogTask = await owner.Dispatcher.InvokeAsync(() =>
-                ProposalReviewDialog.ShowAsync(
-                    owner,
-                    proposal,
-                    dialogTitle,
-                    extraInfo: extraInfo));
-            var (apply, _) = await dialogTask;
+            var (apply, _) = await AppUi.InvokeAsync(() =>
+                AppUi.ReviewProposalAsync(proposal, dialogTitle, extraInfo)).Unwrap();
 
             if (!apply)
                 return false;
@@ -1522,7 +1514,7 @@ public partial class WikiViewModel : ObservableObject
     {
         var path = Directory.Exists(WikiRoot) ? WikiRoot : SelectedProject?.Path;
         if (path == null || !Directory.Exists(path)) return;
-        Process.Start(new ProcessStartInfo("explorer.exe", $"\"{path}\"") { UseShellExecute = true });
+        OsShell.OpenFolder(path);
     }
 
     // ── Terminal ──────────────────────────────────────────────────────────────
@@ -1532,38 +1524,14 @@ public partial class WikiViewModel : ObservableObject
     {
         var path = Directory.Exists(WikiRoot) ? WikiRoot : SelectedProject?.Path;
         if (path == null || !Directory.Exists(path)) return;
-        OpenTerminalAtPath(path);
+        OsShell.OpenTerminal(path);
     }
 
     public void OpenAgentTerminal(string agent)
     {
         var path = Directory.Exists(WikiRoot) ? WikiRoot : SelectedProject?.Path;
         if (path == null || !Directory.Exists(path)) return;
-        OpenAgentAtPath(path, agent);
-    }
-
-    private static void OpenTerminalAtPath(string path)
-    {
-        if (TryStart("wt.exe", $"-d \"{path}\"")) return;
-        if (TryStart("pwsh.exe", $"-NoExit -Command \"Set-Location '{path}'\"")) return;
-        TryStart("powershell.exe", $"-NoExit -Command \"Set-Location '{path}'\"");
-    }
-
-    private static void OpenAgentAtPath(string path, string agent)
-    {
-        if (TryStart("wt.exe", $"-d \"{path}\" -- pwsh.exe -NoExit -Command \"{agent}\"")) return;
-        if (TryStart("pwsh.exe", $"-NoExit -Command \"Set-Location '{path}'; {agent}\"")) return;
-        TryStart("powershell.exe", $"-NoExit -Command \"Set-Location '{path}'; {agent}\"");
-    }
-
-    private static bool TryStart(string exe, string args)
-    {
-        try
-        {
-            Process.Start(new ProcessStartInfo(exe, args) { UseShellExecute = false });
-            return true;
-        }
-        catch { return false; }
+        OsShell.OpenTerminalWithCommand(path, agent);
     }
 
     [RelayCommand]

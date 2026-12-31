@@ -1,0 +1,27 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:Curia.ViewModels;assembly=Curia.Core"
+             xmlns:models="clr-namespace:Curia.Models;assembly=Curia.Core"
+             xmlns:services="clr-namespace:Curia.Services;assembly=Curia.Core"
+             xmlns:ic="using:FluentIcons.Avalonia"
+             xmlns:local="using:Curia.Mac.Views.Pages"
+             x:Class="Curia.Mac.Views.Pages.MemoryStateBadge"
+             x:DataType="models:MemoryEntry">
+    <!-- 色、アイコン、文の 3 つで状態を区別する -->
+    <Border Classes="Badge" HorizontalAlignment="Left"
+            Classes.blue="{Binding State, Converter={x:Static ObjectConverters.Equal}, ConverterParameter=Review}"
+            Classes.yellow="{Binding State, Converter={x:Static ObjectConverters.Equal}, ConverterParameter=Stale}"
+            Classes.green="{Binding State, Converter={x:Static ObjectConverters.Equal}, ConverterParameter=Approved}"
+            Classes.red="{Binding State, Converter={x:Static ObjectConverters.Equal}, ConverterParameter=Rejected}"
+            local:MemoryUi.TipKey="{Binding State, Converter={x:Static local:MemoryConverters.StateTipKey}}">
+        <StackPanel Orientation="Horizontal">
+            <ic:SymbolIcon Classes="stateIcon" FontSize="16" Margin="0,0,4,0" VerticalAlignment="Center"
+                           Symbol="{Binding State, Converter={x:Static local:MemoryConverters.StateSymbol}}"
+                           Classes.blue="{Binding State, Converter={x:Static ObjectConverters.Equal}, ConverterParameter=Review}"
+                           Classes.yellow="{Binding State, Converter={x:Static ObjectConverters.Equal}, ConverterParameter=Stale}"
+                           Classes.green="{Binding State, Converter={x:Static ObjectConverters.Equal}, ConverterParameter=Approved}"
+                           Classes.red="{Binding State, Converter={x:Static ObjectConverters.Equal}, ConverterParameter=Rejected}"/>
+            <TextBlock Classes="BadgeText" local:MemoryUi.TextKey="{Binding State, Converter={x:Static local:MemoryConverters.StateKey}}"/>
+        </StackPanel>
+    </Border>
+</UserControl>

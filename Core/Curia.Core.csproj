@@ -1,0 +1,44 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- 画面に依存しない部分 (Models / Services / ViewModels / 一部の Helpers)。
+       ソースは従来の場所に置いたまま、ここからリンクして Windows 版と Mac 版で共有する。 -->
+  <PropertyGroup>
+    <TargetFramework>net9.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>Curia.Core</AssemblyName>
+    <RootNamespace>Curia</RootNamespace>
+    <EnableDefaultItems>false</EnableDefaultItems>
+    <!-- Windows 専用 API は OperatingSystem.IsWindows() で囲んでいる -->
+    <NoWarn>$(NoWarn);CA1416</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Ical.Net" Version="5.2.1" />
+    <PackageReference Include="DiffPlex" Version="1.*" />
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.*" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="9.*" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="Platform\**\*.cs" />
+    <Compile Include="..\Models\**\*.cs" LinkBase="Models" />
+    <Compile Include="..\Services\**\*.cs" LinkBase="Services"
+             Exclude="..\Services\HotkeyService.cs;..\Services\TrayService.cs;..\Services\PageService.cs;..\Services\LocalizationService.cs;..\Services\WindowsPdfOcr.cs" />
+    <Compile Include="..\ViewModels\**\*.cs" LinkBase="ViewModels" />
+    <Compile Include="..\Helpers\AgentToolText.cs;..\Helpers\AsyncInitializationGate.cs;..\Helpers\EncodingDetector.cs;..\Helpers\LineEndings.cs;..\Helpers\Loc.cs;..\Helpers\ProjectListSync.cs" LinkBase="Helpers" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="..\Assets\ContextCompressionLayer\**\*" Link="Assets\ContextCompressionLayer\%(RecursiveDir)%(Filename)%(Extension)" />
+    <EmbeddedResource Include="..\UpdateBuild.json" LogicalName="Curia.UpdateBuild.json" Condition="Exists('..\UpdateBuild.json')" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Curia" />
+    <InternalsVisibleTo Include="Curia.Mac" />
+    <InternalsVisibleTo Include="UpdateTests" />
+    <InternalsVisibleTo Include="CoreTests" />
+  </ItemGroup>
+
+</Project>

@@ -54,7 +54,7 @@ public class StateSnapshotService
 
     private CuratorStateSnapshot BuildSnapshot(List<ProjectInfo> projects, AppSettings settings)
     {
-        var version = Assembly.GetExecutingAssembly().GetName().Version?.ToString() ?? "1.0.0";
+        var version = Curia.Platform.AppVersion.Current?.ToString() ?? "1.0.0";
         var allTasks = _todayQueueService.GetAllTasksSorted(projects, 10000);
 
         return new CuratorStateSnapshot

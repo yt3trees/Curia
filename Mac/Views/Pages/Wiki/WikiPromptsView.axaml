@@ -1,0 +1,130 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:Curia.ViewModels;assembly=Curia.Core"
+             xmlns:ic="using:FluentIcons.Avalonia"
+             xmlns:local="using:Curia.Mac.Views.Pages"
+             x:Class="Curia.Mac.Views.Pages.WikiPromptsView"
+             x:DataType="vm:WikiViewModel">
+    <UserControl.Styles>
+        <Style Selector="ListBox.prompts > ListBoxItem:selected">
+            <Setter Property="Foreground" Value="{DynamicResource AppBlue}"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+        </Style>
+    </UserControl.Styles>
+    <Grid ColumnDefinitions="200,24,*">
+        <ListBox x:Name="PromptList" Classes="SideRow prompts" Background="Transparent" Padding="0" SelectedIndex="0"
+                 AutomationProperties.Name="{DynamicResource Str_Wiki_PromptSettings}">
+            <ListBoxItem Content="{DynamicResource Str_Wiki_PromptWikiSchema}"/>
+            <ListBoxItem Content="{DynamicResource Str_Wiki_PromptImport}"/>
+            <ListBoxItem Content="{DynamicResource Str_Wiki_PromptQuery}"/>
+            <ListBoxItem Content="{DynamicResource Str_Wiki_PromptLint}"/>
+            <ListBoxItem Content="{DynamicResource Str_Wiki_PromptCategories}"/>
+        </ListBox>
+
+        <Border Grid.Column="2" Classes="Card">
+            <DockPanel>
+                <Border DockPanel.Dock="Top" CornerRadius="8" Padding="12,8" Margin="0,0,0,12" Background="{DynamicResource SoftYellowBg}"
+                        IsVisible="{Binding IsPromptReadOnly}">
+                    <DockPanel>
+                        <ic:SymbolIcon DockPanel.Dock="Left" Symbol="Warning" FontSize="16" Margin="0,2,8,0" VerticalAlignment="Top" Foreground="{DynamicResource AppPeach}"/>
+                        <TextBlock Text="{Binding PromptStatusText}" FontSize="14" LineHeight="20" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                    </DockPanel>
+                </Border>
+                <Border DockPanel.Dock="Top" CornerRadius="8" Padding="12,8" Margin="0,0,0,12" Background="{DynamicResource AppSurface1}"
+                        IsVisible="{Binding !IsAiEnabled}">
+                    <DockPanel>
+                        <ic:SymbolIcon DockPanel.Dock="Left" Symbol="Info" FontSize="16" Margin="0,2,8,0" VerticalAlignment="Top" Foreground="{DynamicResource AppSubtext0}"/>
+                        <TextBlock Text="{DynamicResource Str_Wiki_AiOffPrompts}" FontSize="14" LineHeight="20" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                    </DockPanel>
+                </Border>
+                <Panel x:Name="Sections">
+                    <DockPanel>
+                        <TextBlock DockPanel.Dock="Top" Text="{DynamicResource Str_Wiki_PromptWikiSchema}" FontSize="17" LineHeight="24" FontWeight="SemiBold"/>
+                        <TextBlock DockPanel.Dock="Top" Text="{DynamicResource Str_Wiki_SchemaHint}" Margin="0,4,0,12"
+                                   FontSize="14" LineHeight="20" TextWrapping="Wrap" Foreground="{DynamicResource AppSubtext0}"/>
+                        <DockPanel DockPanel.Dock="Bottom" Margin="0,16,0,0">
+                            <Button DockPanel.Dock="Right" Classes="PrimaryButton" Margin="16,0,0,0" Content="{DynamicResource Str_Wiki_SaveSchema}"
+                                    Command="{Binding SaveWikiSchemaCommand}" ToolTip.Tip="{DynamicResource Str_Wiki_SaveTooltip}"/>
+                            <TextBlock DockPanel.Dock="Right" Text="{DynamicResource Str_Wiki_Unsaved}" FontSize="14" VerticalAlignment="Center"
+                                       Foreground="{DynamicResource AppSubtext0}" IsVisible="{Binding IsWikiSchemaDirty}"/>
+                            <TextBlock Text="{Binding WikiSchemaStatusText}" ToolTip.Tip="{Binding WikiSchemaStatusText}" FontSize="12"
+                                       TextTrimming="CharacterEllipsis" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite"
+                                       Foreground="{DynamicResource AppSubtext0}"/>
+                        </DockPanel>
+                        <TextBox x:Name="SchemaBox" Classes="InputTextBox" AcceptsReturn="True" TextWrapping="Wrap" VerticalContentAlignment="Top"
+                                 ScrollViewer.VerticalScrollBarVisibility="Auto" AutomationProperties.Name="{DynamicResource Str_Wiki_PromptWikiSchema}"
+                                 FontFamily="JetBrains Mono, SF Mono, Menlo, Cascadia Mono, Consolas, monospace" Text="{Binding WikiSchemaContent}"/>
+                    </DockPanel>
+                    <local:WikiPromptFields Kind="Import" IsVisible="False"/>
+                    <local:WikiPromptFields Kind="Query" IsVisible="False"/>
+                    <local:WikiPromptFields Kind="Lint" IsVisible="False"/>
+                    <ScrollViewer Focusable="False" HorizontalScrollBarVisibility="Disabled" IsVisible="False">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" MaxWidth="672"/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Margin="4,0,4,4">
+                                <TextBlock Text="{DynamicResource Str_Wiki_PromptCategories}" FontSize="17" LineHeight="24" FontWeight="SemiBold" Margin="0,0,0,12"/>
+                                <Border CornerRadius="8" Padding="12,8" Margin="0,0,0,12" Background="{DynamicResource SoftYellowBg}" IsVisible="{Binding IsWikiReadOnly}">
+                                    <DockPanel>
+                                        <ic:SymbolIcon DockPanel.Dock="Left" Symbol="Warning" FontSize="16" Margin="0,2,8,0" VerticalAlignment="Top" Foreground="{DynamicResource AppPeach}"/>
+                                        <Button DockPanel.Dock="Right" Classes="SecondaryButton" Margin="12,0,0,0" VerticalAlignment="Top"
+                                                Content="{DynamicResource Str_Wiki_Reload}" Command="{Binding ReloadCategoriesCommand}"/>
+                                        <TextBlock Text="{Binding WikiReadOnlyReason}" FontSize="14" LineHeight="20" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                                    </DockPanel>
+                                </Border>
+                                <Border CornerRadius="8" Padding="12,8" Margin="0,0,0,12" Background="{DynamicResource SoftYellowBg}" IsVisible="{Binding HasAgentsMdWarning}">
+                                    <DockPanel>
+                                        <ic:SymbolIcon DockPanel.Dock="Left" Symbol="Warning" FontSize="16" Margin="0,2,8,0" VerticalAlignment="Top" Foreground="{DynamicResource AppPeach}"/>
+                                        <Button DockPanel.Dock="Right" Classes="SecondaryButton" Margin="12,0,0,0" VerticalAlignment="Top"
+                                                Content="{DynamicResource Str_Wiki_Repair}" Command="{Binding RepairAgentsMdCommand}"/>
+                                        <TextBlock Text="{Binding AgentsMdCategoryWarning}" FontSize="14" LineHeight="20" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                                    </DockPanel>
+                                </Border>
+                                <ItemsControl ItemsSource="{Binding DefinedCategories}" AutomationProperties.Name="{DynamicResource Str_Wiki_PromptCategories}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate DataType="vm:WikiCategoryItem">
+                                            <Border Height="40" BorderThickness="0,0,0,1" BorderBrush="{DynamicResource AppBorderSubtle}">
+                                                <DockPanel>
+                                                    <Button DockPanel.Dock="Right" Classes="DeleteButton" VerticalAlignment="Center" Content="{DynamicResource Str_Wiki_Delete}"
+                                                            Click="OnDeleteCategoryClick" IsVisible="{Binding IsDeletable}"/>
+                                                    <TextBlock DockPanel.Dock="Right" Text="{DynamicResource Str_Wiki_BuiltIn}" FontSize="14" VerticalAlignment="Center"
+                                                               Foreground="{DynamicResource AppSubtext0}" IsVisible="{Binding !IsDeletable}"/>
+                                                    <TextBlock Text="{Binding Name}" ToolTip.Tip="{Binding Name}" FontSize="14" VerticalAlignment="Center"
+                                                               Margin="0,0,16,0" TextTrimming="CharacterEllipsis"/>
+                                                </DockPanel>
+                                            </Border>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                                <ItemsControl ItemsSource="{Binding UndefinedCategories}" AutomationProperties.Name="{DynamicResource Str_Wiki_CategoriesNotInConfigList}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="x:String">
+                                            <Border Height="40" BorderThickness="0,0,0,1" BorderBrush="{DynamicResource AppBorderSubtle}">
+                                                <DockPanel>
+                                                    <TextBlock DockPanel.Dock="Right" Text="{DynamicResource Str_Wiki_NotInConfigReadOnly}" FontSize="14" VerticalAlignment="Center"
+                                                               Foreground="{DynamicResource AppSubtext0}"/>
+                                                    <TextBlock Text="{Binding}" ToolTip.Tip="{Binding}" FontSize="14" VerticalAlignment="Center"
+                                                               Margin="0,0,16,0" TextTrimming="CharacterEllipsis"/>
+                                                </DockPanel>
+                                            </Border>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                                <StackPanel Margin="0,24,0,0" IsVisible="{Binding !IsWikiReadOnly}">
+                                    <TextBlock Classes="FieldLabel" Text="{DynamicResource Str_Wiki_NewCategory}"/>
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBox Classes="InputTextBox" Width="240" AutomationProperties.Name="{DynamicResource Str_Wiki_NewCategory}"
+                                                 Text="{Binding NewCategoryName}"/>
+                                        <Button Classes="SecondaryButton" Margin="8,0,0,0" Content="{DynamicResource Str_Wiki_AddCategory}"
+                                                Command="{Binding AddCategoryCommand}"/>
+                                    </StackPanel>
+                                </StackPanel>
+                            </StackPanel>
+                        </Grid>
+                    </ScrollViewer>
+                </Panel>
+            </DockPanel>
+        </Border>
+    </Grid>
+</UserControl>

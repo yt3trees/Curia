@@ -1,6 +1,6 @@
 using System.Diagnostics;
 using System.Text;
-using WpfApplication = System.Windows.Application;
+using Curia.Platform;
 
 namespace Curia.Services;
 
@@ -17,7 +17,7 @@ public class ScriptRunnerService
     {
         var psi = new ProcessStartInfo
         {
-            FileName = "powershell.exe",
+            FileName = OperatingSystem.IsWindows() ? "powershell.exe" : OsShell.FindUnixExecutable("pwsh"),
             Arguments = $"-NoProfile -ExecutionPolicy Bypass -File \"{scriptPath}\" {args}",
             RedirectStandardOutput = true,
             RedirectStandardError = true,
@@ -41,7 +41,7 @@ public class ScriptRunnerService
     {
         var psi = new ProcessStartInfo
         {
-            FileName = "python",
+            FileName = OperatingSystem.IsWindows() ? "python" : OsShell.FindUnixExecutable("python3"),
             Arguments = $"\"{scriptPath}\" {args}",
             RedirectStandardOutput = true,
             RedirectStandardError = true,
@@ -71,12 +71,7 @@ public class ScriptRunnerService
         void Dispatch(string? line)
         {
             if (line == null || onOutput == null) return;
-            var app = WpfApplication.Current;
-            if (app == null) return;
-            if (app.Dispatcher.CheckAccess())
-                onOutput(line);
-            else
-                app.Dispatcher.Invoke(() => onOutput(line));
+            AppUi.Invoke(() => onOutput(line));
         }
 
         process.OutputDataReceived += (_, e) => Dispatch(e.Data);

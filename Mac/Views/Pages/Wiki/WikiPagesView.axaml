@@ -1,0 +1,91 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:Curia.ViewModels;assembly=Curia.Core"
+             xmlns:ic="using:FluentIcons.Avalonia"
+             x:Class="Curia.Mac.Views.Pages.WikiPagesView"
+             x:DataType="vm:WikiViewModel">
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="240" MinWidth="160" MaxWidth="400"/>
+            <ColumnDefinition Width="24"/>
+            <ColumnDefinition Width="*"/>
+        </Grid.ColumnDefinitions>
+
+        <Border Classes="Card" Padding="8">
+            <DockPanel>
+                <TextBox DockPanel.Dock="Top" Classes="InputUiTextBox" Margin="0,0,0,8" Text="{Binding SearchText}"
+                         PlaceholderText="{DynamicResource Str_Wiki_SearchPages}" AutomationProperties.Name="{DynamicResource Str_Wiki_SearchPages}">
+                    <TextBox.InnerLeftContent>
+                        <ic:SymbolIcon Symbol="Search" FontSize="16" Margin="8,0,0,0" VerticalAlignment="Center" Foreground="{DynamicResource AppSubtext0}"/>
+                    </TextBox.InnerLeftContent>
+                </TextBox>
+                <Panel>
+                    <TreeView x:Name="PageTreeView" Classes="TreeRow" ItemsSource="{Binding PageTree}" Background="Transparent"
+                              BorderThickness="0" Padding="0" AutomationProperties.Name="{DynamicResource Str_Wiki_TabPages}"
+                              ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                        <TreeView.Styles>
+                            <Style Selector="TreeViewItem" x:DataType="vm:WikiTreeItem">
+                                <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}"/>
+                                <Setter Property="AutomationProperties.Name" Value="{Binding Title}"/>
+                            </Style>
+                        </TreeView.Styles>
+                        <TreeView.ItemTemplate>
+                            <TreeDataTemplate DataType="vm:WikiTreeItem" ItemsSource="{Binding Children}">
+                                <DockPanel Background="Transparent" ToolTip.Tip="{Binding Title}">
+                                    <Panel DockPanel.Dock="Left" Margin="0,0,4,0" VerticalAlignment="Center">
+                                        <ic:SymbolIcon Symbol="Folder" FontSize="16" IsVisible="{Binding IsCategory}"/>
+                                        <ic:SymbolIcon Symbol="Document" FontSize="16" IsVisible="{Binding !IsCategory}"/>
+                                    </Panel>
+                                    <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                                </DockPanel>
+                            </TreeDataTemplate>
+                        </TreeView.ItemTemplate>
+                    </TreeView>
+                    <TextBlock Text="{DynamicResource Str_Wiki_NoPagesFound}" FontSize="14" LineHeight="20" Foreground="{DynamicResource AppSubtext0}"
+                               TextWrapping="Wrap" Margin="8,4" IsVisible="{Binding !PageTree.Count}"/>
+                    <Border Background="{DynamicResource AppSurface0}" IsVisible="{Binding IsLoading}">
+                        <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+                            <Arc Width="32" Height="32" StrokeThickness="3" SweepAngle="270" Stroke="{DynamicResource AppBlue}" Classes.spinner="{Binding IsLoading}"/>
+                            <TextBlock Text="{DynamicResource Str_Wiki_LoadingPages}" Margin="0,8,0,0" FontSize="14" Foreground="{DynamicResource AppSubtext0}"/>
+                        </StackPanel>
+                    </Border>
+                </Panel>
+            </DockPanel>
+        </Border>
+
+        <GridSplitter Grid.Column="1" HorizontalAlignment="Stretch" Background="Transparent" ResizeDirection="Columns"
+                      AutomationProperties.Name="{DynamicResource Str_Wiki_ResizePageList}"/>
+
+        <Border Grid.Column="2" Classes="Card">
+            <Panel>
+                <DockPanel IsVisible="{Binding SelectedPagePath, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                    <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="16,0,0,0">
+                            <TextBlock Text="{DynamicResource Str_Wiki_Unsaved}" FontSize="14" Margin="0,0,16,0" VerticalAlignment="Center"
+                                       Foreground="{DynamicResource AppSubtext0}" IsVisible="{Binding IsPageDirty}"/>
+                            <Border Classes="SegmentTrack">
+                                <StackPanel Orientation="Horizontal">
+                                    <RadioButton Classes="SegmentItem" Content="{DynamicResource Str_Wiki_Read}"
+                                                 IsChecked="{Binding IsRenderMode, Mode=OneWay}" Command="{Binding SwitchToRenderModeCommand}"/>
+                                    <RadioButton Classes="SegmentItem" Content="{DynamicResource Str_Wiki_Edit}"
+                                                 IsChecked="{Binding IsEditMode, Mode=OneWay}" Command="{Binding SwitchToEditModeCommand}"/>
+                                </StackPanel>
+                            </Border>
+                            <Button Classes="SecondaryButton" Margin="8,0,0,0" Content="{DynamicResource Str_Wiki_Save}"
+                                    Command="{Binding SaveCurrentPageCommand}" IsEnabled="{Binding IsPageDirty}"
+                                    ToolTip.Tip="{DynamicResource Str_Wiki_SaveTooltip}" ToolTip.ShowOnDisabled="True"/>
+                        </StackPanel>
+                        <TextBlock Text="{Binding SelectedPagePath}" ToolTip.Tip="{Binding SelectedPagePath}" FontSize="12"
+                                   TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Foreground="{DynamicResource AppSubtext0}"/>
+                    </DockPanel>
+                    <Panel>
+                        <ContentControl x:Name="RenderHost" IsVisible="{Binding IsRenderMode}"/>
+                        <ContentControl x:Name="EditorHost" IsVisible="{Binding IsEditMode}"/>
+                    </Panel>
+                </DockPanel>
+                <TextBlock Text="{DynamicResource Str_Wiki_SelectPage}" FontSize="14" HorizontalAlignment="Center" VerticalAlignment="Center"
+                           Foreground="{DynamicResource AppSubtext0}" IsVisible="{Binding !SelectedPagePath.Length}"/>
+            </Panel>
+        </Border>
+    </Grid>
+</UserControl>

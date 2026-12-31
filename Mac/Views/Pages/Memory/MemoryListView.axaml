@@ -1,0 +1,52 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:Curia.ViewModels;assembly=Curia.Core"
+             xmlns:models="clr-namespace:Curia.Models;assembly=Curia.Core"
+             xmlns:services="clr-namespace:Curia.Services;assembly=Curia.Core"
+             xmlns:ic="using:FluentIcons.Avalonia"
+             xmlns:local="using:Curia.Mac.Views.Pages"
+             x:Class="Curia.Mac.Views.Pages.MemoryListView"
+             x:DataType="vm:MemoryViewModel">
+    <!-- 記録 (AI に渡す、確認、履歴)、タスクの提案、重複 -->
+    <Grid RowDefinitions="Auto,*">
+        <!-- 次に AI が読むもの。読めない理由があるときだけお知らせを出す -->
+        <StackPanel Grid.Row="0" Margin="0,0,0,12" IsVisible="{Binding IsSharingSection}">
+            <Border Classes="Card" Padding="16,12" Margin="0,0,0,12" Background="{DynamicResource SoftYellowBg}"
+                    IsVisible="{Binding ConnectionNotice, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                <DockPanel>
+                    <Button DockPanel.Dock="Right" Classes="SecondaryButton" Margin="16,0,0,0" VerticalAlignment="Center"
+                            Content="{DynamicResource Str_Memory_OpenConnectionSettings}" Command="{Binding ToggleConnectionCommand}"/>
+                    <ic:SymbolIcon DockPanel.Dock="Left" Symbol="Warning" FontSize="20" Margin="0,0,8,0" VerticalAlignment="Center"
+                                   Foreground="{DynamicResource AppYellow}"/>
+                    <TextBlock Text="{Binding ConnectionNotice}" FontSize="14" LineHeight="20" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                </DockPanel>
+            </Border>
+            <DockPanel>
+                <Button DockPanel.Dock="Right" Classes="SecondaryButton" Margin="16,0,0,0" VerticalAlignment="Center"
+                        Content="{DynamicResource Str_Memory_ShowRawResume}"
+                        Command="{Binding ShowSharingDetailCommand}" CommandParameter="Claude Code + Copilot"
+                        IsVisible="{Binding HasSharingItems}"/>
+                <StackPanel VerticalAlignment="Center">
+                    <TextBlock Text="{Binding ShareHeadline}" FontSize="17" LineHeight="24" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                    <TextBlock Text="{Binding ShareSubline}" Classes="FieldHint" TextWrapping="Wrap"/>
+                </StackPanel>
+            </DockPanel>
+        </StackPanel>
+        <DockPanel Grid.Row="0" Margin="0,0,0,12" IsVisible="{Binding IsReviewSection}">
+            <ic:SymbolIcon DockPanel.Dock="Left" Symbol="CheckboxChecked" FontSize="16" Foreground="{DynamicResource AppBlue}"
+                           Margin="0,0,8,0" VerticalAlignment="Top"/>
+            <TextBlock Text="{DynamicResource Str_Memory_ReviewBanner}" Classes="FieldHint" Margin="0" TextWrapping="Wrap"/>
+        </DockPanel>
+        <DockPanel Grid.Row="0" Margin="0,0,0,12" IsVisible="{Binding IsHistorySection}">
+            <ic:SymbolIcon DockPanel.Dock="Left" Symbol="History" FontSize="16" Foreground="{DynamicResource AppSubtext0}"
+                           Margin="0,0,8,0" VerticalAlignment="Top"/>
+            <TextBlock Text="{DynamicResource Str_Memory_HistoryBanner}" Classes="FieldHint" Margin="0" TextWrapping="Wrap"/>
+        </DockPanel>
+
+        <local:MemoryRecordsView x:Name="Records" Grid.Row="1" IsVisible="{Binding IsRecordsView}"/>
+        <Grid Grid.Row="1" IsVisible="{Binding IsReviewSection}">
+            <local:MemoryProposalsView x:Name="ProposalsView" IsVisible="{Binding IsProposalsReview}"/>
+            <local:MemoryDuplicatesView IsVisible="{Binding IsDuplicatesReview}"/>
+        </Grid>
+    </Grid>
+</UserControl>

@@ -372,7 +372,7 @@ public class ProjectDiscoveryService
                     foreach (var spec in junctionSpecs)
                     {
                         var linkPath = Path.Combine(srcLocal, spec.RelLink);
-                        if (Directory.Exists(linkPath) && (new DirectoryInfo(linkPath).Attributes & FileAttributes.ReparsePoint) != 0)
+                        if (Curia.Platform.OsShell.IsDirectoryLink(linkPath))
                         {
                             RemoveJunctionInternal(linkPath);
                             removedJunctions.Add((linkPath, spec.SrcTarget));
@@ -526,6 +526,8 @@ public class ProjectDiscoveryService
         var normalizedNew = newPaths
             .Where(p => !string.IsNullOrWhiteSpace(p))
             .Select(p => p.Trim().Replace(userProfile, "%USERPROFILE%", StringComparison.OrdinalIgnoreCase))
+            // Windows と同じ行になるよう、ホーム配下は \ 区切りで保存する
+            .Select(p => p.StartsWith("%USERPROFILE%", StringComparison.Ordinal) ? Curia.Platform.OsShell.ToSharedPath(p) : p)
             .ToList();
 
         List<string> pathsToProcess;
@@ -554,7 +556,7 @@ public class ProjectDiscoveryService
         // 各パスのジャンクション作成
         foreach (var savedPath in pathsToProcess)
         {
-            var expandedPath = Environment.ExpandEnvironmentVariables(savedPath.Trim());
+            var expandedPath = Curia.Platform.OsShell.ExpandPath(savedPath.Trim());
             var folderName = Path.GetFileName(expandedPath.TrimEnd(Path.DirectorySeparatorChar));
             if (string.IsNullOrWhiteSpace(folderName))
             {
@@ -725,9 +727,7 @@ public class ProjectDiscoveryService
 
     private void RemoveJunctionInternal(string path)
     {
-        if (!Directory.Exists(path)) return;
-        var info = new DirectoryInfo(path);
-        if ((info.Attributes & FileAttributes.ReparsePoint) != 0) info.Delete();
+        Curia.Platform.OsShell.DeleteDirectoryLink(path);
     }
 
     private void CreateJunctionInternal(string linkPath, string targetPath)
@@ -744,17 +744,15 @@ public class ProjectDiscoveryService
             return;
         }
 
+        if (Curia.Platform.OsShell.IsDirectoryLink(linkPath))
+        {
+            logs.Add($"  [SKIP] {label} junction already exists.");
+            return;
+        }
+
         if (Directory.Exists(linkPath))
         {
-            var existing = new DirectoryInfo(linkPath);
-            if ((existing.Attributes & FileAttributes.ReparsePoint) != 0)
-            {
-                logs.Add($"  [SKIP] {label} junction already exists.");
-            }
-            else
-            {
-                logs.Add($"  [WARN] {label} exists but is not a junction: {linkPath}");
-            }
+            logs.Add($"  [WARN] {label} exists but is not a junction: {linkPath}");
             return;
         }
 
@@ -770,54 +768,7 @@ public class ProjectDiscoveryService
     }
 
     private static (bool Success, string Reason) TryCreateJunction(string linkPath, string targetPath)
-    {
-        static string EscapeSingleQuotes(string value) => value.Replace("'", "''");
-
-        var psCommand = $"New-Item -ItemType Junction -Path '{EscapeSingleQuotes(linkPath)}' -Target '{EscapeSingleQuotes(targetPath)}' -Force | Out-Null";
-        var encoded = Convert.ToBase64String(System.Text.Encoding.Unicode.GetBytes(psCommand));
-
-        using var process = new Process
-        {
-            StartInfo = new ProcessStartInfo
-            {
-                FileName = "powershell.exe",
-                Arguments = $"-NonInteractive -NoProfile -EncodedCommand {encoded}",
-                CreateNoWindow = true,
-                UseShellExecute = false,
-                RedirectStandardOutput = true,
-                RedirectStandardError = true
-            }
-        };
-
-        var stderrBuilder = new StringBuilder();
-        process.ErrorDataReceived += (_, e) =>
-        {
-            if (e.Data != null)
-            {
-                if (stderrBuilder.Length > 0) stderrBuilder.AppendLine();
-                stderrBuilder.Append(e.Data);
-            }
-        };
-
-        if (!process.Start())
-        {
-            return (false, "failed to start PowerShell process");
-        }
-
-        process.BeginErrorReadLine();
-        var stdout = process.StandardOutput.ReadToEnd().Trim();
-        process.WaitForExit();
-        var stderr = stderrBuilder.ToString().Trim();
-        var created = Directory.Exists(linkPath) && (new DirectoryInfo(linkPath).Attributes & FileAttributes.ReparsePoint) != 0;
-
-        if (process.ExitCode == 0 && created)
-        {
-            return (true, "");
-        }
-
-        var reason = string.IsNullOrWhiteSpace(stderr) ? stdout : stderr;
-        return (false, reason);
-    }
+        => Curia.Platform.OsShell.CreateDirectoryLink(linkPath, targetPath);
 
     private void MoveFolderInternal(string src, string dst, List<string> logs)
     {
@@ -852,6 +803,9 @@ public class ProjectDiscoveryService
     private static string GetJunctionStatus(string path)
     {
         var info = new DirectoryInfo(path);
+        // Mac のリンク切れは Exists が false になるので、先に見る
+        if (!OperatingSystem.IsWindows() && info.LinkTarget != null)
+            return Directory.Exists(path) ? "OK" : "Broken";
         if (!info.Exists) return "Missing";
         if ((info.Attributes & FileAttributes.ReparsePoint) != 0)
         {

@@ -141,6 +141,7 @@ Asana 連携は任意です。タスク管理ツールを使わなくても、�
 - Windows 10 / 11
 - Git
 - ソースからビルドする場合のみ .NET 9 SDK が必要 (リリース版は自己完結型のためランタイム不要)
+- Mac 版 (macOS 13 以降、Avalonia 製) は開発中です。リリースにはまだ含まれません。.NET 9 SDK を入れた Mac で `bash Mac/Packaging/build-app.sh` を実行するとビルドできます
 
 技術スタック: .NET 9 + WPF, wpf-ui 3.x, AvalonEdit, CommunityToolkit.Mvvm, DiffPlex
 

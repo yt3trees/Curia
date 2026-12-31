@@ -1,0 +1,42 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="Curia.Mac.Views.Controls.WeekGridControl">
+
+    <!-- 行: ヘッダー (日付)、終日 (動的高さ)、時刻グリッド (スクロール可) -->
+    <Grid Name="RootGrid" RowDefinitions="40,Auto,*">
+
+        <Border Grid.Row="0"
+                BorderBrush="{DynamicResource AppBorderSubtle}" BorderThickness="0,0,0,1">
+            <Canvas Name="HeaderCanvas"/>
+        </Border>
+
+        <Border Grid.Row="1" Name="AllDayBorder" MinHeight="32"
+                BorderBrush="{DynamicResource AppBorderSubtle}" BorderThickness="0,0,0,1">
+            <Grid>
+                <Canvas Name="AllDayBgCanvas" IsHitTestVisible="False"/>
+                <!-- 空いた所のドラッグと右クリック -->
+                <Canvas Name="AllDayCanvas" Background="Transparent"/>
+                <!-- 外の予定 (読み取り専用、Curia のブロックより下) -->
+                <Canvas Name="OutlookAllDayCanvas"/>
+                <Canvas Name="AllDayBlockCanvas"/>
+                <!-- 範囲選択 (ドラッグ中のみ) -->
+                <Canvas Name="AllDaySelectionCanvas" IsHitTestVisible="False"/>
+            </Grid>
+        </Border>
+
+        <ScrollViewer Grid.Row="2" Name="TimeScrollViewer"
+                      VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <Grid Name="TimeGridContainer" Height="1152">
+                <!-- 背景: グリッド線 -->
+                <Canvas Name="TimeGridBgCanvas" IsHitTestVisible="False"/>
+                <Canvas Name="TimeDropCanvas" Background="Transparent"/>
+                <Canvas Name="OutlookCanvas"/>
+                <!-- ブロックカード -->
+                <Canvas Name="TimeBlockCanvas"/>
+                <Canvas Name="TimeSelectionCanvas" IsHitTestVisible="False"/>
+            </Grid>
+        </ScrollViewer>
+
+        <!-- タスク選択のポップアップは、必要なときにここへ足す -->
+    </Grid>
+</UserControl>

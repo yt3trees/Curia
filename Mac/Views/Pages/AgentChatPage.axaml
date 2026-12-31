@@ -1,0 +1,311 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:Curia.ViewModels;assembly=Curia.Core"
+             xmlns:models="clr-namespace:Curia.Models;assembly=Curia.Core"
+             xmlns:pages="clr-namespace:Curia.Mac.Views.Pages"
+             xmlns:views="clr-namespace:Curia.Mac.Views.Controls"
+             xmlns:ic="using:FluentIcons.Avalonia"
+             x:Class="Curia.Mac.Views.Pages.AgentChatPage"
+             x:DataType="vm:AgentChatViewModel">
+
+    <UserControl.Styles>
+        <Style Selector="TextBlock.partLabel">
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="LineHeight" Value="16"/>
+            <Setter Property="Margin" Value="0,0,0,4"/>
+            <Setter Property="Foreground" Value="{DynamicResource AppSubtext0}"/>
+        </Style>
+        <Style Selector="SelectableTextBlock.message">
+            <Setter Property="FontSize" Value="15"/>
+            <Setter Property="LineHeight" Value="24"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+            <Setter Property="Foreground" Value="{DynamicResource AppText}"/>
+        </Style>
+        <Style Selector="Arc.spinner">
+            <Style.Animations>
+                <Animation Duration="0:0:1" IterationCount="INFINITE">
+                    <KeyFrame Cue="0%"><Setter Property="RotateTransform.Angle" Value="0"/></KeyFrame>
+                    <KeyFrame Cue="100%"><Setter Property="RotateTransform.Angle" Value="360"/></KeyFrame>
+                </Animation>
+            </Style.Animations>
+        </Style>
+    </UserControl.Styles>
+
+    <Grid Name="ContentRoot" RowDefinitions="56,*">
+
+        <!-- ===== 上の帯 ===== -->
+        <DockPanel Margin="24,0">
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                <Button Classes="SecondaryButton" Content="{DynamicResource Str_AgentChat_Tools}" Command="{Binding ToggleToolsPanelCommand}"
+                        ToolTip.Tip="{DynamicResource Str_AgentChat_ToolsTooltip}"/>
+                <Button Classes="SecondaryButton" Margin="8,0,0,0" Content="{DynamicResource Str_AgentChat_History}" Command="{Binding ToggleHistoryPanelCommand}"
+                        ToolTip.Tip="{DynamicResource Str_AgentChat_HistoryTooltip}"/>
+                <Button Classes="SecondaryButton" Margin="8,0,0,0" Content="{DynamicResource Str_AgentChat_NewChat}" Command="{Binding NewSessionCommand}"
+                        IsEnabled="{Binding !IsRunning}"/>
+            </StackPanel>
+            <TextBlock Text="{DynamicResource Str_AgentChat_Title}" FontSize="22" FontWeight="Bold" LineHeight="28" TextTrimming="CharacterEllipsis"
+                       Foreground="{DynamicResource AppText}" VerticalAlignment="Center"/>
+        </DockPanel>
+
+        <Grid Grid.Row="1" Margin="24,0,24,24">
+            <!-- ===== 会話 ===== -->
+            <Grid Name="ChatArea" RowDefinitions="*,Auto">
+
+                <ScrollViewer Name="MessageScrollViewer" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                    <ItemsControl ItemsSource="{Binding Messages}" MaxWidth="672" Margin="0,4,0,16">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="models:AgentChatMessage">
+                                <Panel>
+                                    <!-- 自分の発言 -->
+                                    <Border Background="{DynamicResource SoftBlueBg}" CornerRadius="12" Padding="12,8" Margin="48,8,0,8" HorizontalAlignment="Right"
+                                            IsVisible="{Binding IsUser}">
+                                        <SelectableTextBlock Classes="message" Text="{Binding Text}"/>
+                                    </Border>
+
+                                    <!-- 答え -->
+                                    <StackPanel Margin="0,8" IsVisible="{Binding IsAssistant}">
+                                        <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
+                                            <ic:SymbolIcon Symbol="Sparkle" FontSize="16" Foreground="{DynamicResource AppSubtext0}"/>
+                                            <TextBlock Text="{DynamicResource Str_AgentChat_AgentLabel}" FontSize="12" LineHeight="16" Margin="4,0,0,0" VerticalAlignment="Center"
+                                                       Foreground="{DynamicResource AppSubtext0}"/>
+                                        </StackPanel>
+                                        <views:MarkdownView Loaded="OnMarkdownViewLoaded">
+                                            <views:MarkdownView.Markdown>
+                                                <!-- 答えでない行は組まない -->
+                                                <MultiBinding Converter="{x:Static pages:AgentChatPage.AssistantText}">
+                                                    <Binding Path="IsAssistant"/>
+                                                    <Binding Path="Text"/>
+                                                </MultiBinding>
+                                            </views:MarkdownView.Markdown>
+                                        </views:MarkdownView>
+                                    </StackPanel>
+
+                                    <!-- 失敗と中止 -->
+                                    <DockPanel Margin="0,8" IsVisible="{Binding IsError}">
+                                        <ic:SymbolIcon DockPanel.Dock="Left" Symbol="ErrorCircle" FontSize="20" Margin="0,2,8,0" VerticalAlignment="Top"
+                                                       Foreground="{DynamicResource AppRed}"/>
+                                        <SelectableTextBlock Classes="message" Text="{Binding Text}"/>
+                                    </DockPanel>
+
+                                    <!-- 道具 (呼び出しと結果で1行) -->
+                                    <Expander Classes="FoldRow" Margin="0,4" AutomationProperties.Name="{Binding ToolTitle}" IsVisible="{Binding IsToolRow}">
+                                        <Expander.Header>
+                                            <DockPanel>
+                                                <ic:SymbolIcon DockPanel.Dock="Left" Symbol="Wrench" FontSize="16" Margin="0,0,8,0" Foreground="{DynamicResource AppText}"/>
+                                                <TextBlock DockPanel.Dock="Left" Text="{Binding ToolTitle}" FontSize="14" VerticalAlignment="Center"
+                                                           Foreground="{DynamicResource AppText}"/>
+                                                <TextBlock Text="{Binding ToolSummary}" FontSize="14" Margin="16,0,0,0" TextAlignment="Right" VerticalAlignment="Center"
+                                                           TextTrimming="CharacterEllipsis" Foreground="{DynamicResource AppSubtext0}"/>
+                                            </DockPanel>
+                                        </Expander.Header>
+                                        <StackPanel>
+                                            <TextBlock Classes="partLabel" Text="{Binding ToolCall.Tool}"/>
+                                            <TextBlock Text="{Binding Text}" FontSize="14" LineHeight="20" TextWrapping="Wrap" Margin="0,0,0,8" Foreground="{DynamicResource AppText}"
+                                                       IsVisible="{Binding IsToolCall}"/>
+                                            <StackPanel IsVisible="{Binding HasToolArguments}">
+                                                <TextBlock Classes="partLabel" Text="{DynamicResource Str_AgentChat_Arguments}"/>
+                                                <TextBox Classes="ReadOnlyTextBox" Background="Transparent" Padding="0" IsTabStop="False" TextWrapping="Wrap" MaxHeight="240"
+                                                     Text="{Binding ToolArgumentsDisplay, Mode=OneWay}"/>
+                                            </StackPanel>
+                                            <StackPanel Margin="0,8,0,0" IsVisible="{Binding HasToolResult}">
+                                                <TextBlock Classes="partLabel" Text="{DynamicResource Str_AgentChat_Result}"/>
+                                                <TextBox Classes="ReadOnlyTextBox" Background="Transparent" Padding="0" IsTabStop="False" TextWrapping="Wrap" MaxHeight="240"
+                                                     Text="{Binding ToolResultDisplay, Mode=OneWay}"/>
+                                            </StackPanel>
+                                            <TextBlock Text="{DynamicResource Str_AgentChat_NoToolDetails}" FontSize="12" LineHeight="16" TextWrapping="Wrap"
+                                                       Foreground="{DynamicResource AppSubtext0}" IsVisible="{Binding HasNoToolDetails}"/>
+                                        </StackPanel>
+                                    </Expander>
+
+                                    <!-- 承認を待つ札 -->
+                                    <Border Classes="Card" Margin="0,8" IsVisible="{Binding IsApprovalPending}">
+                                        <StackPanel>
+                                            <TextBlock Text="{Binding ApprovalTitle}" FontSize="17" FontWeight="SemiBold" LineHeight="24" TextWrapping="Wrap"
+                                                       Foreground="{DynamicResource AppText}"/>
+                                            <TextBlock Text="{Binding ApprovalTarget}" FontSize="14" LineHeight="20" TextWrapping="Wrap" MaxHeight="120" TextTrimming="CharacterEllipsis"
+                                                       Foreground="{DynamicResource AppSubtext0}"
+                                                       IsVisible="{Binding ApprovalTarget, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                                            <Expander Classes="FoldRow" Background="{DynamicResource AppSurface1}" Margin="0,12,0,0" AutomationProperties.Name="{DynamicResource Str_AgentChat_Details}">
+                                                <Expander.Header>
+                                                    <TextBlock Text="{DynamicResource Str_AgentChat_Details}" FontSize="14" Foreground="{DynamicResource AppText}"/>
+                                                </Expander.Header>
+                                                <StackPanel>
+                                                    <TextBlock Classes="partLabel" Text="{Binding ToolCall.Tool}"/>
+                                                    <TextBlock Text="{Binding ToolCall.Reason}" FontSize="14" LineHeight="20" TextWrapping="Wrap" Margin="0,0,0,8"
+                                                               Foreground="{DynamicResource AppText}"/>
+                                                    <TextBox Classes="ReadOnlyTextBox" Background="Transparent" Padding="0" IsTabStop="False" TextWrapping="Wrap" MaxHeight="240"
+                                                     Text="{Binding ToolArgumentsDisplay, Mode=OneWay}"/>
+                                                </StackPanel>
+                                            </Expander>
+                                            <CheckBox Classes="InputCheckBox" Margin="0,12,0,0" Content="{DynamicResource Str_AgentChat_AutoApprove}"
+                                                      IsChecked="{Binding AutoApproveForSession}"/>
+                                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,8,0,0">
+                                                <Button Classes="SecondaryButton" Content="{DynamicResource Str_AgentChat_Approve}" CommandParameter="{Binding}"
+                                                        Command="{Binding $parent[UserControl].((vm:AgentChatViewModel)DataContext).ApproveCommand}"/>
+                                                <Button Classes="SecondaryButton" Content="{DynamicResource Str_AgentChat_Reject}" Margin="8,0,0,0" CommandParameter="{Binding}"
+                                                        Command="{Binding $parent[UserControl].((vm:AgentChatViewModel)DataContext).RejectCommand}"/>
+                                            </StackPanel>
+                                        </StackPanel>
+                                    </Border>
+
+                                    <!-- 答えたあとの承認 -->
+                                    <Expander Classes="FoldRow" Margin="0,4" AutomationProperties.Name="{Binding ApprovalTitle}" IsVisible="{Binding IsApprovalDone}">
+                                        <Expander.Header>
+                                            <DockPanel>
+                                                <ic:SymbolIcon DockPanel.Dock="Left" Symbol="PersonAvailable" FontSize="16" Margin="0,0,8,0" Foreground="{DynamicResource AppText}"/>
+                                                <TextBlock DockPanel.Dock="Right" Text="{Binding Text}" FontSize="14" Margin="16,0,0,0" VerticalAlignment="Center"
+                                                           Foreground="{DynamicResource AppSubtext0}"/>
+                                                <TextBlock Text="{Binding ApprovalTitle}" FontSize="14" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                                                           Foreground="{DynamicResource AppText}"/>
+                                            </DockPanel>
+                                        </Expander.Header>
+                                        <StackPanel>
+                                            <TextBlock Text="{Binding ApprovalTarget}" FontSize="14" LineHeight="20" TextWrapping="Wrap" Margin="0,0,0,8" Foreground="{DynamicResource AppText}"
+                                                       IsVisible="{Binding ApprovalTarget, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                                            <TextBox Classes="ReadOnlyTextBox" Background="Transparent" Padding="0" IsTabStop="False" TextWrapping="Wrap" MaxHeight="240"
+                                                     Text="{Binding ToolArgumentsDisplay, Mode=OneWay}"/>
+                                        </StackPanel>
+                                    </Expander>
+                                </Panel>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </ScrollViewer>
+
+                <!-- 空の状態 -->
+                <StackPanel MaxWidth="400" Margin="24" VerticalAlignment="Center" IsVisible="{Binding IsEmptyChat}">
+                    <TextBlock Text="{DynamicResource Str_AgentChat_EmptyTitle}" FontSize="17" FontWeight="SemiBold" LineHeight="24" TextAlignment="Center" TextWrapping="Wrap"
+                               Foreground="{DynamicResource AppText}"/>
+                    <TextBlock Text="{DynamicResource Str_AgentChat_EmptySubtitle}" FontSize="14" LineHeight="20" TextWrapping="Wrap" TextAlignment="Center"
+                               Margin="0,4,0,0" Foreground="{DynamicResource AppSubtext0}"/>
+                </StackPanel>
+                <Border MaxWidth="432" Margin="24" Padding="16" CornerRadius="12" VerticalAlignment="Center" Background="{DynamicResource AppBase}"
+                        IsVisible="{Binding !CanUseAgent}">
+                    <StackPanel>
+                        <TextBlock Text="{DynamicResource Str_AgentChat_NotReadyTitle}" FontSize="17" FontWeight="SemiBold" LineHeight="24" TextAlignment="Center" TextWrapping="Wrap"
+                                   Foreground="{DynamicResource AppText}"/>
+                        <TextBlock Text="{DynamicResource Str_AgentChat_NotReadySubtitle}" FontSize="14" LineHeight="20" TextWrapping="Wrap"
+                                   TextAlignment="Center" Margin="0,4,0,0" Foreground="{DynamicResource AppSubtext0}"/>
+                    </StackPanel>
+                </Border>
+
+                <!-- ===== 入力 ===== -->
+                <StackPanel Grid.Row="1" MaxWidth="672">
+                    <DockPanel Margin="0,0,0,8">
+                        <Button DockPanel.Dock="Left" Classes="SecondaryButton" Command="{Binding RunMorningPreparationCommand}" IsEnabled="{Binding !IsRunning}"
+                                ToolTip.Tip="{DynamicResource Str_AgentChat_MorningPrepTooltip}" AutomationProperties.Name="{DynamicResource Str_AgentChat_MorningPreparation}">
+                            <StackPanel Orientation="Horizontal">
+                                <ic:SymbolIcon Symbol="WeatherSunny" FontSize="16" Margin="0,0,4,0" Foreground="{DynamicResource AppBlue}" VerticalAlignment="Center"/>
+                                <TextBlock Text="{DynamicResource Str_AgentChat_MorningPreparation}" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </Button>
+                        <Arc DockPanel.Dock="Left" Width="16" Height="16" Margin="16,0,0,0" StrokeThickness="2" SweepAngle="270" Stroke="{DynamicResource AppBlue}"
+                             IsVisible="{Binding IsRunning}" Classes.spinner="{Binding IsRunning}"/>
+                        <TextBlock Text="{Binding StatusMessage}" ToolTip.Tip="{Binding StatusMessage}" FontSize="12" LineHeight="16" Margin="12,0,0,0"
+                                   VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource AppSubtext0}"/>
+                    </DockPanel>
+                    <DockPanel>
+                        <Panel DockPanel.Dock="Right" Margin="8,0,0,0" VerticalAlignment="Bottom">
+                            <Button Classes="PrimaryButton" Content="{DynamicResource Str_AgentChat_Send}" Command="{Binding SendCommand}"
+                                    ToolTip.Tip="{DynamicResource Str_AgentChat_SendTooltip}" IsVisible="{Binding !IsRunning}"/>
+                            <Button Classes="SecondaryButton" Content="{DynamicResource Str_AgentChat_Stop}" Command="{Binding CancelCommand}"
+                                    IsVisible="{Binding IsRunning}"/>
+                        </Panel>
+                        <TextBox Name="InputBox" Classes="MultilineTextBox" FontSize="15" TextWrapping="Wrap" MinHeight="64" MaxHeight="280"
+                                 Text="{Binding InputText}" IsEnabled="{Binding !IsRunning}"
+                                 PlaceholderText="{DynamicResource Str_AgentChat_MessagePlaceholder}"
+                                 AutomationProperties.Name="{DynamicResource Str_AgentChat_Message}"/>
+                    </DockPanel>
+                </StackPanel>
+            </Grid>
+
+            <!-- ===== 右の欄: Tools と History ===== -->
+            <!-- 狭い画面では会話に重なるので、下の面を敷く -->
+            <Border Width="360" HorizontalAlignment="Right" Background="{DynamicResource AppBase}" IsVisible="{Binding IsToolsPanelVisible}">
+                <Border Classes="Card" Padding="0" ClipToBounds="True">
+                    <DockPanel>
+                        <DockPanel DockPanel.Dock="Top" Margin="16,12,8,8">
+                            <Button DockPanel.Dock="Right" Classes="IconButton" Command="{Binding ToggleToolsPanelCommand}"
+                                    ToolTip.Tip="{DynamicResource Str_Common_Close}" AutomationProperties.Name="{DynamicResource Str_AgentChat_CloseTools}">
+                                <ic:SymbolIcon Symbol="Dismiss" FontSize="20" Foreground="{DynamicResource AppSubtext0}"/>
+                            </Button>
+                            <TextBlock Text="{Binding ToolsHeader}" FontSize="17" FontWeight="SemiBold" LineHeight="24" VerticalAlignment="Center"
+                                       Foreground="{DynamicResource AppText}"/>
+                        </DockPanel>
+                        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                            <ItemsControl ItemsSource="{Binding Tools}" Margin="16,0,16,8">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="models:AgentToolDescriptor">
+                                        <Border BorderThickness="0,1,0,0" BorderBrush="{DynamicResource AppBorderSubtle}" Padding="0,12">
+                                            <StackPanel>
+                                                <DockPanel>
+                                                    <Border DockPanel.Dock="Right" Classes="Badge" Margin="8,0,0,0" VerticalAlignment="Top">
+                                                        <TextBlock Classes="BadgeText" Text="{Binding RiskLevel}"/>
+                                                    </Border>
+                                                    <TextBlock Text="{Binding CanonicalName}" ToolTip.Tip="{Binding CanonicalName}" FontSize="14" FontWeight="SemiBold" LineHeight="20"
+                                                               TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Foreground="{DynamicResource AppText}"/>
+                                                </DockPanel>
+                                                <TextBlock Text="{Binding Description}" FontSize="12" LineHeight="16" TextWrapping="Wrap" Margin="0,4,0,8"
+                                                           Foreground="{DynamicResource AppSubtext0}"/>
+                                                <Expander Classes="FoldRow" Background="{DynamicResource AppSurface1}" AutomationProperties.Name="{DynamicResource Str_AgentChat_ParametersJson}">
+                                                    <Expander.Header>
+                                                        <TextBlock Text="{DynamicResource Str_AgentChat_ParametersJson}" FontSize="14" Foreground="{DynamicResource AppText}"/>
+                                                    </Expander.Header>
+                                                    <TextBox Classes="ReadOnlyTextBox" Background="Transparent" Padding="0" IsTabStop="False" TextWrapping="Wrap" MaxHeight="240"
+                                                     Text="{Binding ParametersSchema, Mode=OneWay}"/>
+                                                </Expander>
+                                            </StackPanel>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </ScrollViewer>
+                    </DockPanel>
+                </Border>
+            </Border>
+            <!-- 狭い画面では会話に重なるので、下の面を敷く -->
+            <Border Width="360" HorizontalAlignment="Right" Background="{DynamicResource AppBase}" IsVisible="{Binding IsHistoryPanelVisible}">
+                <Border Classes="Card" Padding="0" ClipToBounds="True">
+                    <DockPanel>
+                        <DockPanel DockPanel.Dock="Top" Margin="16,12,8,8">
+                            <Button DockPanel.Dock="Right" Classes="IconButton" Command="{Binding ToggleHistoryPanelCommand}"
+                                    ToolTip.Tip="{DynamicResource Str_Common_Close}" AutomationProperties.Name="{DynamicResource Str_AgentChat_CloseHistory}">
+                                <ic:SymbolIcon Symbol="Dismiss" FontSize="20" Foreground="{DynamicResource AppSubtext0}"/>
+                            </Button>
+                            <TextBlock Text="{DynamicResource Str_AgentChat_History}" FontSize="17" FontWeight="SemiBold" LineHeight="24" VerticalAlignment="Center"
+                                       Foreground="{DynamicResource AppText}"/>
+                        </DockPanel>
+                        <Panel>
+                            <TextBlock Text="{DynamicResource Str_AgentChat_NoChats}" FontSize="14" LineHeight="20" Margin="16,0" TextWrapping="Wrap"
+                                       Foreground="{DynamicResource AppSubtext0}" IsVisible="{Binding !Sessions.Count}"/>
+                            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                                <ItemsControl ItemsSource="{Binding Sessions}" Margin="0,0,0,8" IsEnabled="{Binding !IsRunning}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="models:AgentChatSessionSummary">
+                                            <Grid>
+                                                <Button Classes="RowButton" CommandParameter="{Binding}" AutomationProperties.Name="{Binding Title}"
+                                                        Command="{Binding $parent[UserControl].((vm:AgentChatViewModel)DataContext).LoadSessionCommand}">
+                                                    <StackPanel Margin="0,0,48,0">
+                                                        <TextBlock Text="{Binding Title}" ToolTip.Tip="{Binding Title}" FontSize="14" LineHeight="20" TextTrimming="CharacterEllipsis"
+                                                                   Foreground="{DynamicResource AppText}"/>
+                                                        <TextBlock Text="{Binding UpdatedLabel}" FontSize="12" LineHeight="16" Foreground="{DynamicResource AppSubtext0}"/>
+                                                    </StackPanel>
+                                                </Button>
+                                                <Button Classes="IconButton" HorizontalAlignment="Right" Margin="0,0,16,0" CommandParameter="{Binding}"
+                                                        Command="{Binding $parent[UserControl].((vm:AgentChatViewModel)DataContext).DeleteSessionCommand}"
+                                                        ToolTip.Tip="{DynamicResource Str_AgentChat_DeleteChat}" AutomationProperties.Name="{DynamicResource Str_AgentChat_DeleteChat}">
+                                                    <ic:SymbolIcon Symbol="Delete" FontSize="20" Foreground="{DynamicResource AppSubtext0}"/>
+                                                </Button>
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </ScrollViewer>
+                        </Panel>
+                    </DockPanel>
+                </Border>
+            </Border>
+        </Grid>
+    </Grid>
+</UserControl>

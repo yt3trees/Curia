@@ -1,0 +1,19 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="Curia.Mac.Views.Controls.MarkdownView"
+             Focusable="False">
+    <Border Background="{DynamicResource AppSurface1}" BorderBrush="{DynamicResource AppBorderSubtle}"
+            BorderThickness="1" CornerRadius="8">
+        <Grid Margin="16,12,4,12">
+            <ScrollViewer x:Name="RichHost" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+                <!-- 右の余白は、文字の上に浮くスクロールバーの分 -->
+                <StackPanel x:Name="Document" Margin="0,0,16,0" TextElement.FontSize="15"
+                            TextElement.Foreground="{DynamicResource AppText}" />
+            </ScrollViewer>
+            <!-- 非常に長いファイルは組むと画面が固まるので、そのまま出す -->
+            <TextBox x:Name="Plain" IsReadOnly="True" AcceptsReturn="True" TextWrapping="Wrap" IsVisible="False"
+                     BorderThickness="0" Background="Transparent" FontFamily="Menlo, Consolas, Yu Gothic UI"
+                     FontSize="14" VerticalContentAlignment="Top" Foreground="{DynamicResource AppText}" />
+        </Grid>
+    </Border>
+</UserControl>

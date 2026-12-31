@@ -1,0 +1,179 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:Curia.ViewModels;assembly=Curia.Core"
+             xmlns:models="clr-namespace:Curia.Models;assembly=Curia.Core"
+             xmlns:services="clr-namespace:Curia.Services;assembly=Curia.Core"
+             xmlns:ic="using:FluentIcons.Avalonia"
+             xmlns:local="using:Curia.Mac.Views.Pages"
+             x:Class="Curia.Mac.Views.Pages.MemoryRecordsView"
+             x:DataType="vm:MemoryViewModel">
+    <UserControl.Resources>
+        <!-- 「AI に渡す」の行。スイッチはすぐ効き、元に戻せる -->
+        <DataTemplate x:Key="SharedEntryRow" x:DataType="models:MemoryEntry">
+            <DockPanel>
+                <ToggleSwitch DockPanel.Dock="Right" Classes="share" Margin="12,0,0,0" VerticalAlignment="Center"
+                              OnContent="" OffContent="" IsChecked="{Binding IsShared, Mode=OneWay}"
+                              AutomationProperties.Name="{DynamicResource Str_Memory_ShareSwitch}"
+                              AutomationProperties.HelpText="{Binding Text}"/>
+                <StackPanel>
+                    <TextBlock Text="{Binding Text}" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" LineHeight="20" MaxHeight="40"/>
+                    <local:MemoryDeliveryLine Margin="0,4,0,0"/>
+                </StackPanel>
+            </DockPanel>
+        </DataTemplate>
+        <DataTemplate x:Key="EntryRow" x:DataType="models:MemoryEntry">
+            <StackPanel>
+                <DockPanel Margin="0,0,0,8">
+                    <TextBlock DockPanel.Dock="Right" Text="{Binding Received, StringFormat={}{0:MM/dd HH:mm}}" Classes="FieldHint"
+                               Margin="8,0,0,0" VerticalAlignment="Center"/>
+                    <local:MemoryStateBadge HorizontalAlignment="Left"/>
+                </DockPanel>
+                <TextBlock Text="{Binding Text}" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" LineHeight="20" MaxHeight="40"/>
+            </StackPanel>
+        </DataTemplate>
+    </UserControl.Resources>
+
+    <Grid>
+        <Border Classes="Card" IsVisible="{Binding HasNoVisibleEntries}">
+            <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" MaxWidth="440">
+                <TextBlock Text="{Binding EmptyFilterTitle}" FontSize="17" FontWeight="SemiBold" HorizontalAlignment="Center" TextWrapping="Wrap"/>
+                <TextBlock Text="{Binding EmptyFilterHint}" Classes="FieldHint" TextWrapping="Wrap" HorizontalAlignment="Center"
+                           TextAlignment="Center" Margin="0,8,0,0"/>
+            </StackPanel>
+        </Border>
+
+        <Grid IsVisible="{Binding HasVisibleEntries}">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="360" MinWidth="240"/>
+                <ColumnDefinition Width="16"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+
+            <Border Grid.Column="0" Classes="Card" Padding="8">
+                <DockPanel>
+                    <TextBlock DockPanel.Dock="Bottom" Classes="FieldHint" Margin="12,8,12,4" TextWrapping="Wrap"
+                               Text="{Binding ClosedRetentionHint}" IsVisible="{Binding IsHistorySection}"/>
+                    <ListBox x:Name="EntryList" Classes="PickList flexRows" ItemsSource="{Binding VisibleEntries}"
+                             SelectedItem="{Binding Entry}" Padding="0" ScrollViewer.HorizontalScrollBarVisibility="Disabled"/>
+                </DockPanel>
+            </Border>
+
+            <Border Grid.Column="2" Classes="Card" Padding="16">
+                <DockPanel IsVisible="{Binding HasSelectedEntry}">
+                    <TextBlock DockPanel.Dock="Bottom" Text="{Binding EntryError}" FontSize="14" LineHeight="20" TextWrapping="Wrap"
+                               Foreground="{DynamicResource AppRed}" Margin="0,8,0,0" AutomationProperties.LiveSetting="Assertive"
+                               IsVisible="{Binding EntryError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                    <!-- この状態でできる操作だけを出す -->
+                    <StackPanel x:Name="EntryActions" DockPanel.Dock="Bottom" Margin="0,16,0,0" IsVisible="{Binding IsEntryOpen}">
+                        <DockPanel IsEnabled="{Binding Ready}">
+                            <Button DockPanel.Dock="Right" Classes="TextButton" Content="{DynamicResource Str_Memory_SaveEdit}" Margin="8,0,0,0"
+                                    VerticalAlignment="Top"
+                                    Command="{Binding ReviewCommand}" CommandParameter="Correct" IsVisible="{Binding IsEntryDirty}"/>
+                            <WrapPanel>
+                                <ComboBox Classes="InputComboBox" MinWidth="124" Margin="0,0,8,0"
+                                          ItemsSource="{Binding ApproveCategories}" SelectedItem="{Binding SelectedApproveCategory}"
+                                          ToolTip.Tip="{DynamicResource Str_Memory_MemoryCategory}"
+                                          AutomationProperties.Name="{DynamicResource Str_Memory_ApproveCategory}">
+                                    <ComboBox.ItemTemplate>
+                                        <DataTemplate x:DataType="vm:ApproveCategoryOption">
+                                            <StackPanel>
+                                                <TextBlock Text="{Binding Label}"/>
+                                                <!-- 説明は開いた一覧だけに出す -->
+                                                <TextBlock Classes="FieldHint approveDesc" Text="{Binding Description}" Margin="0,2,0,0"/>
+                                            </StackPanel>
+                                        </DataTemplate>
+                                    </ComboBox.ItemTemplate>
+                                </ComboBox>
+                                <Button Classes="SecondaryButton" Content="{DynamicResource Str_Memory_Approve}" Margin="0,0,8,0"
+                                        Command="{Binding ApproveEntryCommand}"/>
+                                <Button Classes="SecondaryButton" Content="{DynamicResource Str_Memory_Reject}" Margin="0,0,8,0"
+                                        Command="{Binding ReviewCommand}" CommandParameter="Reject"/>
+                            </WrapPanel>
+                        </DockPanel>
+                        <TextBlock Text="{Binding ApproveOutcome}" Classes="FieldHint" Margin="0,8,0,0"
+                                   IsVisible="{Binding ApproveOutcome, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                    </StackPanel>
+
+                    <!-- フォーカス枠が欄の 4 外に出るので、切れない余白を取る -->
+                    <ScrollViewer Margin="-4,-4,0,0" HorizontalScrollBarVisibility="Disabled">
+                        <StackPanel Margin="4,4,16,4">
+                            <DockPanel>
+                                <Button x:Name="MoreButton" DockPanel.Dock="Right" Classes="IconButton" Margin="8,-8,0,0" VerticalAlignment="Top"
+                                        IsVisible="{Binding HasEntryMenu}"
+                                        ToolTip.Tip="{DynamicResource Str_Memory_MoreActions}"
+                                        AutomationProperties.Name="{DynamicResource Str_Memory_MoreActions}">
+                                    <Button.Flyout>
+                                        <MenuFlyout Placement="BottomEdgeAlignedRight">
+                                            <MenuItem Header="{DynamicResource Str_Memory_KeepAsFollowUp}"
+                                                      Command="{Binding ReviewCommand}" CommandParameter="Follow-up"
+                                                      IsVisible="{Binding CanKeepAsFollowUp}"/>
+                                            <MenuItem Header="{DynamicResource Str_Memory_ExcludeMenu}"
+                                                      IsEnabled="{Binding Ready}"/>
+                                        </MenuFlyout>
+                                    </Button.Flyout>
+                                    <ic:SymbolIcon Symbol="MoreHorizontal" FontSize="18"/>
+                                </Button>
+                                <WrapPanel>
+                                    <local:MemoryStateBadge DataContext="{Binding Entry}" Margin="0,0,8,0" VerticalAlignment="Center"
+                                                            IsVisible="{Binding $parent[local:MemoryRecordsView].((vm:MemoryViewModel)DataContext).HasSelectedEntry}"/>
+                                    <TextBlock Text="{Binding EntryCategoryLabel}" Classes="FieldHint" Margin="0,0,16,0" VerticalAlignment="Center"
+                                               IsVisible="{Binding EntryCategoryLabel, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                                    <TextBlock Text="{Binding Entry.Note.Source, Converter={x:Static local:MemoryConverters.SourceName}}"
+                                               Classes="FieldHint" Margin="0,0,16,0" VerticalAlignment="Center"/>
+                                    <TextBlock Text="{Binding Entry.Received, StringFormat={}{0:yyyy/MM/dd HH:mm}}" Classes="FieldHint"
+                                               Margin="0,0,16,0" VerticalAlignment="Center"/>
+                                    <TextBlock Classes="FieldHint" Margin="0" VerticalAlignment="Center"
+                                               local:MemoryUi.TextKey="{Binding Entry.Note.Verification, Converter={x:Static local:MemoryConverters.VerificationKey}}"/>
+                                </WrapPanel>
+                            </DockPanel>
+                            <TextBlock Classes="FieldHint" Margin="0,8,0,0" IsVisible="{Binding !IsEntryApproved}"
+                                       local:MemoryUi.TextKey="{Binding Entry.State, Converter={x:Static local:MemoryConverters.StateTipKey}}"/>
+                            <Border Classes="CardInner" Margin="0,12,0,0" IsVisible="{Binding IsSharingSection}">
+                                <StackPanel>
+                                    <local:MemoryDeliveryLine x:Name="EntryDelivery" DataContext="{Binding Entry}"/>
+                                    <TextBlock Classes="FieldHint" Margin="0,4,0,0"
+                                               local:MemoryUi.TextKey="{Binding Entry, Converter={x:Static local:MemoryConverters.DeliveryReasonKey}}"/>
+                                    <TextBlock Text="{Binding HeldByText}" FontSize="14" LineHeight="20" TextWrapping="Wrap" Margin="0,8,0,0"
+                                               IsVisible="{Binding HeldByText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                                </StackPanel>
+                            </Border>
+
+                            <StackPanel IsVisible="{Binding IsEntryOpen}" Margin="0,16,0,16">
+                                <TextBlock Text="{DynamicResource Str_Memory_SummaryEditable}" Classes="FieldLabel"/>
+                                <TextBox Classes="MultilineTextBox" AcceptsReturn="False" TextWrapping="Wrap" Text="{Binding Correction}"
+                                         Padding="8" LineHeight="24" FontSize="15" MaxLength="600" MinHeight="72"
+                                         AutomationProperties.Name="{DynamicResource Str_Memory_Summary}"/>
+                            </StackPanel>
+                            <StackPanel IsVisible="{Binding IsEntryLocked}" Margin="0,16,0,16">
+                                <TextBlock Text="{DynamicResource Str_Memory_Summary}" Classes="FieldLabel"/>
+                                <SelectableTextBlock Text="{Binding Entry.Text}" TextWrapping="Wrap" FontSize="15" LineHeight="24"/>
+                            </StackPanel>
+
+                            <TextBlock Text="{Binding SupersedesText}" Classes="FieldHint" Margin="0,0,0,8" IsVisible="{Binding HasEntrySupersedes}"/>
+                            <Border Classes="CardInner" Margin="0,0,0,8" IsVisible="{Binding HasEntryNext}">
+                                <StackPanel>
+                                    <TextBlock Text="{DynamicResource Str_Memory_NextStep}" Classes="FieldLabel" Margin="0,0,0,4"/>
+                                    <TextBlock Text="{Binding Entry.Note.Next}" TextWrapping="Wrap"/>
+                                </StackPanel>
+                            </Border>
+                            <Border Classes="CardInner" IsVisible="{Binding HasEntryEvidence}">
+                                <StackPanel>
+                                    <TextBlock Text="{DynamicResource Str_Memory_Evidence}" Classes="FieldLabel" Margin="0,0,0,4"/>
+                                    <ItemsControl ItemsSource="{Binding Entry.Note.Evidence}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate x:DataType="x:String">
+                                                <TextBlock Text="{Binding}" FontFamily="Menlo, Consolas, Yu Gothic UI" FontSize="13" TextWrapping="Wrap"
+                                                           Foreground="{DynamicResource AppSubtext0}" Margin="0,2"/>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </StackPanel>
+                            </Border>
+                            <TextBlock Text="{Binding Entry.Note.RequestId}" Classes="FieldHint" Margin="0,8,0,0"/>
+                        </StackPanel>
+                    </ScrollViewer>
+                </DockPanel>
+            </Border>
+        </Grid>
+    </Grid>
+</UserControl>
