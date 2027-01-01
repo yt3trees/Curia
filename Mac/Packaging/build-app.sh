@@ -85,6 +85,9 @@ iconutil -c icns "$iconset" -o "$app/Contents/Resources/Curia.icns"
 if [[ "$identity" == "-" ]]; then timestamp=--timestamp=none; else timestamp=--timestamp; fi
 sign() { codesign --force --options runtime "$timestamp" --sign "$identity" "$@"; }
 
+# 同梱ファイルの時刻が未来だと codesign が timestamps differ で失敗するため、署名前に揃える
+find "$app" -exec touch {} +
+
 # 中のファイルから先に署名し、最後にバンドル全体に署名する (--deep は使わない)
 find "$app/Contents/MacOS" -type f ! -path "$app/Contents/MacOS/$executable" -print0 |
   while IFS= read -r -d '' file; do sign "$file"; done
