@@ -698,7 +698,7 @@ Test("Broken briefs are reported without failing the list", () =>
         // 取り込み記録を失っても (保存直後の異常終了)、引き継ぎメモは増えない
         File.Delete(Path.Combine(connection, "task-ledger.json"));
         memory.SyncTasks(info, "");
-        Check(Handoff(id).Split("[sub-s1]").Length == 2 && Brief(id).Brief.Status == "review", "not idempotent:\n" + Handoff(id));
+        Check(Handoff(id).Split("<!-- event:sub-s1 -->").Length == 2 && Brief(id).Brief.Status == "review", "not idempotent:\n" + Handoff(id));
         Check(Ok("update_task", submit)["state"]!.ToString() is "applied", "resend after review");
         submit["summary"] = "changed";
         Refused("update_task", submit, "request_id");
@@ -792,6 +792,116 @@ Test("Broken briefs are reported without failing the list", () =>
         Ok("update_task", Update(asana.TaskBriefId!, 1, "submit", "as-s1"));
         var result = memory.ApproveTaskAsync(info, "", asana.TaskBriefId!).GetAwaiter().GetResult();
         Check(result.Success && Brief(asana.TaskBriefId!).Brief.Status == "done" && Row("asana row").Contains("- [ ]"), result.Message);
+    });
+
+    Test("Brackets in the body or a marker in a summary do not hide a report", () =>
+    {
+        var id = NewTask("bracket body", "## 目的\n[x] と [任意] と [optional] を残す。\n\n## 受け入れ条件\n- [x] テストが通る\n\n## 引き継ぎメモ\n- [x] [任意] 手書きのメモ");
+        Ok("claim_task", Claim(id, "br-claim"));
+        // 要約に書かれた次のイベントの印は、反映済みの印ではない
+        var handoff = Update(id, 1, "handoff", "optional", summary: "<!-- event:x --> [x]");
+        handoff["artifacts"] = new JsonArray("a.txt");
+        Ok("update_task", handoff);
+        memory.SyncTasks(info, "");
+        Check(Brief(id).Brief.Status == "todo" && Brief(id).Brief.Artifacts.Contains("a.txt")
+            && Handoff(id).Contains("<!-- event:optional -->"), "handoff dropped:\n" + Handoff(id));
+        Ok("claim_task", Claim(id, "br-claim2"));
+        var submit = Update(id, 2, "submit", "x", summary: "完了");
+        Ok("update_task", submit);
+        memory.SyncTasks(info, "");
+        Check(Brief(id).Brief.Status == "review" && Handoff(id).Contains("claude_code #2 submit <!-- event:x -->: 完了"),
+            "submit dropped:\n" + Handoff(id));
+
+        // 取り込み記録を失っても、新旧どちらの形のメモがあるイベントも二重に足さない
+        var ledger = Path.Combine(connection, "task-ledger.json");
+        var applied = Handoff(id);
+        foreach (var legacy in new[] { false, true })
+        {
+            if (legacy)
+            {
+                var doc = Brief(id);
+                var old = doc.Brief.Clone();
+                old.Body = old.Body.Replace("submit <!-- event:x -->", "submit [x]");
+                briefService.Save(doc.With(old), TaskBriefActor.Human);
+                applied = Handoff(id);
+            }
+            File.Delete(ledger);
+            Ok("update_task", submit);
+            memory.SyncTasks(info, "");
+            Check(Handoff(id) == applied && Brief(id).Brief.Status == "review", "applied twice:\n" + Handoff(id));
+            Check(JsonNode.Parse(File.ReadAllText(ledger))!["processed"]!["event/x"]!["result"]!.ToString() == "applied", "not recorded as applied");
+        }
+    });
+
+    Test("A trailing newline is not accepted in IDs, refs or assignees", () =>
+    {
+        const string task = "T-270101-abc";
+        var reference = "local:" + new string('a', 32);
+        Check(TaskBriefService.IsValidId(task) && !TaskBriefService.IsValidId(task + "\n"), "id");
+        Check(TaskBriefService.IsValidRef(reference) && !TaskBriefService.IsValidRef(reference + "\n")
+            && !TaskBriefService.IsValidRef("asana:1\n"), "ref");
+        foreach (var assignee in new[] { "human\n", "agent:any\n", "agent:claude_code\n" })
+            Check(!TaskBriefAssignee.IsValid(assignee)
+                && TaskBriefService.Validate(new TaskBrief { Id = task, Assignee = assignee }).Count > 0, "assignee " + assignee);
+        var refused = false;
+        try { TaskBriefService.PathFor(briefsDir, task + "\n"); }
+        catch (ArgumentException) { refused = true; }
+        Check(refused, "path");
+
+        JsonObject Proposal(string request, string key, string value)
+        {
+            var args = Args(("request_id", request), ("operation", "create"), ("source", "local"), ("id", ""), ("version", ""), ("title", "newline"));
+            args[key] = value;
+            return args;
+        }
+        Refused("propose_task_change", Proposal("nl-1", "assignee", "agent:claude_code\n"), "assignee");
+        Refused("propose_task_change", Proposal("nl-2", "origin_task", task + "\n"), "origin_task");
+        Refused("get_task", Get(task + "\n"), "task_id");
+    });
+
+    Test("A brief that changes while its row is being updated leaves the row as it was", () =>
+    {
+        var id = NewTask("rollback task");
+        Ok("claim_task", Claim(id, "rb-claim"));
+        var stale = memory.ReleaseTaskClaim(info, "", id, "stale-hash");
+        Check(!stale.Success && stale.Conflict && claimService.Current(connection, id)!.IsOpen, "stale release: " + stale.Message);
+        Ok("update_task", Update(id, 1, "submit", "rb-s"));
+        memory.SyncTasks(info, "");
+
+        // 行を書き換えた直後、作業票を保存する前に割り込む
+        TaskActionResult Interrupted(Action edit, Func<Task<TaskActionResult>> operation)
+        {
+            Action? once = null;
+            once = () => { commands.Changed -= once; edit(); };
+            commands.Changed += once;
+            try { return operation().GetAwaiter().GetResult(); }
+            finally { commands.Changed -= once; }
+        }
+        var file = TaskBriefService.PathFor(briefsDir, id);
+        void Append() => File.AppendAllText(file, "\n外で追記");
+
+        var approve = Interrupted(Append, () => memory.ApproveTaskAsync(info, "", id, Brief(id).SourceHash));
+        Check(!approve.Success && approve.Conflict && Brief(id).Brief.Status == "review" && Row("rollback task").Contains("- [ ]"),
+            approve.Message + Row("rollback task"));
+        Check(memory.ApproveTaskAsync(info, "", id).GetAwaiter().GetResult().Success && Row("rollback task").Contains("- [x]"), "approve");
+
+        var reopen = Interrupted(Append, () => memory.SetTaskStatusAsync(info, "", id, "todo", Brief(id).SourceHash));
+        Check(!reopen.Success && reopen.Conflict && Brief(id).Brief.Status == "done" && Row("rollback task").Contains("- [x]"),
+            reopen.Message + Row("rollback task"));
+
+        // 先にほかの操作が完了にしていたら、行のチェックは残す
+        Check(memory.SetTaskStatusAsync(info, "", id, "todo", Brief(id).SourceHash).GetAwaiter().GetResult().Success, "reopen");
+        Ok("claim_task", Claim(id, "rb-claim2"));
+        Ok("update_task", Update(id, 2, "submit", "rb-s2"));
+        memory.SyncTasks(info, "");
+        var raced = Interrupted(() =>
+        {
+            var doc = Brief(id);
+            var done = doc.Brief.Clone();
+            done.Status = "done";
+            briefService.Save(doc.With(done), TaskBriefActor.Human);
+        }, () => memory.ApproveTaskAsync(info, "", id));
+        Check(!raced.Success && Brief(id).Brief.Status == "done" && Row("rollback task").Contains("- [x]"), raced.Message + Row("rollback task"));
     });
 
     Test("get_task and claim_task refuse a task assigned to someone else", () =>
@@ -917,6 +1027,31 @@ Test("Broken briefs are reported without failing the list", () =>
         Check(Decide("cap-1", false) == "Rejected", "reject");
         Ok("propose_task_change", Create("cap-6", "cap 6"));
         for (var i = 2; i <= 6; i++) Decide("cap-" + i, false);
+    });
+
+    Test("The same create proposal arriving at once is added once and leaves no temp files", () =>
+    {
+        var proposals = Path.Combine(connection, "proposals");
+        var pending = new List<string>();
+        for (var round = 1; round <= 5; round++)
+        {
+            var request = "race-create-" + round;
+            var replies = new (bool Ok, string Text)[8];
+            using var start = new Barrier(replies.Length);
+            var threads = Enumerable.Range(0, replies.Length).Select(i => new Thread(() =>
+            {
+                start.SignalAndWait();
+                replies[i] = Tool("propose_task_change", Create(request, "race " + request));
+            })).ToList();
+            threads.ForEach(t => t.Start());
+            threads.ForEach(t => t.Join());
+            // 5 件目は上限ちょうど。後から届いた同じ内容を上限で断らない
+            Check(replies.All(r => r.Ok), string.Join(" / ", replies.Where(r => !r.Ok).Select(r => r.Text)));
+            pending.Add(request);
+        }
+        var left = Directory.GetFiles(proposals, "*.tmp");
+        Check(left.Length == 0, string.Join(",", left));
+        foreach (var request in pending) Check(Decide(request, false) == "Rejected", "reject " + request);
     });
 
     Test("Proposals saved by earlier versions still load", () =>

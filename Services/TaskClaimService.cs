@@ -75,7 +75,7 @@ public sealed class TaskClaimService
     private const int MaxFileBytes = 256 * 1024;
 
     private static readonly Regex ClaimName =
-        new(@"^(T-\d{6}-[a-z0-9]{3})\.([1-9]\d{0,5})\.json$", RegexOptions.Compiled);
+        new(@"\A(T-\d{6}-[a-z0-9]{3})\.([1-9]\d{0,5})\.json\z", RegexOptions.Compiled);
 
     private readonly Func<DateTimeOffset> _now;
 

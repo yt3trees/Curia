@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.IO;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using Curia.Helpers;
 using Curia.Models;
 
@@ -285,8 +286,7 @@ public sealed partial class MemoryService
             return Rejected("The claim had ended, expired or been replaced.");
         var doc = LoadBrief(briefsDir, e.Task);
         if (doc == null) return Rejected("The task brief does not exist.");
-        var marker = $"[{e.RequestId}]";
-        if (doc.Brief.Body.Contains(marker, StringComparison.Ordinal)) return Applied(); // 反映済み
+        if (HasHandoffNote(doc.Brief.Body, e)) return Applied(); // 反映済み
         if (!TaskBriefAssignee.CanClaim(doc.Brief.Assignee, e.Source)) return Rejected("Assigned to another owner.");
         if (doc.Brief.Status != TaskBriefStatus.Doing) return Rejected($"The task is {doc.Brief.Status}.");
 
@@ -297,7 +297,7 @@ public sealed partial class MemoryService
         // 途中経過は履歴に残るだけ。区切りの記録は次の担当が読めるように引き継ぎメモへ
         if (e.Kind != TaskEventKind.Progress)
         {
-            var head = $"- {Stamp(e.CreatedAt)} {e.Source} #{e.Claim} {e.Kind} {marker}";
+            var head = $"- {Stamp(e.CreatedAt)} {e.Source} #{e.Claim} {e.Kind} <!-- event:{e.RequestId} -->";
             var note = head + ": " + Flatten(e.Summary);
             if (e.Checks.Length > 0) note += "\n  - 確認: " + string.Join("; ", TaskEvent.Lines(e.Checks));
             if (e.Artifacts.Length > 0) note += "\n  - 成果物: " + string.Join("; ", TaskEvent.Lines(e.Artifacts));
@@ -313,6 +313,16 @@ public sealed partial class MemoryService
         }
         _briefs.Save(doc.With(next), TaskBriefActor.Agent(e.Source, holdsClaim: true));
         return Applied();
+    }
+
+    // 引き継ぎメモに、このイベントの見出し行があるか。本文の [x] や、要約に書かれた印は数えないように
+    // 行頭からの形全体で照合する。[request_id] は以前の版が書いた形
+    private static bool HasHandoffNote(string body, TaskEvent e)
+    {
+        var id = Regex.Escape(e.RequestId);
+        return Regex.IsMatch(TaskBriefBody.GetSection(body, TaskBriefBody.Handoff) ?? "",
+            $@"^- \d{{4}}-\d\d-\d\d \d\d:\d\d {e.Source} #{e.Claim} {e.Kind} (?:<!-- event:{id} -->|\[{id}\])(?=:|\r?$)",
+            RegexOptions.Multiline);
     }
 
     private static string Stamp(DateTimeOffset at) =>
@@ -385,6 +395,8 @@ public sealed partial class MemoryService
     public async Task<TaskActionResult> ApproveTaskAsync(ProjectInfo project, string ws, string taskId,
         string? expectedHash = null, CancellationToken ct = default)
     {
+        var checkedRef = ""; // この承認でチェックを付けた行
+        var saved = false;
         try
         {
             SyncTasks(project, ws);
@@ -400,6 +412,7 @@ public sealed partial class MemoryService
                 var row = await commands.CompleteLocalRowAsync(project, ws, doc.Brief.Ref["local:".Length..], ct);
                 if (!row.Success) return new(false, row.Message);
                 if (!row.Found) message = "Approved. " + row.Message;
+                if (row.Changed) checkedRef = doc.Brief.Ref;
             }
             else if (doc.Brief.Ref.StartsWith("asana:", StringComparison.Ordinal))
                 message = "Approved. Complete the task in Asana yourself.";
@@ -408,6 +421,7 @@ public sealed partial class MemoryService
                 var next = doc.Brief.Clone();
                 next.Status = TaskBriefStatus.Done;
                 _briefs.Save(doc.With(next), TaskBriefActor.Human);
+                saved = true;
                 SyncTasks(project, ws);
             }
             Wake();
@@ -415,7 +429,37 @@ public sealed partial class MemoryService
         }
         catch (Exception ex) when (ex is IOException or InvalidOperationException or UnauthorizedAccessException or ArgumentException)
         {
-            return new(false, ex.Message, ex is TaskBriefConflictException);
+            var note = saved || checkedRef.Length == 0 ? ""
+                : await RestoreLocalRowAsync(project, ws, taskId, checkedRef, TaskBriefStatus.Done, check: false);
+            return new(false, ex.Message + note, ex is TaskBriefConflictException);
+        }
+    }
+
+    // 作業票を保存できなかったときに、直前に変えた行のチェックを戻す。戻り値は失敗の説明に足す注意書き。
+    // 作業票がほかの操作で目的の状態 (target) になっていれば、行はそのままが正しい
+    private async Task<string> RestoreLocalRowAsync(ProjectInfo project, string ws, string taskId, string reference,
+        string target, bool check)
+    {
+        const string failed = " The task row could not be restored. Check tasks.md.";
+        try
+        {
+            if (LoadBrief(paths.TaskBriefs(project, ws), taskId)?.Brief.Status == target) return "";
+        }
+        catch (Exception ex) when (ex is IOException or InvalidOperationException or UnauthorizedAccessException)
+        {
+            System.Diagnostics.Debug.WriteLine(ex.Message); // 読めない作業票なら行を戻す
+        }
+        try
+        {
+            var localId = reference["local:".Length..];
+            var row = check ? await commands.CompleteLocalRowAsync(project, ws, localId)
+                : await commands.ReopenLocalRowAsync(project, ws, localId);
+            return row is { Success: true, Found: true } ? "" : failed;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            System.Diagnostics.Debug.WriteLine(ex.Message);
+            return failed;
         }
     }
 
@@ -436,10 +480,10 @@ public sealed partial class MemoryService
     }
 
     /// <summary>着手の強制解放。応答のないエージェントの着手を閉じ、進行中なら未着手に戻す。</summary>
-    public TaskActionResult ReleaseTaskClaim(ProjectInfo project, string ws, string taskId)
+    public TaskActionResult ReleaseTaskClaim(ProjectInfo project, string ws, string taskId, string? expectedHash = null)
     {
         if (!TaskBriefService.IsValidId(taskId)) return new(false, "Invalid task ID.");
-        return ChangeTask(project, ws, taskId, null, doc =>
+        return ChangeTask(project, ws, taskId, expectedHash, doc =>
         {
             var claim = _claims.Current(Folder(project, ws), taskId);
             var open = claim is { IsOpen: true };
@@ -528,6 +572,8 @@ public sealed partial class MemoryService
         string expectedHash, CancellationToken ct = default)
     {
         if (status == TaskBriefStatus.Done) return await ApproveTaskAsync(project, ws, taskId, expectedHash, ct);
+        var reopenedRef = ""; // この操作でチェックを外した行
+        var saved = false;
         try
         {
             SyncTasks(project, ws);
@@ -540,7 +586,7 @@ public sealed partial class MemoryService
             if (TaskBriefRules.CheckTransition(from, status, TaskBriefActor.Human) is { } denied) return new(false, denied);
             if (status == TaskBriefStatus.Todo && from is TaskBriefStatus.Review or TaskBriefStatus.Blocked)
                 return new(false, "Enter a reason to return the task.");
-            if (status == TaskBriefStatus.Todo && from == TaskBriefStatus.Doing) return ReleaseTaskClaim(project, ws, taskId);
+            if (status == TaskBriefStatus.Todo && from == TaskBriefStatus.Doing) return ReleaseTaskClaim(project, ws, taskId, expectedHash);
             var reopen = status == TaskBriefStatus.Todo && row is { Completed: true };
             if (reopen)
             {
@@ -548,16 +594,23 @@ public sealed partial class MemoryService
                     return new(false, "Reopen the task in Asana, then sync.");
                 var reopened = await commands.ReopenLocalRowAsync(project, ws, doc.Brief.Ref["local:".Length..], ct);
                 if (!reopened.Success) return new(false, reopened.Message);
+                if (reopened.Changed) reopenedRef = doc.Brief.Ref;
             }
-            return ChangeTask(project, ws, taskId, expectedHash, current =>
+            var result = ChangeTask(project, ws, taskId, expectedHash, current =>
             {
                 // 行のチェックを外すだけで未着手になる場合は、作業票は書かない
-                if (current.Brief.Status == status) return new(true, "Saved.");
-                var next = current.Brief.Clone();
-                next.Status = status;
-                _briefs.Save(current.With(next), TaskBriefActor.Human);
+                if (current.Brief.Status != status)
+                {
+                    var next = current.Brief.Clone();
+                    next.Status = status;
+                    _briefs.Save(current.With(next), TaskBriefActor.Human);
+                }
+                saved = true;
                 return new(true, "Saved.");
             });
+            if (result.Success || saved || reopenedRef.Length == 0) return result;
+            var note = await RestoreLocalRowAsync(project, ws, taskId, reopenedRef, status, check: true);
+            return result with { Message = result.Message + note };
         }
         catch (Exception ex) when (ex is IOException or InvalidOperationException or UnauthorizedAccessException or ArgumentException)
         {

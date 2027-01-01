@@ -31,7 +31,7 @@ public static class TaskBriefAssignee
     private const string AgentPrefix = "agent:";
 
     // kind は小文字英数と _ (例: claude_code, copilot, codex, antigravity)
-    private static readonly Regex Kind = new(@"^[a-z0-9_]{1,32}$", RegexOptions.Compiled);
+    private static readonly Regex Kind = new(@"\A[a-z0-9_]{1,32}\z", RegexOptions.Compiled);
 
     /// <summary>追加画面の選択肢。LabelKey は Loc のキー (既存の Str_Dashboard_Agent* を流用)。</summary>
     public static readonly IReadOnlyList<(string Value, string LabelKey)> Options =

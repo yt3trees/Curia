@@ -511,23 +511,34 @@ public sealed partial class MemoryService
             Validate(change);
             if (LedgerConflict(Load(CollaborationPaths.Child(folder, "ledger.json"), new Ledger()), requestId))
                 throw new IOException();
-            if (receipt == null)
-            {
-                receipt = new(change, "Pending", "");
-                Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-                // 件数の確認と追加の間に、別の MCP プロセスが割り込まないようにする
-                using var gate = change.Operation == "create" ? LockProposals(folder) : null;
-                if (change.Operation == "create" && PendingCreateCount(folder) >= MaxPendingCreateProposals)
-                    throw new TaskToolException(
-                        $"Too many pending create proposals (max {MaxPendingCreateProposals}). Wait for the user to review them.");
-                var temp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
-                Store(temp, receipt);
-                File.Move(temp, path, false);
-            }
-            else if (receipt.Proposal != change) throw new IOException();
+            receipt ??= AddProposal(folder, path, change);
+            if (receipt.Proposal != change) throw new IOException();
         }
         else if (name != "get_proposal_status" || receipt == null) throw new IOException();
         return JsonSerializer.Serialize(new { receipt.State, receipt.Proposal.RequestId });
+    }
+
+    // 提案を新規に足す。同じ request_id が先に届いていれば、書かずにそれを返す (内容の照合は呼び出し元)
+    private static ProposalReceipt AddProposal(string folder, string path, TaskProposal change)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        // 件数の確認と追加の間に、別の MCP プロセスが割り込まないようにする
+        using var gate = change.Operation == "create" ? LockProposals(folder) : null;
+        // 待っている間に追加されていれば、上限の対象にしない
+        if (Load<ProposalReceipt?>(path, null) is { } existing) return existing;
+        if (change.Operation == "create" && PendingCreateCount(folder) >= MaxPendingCreateProposals)
+            throw new TaskToolException(
+                $"Too many pending create proposals (max {MaxPendingCreateProposals}). Wait for the user to review them.");
+        var receipt = new ProposalReceipt(change, "Pending", "");
+        var temp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
+        try
+        {
+            Store(temp, receipt);
+            File.Move(temp, path, false);
+            return receipt;
+        }
+        catch (IOException) when (File.Exists(path)) { return Load<ProposalReceipt?>(path, null) ?? throw new IOException(); }
+        finally { try { File.Delete(temp); } catch (IOException) { } }
     }
 
     private static FileStream LockProposals(string folder)

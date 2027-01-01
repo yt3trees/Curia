@@ -57,10 +57,10 @@ public sealed class TaskBriefService
 
     // 作業票の書き込みはこのプロセス内で直列にする。別プロセス (Obsidian など) とは原文照合で守る。
     private static readonly object Gate = new();
-    private static readonly Regex IdRx = new(@"^T-(\d{6})-[a-z0-9]{3}$", RegexOptions.Compiled);
-    private static readonly Regex RefRx = new(@"^(?:local:[a-f0-9]{32}|asana:[0-9]+)$", RegexOptions.Compiled);
-    private static readonly Regex KeyLine = new(@"^([A-Za-z_][A-Za-z0-9_-]*):(?:[ \t]+(.*))?$", RegexOptions.Compiled);
-    private static readonly Regex Stamp = new(@"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?(Z|[+-]\d\d:\d\d)$", RegexOptions.Compiled);
+    private static readonly Regex IdRx = new(@"\AT-(\d{6})-[a-z0-9]{3}\z", RegexOptions.Compiled);
+    private static readonly Regex RefRx = new(@"\A(?:local:[a-f0-9]{32}|asana:[0-9]+)\z", RegexOptions.Compiled);
+    private static readonly Regex KeyLine = new(@"\A([A-Za-z_][A-Za-z0-9_-]*):(?:[ \t]+(.*))?\z", RegexOptions.Compiled);
+    private static readonly Regex Stamp = new(@"\A\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?(Z|[+-]\d\d:\d\d)\z", RegexOptions.Compiled);
     private const string Alphabet = "abcdefghijklmnopqrstuvwxyz0123456789";
 
     private static readonly string[] ScalarKeys =
@@ -127,7 +127,7 @@ public sealed class TaskBriefService
         if (b.DependsOn.Contains(b.Id)) errors.Add("A task cannot depend on itself.");
         if (b.CreatedBy.Length > 0 && !TaskBriefAssignee.IsValidActor(b.CreatedBy)) errors.Add("Invalid created_by.");
         if (b.UpdatedBy.Length > 0 && !TaskBriefAssignee.IsValidActor(b.UpdatedBy)) errors.Add("Invalid updated_by.");
-        foreach (var (name, value) in new[] { ("repo", b.Repo), ("branch", b.Branch) })
+        foreach (var (name, value) in new[] { ("assignee", b.Assignee), ("repo", b.Repo), ("branch", b.Branch) })
             CheckText(errors, name, value);
         foreach (var (name, list) in new[] { ("depends_on", b.DependsOn), ("files", b.Files), ("notes", b.Notes), ("urls", b.Urls), ("artifacts", b.Artifacts) })
         {
