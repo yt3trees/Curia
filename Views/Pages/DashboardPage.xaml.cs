@@ -83,6 +83,18 @@ public partial class DashboardPage : WpfUserControl, INavigableView<DashboardVie
                 mw.NavigateToTimeline(project);
         };
 
+        ViewModel.OnOpenTaskDetail = task =>
+        {
+            if (Window.GetWindow(this) is MainWindow mw)
+                mw.NavigateToTasks(TaskTarget.From(task));
+        };
+
+        ViewModel.OnOpenReviewTasks = () =>
+        {
+            if (Window.GetWindow(this) is MainWindow mw)
+                mw.NavigateToTasks(null, TaskBriefStatus.Review);
+        };
+
         InitializeComponent();
         InitPomodoro();
     }
@@ -216,6 +228,8 @@ public partial class DashboardPage : WpfUserControl, INavigableView<DashboardVie
     {
         UpdateLayoutMode();
         await ViewModel.EnsureInitializedAsync();
+        // Tasks 画面で承認した後などに、確認待ちの件数を合わせる
+        _ = ViewModel.RefreshReviewTaskCountAsync();
 
         // Morning autopilot (temporarily disabled — re-enable when dialog sizing is fixed)
         // if (ViewModel.IsAiEnabled && ShouldShowMorningAutopilot())
@@ -1005,6 +1019,14 @@ public partial class DashboardPage : WpfUserControl, INavigableView<DashboardVie
             return [string.Format(localization.GitStatusExceptionFormat, ex.Message)];
         }
     }
+
+    private void OnTodayQueueDetailClick(object sender, RoutedEventArgs e)
+    {
+        if (GetTask(sender) is { } task) ViewModel.OpenTaskDetail(task);
+    }
+
+    private void OnReviewTasksClick(object sender, RoutedEventArgs e)
+        => ViewModel.OpenReviewTasks();
 
     private void OnTodayQueueRefreshClick(object sender, RoutedEventArgs e)
         => _ = ViewModel.LoadTodayQueueAsync();

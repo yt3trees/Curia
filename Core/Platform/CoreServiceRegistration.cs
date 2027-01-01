@@ -116,6 +116,7 @@ public static class CoreServiceRegistration
         services.AddSingleton<MemoryService>();
         services.AddSingleton<MemoryCatalogService>();
         services.AddSingleton<MemoryViewModel>();
+        services.AddSingleton<TasksViewModel>();
         return services;
     }
 }

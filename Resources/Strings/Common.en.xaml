@@ -7,6 +7,7 @@
 
     <!-- ===== Navigation ===== -->
     <sys:String x:Key="Str_Nav_Dashboard">Dashboard</sys:String>
+    <sys:String x:Key="Str_Nav_Tasks">Tasks</sys:String>
     <sys:String x:Key="Str_Nav_Editor">Editor</sys:String>
     <sys:String x:Key="Str_Nav_Schedule">Schedule</sys:String>
     <sys:String x:Key="Str_Nav_Timeline">Timeline</sys:String>

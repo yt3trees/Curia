@@ -6,6 +6,7 @@ using Curia.Models;
 using Curia.Platform;
 using Curia.Services;
 using Curia.Services.Agent;
+using Curia.ViewModels;
 
 // 一時フォルダーだけを使う。本物の設定や実プロジェクトには触れない。
 var temp = Directory.CreateTempSubdirectory("curia-coretests-").FullName;
@@ -954,6 +955,245 @@ Test("Broken briefs are reported without failing the list", () =>
     memory.Dispose();
 }
 
+// ── Tasks 画面 (TaskCatalog / TasksViewModel / MemoryService の編集) ──
+{
+    var projects = Dir("tasksui", "projects");
+    var demo = Dir("tasksui", "projects", "Demo");
+    Dir("tasksui", "projects", "Demo", "_ai-context", "context");
+    var cfg = new ConfigService(Dir("tasksui", "settings"));
+    cfg.SaveSettings(new AppSettings { LocalProjectsRoot = projects, CloudSyncRoot = Dir("tasksui", "cloud"), ObsidianVaultRoot = Dir("tasksui", "vault"), AiEnabled = false });
+    var discovery = new ProjectDiscoveryService(cfg);
+    var info = discovery.GetProjectInfoListAsync(force: true).GetAwaiter().GetResult().Single();
+    var enc = new FileEncodingService();
+    var cpaths = new CollaborationPaths(cfg);
+    var queue = new TodayQueueService(cfg, enc);
+    var commands = new TaskCommandService(discovery, queue, enc, cfg, cpaths);
+    var capture = new CaptureService(new LlmClientService(cfg), cfg, enc, discovery, commands, cpaths, null, briefService);
+    var memory = new MemoryService(cfg, discovery, cpaths, commands, new AsanaSyncService(cfg), new AsanaTaskParser(), briefService);
+    var connection = memory.Refresh(info, "", new MemoryOptions(demo, true, false, true, false, true)).Folder;
+    var briefsDir = cpaths.TaskBriefs(info, "");
+    var tasksPath = cpaths.Tasks(info, "");
+    var claims = new TaskClaimService();
+
+    string NewTask(string title, string assignee = "agent:claude_code", string body = "## 目的\n直す。\n\n## 受け入れ条件\n- [x] A\n- [ ] B")
+    {
+        var result = capture.CreateLocalTaskAsync(new CaptureClassification
+        {
+            Category = "task", ProjectName = "Demo", Summary = title, Body = body, Assignee = assignee
+        }, title).GetAwaiter().GetResult();
+        Check(result.Success && result.TaskBriefId != null, result.Message);
+        memory.SyncTasks(info, "");
+        return result.TaskBriefId!;
+    }
+    TaskBriefDocument Brief(string id) => briefService.Load(TaskBriefService.PathFor(briefsDir, id));
+    void SetStatus(string id, params string[] path)
+    {
+        foreach (var status in path)
+        {
+            var doc = Brief(id);
+            var next = doc.Brief.Clone();
+            next.Status = status;
+            briefService.Save(doc.With(next), TaskBriefActor.Human);
+        }
+        memory.SyncTasks(info, "");
+    }
+    string Row(string title) => File.ReadAllLines(tasksPath).Single(l => l.Contains(title));
+    TaskCatalogResult Load() => TaskCatalog.Load([info], memory, queue, cpaths);
+    TaskEntry Entry(string title) => Load().Entries.Single(e => e.Title == title);
+
+    var reviewId = NewTask("ui review");
+    var doingId = NewTask("ui doing", "agent:any", "## 目的\nログ出力を直す Parser\n\n## 受け入れ条件\n- [ ] A");
+    var blockedId = NewTask("ui blocked", "human");
+    var todoId = NewTask("ui todo", "agent:codex");
+    var cancelledId = NewTask("ui cancelled", "");
+    SetStatus(reviewId, "doing", "review");
+    SetStatus(doingId, "doing");
+    SetStatus(blockedId, "doing", "blocked");
+    SetStatus(cancelledId, "cancelled");
+    File.AppendAllText(tasksPath, "\n## In Progress\n- [ ] legacy row (Due: 2027-01-05)\n- [ ] broken row [id:1] [id:2]\n## Completed\n- [x] finished row\n");
+
+    Test("Completed rows are read for the task list but not for the Today queue", () =>
+    {
+        var today = queue.ParseTasksFromProject(info);
+        var all = queue.ParseAllTasksFromProject(info);
+        Check(today.All(t => !t.IsCompleted && t.Title != "finished row"), "Today includes completed rows");
+        Check(all.Single(t => t.Title == "finished row").IsCompleted && all.Count == today.Count + 1,
+            string.Join(",", all.Select(t => t.Title)));
+    });
+
+    Test("The task list merges briefs with rows and keeps rows without a brief", () =>
+    {
+        var loaded = Load();
+        var entries = loaded.Entries;
+        Check(loaded.Errors.Count == 0 && entries.Count == 8, string.Join(",", entries.Select(e => e.Title)) + " " + string.Join(",", loaded.Errors));
+        Check(entries.Count(e => e.HasBrief) == 5 && entries.Where(e => e.HasBrief).All(e => e.Row != null && e.CanWrite), "brief rows");
+        var legacy = entries.Single(e => e.Title == "legacy row");
+        Check(!legacy.HasBrief && legacy.Status == "todo" && legacy.Assignee == "" && legacy.DueText == "2027-01-05", legacy.Status + legacy.DueText);
+        Check(entries.Single(e => e.Title == "finished row").Status == "done", "checked row");
+        Check(entries.Single(e => e.BriefId == reviewId).Status == "review", "brief status");
+    });
+
+    Test("Task filters group by status, count badges and search title and body", () =>
+    {
+        var entries = Load().Entries;
+        var counts = TaskCatalog.Counts(entries, new TaskFilter());
+        Check(counts["review"] == 1 && counts["doing"] == 1 && counts["todo"] == 3 && counts["blocked"] == 1 && counts["done"] == 2,
+            string.Join(",", counts.Select(c => c.Key + "=" + c.Value)));
+        var open = TaskCatalog.Apply(entries, new TaskFilter());
+        Check(open.Select(e => e.Group).SequenceEqual(["review", "doing", "todo", "todo", "todo", "blocked"]),
+            string.Join(",", open.Select(e => e.Group)));
+        Check(open.Where(e => e.Group == "todo").First().Title == "legacy row", "the dated task comes first");
+        var done = TaskCatalog.Apply(entries, new TaskFilter("done"));
+        Check(done.Count == 2 && done.Any(e => e.Status == "cancelled") && done.Any(e => e.Title == "finished row"), "done group");
+        Check(TaskCatalog.Apply(entries, new TaskFilter(Assignee: "agent:any")).Single().BriefId == doingId, "agent:any is exact");
+        Check(TaskCatalog.Apply(entries, new TaskFilter(Assignee: "")).Select(e => e.Title).Order().SequenceEqual(["broken row", "legacy row"]), "unassigned");
+        Check(TaskCatalog.Apply(entries, new TaskFilter(Search: "parser　ログ")).Single().BriefId == doingId, "body search");
+        Check(TaskCatalog.Apply(entries, new TaskFilter(Search: "UI todo")).Single().BriefId == todoId, "title search");
+        Check(TaskCatalog.Apply(entries, new TaskFilter(Project: "Other")).Count == 0, "project filter");
+        Check(TaskCatalog.Counts(entries, new TaskFilter("review", Search: "legacy"))["todo"] == 1, "counts ignore the status filter");
+    });
+
+    Test("Every Today row, including legacy and unreadable ones, opens its entry", () =>
+    {
+        var entries = Load().Entries;
+        foreach (var task in queue.ParseTasksFromProject(info))
+        {
+            var found = TaskCatalog.Find(entries, TaskTarget.From(task));
+            Check(found != null && found.LineIndex == task.SourceLineIndex, "not found: " + task.Title);
+        }
+        var again = Load().Entries;
+        foreach (var entry in entries)
+            Check(TaskCatalog.Find(again, entry) is { } same && same.Title == entry.Title, "reload lost: " + entry.Title);
+    });
+
+    Test("Only review briefs are counted for the Dashboard", () =>
+        Check(memory.CountReviewTasks([info]) == 1, memory.CountReviewTasks([info]).ToString()));
+
+    Test("Saving the body does not overwrite a brief changed elsewhere", () =>
+    {
+        var shown = Brief(todoId).SourceHash;
+        var saved = memory.SaveTaskBody(info, "", todoId, "## 目的\r\n書き直した\r\n", shown);
+        Check(saved.Success && Brief(todoId).Brief.Body.Contains("書き直した"), saved.Message);
+        var stale = memory.SaveTaskBody(info, "", todoId, "## 目的\n古い画面から", shown);
+        Check(!stale.Success && stale.Conflict && !Brief(todoId).Brief.Body.Contains("古い画面から"), stale.Message);
+        var assignee = memory.SetTaskAssignee(info, "", todoId, "human", shown);
+        Check(!assignee.Success && assignee.Conflict && Brief(todoId).Brief.Assignee == "agent:codex", assignee.Message);
+    });
+
+    Test("Reassigning a claimed task releases a claim the new assignee cannot continue", () =>
+    {
+        var id = NewTask("ui claimed", "agent:claude_code");
+        claims.Claim(connection, id, "claude_code", "ui-1", _ => null);
+        memory.SyncTasks(info, "");
+        Check(Brief(id).Brief.Status == "doing" && Entry("ui claimed").HasOpenClaim, "not claimed");
+        var any = memory.SetTaskAssignee(info, "", id, "agent:any", Brief(id).SourceHash);
+        Check(any.Success && Brief(id).Brief.Status == "doing" && claims.Current(connection, id)!.IsOpen, "agent:any keeps the claim: " + any.Message);
+        var human = memory.SetTaskAssignee(info, "", id, "human", Brief(id).SourceHash);
+        Check(human.Success && Brief(id).Brief is { Status: "todo", Assignee: "human" } && !claims.Current(connection, id)!.IsOpen, human.Message);
+        Check(Brief(id).Brief.Body.Contains("担当変更"), "no handoff note");
+        SetStatus(id, "cancelled");
+    });
+
+    Test("Status changes follow the rules and reopening unchecks the local row", () =>
+    {
+        var id = NewTask("ui reopen");
+        TaskActionResult Change(string status) =>
+            memory.SetTaskStatusAsync(info, "", id, status, Brief(id).SourceHash).GetAwaiter().GetResult();
+        Check(!Change("review").Success, "todo to review");
+        SetStatus(id, "doing", "review");
+        var direct = Change("todo");
+        Check(!direct.Success && Brief(id).Brief.Status == "review", "returning needs a reason");
+        var approved = Change("done");
+        Check(approved.Success && Row("ui reopen").Contains("- [x]"), approved.Message);
+        var reopened = Change("todo");
+        Check(reopened.Success && Brief(id).Brief.Status == "todo" && Row("ui reopen").Contains("- [ ]"), reopened.Message + Row("ui reopen"));
+        var stale = memory.SetTaskStatusAsync(info, "", id, "cancelled", "stale").GetAwaiter().GetResult();
+        Check(!stale.Success && stale.Conflict && Brief(id).Brief.Status == "todo", stale.Message);
+        Check(Change("cancelled").Success && Brief(id).Brief.Status == "cancelled", "cancel");
+    });
+
+    Test("The Tasks view model keeps a conflicting draft and runs the owner's operations", () =>
+    {
+        var ui = new FakeUi();
+        var previous = AppUi.Platform;
+        AppUi.Platform = ui;
+        try
+        {
+            var vm = new TasksViewModel(discovery, memory, queue, cpaths, capture);
+            void Wait(Task task) => task.GetAwaiter().GetResult();
+            void Open(string title) => Check(vm.TrySelect(vm.VisibleTasks.Single(e => e.Title == title)), "not selected: " + title);
+
+            vm.RequestOpen(null, "review");
+            Wait(vm.RefreshAsync(force: true));
+            Check(vm.VisibleTasks.Single().BriefId == reviewId && vm.StatusChips.Single(c => c.Status == "review") is { IsSelected: true, Count: 1 }, "review filter");
+            vm.ToggleStatusCommand.Execute("review");
+            Check(vm.StatusFilter == "" && vm.VisibleTasks.Count > 1, "toggle off");
+
+            // 編集中にほかで変わった本文は上書きせず、下書きを残す
+            Open("ui todo");
+            vm.BeginEditCommand.Execute(null);
+            vm.BodyDraft = "## 目的\n画面の下書き";
+            var doc = Brief(todoId);
+            var outside = doc.Brief.Clone();
+            outside.Body = "## 目的\n外で変更";
+            briefService.Save(doc.With(outside), TaskBriefActor.Human);
+            Wait(vm.RefreshAsync());
+            Check(vm.IsEditingBody && vm.HasUnsavedEdit, "the draft was dropped by a reload");
+            Wait(vm.SaveBodyCommand.ExecuteAsync(null));
+            Check(vm.IsEditingBody && vm.IsNoticeError && vm.Notice == "Str_Tasks_Conflict" && vm.BodyDraft.Contains("画面の下書き")
+                && Brief(todoId).Brief.Body.Contains("外で変更"), vm.Notice);
+            ui.ConfirmResult = false;
+            Check(!vm.TrySelect(vm.VisibleTasks.Single(e => e.Title == "ui doing")) && vm.Selected!.BriefId == todoId, "left without confirming");
+            vm.CancelEditCommand.Execute(null);
+            vm.BeginEditCommand.Execute(null);
+            vm.BodyDraft = "## 目的\n保存する";
+            Wait(vm.SaveBodyCommand.ExecuteAsync(null));
+            Check(!vm.IsEditingBody && !vm.IsNoticeError && vm.Body.Contains("保存する") && Brief(todoId).Brief.Body.Contains("保存する"), vm.Notice);
+
+            // 作業票のない行は、担当を選ぶと作業票ができる (旧ローカル行は ID が付く)
+            Open("legacy row");
+            Check(vm.HasNoBrief && !vm.CanChangeStatus, "legacy row");
+            Wait(vm.ChangeAssigneeAsync("human"));
+            Check(vm.Selected is { HasBrief: true, Title: "legacy row", Assignee: "human" }, vm.Notice);
+
+            // 差し戻しは理由が必要
+            Open("ui review");
+            Check(vm.CanApprove && vm.CanReturn && vm.AcceptanceItems.Count == 2, "review actions");
+            ui.PromptResult = "  ";
+            Wait(vm.ReturnCommand.ExecuteAsync(null));
+            Check(vm.IsNoticeError && Brief(reviewId).Brief.Status == "review", "returned without a reason");
+            ui.PromptResult = "テストが足りない";
+            Wait(vm.ReturnCommand.ExecuteAsync(null));
+            Check(Brief(reviewId).Brief.Status == "todo" && vm.Selected!.Status == "todo" && vm.Body.Contains("テストが足りない"), vm.Notice);
+
+            SetStatus(reviewId, "doing", "review");
+            Wait(vm.RefreshAsync());
+            Wait(vm.ApproveCommand.ExecuteAsync(null));
+            Check(Brief(reviewId).Brief.Status == "done" && Row("ui review").Contains("- [x]") && vm.Selected!.Status == "done", vm.Notice);
+
+            Open("ui blocked");
+            Check(vm.CanUnblock && !vm.CanApprove, "blocked actions");
+            Wait(vm.ReturnCommand.ExecuteAsync(null));
+            Check(Brief(blockedId).Brief.Status == "todo", vm.Notice);
+
+            Open("ui doing");
+            ui.ConfirmResult = true;
+            Check(vm.CanRelease, "release");
+            Wait(vm.ReleaseCommand.ExecuteAsync(null));
+            Check(Brief(doingId).Brief.Status == "todo", vm.Notice);
+
+            // Today からは完了していても開け、その状態で絞り込む
+            var finished = queue.ParseAllTasksFromProject(info).Single(t => t.Title == "finished row");
+            vm.RequestOpen(TaskTarget.From(finished));
+            Wait(vm.RefreshAsync());
+            Check(vm.StatusFilter == "done" && vm.Selected?.Title == "finished row", vm.StatusFilter + vm.Notice);
+        }
+        finally { AppUi.Platform = previous; }
+    });
+
+    memory.Dispose();
+}
+
 // リンクを先に外してから一時フォルダーを消す
 void Clean(string dir)
 {
@@ -974,3 +1214,27 @@ catch (Exception ex) { Console.WriteLine("cleanup: " + ex.Message); }
 
 Console.WriteLine(failures == 0 ? "All tests passed." : $"{failures} test(s) failed.");
 return failures == 0 ? 0 : 1;
+
+sealed class FakeUi : IUiPlatform
+{
+    public bool ConfirmResult = true;
+    public string? PromptResult;
+    public bool IsAvailable => true;
+    public bool CheckAccess() => true;
+    public void Invoke(Action action) => action();
+    public Task<T> InvokeAsync<T>(Func<T> func) => Task.FromResult(func());
+    public IUiTimer CreateTimer(TimeSpan interval, Action tick) => new Timer();
+    public string? FindString(string key) => null;
+    public void SetClipboardText(string text) { }
+    public bool Confirm(string title, string message, string actionLabel, bool isDelete, string? cancelLabel) => ConfirmResult;
+    public void ShowWarning(string message) { }
+    public Task<string?> PromptAsync(string title, string message, string placeholder) => Task.FromResult(PromptResult);
+    public Task<(bool Apply, string? Content)> ReviewProposalAsync(Curia.Models.FileUpdateProposal proposal, string title, string extraInfo)
+        => Task.FromResult((false, (string?)null));
+
+    private sealed class Timer : IUiTimer
+    {
+        public void Start() { }
+        public void Stop() { }
+    }
+}

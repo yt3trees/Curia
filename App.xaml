@@ -14,6 +14,7 @@
                 <ResourceDictionary Source="Resources/Strings/Editor.en.xaml" />
                 <ResourceDictionary Source="Resources/Strings/Agent.en.xaml" />
                 <ResourceDictionary Source="Resources/Strings/Dialogs.en.xaml" />
+                <ResourceDictionary Source="Resources/Strings/Tasks.en.xaml" />
             </ResourceDictionary.MergedDictionaries>
             <!-- グローバルコンバーター -->
             <BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter"/>

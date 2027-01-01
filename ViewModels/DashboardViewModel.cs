@@ -622,6 +622,34 @@ public partial class DashboardViewModel : ObservableObject, IDisposable
 
     // Dashboard -> Timeline 遷移コールバック
     public Action<ProjectInfo>? OnOpenInTimeline;
+    public Action<TodayQueueTask>? OnOpenTaskDetail;
+    public Action? OnOpenReviewTasks;
+
+    // 確認待ちの作業票の数 (Today 欄から Tasks へ移る)
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasReviewTasks), nameof(ReviewSummary))]
+    private int reviewTaskCount;
+    public bool HasReviewTasks => ReviewTaskCount > 0;
+    public string ReviewSummary => Loc.Format("Str_Tasks_DashboardReviewFormat", ReviewTaskCount);
+    private int _reviewVersion;
+
+    public void OpenTaskDetail(TodayQueueTask task) => OnOpenTaskDetail?.Invoke(task);
+    public void OpenReviewTasks() => OnOpenReviewTasks?.Invoke();
+
+    public async Task RefreshReviewTaskCountAsync()
+    {
+        var version = ++_reviewVersion;
+        try
+        {
+            var projects = await _discoveryService.GetProjectInfoListAsync();
+            var count = await Task.Run(() => _memory.CountReviewTasks(projects));
+            if (version == _reviewVersion && !_disposed) ReviewTaskCount = count;
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"[Dashboard] Review count failed: {ex.Message}");
+        }
+    }
 
     private readonly MemoryService _memory;
     [ObservableProperty] private List<MemoryHighlight> memoryHighlights = [];
@@ -652,7 +680,11 @@ public partial class DashboardViewModel : ObservableObject, IDisposable
         _configService = configService;
         _todayQueueService = todayQueueService;
         _memory = memory;
-        memory.Refreshed += () => AppUi.InvokeAsync(RefreshHighlights);
+        memory.Refreshed += () => AppUi.InvokeAsync(() =>
+        {
+            RefreshHighlights();
+            _ = RefreshReviewTaskCountAsync();
+        });
         _commands = commands;
         commands.Changed += () => AppUi.InvokeAsync(() => LoadTodayQueueAsync());
         _stateSnapshotService = stateSnapshotService;
@@ -1019,6 +1051,7 @@ public partial class DashboardViewModel : ObservableObject, IDisposable
             });
 
             ApplyProjectFilter();
+            _ = RefreshReviewTaskCountAsync();
         }
         catch (Exception ex)
         {

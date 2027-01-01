@@ -165,8 +165,17 @@ public sealed class TaskCommandService(ProjectDiscoveryService discovery, TodayQ
     /// 固定 local: ID の行を完了にする (作業票の完了承認用)。Asana の行は対象にしない。
     /// 行がもう無ければ Found = false で成功、あいまいな場合は失敗する。
     /// </summary>
-    public async Task<(bool Success, bool Found, string Message)> CompleteLocalRowAsync(
+    public Task<(bool Success, bool Found, string Message)> CompleteLocalRowAsync(
         ProjectInfo project, string ws, string localId, CancellationToken ct = default)
+        => SetLocalRowCheckAsync(project, ws, localId, completed: true, ct);
+
+    /// <summary>固定 local: ID の行を未完了に戻す (作業票の再開用)。Asana の行は対象にしない。</summary>
+    public Task<(bool Success, bool Found, string Message)> ReopenLocalRowAsync(
+        ProjectInfo project, string ws, string localId, CancellationToken ct = default)
+        => SetLocalRowCheckAsync(project, ws, localId, completed: false, ct);
+
+    private async Task<(bool Success, bool Found, string Message)> SetLocalRowCheckAsync(
+        ProjectInfo project, string ws, string localId, bool completed, CancellationToken ct)
     {
         await _gate.WaitAsync(ct);
         try
@@ -181,7 +190,8 @@ public sealed class TaskCommandService(ProjectDiscoveryService discovery, TodayQ
                 if (rows.Length == 0) return (true, false, "The task row was not found.");
                 if (rows.Length > 1) return (false, true, "Task ID is ambiguous. Check tasks.md.");
                 var before = rows[0].Value;
-                var after = Regex.Replace(before, @"^([ \t]*-\s+)\[ \]", "$1[x]");
+                var after = completed ? Regex.Replace(before, @"^([ \t]*-\s+)\[ \]", "$1[x]")
+                    : Regex.Replace(before, @"^([ \t]*-\s+)\[x\]", "$1[ ]");
                 if (before == after) return (true, true, "");
                 TaskRow.Replace(file, content, content.Remove(rows[0].Index, before.Length).Insert(rows[0].Index, after), encoding);
             }

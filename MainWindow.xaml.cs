@@ -521,6 +521,17 @@ public partial class MainWindow : FluentWindow, IAppShell
         }
     }
 
+    /// <summary>Tasks 画面へ移る。target はそのタスクの詳細を開き、status はその状態で絞る。</summary>
+    public void NavigateToTasks(TaskTarget? target, string status = "")
+    {
+        _serviceProvider.GetRequiredService<TasksViewModel>().RequestOpen(target, status);
+        RootNavigation.Navigate(typeof(TasksPage));
+    }
+
+    /// <summary>Tasks 画面の追加ボタン。Dashboard の追加ダイアログを開き、閉じるまで待つ。</summary>
+    public Task ShowAddTaskDialogAndWaitAsync(string? initialProjectName)
+        => _serviceProvider.GetRequiredService<DashboardPage>().ShowAddTaskDialogAsync(initialProjectName);
+
     /// <summary>
     /// DashboardPage からEditorPageへ遷移し、指定プロジェクトを選択する。
     /// </summary>

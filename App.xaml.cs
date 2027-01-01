@@ -158,6 +158,7 @@ public partial class App : WpfApplication
 
         // Pages
         services.AddSingleton<DashboardPage>();
+        services.AddSingleton<TasksPage>();
         services.AddSingleton<EditorPage>();
         services.AddSingleton<TimelinePage>();
         services.AddSingleton<GitReposPage>();

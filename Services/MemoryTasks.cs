@@ -9,8 +9,8 @@ namespace Curia.Services;
 // 作業票の Curia 本体側。正本 (task-briefs/*.md と tasks.md) を書くのはこちらだけで、
 // MCP プロセスが足した claim / イベントを取り込み、エージェント向けの写しを書き出す。
 
-/// <summary>承認・差し戻し・解放の結果。</summary>
-public sealed record TaskActionResult(bool Success, string Message);
+/// <summary>承認・差し戻し・解放などの結果。Conflict は画面で見た内容から変わっていたための失敗。</summary>
+public sealed record TaskActionResult(bool Success, string Message, bool Conflict = false);
 
 /// <summary>Tasks 画面の 1 件。Status は tasks.md の行が完了なら done。ClaimState は着手がなければ null。</summary>
 public sealed record TaskBoardItem(TaskBriefDocument Document, string Title, string Due, string Priority, string Status,
@@ -392,7 +392,7 @@ public sealed partial class MemoryService
             var doc = LoadBrief(briefsDir, taskId);
             if (doc == null) return new(false, "The task brief does not exist.");
             if (expectedHash != null && doc.SourceHash != expectedHash)
-                return new(false, "The task changed. Reload and review it again.");
+                return new(false, "The task changed. Reload and review it again.", true);
             if (doc.Brief.Status != TaskBriefStatus.Review) return new(false, "The task is not waiting for review.");
             var message = "Approved.";
             if (doc.Brief.Ref.StartsWith("local:", StringComparison.Ordinal))
@@ -415,7 +415,7 @@ public sealed partial class MemoryService
         }
         catch (Exception ex) when (ex is IOException or InvalidOperationException or UnauthorizedAccessException or ArgumentException)
         {
-            return new(false, ex.Message);
+            return new(false, ex.Message, ex is TaskBriefConflictException);
         }
     }
 
@@ -473,7 +473,7 @@ public sealed partial class MemoryService
                 var doc = LoadBrief(paths.TaskBriefs(project, ws), taskId);
                 if (doc == null) return new(false, "The task brief does not exist.");
                 if (expectedHash != null && doc.SourceHash != expectedHash)
-                    return new(false, "The task changed. Reload and review it again.");
+                    return new(false, "The task changed. Reload and review it again.", true);
                 result = change(doc);
                 if (result.Success) SyncTasks(project, ws);
             }
@@ -482,7 +482,106 @@ public sealed partial class MemoryService
         }
         catch (Exception ex) when (ex is IOException or InvalidOperationException or UnauthorizedAccessException or ArgumentException)
         {
-            return new(false, ex.Message);
+            return new(false, ex.Message, ex is TaskBriefConflictException);
         }
+    }
+
+    // ───────────── Tasks 画面の編集 ─────────────
+
+    /// <summary>本文を保存する。画面で見た内容から変わっていれば上書きしない。</summary>
+    public TaskActionResult SaveTaskBody(ProjectInfo project, string ws, string taskId, string body, string expectedHash)
+        => ChangeTask(project, ws, taskId, expectedHash, doc =>
+        {
+            var next = doc.Brief.Clone();
+            next.Body = TaskBriefBody.Normalize(body);
+            _briefs.Save(doc.With(next), TaskBriefActor.Human);
+            return new(true, "Saved.");
+        });
+
+    /// <summary>担当を変える。着手中のエージェントが続けられない担当にする場合は、その着手を閉じて未着手に戻す。</summary>
+    public TaskActionResult SetTaskAssignee(ProjectInfo project, string ws, string taskId, string assignee, string expectedHash)
+    {
+        if (!TaskBriefAssignee.IsValid(assignee)) return new(false, "Invalid assignee.");
+        return ChangeTask(project, ws, taskId, expectedHash, doc =>
+        {
+            var next = doc.Brief.Clone();
+            next.Assignee = assignee;
+            var folder = Folder(project, ws);
+            if (next.Status == TaskBriefStatus.Doing && _claims.Current(folder, taskId) is { IsOpen: true } claim
+                && !TaskBriefAssignee.CanClaim(assignee, claim.Source))
+            {
+                _claims.Release(folder, taskId, claim.Number, "forced");
+                next.Status = TaskBriefStatus.Todo;
+                next.Body = TaskBriefBody.AppendToSection(next.Body, TaskBriefBody.Handoff,
+                    $"- {Stamp(_claims.Now)} human 担当変更: {claim.Source} #{claim.Number}");
+            }
+            _briefs.Save(doc.With(next), TaskBriefActor.Human);
+            return new(true, "Saved.");
+        });
+    }
+
+    /// <summary>
+    /// 状態を遷移規則の範囲で変える。done は承認 (ApproveTaskAsync)。確認待ち・ブロックから未着手へは
+    /// 理由が要るので ReturnTask を使う。完了からの再開は、ローカルの行のチェックも外す。
+    /// </summary>
+    public async Task<TaskActionResult> SetTaskStatusAsync(ProjectInfo project, string ws, string taskId, string status,
+        string expectedHash, CancellationToken ct = default)
+    {
+        if (status == TaskBriefStatus.Done) return await ApproveTaskAsync(project, ws, taskId, expectedHash, ct);
+        try
+        {
+            SyncTasks(project, ws);
+            var doc = LoadBrief(paths.TaskBriefs(project, ws), taskId);
+            if (doc == null) return new(false, "The task brief does not exist.");
+            if (doc.SourceHash != expectedHash) return new(false, "The task changed. Reload and review it again.", true);
+            var rows = ReadRows(project, ws);
+            var row = rows.GetValueOrDefault(doc.Brief.Ref);
+            var from = EffectiveStatus(doc.Brief, rows);
+            if (TaskBriefRules.CheckTransition(from, status, TaskBriefActor.Human) is { } denied) return new(false, denied);
+            if (status == TaskBriefStatus.Todo && from is TaskBriefStatus.Review or TaskBriefStatus.Blocked)
+                return new(false, "Enter a reason to return the task.");
+            if (status == TaskBriefStatus.Todo && from == TaskBriefStatus.Doing) return ReleaseTaskClaim(project, ws, taskId);
+            var reopen = status == TaskBriefStatus.Todo && row is { Completed: true };
+            if (reopen)
+            {
+                if (!doc.Brief.Ref.StartsWith("local:", StringComparison.Ordinal))
+                    return new(false, "Reopen the task in Asana, then sync.");
+                var reopened = await commands.ReopenLocalRowAsync(project, ws, doc.Brief.Ref["local:".Length..], ct);
+                if (!reopened.Success) return new(false, reopened.Message);
+            }
+            return ChangeTask(project, ws, taskId, expectedHash, current =>
+            {
+                // 行のチェックを外すだけで未着手になる場合は、作業票は書かない
+                if (current.Brief.Status == status) return new(true, "Saved.");
+                var next = current.Brief.Clone();
+                next.Status = status;
+                _briefs.Save(current.With(next), TaskBriefActor.Human);
+                return new(true, "Saved.");
+            });
+        }
+        catch (Exception ex) when (ex is IOException or InvalidOperationException or UnauthorizedAccessException or ArgumentException)
+        {
+            return new(false, ex.Message, ex is TaskBriefConflictException);
+        }
+    }
+
+    /// <summary>確認待ちの作業票の数 (Dashboard 用)。作業票のある案件 / workstream だけを読む。</summary>
+    public int CountReviewTasks(IEnumerable<ProjectInfo> projects)
+    {
+        var count = 0;
+        foreach (var project in projects)
+        foreach (var ws in project.Workstreams.Where(w => !w.IsClosed).Select(w => w.Id).Prepend(""))
+        {
+            try
+            {
+                if (!Directory.Exists(paths.TaskBriefs(project, ws))) continue;
+                count += GetTaskBoard(project, ws).Items.Count(i => i.Status == TaskBriefStatus.Review);
+            }
+            catch (Exception ex) when (ex is IOException or InvalidOperationException or UnauthorizedAccessException or ArgumentException)
+            {
+                System.Diagnostics.Debug.WriteLine(ex.Message);
+            }
+        }
+        return count;
     }
 }

@@ -63,6 +63,9 @@
                     <ui:NavigationViewItem Content="{DynamicResource Str_Nav_Dashboard}"
                         Icon="{ui:SymbolIcon Symbol=Home24}"
                         TargetPageType="{x:Type pages:DashboardPage}" />
+                    <ui:NavigationViewItem Content="{DynamicResource Str_Nav_Tasks}"
+                        Icon="{ui:SymbolIcon Symbol=ClipboardTaskListLtr24}"
+                        TargetPageType="{x:Type pages:TasksPage}" />
                     <ui:NavigationViewItem Content="{DynamicResource Str_Nav_Editor}"
                         Icon="{ui:SymbolIcon Symbol=DocumentEdit24}"
                         TargetPageType="{x:Type pages:EditorPage}" />

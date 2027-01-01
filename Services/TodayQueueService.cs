@@ -23,6 +23,8 @@ public partial class TodayQueueTask : ObservableObject
     public string? AsanaUrl { get; set; }
     public string? AsanaTaskGid { get; set; }
     public bool IsSubtask { get; set; }
+    /// <summary>行のチェックが付いている。Today の読み取りは未完了だけなので false。</summary>
+    public bool IsCompleted { get; set; }
     public int SortBucket { get; set; }
     public int SortRank { get; set; }
 
@@ -170,6 +172,8 @@ public class TodayQueueService
         new(@"^\s{0,2}-\s+\[ \]\s+(.+)$", RegexOptions.Compiled);
     private static readonly Regex SubtaskUncheckedRx =
         new(@"^\s{4}-\s+\[ \]\s+(.+)$", RegexOptions.Compiled);
+    private static readonly Regex SubtaskAnyRx =
+        new(@"^\s{4}-\s+\[[ x]\]\s+(.+)$", RegexOptions.Compiled);
     private static readonly Regex DueDateRx =
         new(@"\(Due:\s*(\d{4}-\d{2}-\d{2})\)", RegexOptions.Compiled);
     private static readonly Regex RoleTagRx =
@@ -194,11 +198,18 @@ public class TodayQueueService
     /// PS1: Get-TodayQueueTasksFromProject 相当。
     /// </summary>
     public List<TodayQueueTask> ParseTasksFromProject(ProjectInfo info)
+        => ParseProject(info, includeCompleted: false);
+
+    /// <summary>Tasks 画面用。完了済みの行 (Completed セクションを含む) も読む。</summary>
+    public List<TodayQueueTask> ParseAllTasksFromProject(ProjectInfo info)
+        => ParseProject(info, includeCompleted: true);
+
+    private List<TodayQueueTask> ParseProject(ProjectInfo info, bool includeCompleted)
     {
         var tasks = new List<TodayQueueTask>();
 
         var rootAsanaPath = Path.Combine(info.AiContextPath, "obsidian_notes", "tasks.md");
-        tasks.AddRange(ParseTasksFromAsanaFile(rootAsanaPath, info.DisplayName));
+        tasks.AddRange(ParseTasksFromAsanaFile(rootAsanaPath, info.DisplayName, includeCompleted: includeCompleted));
 
         var workstreamsAsanaRoot = Path.Combine(info.AiContextPath, "obsidian_notes", "workstreams");
         if (Directory.Exists(workstreamsAsanaRoot))
@@ -225,7 +236,7 @@ public class TodayQueueService
 
                 var wsLabel = labelById.TryGetValue(wsId, out var mappedLabel) ? mappedLabel : wsId;
                 var wsAsanaPath = Path.Combine(wsDir, "tasks.md");
-                tasks.AddRange(ParseTasksFromAsanaFile(wsAsanaPath, info.DisplayName, wsId, wsLabel));
+                tasks.AddRange(ParseTasksFromAsanaFile(wsAsanaPath, info.DisplayName, wsId, wsLabel, includeCompleted));
             }
         }
 
@@ -236,7 +247,8 @@ public class TodayQueueService
         string asanaPath,
         string projectDisplayName,
         string? workstreamId = null,
-        string? workstreamLabel = null)
+        string? workstreamLabel = null,
+        bool includeCompleted = false)
     {
         if (!File.Exists(asanaPath)) return [];
 
@@ -267,7 +279,7 @@ public class TodayQueueService
         {
             var line = lines[lineIndex];
             if (InProgressHeadingRx.IsMatch(line)) { inProgress = true; currentParent = null; continue; }
-            if (DoneHeadingRx.IsMatch(line)) { inProgress = false; currentParent = null; continue; }
+            if (DoneHeadingRx.IsMatch(line)) { inProgress = includeCompleted; currentParent = null; continue; }
             if (!inProgress) continue;
 
             // --- トップレベルタスク (チェック済み/未チェック両方でパース) ---
@@ -298,21 +310,23 @@ public class TodayQueueService
                     SourceLineIndex = lineIndex,
                     SourceLine = line,
                     IsSubtask = false,
+                    IsCompleted = !TopLevelUncheckedRx.IsMatch(line),
                 };
                 // [コラボ]/[他] の親でも currentParent に設定する。
                 // これにより配下に [担当] サブタスクがある場合にそれを拾える。
                 currentParent = task;
 
                 // [コラボ]/[他] は親タスク自体はリストに追加しない。未チェックの [担当] のみ追加。
-                if (!ColaboTagRx.IsMatch(body) && !OtherTagRx.IsMatch(body) && TopLevelUncheckedRx.IsMatch(line))
+                if (!ColaboTagRx.IsMatch(body) && !OtherTagRx.IsMatch(body)
+                    && (includeCompleted || TopLevelUncheckedRx.IsMatch(line)))
                     tasks.Add(task);
                 continue;
             }
 
-            // --- サブタスク (4スペースインデント, 未チェックのみ) ---
+            // --- サブタスク (4スペースインデント, includeCompleted でなければ未チェックのみ) ---
             if (currentParent != null)
             {
-                var sub = SubtaskUncheckedRx.Match(line);
+                var sub = (includeCompleted ? SubtaskAnyRx : SubtaskUncheckedRx).Match(line);
                 if (sub.Success)
                 {
                     var body = sub.Groups[1].Value.Trim();
@@ -337,6 +351,7 @@ public class TodayQueueService
                         SourceLineIndex = lineIndex,
                         SourceLine = line,
                         IsSubtask = true,
+                        IsCompleted = !SubtaskUncheckedRx.IsMatch(line),
                     });
                 }
             }
