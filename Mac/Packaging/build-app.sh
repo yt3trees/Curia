@@ -50,7 +50,7 @@ plutil -lint "$app/Contents/Info.plist"
 ico="$root/Assets/app.ico"
 # ICO の目次から、little endian の整数を読む
 read_le() {
-  od -A n -t u1 -j "$1" -N "$2" "$ico" | awk '{ v = 0; for (i = NF; i >= 1; i--) v = v * 256 + $i; print v }'
+  od -A n -t u1 -j "$1" -N "$2" "$ico" | awk '{ for (i = 1; i <= NF; i++) a[++n] = $i } END { v = 0; for (i = n; i >= 1; i--) v = v * 256 + a[i]; print v }'
 }
 # 一番大きい画像 (PNG で入っている) を取り出す
 count="$(read_le 4 2)"
