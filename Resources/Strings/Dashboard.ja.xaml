@@ -202,6 +202,12 @@
     <sys:String x:Key="Str_Dashboard_AddTaskTitle">タスクを追加</sys:String>
     <sys:String x:Key="Str_Dashboard_TaskNameRequired">タスク名 (必須)</sys:String>
     <sys:String x:Key="Str_Dashboard_Notes">メモ</sys:String>
+    <sys:String x:Key="Str_Dashboard_Details">詳細</sys:String>
+    <sys:String x:Key="Str_Dashboard_Assignee">担当</sys:String>
+    <sys:String x:Key="Str_Dashboard_AssigneeNone">未割当</sys:String>
+    <sys:String x:Key="Str_Dashboard_AssigneeMe">自分</sys:String>
+    <sys:String x:Key="Str_Dashboard_AssigneeAnyAgent">エージェント（任意）</sys:String>
+    <sys:String x:Key="Str_Dashboard_TaskBriefErrorFormat">タスク「{0}」は作成しましたが、担当を保存できませんでした: {1}</sys:String>
     <sys:String x:Key="Str_Dashboard_LocalWorkstream">ローカルワークストリーム</sys:String>
     <sys:String x:Key="Str_Dashboard_AsanaProject">Asana プロジェクト</sys:String>
     <sys:String x:Key="Str_Dashboard_Section">セクション</sys:String>

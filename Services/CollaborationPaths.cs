@@ -38,4 +38,7 @@ public sealed class CollaborationPaths(ConfigService config)
     }
 
     public string Tasks(ProjectInfo project, string ws) => Child(Resolve(project, ws, true), "tasks.md");
+
+    /// <summary>作業票のフォルダー (obsidian_notes/task-briefs/)。workstream を指定すると tasks.md と同じ workstream 配下になる。</summary>
+    public string TaskBriefs(ProjectInfo project, string ws) => Child(Resolve(project, ws, true), TaskBriefService.DirectoryName);
 }

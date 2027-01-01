@@ -202,6 +202,12 @@
     <sys:String x:Key="Str_Dashboard_AddTaskTitle">Add task</sys:String>
     <sys:String x:Key="Str_Dashboard_TaskNameRequired">Task name (required)</sys:String>
     <sys:String x:Key="Str_Dashboard_Notes">Notes</sys:String>
+    <sys:String x:Key="Str_Dashboard_Details">Details</sys:String>
+    <sys:String x:Key="Str_Dashboard_Assignee">Assignee</sys:String>
+    <sys:String x:Key="Str_Dashboard_AssigneeNone">Unassigned</sys:String>
+    <sys:String x:Key="Str_Dashboard_AssigneeMe">Me</sys:String>
+    <sys:String x:Key="Str_Dashboard_AssigneeAnyAgent">Any agent</sys:String>
+    <sys:String x:Key="Str_Dashboard_TaskBriefErrorFormat">Task “{0}” was created, but the assignee could not be saved: {1}</sys:String>
     <sys:String x:Key="Str_Dashboard_LocalWorkstream">Local workstream</sys:String>
     <sys:String x:Key="Str_Dashboard_AsanaProject">Asana project</sys:String>
     <sys:String x:Key="Str_Dashboard_Section">Section</sys:String>

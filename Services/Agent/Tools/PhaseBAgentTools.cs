@@ -80,6 +80,7 @@ public class CreateTaskTool : ICuriaAgentTool
             var local = await _capture.CreateLocalTaskAsync(new CaptureClassification
             {
                 ProjectName = project.DisplayName, Summary = title, Category = "task",
+                Body = AgentToolArguments.String(arguments, "notes"),
                 DueOn = AgentToolArguments.String(arguments, "due_on"),
                 WorkstreamHint = AgentToolArguments.String(arguments, "workstream")
             }, title, ct);

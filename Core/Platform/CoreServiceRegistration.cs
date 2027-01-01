@@ -20,6 +20,7 @@ public static class CoreServiceRegistration
         services.AddSingleton<FileEncodingService>();
         services.AddSingleton<TodayQueueService>();
         services.AddSingleton<CollaborationPaths>();
+        services.AddSingleton<TaskBriefService>();
         services.AddSingleton<TaskCommandService>();
         services.AddSingleton<ICuriaAgentTool, ChangeTaskDueTool>();
         services.AddSingleton<StandupGeneratorService>();
