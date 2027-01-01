@@ -52,7 +52,7 @@
                     <Border Classes="CardInner" Margin="0,12,0,0" IsVisible="{Binding HasProposalPreview}">
                         <StackPanel>
                             <TextBlock Text="{Binding ProposalPreview.Summary}" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,0,0,8"/>
-                            <ScrollViewer MaxHeight="140">
+                            <ScrollViewer MaxHeight="260">
                                 <ItemsControl ItemsSource="{Binding ProposalPreview.Items}">
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate x:DataType="vm:MemoryViewModel+TaskProposalPreviewItem">
@@ -61,6 +61,7 @@
                                                     <TextBlock Text="{Binding Label}" FontWeight="SemiBold" TextWrapping="Wrap"/>
                                                     <TextBlock Text="{Binding DatesLine}" Classes="FieldHint" TextWrapping="Wrap"/>
                                                     <TextBlock Text="{Binding DetailLine}" Classes="FieldHint" TextWrapping="Wrap"/>
+                                                    <TextBlock Text="{Binding BriefText}" IsVisible="{Binding HasBriefText}" TextWrapping="Wrap" Margin="0,4,0,0"/>
                                                 </StackPanel>
                                             </Border>
                                         </DataTemplate>

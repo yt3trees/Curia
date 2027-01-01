@@ -1,4 +1,6 @@
 using System.Diagnostics;
+using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using Curia.Models;
 using Curia.Platform;
@@ -533,6 +535,423 @@ Test("Broken briefs are reported without failing the list", () =>
         Check(File.ReadAllText(cpaths.Tasks(info, "")) == before, "tasks.md changed");
         Check(!capture.CreateBriefAsync("Demo", "", "bogus:1", "", "").GetAwaiter().GetResult().Success, "bad ref accepted");
     });
+}
+
+// ── 着手・進捗イベントと MCP (TaskClaimService / MemoryService) ──
+{
+    var projects = Dir("claim", "projects");
+    var demo = Dir("claim", "projects", "Demo");
+    Dir("claim", "projects", "Demo", "_ai-context", "context");
+    var cfg = new ConfigService(Dir("claim", "settings"));
+    cfg.SaveSettings(new AppSettings { LocalProjectsRoot = projects, CloudSyncRoot = Dir("claim", "cloud"), ObsidianVaultRoot = Dir("claim", "vault"), AiEnabled = false });
+    var discovery = new ProjectDiscoveryService(cfg);
+    var info = discovery.GetProjectInfoListAsync(force: true).GetAwaiter().GetResult().Single();
+    var enc = new FileEncodingService();
+    var cpaths = new CollaborationPaths(cfg);
+    var queue = new TodayQueueService(cfg, enc);
+    var commands = new TaskCommandService(discovery, queue, enc, cfg, cpaths);
+    var capture = new CaptureService(new LlmClientService(cfg), cfg, enc, discovery, commands, cpaths, null, briefService);
+    var memory = new MemoryService(cfg, discovery, cpaths, commands, new AsanaSyncService(cfg), new AsanaTaskParser(), briefService);
+    var connection = memory.Refresh(info, "", new MemoryOptions(demo, true, false, true, false, true)).Folder;
+    var connectionId = Path.GetFileName(connection);
+    var briefsDir = cpaths.TaskBriefs(info, "");
+    var tasksPath = cpaths.Tasks(info, "");
+    var claimService = new TaskClaimService();
+
+    // MCP の 1 往復ごとに Serve を通す (stdio と同じ経路)
+    List<JsonObject> Send(params string[] lines)
+    {
+        var output = new StringWriter();
+        MemoryService.Serve(cfg, connectionId, new StringReader(string.Join("\n", lines) + "\n"), output, demo);
+        return output.ToString().Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(l => JsonNode.Parse(l)!.AsObject()).ToList();
+    }
+    string Request(string method, JsonObject? parameters = null) =>
+        new JsonObject { ["jsonrpc"] = "2.0", ["id"] = 1, ["method"] = method, ["params"] = parameters }.ToJsonString();
+    (bool Ok, string Text) Tool(string name, JsonObject arguments)
+    {
+        var reply = Send(Request("tools/call", new JsonObject { ["name"] = name, ["arguments"] = arguments.DeepClone() })).Single();
+        return reply["error"] is { } error ? (false, error["message"]!.ToString()) : (true, reply["result"]!["content"]![0]!["text"]!.ToString());
+    }
+    JsonNode Ok(string name, JsonObject arguments)
+    {
+        var (ok, text) = Tool(name, arguments);
+        Check(ok, name + " failed: " + text);
+        return name == "list_tasks" ? JsonValue.Create(text) : JsonNode.Parse(text)!;
+    }
+    void Refused(string name, JsonObject arguments, string reason)
+    {
+        var (ok, text) = Tool(name, arguments);
+        Check(!ok && text.Contains(reason, StringComparison.OrdinalIgnoreCase), $"{name} should be refused with '{reason}', got: {ok} {text}");
+    }
+    JsonObject Args(params (string Key, JsonNode? Value)[] values) => new(values.Select(v => KeyValuePair.Create(v.Key, v.Value)));
+    JsonObject Get(string task, string source = "claude_code") => Args(("task_id", task), ("source", source));
+    JsonObject Claim(string task, string request, string source = "claude_code") =>
+        Args(("task_id", task), ("source", source), ("request_id", request));
+    JsonObject Update(string task, int claim, string kind, string request, string source = "claude_code", string summary = "作業した") =>
+        Args(("task_id", task), ("claim", claim), ("source", source), ("kind", kind), ("summary", summary), ("request_id", request));
+
+    const string criteria = "## 目的\n直す。\n\n## 受け入れ条件\n- [ ] テストが通る";
+    string NewTask(string title, string body = criteria, string assignee = "agent:claude_code", params string[] depends)
+    {
+        var result = capture.CreateLocalTaskAsync(new CaptureClassification
+        {
+            Category = "task", ProjectName = "Demo", Summary = title, Body = body, Assignee = assignee
+        }, title).GetAwaiter().GetResult();
+        Check(result.Success && result.TaskBriefId != null, result.Message);
+        if (depends.Length > 0)
+        {
+            var doc = Brief(result.TaskBriefId!);
+            var next = doc.Brief.Clone();
+            next.DependsOn = [.. depends];
+            briefService.Save(doc.With(next), TaskBriefActor.Human);
+        }
+        memory.SyncTasks(info, "");
+        return result.TaskBriefId!;
+    }
+    TaskBriefDocument Brief(string id) => briefService.Load(TaskBriefService.PathFor(briefsDir, id));
+    string Handoff(string id) => TaskBriefBody.GetSection(Brief(id).Brief.Body, TaskBriefBody.Handoff) ?? "";
+    string Row(string title) => File.ReadAllLines(tasksPath).Single(l => l.Contains(title));
+
+    Test("Sections written in the details survive brief creation", () =>
+    {
+        var id = NewTask("section test", "前置き\n\n## 受け入れ条件\n- [ ] A\n\n## 制約・禁止事項\n- push しない");
+        var body = Brief(id).Brief.Body;
+        Check(TaskBriefBody.GetSection(body, "目的") == "前置き" && TaskBriefBody.GetSection(body, "制約・禁止事項") == "- push しない"
+            && TaskBriefBody.ParseAcceptance(body).Total == 1 && TaskBriefBody.Sections.All(x => TaskBriefBody.GetSection(body, x) != null), body);
+        var nearLimit = new string('a', TaskBrief.MaxBodyBytes);
+        Check(TaskBriefBody.FromDetails(nearLimit) == nearLimit, "a 32 KB body must stay within the limit");
+    });
+
+    Test("MCP lists the task tools only with task permission and list_tasks shows the brief", () =>
+    {
+        var id = NewTask("listed task");
+        var tools = Send(Request("tools/list")).Single()["result"]!["tools"]!.AsArray().Select(t => t!["name"]!.ToString()).ToList();
+        Check(new[] { "get_task", "claim_task", "update_task", "propose_task_change" }.All(tools.Contains), string.Join(",", tools));
+        memory.Refresh(info, "");
+        var line = Ok("list_tasks", new()).ToString().Split('\n').Single(l => l.Contains("listed task"));
+        Check(line.Contains($" brief={id} brief_status=todo assignee=agent:claude_code version="), line);
+        memory.Refresh(info, "", new MemoryOptions(demo, true, false, false, false, true));
+        var hidden = Ok("list_tasks", new()).ToString();
+        Check(!hidden.Contains("listed task") && hidden.Contains($"brief={id} brief_status=todo assignee=agent:claude_code version="), hidden);
+        var got = Ok("get_task", Get(id));
+        Check(got["title"]!.ToString() == "" && !got.ToJsonString().Contains("listed task"), "title leaked");
+        memory.Refresh(info, "", new MemoryOptions(demo, true, false, true, false, true));
+    });
+
+    Test("A second claim is refused and resending the same request is idempotent", () =>
+    {
+        var id = NewTask("double claim", assignee: "agent:any");
+        var first = Ok("claim_task", Claim(id, "dc-1"));
+        Check((int)first["claim"]! == 1, first.ToJsonString());
+        Check(Ok("claim_task", Claim(id, "dc-1")).ToJsonString() == first.ToJsonString(), "resend differs");
+        Refused("claim_task", Claim(id, "dc-2"), "already claimed");
+        Refused("claim_task", Claim(id, "dc-3", "codex"), "already claimed");
+        Refused("claim_task", Claim(id, "dc-1", "codex"), "request_id");
+        memory.SyncTasks(info, "");
+        Check(Brief(id).Brief is { Status: "doing", UpdatedBy: "agent:claude_code" }, "claim not recorded");
+        Refused("claim_task", Claim(id, "dc-4"), "already claimed");
+        // 同じ番号のファイルは新規作成専用で、先に作った側が勝つ
+        var raced = NewTask("raced claim");
+        var checks = 0;
+        var lost = false;
+        try
+        {
+            // 判定の後で別の着手が先に番号を取った場合を再現する
+            claimService.Claim(connection, raced, "claude_code", "race-a", _ =>
+            {
+                if (checks++ == 0) claimService.Claim(connection, raced, "claude_code", "race-b", _ => null);
+                return null;
+            });
+        }
+        catch (TaskToolException) { lost = true; }
+        Check(lost && claimService.Claims(connection, raced).Single().Info!.RequestId == "race-b", "the loser of the race was accepted");
+    });
+
+    Test("Progress keeps the claim, submit goes to review, and events are recorded once", () =>
+    {
+        var id = NewTask("submit task");
+        Ok("claim_task", Claim(id, "sub-claim"));
+        var progress = Update(id, 1, "progress", "sub-p1", summary: "調査中");
+        var before = DateTimeOffset.Now;
+        var reply = Ok("update_task", progress);
+        Check(reply["state"]!.ToString() == "pending", reply.ToJsonString());
+        Check(claimService.Current(connection, id)!.ExpiresAt >= before + TaskClaimService.Lease, "lease not extended");
+        Ok("update_task", progress);
+        var submit = Update(id, 1, "submit", "sub-s1", summary: "時刻の保持を修正\n再現テストを追加");
+        submit["checks"] = new JsonArray("DueParserTests: 14 passed");
+        submit["artifacts"] = new JsonArray("branch:feat/due-time", "commit:3ac91d2");
+        submit["remaining"] = "PR は未作成";
+        var log = Ok("update_task", submit);
+        Check(log["state"]!.ToString() == "pending", log.ToJsonString());
+        Refused("update_task", Update(id, 1, "progress", "sub-late"), "ended");
+        Refused("claim_task", Claim(id, "sub-again"), "review");
+        memory.SyncTasks(info, "");
+        var brief = Brief(id).Brief;
+        Check(brief.Status == "review" && brief.UpdatedBy == "agent:claude_code" && brief.Artifacts.SequenceEqual(["branch:feat/due-time", "commit:3ac91d2"]),
+            brief.Status + " " + string.Join(",", brief.Artifacts));
+        Check(Handoff(id).Contains("時刻の保持を修正 再現テストを追加") && Handoff(id).Contains("DueParserTests") && Handoff(id).Contains("PR は未作成"), Handoff(id));
+        var text = File.ReadAllText(TaskBriefService.PathFor(briefsDir, id));
+        memory.SyncTasks(info, "");
+        memory.Refresh(info, "");
+        Check(File.ReadAllText(TaskBriefService.PathFor(briefsDir, id)) == text, "event applied twice");
+        // 取り込み記録を失っても (保存直後の異常終了)、引き継ぎメモは増えない
+        File.Delete(Path.Combine(connection, "task-ledger.json"));
+        memory.SyncTasks(info, "");
+        Check(Handoff(id).Split("[sub-s1]").Length == 2 && Brief(id).Brief.Status == "review", "not idempotent:\n" + Handoff(id));
+        Check(Ok("update_task", submit)["state"]!.ToString() is "applied", "resend after review");
+        submit["summary"] = "changed";
+        Refused("update_task", submit, "request_id");
+        var got = Ok("get_task", Get(id));
+        Check(!got["body"]!.ToString().Contains("引き継ぎメモ") && got["handoff_notes"]!.ToString().Contains("sub-s1")
+            && got["untrusted_progress_log"]!.AsArray().Count == 2 && got["status"]!.ToString() == "review", got.ToJsonString());
+    });
+
+    Test("Handoff returns the task to todo; the old claim number is refused afterwards", () =>
+    {
+        var id = NewTask("handoff task", assignee: "agent:any");
+        Ok("claim_task", Claim(id, "ho-1"));
+        Ok("update_task", Update(id, 1, "handoff", "ho-e1", summary: "半分まで。残りはテスト"));
+        // Curia が取り込む前でも、次の担当が着手できる
+        var second = Ok("claim_task", Claim(id, "ho-2", "codex"));
+        Check((int)second["claim"]! == 2, second.ToJsonString());
+        Refused("update_task", Update(id, 1, "submit", "ho-old"), "stale");
+        Refused("update_task", Update(id, 2, "submit", "ho-other"), "another agent");
+        Refused("update_task", Update(id, 7, "submit", "ho-unknown", "codex"), "stale");
+        memory.SyncTasks(info, "");
+        Check(Brief(id).Brief is { Status: "doing", UpdatedBy: "agent:codex" } && Handoff(id).Contains("ho-e1"), Handoff(id));
+        Ok("update_task", Update(id, 2, "blocked", "ho-e2", "codex", "権限がない"));
+        memory.SyncTasks(info, "");
+        Check(Brief(id).Brief.Status == "blocked", Brief(id).Brief.Status);
+        Refused("claim_task", Claim(id, "ho-3", "codex"), "blocked");
+        var unblocked = memory.ReturnTask(info, "", id, "権限を付けた");
+        Check(unblocked.Success && Brief(id).Brief.Status == "todo" && Handoff(id).Contains("権限を付けた"), unblocked.Message);
+        Check((int)Ok("claim_task", Claim(id, "ho-4"))["claim"]! == 3, "claim number reused");
+        // 着手前に書かれたように見せた古い番号の記録は、取り込み時にも拒否する
+        claimService.Append(connection, new TaskEvent(1, "ho-forged", id, 2, "codex", "submit", "古い番号", "", "", "", DateTimeOffset.Now));
+        memory.SyncTasks(info, "");
+        Check(Brief(id).Brief.Status == "doing" && !Handoff(id).Contains("ho-forged"), "stale event applied");
+    });
+
+    Test("An expired claim shows no response, refuses updates and is released only by the user", () =>
+    {
+        var id = NewTask("expired task");
+        var past = new TaskClaimService(() => DateTimeOffset.Now - TimeSpan.FromHours(3));
+        past.Claim(connection, id, "claude_code", "ex-1", _ => null);
+        var state = claimService.Current(connection, id)!;
+        Check(state.IsOpen && state.StateAt(DateTimeOffset.Now) == "no_response"
+            && state.StateAt(state.ExpiresAt) == "active", state.StateAt(DateTimeOffset.Now));
+        Refused("update_task", Update(id, 1, "progress", "ex-late"), "expired");
+        Refused("claim_task", Claim(id, "ex-2"), "no_response");
+        memory.SyncTasks(info, "");
+        memory.Refresh(info, "");
+        Check(Brief(id).Brief.Status == "doing" && claimService.Current(connection, id)!.IsOpen, "released automatically");
+        Check(File.ReadAllText(Path.Combine(connection, "bridge", "task-briefs.json")).Contains("no_response"), "snapshot state");
+        Check(memory.GetTaskBoard(info, "").Items.Single(i => i.Document.Brief.Id == id).ClaimState == "no_response", "board state");
+        // 取り込み時にも期限を判定する
+        claimService.Append(connection, new TaskEvent(1, "ex-forged", id, 1, "claude_code", "submit", "遅い報告", "", "", "", DateTimeOffset.Now));
+        memory.SyncTasks(info, "");
+        Check(Brief(id).Brief.Status == "doing", "expired event applied");
+        var released = memory.ReleaseTaskClaim(info, "", id);
+        Check(released.Success && Brief(id).Brief.Status == "todo" && Handoff(id).Contains("強制解放"), released.Message);
+        Check((int)Ok("claim_task", Claim(id, "ex-3"))["claim"]! == 2, "reclaim after release");
+    });
+
+    Test("Reports written in time are accepted even when Curia reads them later", () =>
+    {
+        var id = NewTask("late ingest");
+        var started = DateTimeOffset.Now - TimeSpan.FromHours(5);
+        new TaskClaimService(() => started).Claim(connection, id, "claude_code", "li-1", _ => null);
+        claimService.Append(connection, new TaskEvent(1, "li-p", id, 1, "claude_code", "progress", "途中", "", "", "", started.AddHours(1.5)));
+        claimService.Append(connection, new TaskEvent(1, "li-s", id, 1, "claude_code", "submit", "完了", "", "", "", started.AddHours(3)));
+        memory.SyncTasks(info, "");
+        Check(Brief(id).Brief.Status == "review", Brief(id).Brief.Status);
+    });
+
+    Test("Approval completes the local row; send back records the reason", () =>
+    {
+        var id = NewTask("approve task");
+        Check(!memory.ApproveTaskAsync(info, "", id).GetAwaiter().GetResult().Success, "todo approved");
+        Ok("claim_task", Claim(id, "ap-1"));
+        Ok("update_task", Update(id, 1, "submit", "ap-s1"));
+        var returned = memory.ReturnTask(info, "", id, "テストが足りない");
+        Check(returned.Success && Brief(id).Brief.Status == "todo" && Handoff(id).Contains("テストが足りない"), returned.Message);
+        Check(Ok("get_task", Get(id))["handoff_notes"]!.ToString().Contains("テストが足りない"), "reason not delivered");
+        Ok("claim_task", Claim(id, "ap-2"));
+        Ok("update_task", Update(id, 2, "submit", "ap-s2"));
+        memory.SyncTasks(info, "");
+        Check(!memory.ApproveTaskAsync(info, "", id, "stale-hash").GetAwaiter().GetResult().Success && Row("approve task").Contains("[ ]"), "stale approval");
+        var approved = memory.ApproveTaskAsync(info, "", id, Brief(id).SourceHash).GetAwaiter().GetResult();
+        Check(approved.Success && Brief(id).Brief.Status == "done" && Row("approve task").Contains("- [x]"), approved.Message + Row("approve task"));
+        Refused("get_task", Get(id), "not available");
+        // Asana のタスクは作業票だけ done にし、行は変えない
+        File.WriteAllText(tasksPath, File.ReadAllText(tasksPath).Replace("## In Progress", "## In Progress\n- [ ] asana row [id:4242]"));
+        var asana = capture.CreateBriefAsync("Demo", "", "asana:4242", criteria, "agent:claude_code").GetAwaiter().GetResult();
+        memory.SyncTasks(info, "");
+        Ok("claim_task", Claim(asana.TaskBriefId!, "as-1"));
+        Ok("update_task", Update(asana.TaskBriefId!, 1, "submit", "as-s1"));
+        var result = memory.ApproveTaskAsync(info, "", asana.TaskBriefId!).GetAwaiter().GetResult();
+        Check(result.Success && Brief(asana.TaskBriefId!).Brief.Status == "done" && Row("asana row").Contains("- [ ]"), result.Message);
+    });
+
+    Test("get_task and claim_task refuse a task assigned to someone else", () =>
+    {
+        var codexOnly = NewTask("codex only", assignee: "agent:codex");
+        var human = NewTask("human only", assignee: "human");
+        Refused("get_task", Get(codexOnly), "not available");
+        Refused("claim_task", Claim(codexOnly, "as-x"), "not available");
+        Refused("get_task", Get(human, "codex"), "not available");
+        Refused("claim_task", Claim(human, "as-y", "codex"), "not available");
+        var snapshot = File.ReadAllText(Path.Combine(connection, "bridge", "task-briefs.json"));
+        Check(snapshot.Contains(codexOnly) && !snapshot.Contains(human), "snapshot scope");
+        Check(Ok("get_task", Get(codexOnly, "codex_cli"))["claimable"]!.GetValue<bool>(), "codex_cli alias");
+        Refused("get_task", Get(codexOnly, "any"), "source");
+    });
+
+    Test("claim_task needs done dependencies and acceptance criteria", () =>
+    {
+        var first = NewTask("dependency");
+        var second = NewTask("dependent", depends: first);
+        Refused("claim_task", Claim(second, "dep-1"), "Dependencies");
+        Ok("claim_task", Claim(first, "dep-2"));
+        Ok("update_task", Update(first, 1, "submit", "dep-s"));
+        memory.SyncTasks(info, "");
+        Refused("claim_task", Claim(second, "dep-3"), "Dependencies");
+        Check(memory.ApproveTaskAsync(info, "", first).GetAwaiter().GetResult().Success, "approve");
+        Ok("claim_task", Claim(second, "dep-4"));
+        var vague = NewTask("no criteria", "やっておいて");
+        Refused("claim_task", Claim(vague, "dep-5"), "acceptance");
+    });
+
+    Test("Completing the row in Curia closes the task for agents", () =>
+    {
+        var id = NewTask("checked off");
+        Ok("claim_task", Claim(id, "co-1"));
+        memory.SyncTasks(info, "");
+        File.WriteAllText(tasksPath, File.ReadAllText(tasksPath).Replace("- [ ] checked off", "- [x] checked off"));
+        memory.SyncTasks(info, "");
+        Refused("update_task", Update(id, 1, "progress", "co-p"), "not available");
+        Check(!claimService.Current(connection, id)!.IsOpen, "claim still open");
+    });
+
+    Test("update_task validates its input", () =>
+    {
+        var id = NewTask("validated");
+        Ok("claim_task", Claim(id, "va-1"));
+        Refused("update_task", Update(id, 1, "progress", "va-2", summary: " "), "summary");
+        Refused("update_task", Update(id, 1, "progress", "va-3", summary: new string('a', 2001)), "summary");
+        Refused("update_task", Update(id, 1, "done", "va-4"), "kind");
+        Refused("update_task", Update(id, 1, "progress", "va-5", summary: "api_key=abcd1234efgh5678"), "secret");
+        var many = Update(id, 1, "progress", "va-6");
+        many["checks"] = new JsonArray(Enumerable.Range(0, 21).Select(i => (JsonNode)"x").ToArray());
+        Refused("update_task", many, "checks");
+        var multiline = Update(id, 1, "progress", "va-7");
+        multiline["artifacts"] = new JsonArray("a\nb");
+        Refused("update_task", multiline, "artifacts");
+        Check(claimService.Events(connection, id).Count == 0, "invalid events stored");
+    });
+
+    Test("An oversized MCP line is rejected and the server keeps reading", () =>
+    {
+        var replies = Send(Request("ping"), new string('x', MemoryService.MaxRequestLineLength + 10), Request("ping"));
+        Check(replies.Count == 3 && replies[0]["result"] != null && replies[1]["error"]!["code"]!.GetValue<int>() == -32600
+            && replies[2]["result"] != null, string.Join(" ", replies.Select(r => r.ToJsonString())));
+        var over64K = new JsonObject { ["jsonrpc"] = "2.0", ["id"] = 2, ["method"] = "ping", ["pad"] = new string('y', 70_000) }.ToJsonString();
+        Check(Send(over64K, Request("ping")).Count(r => r["result"] != null) == 2, "lines over 65,536 characters");
+    });
+
+    // ── 作成提案 ──
+    JsonObject Create(string request, string title, string? body = null, string? assignee = null)
+    {
+        var args = Args(("request_id", request), ("operation", "create"), ("source", "local"), ("id", ""), ("version", ""), ("title", title));
+        if (body != null) args["body"] = body;
+        if (assignee != null) args["assignee"] = assignee;
+        return args;
+    }
+    ProposalReceipt Proposal(string request) =>
+        MemoryService.Proposals(memory.Refresh(info, "")).Single(p => p.Proposal.RequestId == request);
+    string Decide(string request, bool approve) =>
+        memory.DecideAsync(info, "", Proposal(request), approve, capture).GetAwaiter().GetResult();
+
+    Test("A proposed body with newlines, URL and Japanese reaches the brief after approval", () =>
+    {
+        var body = "## 目的\r\n期限の時刻を保持する。\r\n\r\n詳細: https://example.com/spec?a=1&b=2\r\n連絡先 user@example.com、password: 必須項目\r\n\r\n## 受け入れ条件\r\n- [ ] 一致する";
+        var args = Create("body-1", "提案タスク", body, "agent:claude_code");
+        args["origin_task"] = "T-270101-abc";
+        Ok("propose_task_change", args);
+        Ok("propose_task_change", args.DeepClone().AsObject());
+        Check(!File.ReadAllText(tasksPath).Contains("提案タスク"), "applied without approval");
+        Check(Proposal("body-1").Proposal.Body == body.Replace("\r\n", "\n"), "stored body");
+        Check(Decide("body-1", true).StartsWith("Applied"), Proposal("body-1").Message);
+        var localId = TaskRow.Parse(Row("提案タスク")).Id;
+        var brief = briefService.FindByRef(briefsDir, "local:" + localId).Single().Brief;
+        Check(brief.Assignee == "agent:claude_code" && brief.ExtraLines.Contains("origin_task: T-270101-abc"), "fields");
+        Check(TaskBriefBody.GetSection(brief.Body, "目的")!.Contains("https://example.com/spec?a=1&b=2")
+            && TaskBriefBody.ParseAcceptance(brief.Body).Total == 1, brief.Body);
+    });
+
+    Test("Proposal bodies over 32 KB or with secrets are rejected; exactly 32 KB passes", () =>
+    {
+        Refused("propose_task_change", Create("big-1", "too big", new string('a', TaskBrief.MaxBodyBytes + 1)), "too large");
+        Refused("propose_task_change", Create("big-2", "too big ja", new string('あ', 11_000)), "too large");
+        Refused("propose_task_change", Create("sec-1", "secret", "-----BEGIN RSA PRIVATE KEY-----"), "secret");
+        Refused("propose_task_change", Create("sec-2", "secret", "token = ghp_0123456789abcdefghijABCDEFGHIJ"), "secret");
+        Refused("propose_task_change", Create("bad-1", "assignee", "x", "robot"), "assignee");
+        // すべての文字が \uXXXX に展開されても、1 行の上限に収まる
+        var escaped = string.Concat(Enumerable.Repeat("\\u0001", TaskBrief.MaxBodyBytes));
+        Check(escaped.Length < MemoryService.MaxRequestLineLength, "line limit too small for a 32 KB body");
+        var full = new string('a', TaskBrief.MaxBodyBytes);
+        Ok("propose_task_change", Create("full-1", "full body", full));
+        Check(Decide("full-1", true).StartsWith("Applied"), Proposal("full-1").Message);
+        Ok("propose_task_change", Create("full-2", "full ja body", new string('あ', TaskBrief.MaxBodyBytes / 3)));
+        Check(Decide("full-2", false) == "Rejected", "reject");
+        var nonCreate = Args(("request_id", "nc-1"), ("operation", "complete"), ("source", "local"), ("id", "abc"), ("version", "def"), ("body", "x"));
+        Check(!Tool("propose_task_change", nonCreate).Ok, "body accepted for complete");
+    });
+
+    Test("At most five create proposals can be pending", () =>
+    {
+        for (var i = 1; i <= 5; i++) Ok("propose_task_change", Create("cap-" + i, "cap " + i));
+        Refused("propose_task_change", Create("cap-6", "cap 6"), "pending");
+        Ok("propose_task_change", Create("cap-5", "cap 5"));
+        Check(Decide("cap-1", false) == "Rejected", "reject");
+        Ok("propose_task_change", Create("cap-6", "cap 6"));
+        for (var i = 2; i <= 6; i++) Decide("cap-" + i, false);
+    });
+
+    Test("Proposals saved by earlier versions still load", () =>
+    {
+        File.WriteAllText(Path.Combine(connection, "proposals", "old-1.json"), """
+            { "proposal": { "request_id": "old-1", "operation": "create", "source": "local", "id": "", "version": "",
+              "due_on": null, "clear": false, "title": "old proposal", "due_at": null }, "state": "Pending", "message": "" }
+            """);
+        var old = Proposal("old-1");
+        Check(old.Proposal is { Body: null, Assignee: null, OriginTask: null }, "new fields");
+        Ok("propose_task_change", Create("old-1", "old proposal"));
+        var before = briefService.List(briefsDir).Briefs.Count;
+        Check(Decide("old-1", true).StartsWith("Applied") && briefService.List(briefsDir).Briefs.Count == before, "old proposal");
+    });
+
+    Test("copilot is accepted as a handoff source", () =>
+    {
+        memory.Refresh(info, "", new MemoryOptions(demo, true, true, true, false, true, true));
+        var note = new MemoryEvent(1, "cp-note", "handoff", "copilot", new("Demo", ""), "Copilot note", "reported", []);
+        Ok("propose_handoff", Args(("handoff", JsonSerializer.SerializeToNode(note, MemoryService.Json))));
+        Check(memory.Refresh(info, "").Entries.Any(e => e.Note.RequestId == "cp-note"), "not received");
+    });
+
+    Test("Removing task permission empties the snapshot and hides the tools", () =>
+    {
+        var id = NewTask("revoked");
+        memory.Refresh(info, "", new MemoryOptions(demo, true, true, true, false, false, true));
+        Check(!File.ReadAllText(Path.Combine(connection, "bridge", "task-briefs.json")).Contains(id), "snapshot kept bodies");
+        Check(!Tool("get_task", Get(id)).Ok && !Tool("claim_task", Claim(id, "rv-1")).Ok, "tools usable without permission");
+        memory.Refresh(info, "", new MemoryOptions(demo, true, false, true, false, true));
+        Check(Tool("get_task", Get(id)).Ok, "not restored");
+        memory.Disconnect(info, "");
+        Check(!File.ReadAllText(Path.Combine(connection, "bridge", "task-briefs.json")).Contains(id), "snapshot kept after disconnect");
+    });
+
+    memory.Dispose();
 }
 
 // リンクを先に外してから一時フォルダーを消す

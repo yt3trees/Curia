@@ -335,6 +335,8 @@
     <sys:String x:Key="Str_Memory_ItemLabelFormat">{0}: {1}</sys:String>
     <sys:String x:Key="Str_Memory_DatesLineFormat">日付: {0} -&gt; {1}</sys:String>
     <sys:String x:Key="Str_Memory_DetailLineFormat">対象: {0} · {1} {2} · リクエスト {3}</sys:String>
+    <sys:String x:Key="Str_Memory_ProposalAssigneeFormat">担当: {0}</sys:String>
+    <sys:String x:Key="Str_Memory_ProposalOriginFormat">提案元の作業票: {0}</sys:String>
     <sys:String x:Key="Str_Memory_MergePreviewSummaryFormat">統合プレビュー · 対象: {0}</sys:String>
     <sys:String x:Key="Str_Memory_KeepLineFormat">残す {0}: {1}</sys:String>
     <sys:String x:Key="Str_Memory_FoldLineFormat">まとめる {0}: {1}</sys:String>

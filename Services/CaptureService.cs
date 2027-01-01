@@ -556,7 +556,9 @@ public class CaptureService
         if (!TaskBriefAssignee.IsValid(assignee)) return new() { Message = "Invalid assignee." };
         if (TaskBriefBody.Utf8Length(details) > TaskBriefService.MaxBodyBytes)
             return new() { Message = $"Details are too long (max {TaskBriefService.MaxBodyBytes / 1024} KB)." };
-        var wantsBrief = details.Length > 0 || assignee.Length > 0;
+        var originTask = classification.OriginTask ?? "";
+        if (originTask.Length > 0 && !TaskBriefService.IsValidId(originTask)) return new() { Message = "Invalid origin task." };
+        var wantsBrief = details.Length > 0 || assignee.Length > 0 || originTask.Length > 0;
         TaskBriefDocument? brief = null;
         if (classification.LocalDueAt != "")
         {
@@ -569,7 +571,7 @@ public class CaptureService
             // 先に作業票を作る。失敗したらタスク行は作らない (詳細だけが消えないように)
             if (wantsBrief)
             {
-                try { brief = _briefs.Create(_paths.TaskBriefs(matches[0], workstream), NewBrief("local:" + localId, details, assignee), TaskBriefActor.Human); }
+                try { brief = _briefs.Create(_paths.TaskBriefs(matches[0], workstream), NewBrief("local:" + localId, details, assignee, originTask), TaskBriefActor.Human); }
                 catch (TaskBriefValidationException ex) { return new() { Message = "Invalid task details: " + ex.Message }; }
             }
             try
@@ -624,11 +626,13 @@ public class CaptureService
         return body == (c.Summary ?? "").Trim() ? "" : body;
     }
 
-    private static TaskBrief NewBrief(string reference, string details, string assignee) => new()
+    private static TaskBrief NewBrief(string reference, string details, string assignee, string originTask = "") => new()
     {
         Ref = reference,
         Assignee = assignee,
-        Body = TaskBriefBody.Build(purpose: details),
+        Body = TaskBriefBody.FromDetails(details),
+        // エージェントの作成提案が、どの作業票の作業中に出たか
+        ExtraLines = originTask.Length == 0 ? [] : ["origin_task: " + originTask],
     };
 
     /// <summary>

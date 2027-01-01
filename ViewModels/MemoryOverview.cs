@@ -20,7 +20,7 @@ public sealed record MemoryOverview(
     private static readonly (string Key, string Name, string[] Sources)[] KnownTools =
     [
         ("claude", "Claude Code", ["claude_code"]),
-        ("copilot", "GitHub Copilot", ["copilot_cli", "copilot_chat"]),
+        ("copilot", "GitHub Copilot", ["copilot", "copilot_cli", "copilot_chat"]),
         ("codex", "Codex", ["codex_cli"]),
         ("antigravity", "Antigravity", ["antigravity"])
     ];

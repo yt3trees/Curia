@@ -35,6 +35,10 @@ public class CaptureClassification
     [JsonIgnore]
     public string Assignee { get; set; } = "";
 
+    /// <summary>作成提案の元になった作業票 ID (任意)。作業票の frontmatter に残す。</summary>
+    [JsonIgnore]
+    public string OriginTask { get; set; } = "";
+
     [JsonPropertyName("confidence")]
     public double Confidence { get; set; } = 0.5;
 

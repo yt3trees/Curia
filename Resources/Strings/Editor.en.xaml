@@ -335,6 +335,8 @@
     <sys:String x:Key="Str_Memory_ItemLabelFormat">{0}: {1}</sys:String>
     <sys:String x:Key="Str_Memory_DatesLineFormat">Dates: {0} -&gt; {1}</sys:String>
     <sys:String x:Key="Str_Memory_DetailLineFormat">Scope: {0} · {1} {2} · request {3}</sys:String>
+    <sys:String x:Key="Str_Memory_ProposalAssigneeFormat">Assignee: {0}</sys:String>
+    <sys:String x:Key="Str_Memory_ProposalOriginFormat">Proposed while working on: {0}</sys:String>
     <sys:String x:Key="Str_Memory_MergePreviewSummaryFormat">Merge preview · Scope: {0}</sys:String>
     <sys:String x:Key="Str_Memory_KeepLineFormat">Keep {0}: {1}</sys:String>
     <sys:String x:Key="Str_Memory_FoldLineFormat">Fold {0}: {1}</sys:String>

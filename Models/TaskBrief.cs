@@ -133,6 +133,7 @@ public sealed class TaskBrief
 {
     public const int CurrentSchema = 1;
     public const string IdFormat = "T-YYMMDD-xxx";
+    public const int MaxBodyBytes = 32 * 1024;
 
     public int Schema { get; set; } = CurrentSchema;
     public string Id { get; set; } = "";
@@ -277,6 +278,32 @@ public static class TaskBriefBody
             body = SetSection(body, name, content);
         return body;
     }
+
+    /// <summary>
+    /// 自由入力の詳細から本文を作る。詳細に上の見出しがあればそのセクションを活かし、足りないものを足す。
+    /// 見出しがなければ全体を「目的」に入れる。見出しを足すと上限を超える場合は、詳細をそのまま本文にする。
+    /// </summary>
+    public static string FromDetails(string details)
+    {
+        details = Normalize(details).Trim('\n');
+        var segments = Split(details);
+        string body;
+        if (!segments.Any(s => s.Heading != null && Sections.Contains(s.Heading)))
+            body = Build(purpose: details);
+        else
+        {
+            // 最初の見出しより前の文章は、目的がなければ目的にする
+            body = segments[0].Heading == null && segments[0].Text.Trim().Length > 0 && segments.All(s => s.Heading != Purpose)
+                ? "## " + Purpose + "\n" + details : details;
+            foreach (var name in Sections)
+                if (Split(body).All(s => s.Heading != name)) body = SetSection(body, name, "");
+        }
+        return Utf8Length(body) <= TaskBrief.MaxBodyBytes ? body : details;
+    }
+
+    /// <summary>指定した見出しのセクションを取り除いた本文。</summary>
+    public static string RemoveSection(string body, string name) =>
+        string.Concat(Split(body).Where(s => s.Heading != name).Select(s => s.Text)).TrimEnd('\n');
 
     /// <summary>受け入れ条件セクションのチェックボックスを数える。コードブロックの中は数えない。</summary>
     public static AcceptanceProgress ParseAcceptance(string body)

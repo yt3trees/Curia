@@ -21,6 +21,7 @@ public static class CoreServiceRegistration
         services.AddSingleton<TodayQueueService>();
         services.AddSingleton<CollaborationPaths>();
         services.AddSingleton<TaskBriefService>();
+        services.AddSingleton<TaskClaimService>();
         services.AddSingleton<TaskCommandService>();
         services.AddSingleton<ICuriaAgentTool, ChangeTaskDueTool>();
         services.AddSingleton<StandupGeneratorService>();

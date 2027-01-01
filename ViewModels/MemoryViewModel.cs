@@ -1769,11 +1769,31 @@ public partial class MemoryViewModel : ObservableObject
         public string DatesLine => Loc.Format("Str_Memory_DatesLineFormat", CurrentDates, ProposedDates);
         public string DetailLine => Loc.Format("Str_Memory_DetailLineFormat", Scope, Source, Id, RequestId);
 
+        /// <summary>作成提案の担当・提案元・本文。承認するとそのままエージェントに配られるので、全文を見せる。</summary>
+        public string BriefText
+        {
+            get
+            {
+                var p = Receipt.Proposal;
+                var lines = new List<string>();
+                if (p.Assignee is { Length: > 0 } assignee)
+                {
+                    var key = TaskBriefAssignee.Options.FirstOrDefault(o => o.Value == assignee).LabelKey;
+                    lines.Add(Loc.Format("Str_Memory_ProposalAssigneeFormat", key == null ? assignee : Loc.Get(key)));
+                }
+                if (p.OriginTask is { Length: > 0 } origin) lines.Add(Loc.Format("Str_Memory_ProposalOriginFormat", origin));
+                if (p.Body is { Length: > 0 } body) lines.Add(body);
+                return string.Join("\n", lines);
+            }
+        }
+        public bool HasBriefText => BriefText.Length > 0;
+
         public void RefreshLocalizedTexts()
         {
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Label)));
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(DatesLine)));
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(DetailLine)));
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(BriefText)));
         }
     }
 

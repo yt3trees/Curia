@@ -161,6 +161,37 @@ public sealed class TaskCommandService(ProjectDiscoveryService discovery, TodayQ
         finally { _gate.Release(); }
     }
 
+    /// <summary>
+    /// 固定 local: ID の行を完了にする (作業票の完了承認用)。Asana の行は対象にしない。
+    /// 行がもう無ければ Found = false で成功、あいまいな場合は失敗する。
+    /// </summary>
+    public async Task<(bool Success, bool Found, string Message)> CompleteLocalRowAsync(
+        ProjectInfo project, string ws, string localId, CancellationToken ct = default)
+    {
+        await _gate.WaitAsync(ct);
+        try
+        {
+            var file = paths.Tasks(project, ws);
+            if (!File.Exists(file)) return (true, false, "The task row was not found.");
+            lock (TaskRow.Gate)
+            {
+                var (content, encoding) = files.ReadFile(file);
+                var rows = Regex.Matches(content, @"(?m)^[ \t]*-[ \t]+\[[ x]\][^\r\n]*")
+                    .Where(m => TaskRow.Parse(m.Value) is { Source: "local" } row && row.Id == localId).ToArray();
+                if (rows.Length == 0) return (true, false, "The task row was not found.");
+                if (rows.Length > 1) return (false, true, "Task ID is ambiguous. Check tasks.md.");
+                var before = rows[0].Value;
+                var after = Regex.Replace(before, @"^([ \t]*-\s+)\[ \]", "$1[x]");
+                if (before == after) return (true, true, "");
+                TaskRow.Replace(file, content, content.Remove(rows[0].Index, before.Length).Insert(rows[0].Index, after), encoding);
+            }
+            Notify();
+            return (true, true, "");
+        }
+        catch (IOException ex) { return (false, true, ex.Message); }
+        finally { _gate.Release(); }
+    }
+
     public sealed record LocalIdResult(bool Success, string Message, string LocalId);
 
     /// <summary>

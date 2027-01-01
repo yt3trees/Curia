@@ -17,14 +17,23 @@ public sealed record MemoryHighlight(ProjectInfo Project, string Stream, string 
 }
 
 public sealed partial class MemoryService(ConfigService config, ProjectDiscoveryService discovery,
-    CollaborationPaths paths, TaskCommandService commands, AsanaSyncService sync, AsanaTaskParser parser) : IDisposable
+    CollaborationPaths paths, TaskCommandService commands, AsanaSyncService sync, AsanaTaskParser parser,
+    TaskBriefService? taskBriefs = null, TaskClaimService? taskClaims = null) : IDisposable
 {
+    private readonly TaskBriefService _briefs = taskBriefs ?? new TaskBriefService();
+    private readonly TaskClaimService _claims = taskClaims ?? new TaskClaimService();
     internal static readonly JsonSerializerOptions Json = new()
     {
         PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower,
         UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
         WriteIndented = true,
         MaxDepth = 10
+    };
+    // MCP の応答用。静的初期化の順序を保つため、Json と同じファイルで後に置く
+    private static readonly JsonSerializerOptions ToolOutput = new(Json)
+    {
+        Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
+        WriteIndented = false
     };
     private readonly object _gate = new();
     private int _active;
@@ -76,7 +85,7 @@ public sealed partial class MemoryService(ConfigService config, ProjectDiscovery
 
     private void IntakeChanged(object sender, FileSystemEventArgs e)
     {
-        if (Path.GetFileName(Path.GetDirectoryName(e.FullPath)) is "intake" or "mcp-intake")
+        if (Path.GetFileName(Path.GetDirectoryName(e.FullPath)) is "intake" or "mcp-intake" or "claims" or "task-events")
             Wake();
     }
 
@@ -182,7 +191,7 @@ public sealed partial class MemoryService(ConfigService config, ProjectDiscovery
     private static readonly Regex Unsafe = new(
         @"(?i)(?:BEGIN [A-Z ]*PRIVATE KEY|(?:token|secret|password|api[_ -]?key)\s*[:=]|bearer\s+\S+|sk-[a-z0-9_-]{12,}|gh[pousr]_\w+|\S+@\S+\.\w+|[a-z]:[\\/]|https?://|[\r\n\0])");
 
-    private static bool ValidId(string? id) => id != null && Regex.IsMatch(id, @"\A[a-zA-Z0-9_-]{1,80}\z");
+    internal static bool ValidId(string? id) => id != null && Regex.IsMatch(id, @"\A[a-zA-Z0-9_-]{1,80}\z");
     private static bool Safe(string? value, int limit) => !string.IsNullOrWhiteSpace(value)
         && value.Length <= limit && !value.Any(char.IsControl) && !Unsafe.IsMatch(value)
         // Mac の絶対パスも残さない
@@ -195,7 +204,7 @@ public sealed partial class MemoryService(ConfigService config, ProjectDiscovery
     private static string[] Check(MemoryEvent e, MemoryScope scope, IReadOnlyList<string> roots)
     {
         if (e.Schema != 1 || !ValidId(e.RequestId) || e.Kind is not ("handoff" or "hold") || e.Scope != scope ||
-            e.Source is not ("claude_code" or "copilot_cli" or "copilot_chat" or "codex_cli" or "antigravity") ||
+            e.Source is not ("claude_code" or "copilot" or "copilot_cli" or "copilot_chat" or "codex_cli" or "antigravity") ||
             e.Verification is not ("reported" or "verified" or "unverified") ||
             !Safe(e.Summary, 600) || e.Next != null && !Safe(e.Next, 400) ||
             e.Evidence is not { Length: <= 8 } ||
@@ -364,6 +373,7 @@ public sealed partial class MemoryService(ConfigService config, ProjectDiscovery
             ExpirePending(folder);
             if (File.Exists(CollaborationPaths.Child(folder, "bridge/focus.generated.md")))
                 Generate(folder, "bridge/focus.generated.md", "Connection disabled.");
+            ClearTaskSnapshot(folder, project, ws);
             Wake();
         }
     }
@@ -522,9 +532,19 @@ public sealed partial class MemoryService(ConfigService config, ProjectDiscovery
             var active = Enumerable.Range(0, rows.Count).Where(i => rows[i].Status != AsanaTaskStatus.Completed).ToArray();
             MemoryTask Key(int i) => new(taskRows[i].Source, taskRows[i].Id);
             string Display(int i) => lines[i] + (options.ShareTitles && Safe(rows[i].Title, 200) ? " " + rows[i].Title : "");
+            // 着手と進捗を作業票へ取り込み、担当がエージェントの作業票の写しを書き出す
+            var briefs = RefreshTaskBriefs(project, ws, folder, options, RowsByRef(rows), intakeErrors);
+            // 一覧には作業票の ID・状態・担当を version= の前に足す (題名を共有しない場合も残る位置)
+            string Listed(int i)
+            {
+                if (!briefs.TryGetValue(taskRows[i].Source + ":" + taskRows[i].Id, out var brief)) return Display(i);
+                var line = Display(i);
+                var at = line.IndexOf(" version=", StringComparison.Ordinal);
+                return line.Insert(at, $" brief={brief.Id} brief_status={brief.Status} assignee={brief.Assignee}");
+            }
             // Keep the full task lookup private to MCP, independent of the short shared resume.
             if (options.Tasks || options.McpHandoffs)
-                Generate(folder, "tasks.generated.txt", string.Join("\n", Enumerable.Range(0, rows.Count).Take(100).Select(Display)));
+                Generate(folder, "tasks.generated.txt", string.Join("\n", Enumerable.Range(0, rows.Count).Take(100).Select(Listed)));
 
             var completed = Enumerable.Range(0, rows.Count).Except(active).Select(Key).ToHashSet();
             var visible = ledger.Entries.Where(e => options.ShareHandoffs && (e.State is "Daily" or "Approved"))

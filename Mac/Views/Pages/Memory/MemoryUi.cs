@@ -93,6 +93,7 @@ public static class MemoryConverters
     public static readonly IValueConverter SourceName = new FuncValueConverter<string?, string?>(s => s switch
     {
         "claude_code" => "Claude Code",
+        "copilot" => "Copilot",
         "copilot_cli" => "Copilot CLI",
         "copilot_chat" => "Copilot Chat",
         "codex_cli" => "Codex CLI",

@@ -32,6 +32,12 @@ public sealed class TaskBriefDocument
     public required string NewLine { get; init; }
     /// <summary>読み込み時の状態。保存時に遷移規則を判定する基準。</summary>
     public required string LoadedStatus { get; init; }
+
+    /// <summary>照合情報はそのままで、内容だけを差し替える (Save に渡す)。</summary>
+    public TaskBriefDocument With(TaskBrief brief) => new()
+    {
+        Path = Path, Brief = brief, SourceHash = SourceHash, Encoding = Encoding, NewLine = NewLine, LoadedStatus = LoadedStatus,
+    };
 }
 
 public sealed record TaskBriefLoadError(string Path, string Message);
@@ -45,7 +51,7 @@ public sealed record TaskBriefListResult(IReadOnlyList<TaskBriefDocument> Briefs
 public sealed class TaskBriefService
 {
     public const string DirectoryName = "task-briefs";
-    public const int MaxBodyBytes = 32 * 1024;
+    public const int MaxBodyBytes = TaskBrief.MaxBodyBytes;
     public const int MaxValueLength = 1024;
     public const int MaxListItems = 100;
 
