@@ -176,6 +176,7 @@
             <Setter Property="Text" Value="{Binding Note.Source}"/>
             <Style.Triggers>
                 <DataTrigger Binding="{Binding Note.Source}" Value="claude_code"><Setter Property="Text" Value="Claude Code"/></DataTrigger>
+                <DataTrigger Binding="{Binding Note.Source}" Value="copilot"><Setter Property="Text" Value="Copilot"/></DataTrigger>
                 <DataTrigger Binding="{Binding Note.Source}" Value="copilot_cli"><Setter Property="Text" Value="Copilot CLI"/></DataTrigger>
                 <DataTrigger Binding="{Binding Note.Source}" Value="copilot_chat"><Setter Property="Text" Value="Copilot Chat"/></DataTrigger>
                 <DataTrigger Binding="{Binding Note.Source}" Value="codex_cli"><Setter Property="Text" Value="Codex CLI"/></DataTrigger>
@@ -1374,7 +1375,7 @@
                                     <StackPanel>
                                         <TextBlock Text="{Binding ProposalPreview.Summary}" FontWeight="SemiBold"
                                                    TextWrapping="Wrap" Foreground="{DynamicResource AppText}" Margin="0,0,0,8"/>
-                                        <ScrollViewer MaxHeight="140" VerticalScrollBarVisibility="Auto">
+                                        <ScrollViewer MaxHeight="260" VerticalScrollBarVisibility="Auto">
                                             <ItemsControl ItemsSource="{Binding ProposalPreview.Items}">
                                                 <ItemsControl.ItemTemplate>
                                                     <DataTemplate>
@@ -1387,6 +1388,9 @@
                                                                            TextWrapping="Wrap"/>
                                                                 <TextBlock Text="{Binding DetailLine}" Style="{StaticResource FieldHint}"
                                                                            TextWrapping="Wrap"/>
+                                                                <TextBlock Text="{Binding BriefText, Mode=OneWay}" TextWrapping="Wrap" Margin="0,4,0,0"
+                                                                           Foreground="{DynamicResource AppText}"
+                                                                           Visibility="{Binding HasBriefText, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}}"/>
                                                             </StackPanel>
                                                         </Border>
                                                     </DataTemplate>

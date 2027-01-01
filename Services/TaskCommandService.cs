@@ -160,4 +160,86 @@ public sealed class TaskCommandService(ProjectDiscoveryService discovery, TodayQ
         }
         finally { _gate.Release(); }
     }
+
+    /// <summary>
+    /// 固定 local: ID の行を完了にする (作業票の完了承認用)。Asana の行は対象にしない。
+    /// 行がもう無ければ Found = false で成功、あいまいな場合は失敗する。Changed はこの呼び出しで行を書き換えたか。
+    /// </summary>
+    public Task<(bool Success, bool Found, bool Changed, string Message)> CompleteLocalRowAsync(
+        ProjectInfo project, string ws, string localId, CancellationToken ct = default)
+        => SetLocalRowCheckAsync(project, ws, localId, completed: true, ct);
+
+    /// <summary>固定 local: ID の行を未完了に戻す (作業票の再開用)。Asana の行は対象にしない。</summary>
+    public Task<(bool Success, bool Found, bool Changed, string Message)> ReopenLocalRowAsync(
+        ProjectInfo project, string ws, string localId, CancellationToken ct = default)
+        => SetLocalRowCheckAsync(project, ws, localId, completed: false, ct);
+
+    private async Task<(bool Success, bool Found, bool Changed, string Message)> SetLocalRowCheckAsync(
+        ProjectInfo project, string ws, string localId, bool completed, CancellationToken ct)
+    {
+        await _gate.WaitAsync(ct);
+        try
+        {
+            var file = paths.Tasks(project, ws);
+            if (!File.Exists(file)) return (true, false, false, "The task row was not found.");
+            lock (TaskRow.Gate)
+            {
+                var (content, encoding) = files.ReadFile(file);
+                var rows = Regex.Matches(content, @"(?m)^[ \t]*-[ \t]+\[[ x]\][^\r\n]*")
+                    .Where(m => TaskRow.Parse(m.Value) is { Source: "local" } row && row.Id == localId).ToArray();
+                if (rows.Length == 0) return (true, false, false, "The task row was not found.");
+                if (rows.Length > 1) return (false, true, false, "Task ID is ambiguous. Check tasks.md.");
+                var before = rows[0].Value;
+                var after = completed ? Regex.Replace(before, @"^([ \t]*-\s+)\[ \]", "$1[x]")
+                    : Regex.Replace(before, @"^([ \t]*-\s+)\[x\]", "$1[ ]");
+                if (before == after) return (true, true, false, "");
+                TaskRow.Replace(file, content, content.Remove(rows[0].Index, before.Length).Insert(rows[0].Index, after), encoding);
+            }
+            Notify();
+            return (true, true, true, "");
+        }
+        catch (IOException ex) { return (false, true, false, ex.Message); }
+        finally { _gate.Release(); }
+    }
+
+    public sealed record LocalIdResult(bool Success, string Message, string LocalId);
+
+    /// <summary>
+    /// 旧ローカル行 (local: ID なし。題名から ID を計算している) に、固定の local: ID を付ける。
+    /// 作業票の ref に使うための準備で、行の題名・期限・チェック状態は変えない。すでに固定 ID があれば何も書かず、その ID を返す。
+    /// </summary>
+    public async Task<LocalIdResult> EnsureLocalIdAsync(TodayQueueTask task, CancellationToken ct = default)
+    {
+        await _gate.WaitAsync(ct);
+        try
+        {
+            var row = task.Row;
+            if (!task.CanComplete || row.Source != "local") return new(false, "Unsupported or ambiguous task.", "");
+            if (Regex.IsMatch(row.Id, "^[a-f0-9]{32}$")) return new(true, "", row.Id);
+            var projects = await discovery.GetProjectInfoListAsync(ct: ct);
+            var project = projects.SingleOrDefault(p => p.DisplayName == task.ProjectDisplayName);
+            if (project == null) return new(false, "Unknown project.", "");
+            var ws = task.WorkstreamId ?? "";
+            var file = paths.Tasks(project, ws);
+            if (!string.Equals(task.AsanaFilePath, Path.Combine(project.AiContextPath, "obsidian_notes",
+                ws == "" ? "" : Path.Combine("workstreams", ws), "tasks.md"), StringComparison.OrdinalIgnoreCase))
+                return new(false, "Task scope changed.", "");
+            var localId = Guid.NewGuid().ToString("N");
+            lock (TaskRow.Gate)
+            {
+                var (content, encoding) = files.ReadFile(file);
+                var rows = Regex.Matches(content, @"(?m)^[ \t]*-[ \t]+\[[ x]\][^\r\n]*")
+                    .Where(m => TaskRow.Parse(m.Value).Id == row.Id).ToArray();
+                if (rows.Length != 1 || rows[0].Value != task.SourceLine)
+                    return new(false, "Task changed or ID is ambiguous. Refresh and review the latest row.", "");
+                var before = rows[0].Value;
+                var after = before.TrimEnd() + $" <!-- local:{localId} -->";
+                if (TaskRow.Parse(after).Id != localId) return new(false, "The task row cannot take a local ID.", "");
+                TaskRow.Replace(file, content, content.Remove(rows[0].Index, before.Length).Insert(rows[0].Index, after), encoding);
+            }
+            Notify();
+            return new(true, "", localId);
+        }
+        finally { _gate.Release(); }
+    }
 }

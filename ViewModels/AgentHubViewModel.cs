@@ -1311,7 +1311,7 @@ public partial class AgentHubViewModel : ObservableObject
         if (enabled)
         {
             // 引き継ぎ用のスキルは、置いてあるものを上書きしない決まり。あるプロジェクトは飛ばして先へ進む
-            if (item.Definition.Id is "curia-resume" or "curia-remember" && _deploymentService.IsSkillDeployed(target, item.Definition, cli))
+            if (item.Definition.Id is "curia-resume" or "curia-remember" or "curia-task" && _deploymentService.IsSkillDeployed(target, item.Definition, cli))
                 return;
             _deploymentService.DeploySkill(target, item.Definition, cli);
         }

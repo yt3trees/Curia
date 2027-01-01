@@ -20,6 +20,8 @@ public static class CoreServiceRegistration
         services.AddSingleton<FileEncodingService>();
         services.AddSingleton<TodayQueueService>();
         services.AddSingleton<CollaborationPaths>();
+        services.AddSingleton<TaskBriefService>();
+        services.AddSingleton<TaskClaimService>();
         services.AddSingleton<TaskCommandService>();
         services.AddSingleton<ICuriaAgentTool, ChangeTaskDueTool>();
         services.AddSingleton<StandupGeneratorService>();
@@ -114,6 +116,7 @@ public static class CoreServiceRegistration
         services.AddSingleton<MemoryService>();
         services.AddSingleton<MemoryCatalogService>();
         services.AddSingleton<MemoryViewModel>();
+        services.AddSingleton<TasksViewModel>();
         return services;
     }
 }

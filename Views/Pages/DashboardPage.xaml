@@ -145,6 +145,7 @@
         <ContextMenu x:Key="TaskMenu" DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}">
             <MenuItem Header="{DynamicResource Str_Dashboard_MarkAsDone}" Click="OnTodayQueueDoneClick"
                       Visibility="{Binding CanComplete, Converter={StaticResource BooleanToVisibilityConverter}}" />
+            <MenuItem Header="{DynamicResource Str_Tasks_OpenDetail}" Click="OnTodayQueueDetailClick" />
             <MenuItem Header="{DynamicResource Str_Dashboard_SnoozeUntilTomorrow}" Click="OnTodayQueueSnoozeClick" />
             <MenuItem Header="{DynamicResource Str_Dashboard_CheckAgainOn}" Click="OnCheckAgainClick"/>
             <MenuItem Header="{DynamicResource Str_Dashboard_RenameTask}" Click="OnRenameTaskClick" IsEnabled="{Binding CanComplete}"/>
@@ -579,6 +580,10 @@
                            Typography.NumeralAlignment="Tabular" VerticalAlignment="Center" Margin="0,0,8,0"
                            Foreground="{DynamicResource AppSubtext0}" />
                 <StackPanel x:Name="RowButtons" Grid.Column="2" Orientation="Horizontal" Visibility="Collapsed">
+                    <ui:Button Style="{StaticResource IconButton}" Tag="{Binding}" Click="OnTodayQueueDetailClick"
+                               ToolTip="{DynamicResource Str_Tasks_OpenDetail}" AutomationProperties.Name="{DynamicResource Str_Tasks_OpenDetail}">
+                        <ui:SymbolIcon Symbol="Info20" FontSize="20" />
+                    </ui:Button>
                     <ui:Button Style="{StaticResource IconButton}" Tag="{Binding}" Click="OnTodayQueueSnoozeClick"
                                ToolTip="{DynamicResource Str_Dashboard_SnoozeUntilTomorrow}" AutomationProperties.Name="{DynamicResource Str_Dashboard_SnoozeUntilTomorrow}">
                         <ui:SymbolIcon Symbol="AlertSnooze20" FontSize="20" />
@@ -863,6 +868,17 @@
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>
+                            <!-- Tasks waiting for review -->
+                            <ui:Button Style="{StaticResource MemoryNoteButton}" Click="OnReviewTasksClick"
+                                       AutomationProperties.Name="{Binding ReviewSummary}"
+                                       Visibility="{Binding HasReviewTasks, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                <DockPanel>
+                                    <ui:SymbolIcon Symbol="ClipboardTaskListLtr20" FontSize="20" Margin="0,0,8,0" Foreground="{DynamicResource AppBlue}" />
+                                    <ui:SymbolIcon DockPanel.Dock="Right" Symbol="ChevronRight16" FontSize="16" Foreground="{DynamicResource AppSubtext0}" />
+                                    <TextBlock Text="{Binding ReviewSummary}" FontSize="14" VerticalAlignment="Center"
+                                               TextTrimming="CharacterEllipsis" Foreground="{DynamicResource AppText}" />
+                                </DockPanel>
+                            </ui:Button>
                             <!-- Filter that would otherwise be hidden in the menu -->
                             <Grid Height="32" Margin="20,0,12,8"
                                   Visibility="{Binding HasWorkstreamFilter, Converter={StaticResource BooleanToVisibilityConverter}}">

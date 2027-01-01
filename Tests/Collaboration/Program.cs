@@ -350,6 +350,8 @@ Check(tools.All(after.Ready) && !(after with { Missing = new HashSet<string> { "
 Check(File.ReadAllText(Path.Combine(demo,".claude/skills/curia-resume/SKILL.md")).Contains("curia-resume")
     && File.Exists(Path.Combine(demo,".agents/skills/curia-resume/SKILL.md"))
     && File.Exists(Path.Combine(demo,".agents/skills/curia-remember/SKILL.md"))
+    && File.Exists(Path.Combine(demo,".claude/skills/curia-task/SKILL.md"))
+    && File.Exists(Path.Combine(demo,".agents/skills/curia-task/SKILL.md"))
     && File.Exists(Path.Combine(demo,".github/copilot-instructions.md"))
     && File.Exists(Path.Combine(demo,"AGENTS.md"))
     && File.Exists(Path.Combine(demo,".agents/rules/curia.local.md")), "Agent Hub embedded deployment");
@@ -584,6 +586,8 @@ Check(gitInstallMessage.Contains("excluded") &&
     File.Exists(Path.Combine(gitInstallRoot, ".claude/skills/curia-remember/SKILL.md")) &&
     File.Exists(Path.Combine(gitInstallRoot, ".agents/skills/curia-resume/SKILL.md")) &&
     File.Exists(Path.Combine(gitInstallRoot, ".agents/skills/curia-remember/SKILL.md")) &&
+    File.Exists(Path.Combine(gitInstallRoot, ".claude/skills/curia-task/SKILL.md")) &&
+    File.Exists(Path.Combine(gitInstallRoot, ".agents/skills/curia-task/SKILL.md")) &&
     !File.Exists(Path.Combine(gitInstallRoot, "CLAUDE.md")) &&
     !File.Exists(Path.Combine(gitInstallRoot, "AGENTS.md")) &&
     File.ReadAllText(gitInstallExclude).StartsWith("# user\n/user-keep.txt") &&
@@ -591,7 +595,8 @@ Check(gitInstallMessage.Contains("excluded") &&
         "/claude.local.md", "/.github/instructions/curia.local.instructions.md",
         "/agents.override.md", "/.agents/rules/curia.local.md",
         "/.claude/skills/curia-resume/", "/.claude/skills/curia-remember/",
-        "/.agents/skills/curia-resume/", "/.agents/skills/curia-remember/"),
+        "/.agents/skills/curia-resume/", "/.agents/skills/curia-remember/",
+        "/.claude/skills/curia-task/", "/.agents/skills/curia-task/"),
     "non-managed Git install writes local files and excludes them");
 Check(MemoryService.Install(gitInstallProject, "", gitInstallSnapshot, hub, checkOnly: true).Contains("passed"),
     "non-managed Git checkOnly passes after install");

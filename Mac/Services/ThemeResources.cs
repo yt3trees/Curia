@@ -14,7 +14,7 @@ namespace Curia.Mac.Services;
 internal static class ThemeResources
 {
     private static readonly XNamespace X = "http://schemas.microsoft.com/winfx/2006/xaml";
-    private static readonly string[] Areas = ["Common", "Dashboard", "Editor", "Agent", "Dialogs"];
+    private static readonly string[] Areas = ["Common", "Dashboard", "Editor", "Agent", "Dialogs", "Tasks"];
     private static ResourceDictionary? _strings;
 
     public static void ApplyPalette(Application app)

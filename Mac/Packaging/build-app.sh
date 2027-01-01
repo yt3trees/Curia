@@ -50,7 +50,7 @@ plutil -lint "$app/Contents/Info.plist"
 ico="$root/Assets/app.ico"
 # ICO の目次から、little endian の整数を読む
 read_le() {
-  od -A n -t u1 -j "$1" -N "$2" "$ico" | awk '{ v = 0; for (i = NF; i >= 1; i--) v = v * 256 + $i; print v }'
+  od -A n -t u1 -j "$1" -N "$2" "$ico" | awk '{ for (i = 1; i <= NF; i++) a[++n] = $i } END { v = 0; for (i = n; i >= 1; i--) v = v * 256 + a[i]; print v }'
 }
 # 一番大きい画像 (PNG で入っている) を取り出す
 count="$(read_le 4 2)"
@@ -84,6 +84,9 @@ iconutil -c icns "$iconset" -o "$app/Contents/Resources/Curia.icns"
 # ad-hoc でも hardened runtime を有効にし、entitlements の不足を公証の前に見つける
 if [[ "$identity" == "-" ]]; then timestamp=--timestamp=none; else timestamp=--timestamp; fi
 sign() { codesign --force --options runtime "$timestamp" --sign "$identity" "$@"; }
+
+# 同梱ファイルの時刻が未来だと codesign が timestamps differ で失敗するため、署名前に揃える
+find "$app" -exec touch {} +
 
 # 中のファイルから先に署名し、最後にバンドル全体に署名する (--deep は使わない)
 find "$app/Contents/MacOS" -type f ! -path "$app/Contents/MacOS/$executable" -print0 |

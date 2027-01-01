@@ -10,7 +10,7 @@ namespace Curia.Services;
 /// </summary>
 public class LocalizationService : ILocalizationService
 {
-    private static readonly string[] Areas = ["Common", "Dashboard", "Editor", "Agent", "Dialogs"];
+    private static readonly string[] Areas = ["Common", "Dashboard", "Editor", "Agent", "Dialogs", "Tasks"];
 
     public string CurrentLanguage { get; private set; } = "en";
 

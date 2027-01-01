@@ -182,7 +182,7 @@
     <sys:String x:Key="Str_Memory_HideAdvanced">Hide advanced</sys:String>
     <sys:String x:Key="Str_Memory_SaveSettings">Save settings</sys:String>
     <sys:String x:Key="Str_Memory_InstallSkills">Install skills</sys:String>
-    <sys:String x:Key="Str_Memory_InstallSkillsTooltip">Install curia-resume and curia-remember skills into the saved work root. Existing files are preserved.</sys:String>
+    <sys:String x:Key="Str_Memory_InstallSkillsTooltip">Install curia-resume, curia-remember and curia-task skills into the saved work root. Existing files are preserved.</sys:String>
     <sys:String x:Key="Str_Memory_FineGrainedOptions">Fine-grained sharing and MCP options</sys:String>
     <sys:String x:Key="Str_Memory_ShareTaskIds">Share task IDs and dates</sys:String>
     <sys:String x:Key="Str_Memory_IncludeTitles">Include titles</sys:String>
@@ -335,6 +335,8 @@
     <sys:String x:Key="Str_Memory_ItemLabelFormat">{0}: {1}</sys:String>
     <sys:String x:Key="Str_Memory_DatesLineFormat">Dates: {0} -&gt; {1}</sys:String>
     <sys:String x:Key="Str_Memory_DetailLineFormat">Scope: {0} · {1} {2} · request {3}</sys:String>
+    <sys:String x:Key="Str_Memory_ProposalAssigneeFormat">Assignee: {0}</sys:String>
+    <sys:String x:Key="Str_Memory_ProposalOriginFormat">Proposed while working on: {0}</sys:String>
     <sys:String x:Key="Str_Memory_MergePreviewSummaryFormat">Merge preview · Scope: {0}</sys:String>
     <sys:String x:Key="Str_Memory_KeepLineFormat">Keep {0}: {1}</sys:String>
     <sys:String x:Key="Str_Memory_FoldLineFormat">Fold {0}: {1}</sys:String>

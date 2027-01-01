@@ -38,14 +38,17 @@ public class CaptureService
     private readonly HttpClient _creationClient;
     private readonly TaskCommandService _commands;
     private readonly CollaborationPaths _paths;
+    private readonly TaskBriefService _briefs;
     private readonly SemaphoreSlim _creationGate = new(1);
     public CaptureService(
         LlmClientService llm,
         ConfigService configService,
         FileEncodingService encoding,
-        ProjectDiscoveryService discovery, TaskCommandService commands, CollaborationPaths paths, HttpClient? creationClient = null)
+        ProjectDiscoveryService discovery, TaskCommandService commands, CollaborationPaths paths, HttpClient? creationClient = null,
+        TaskBriefService? briefs = null)
     {
         _commands = commands;
+        _briefs = briefs ?? new TaskBriefService();
         _creationClient = creationClient ?? Http;
         _paths = paths;
         _llm = llm;
@@ -543,8 +546,20 @@ public class CaptureService
         if (title.Length == 0 || title.Any(char.IsControl) || TaskRow.Parse(title).Source != "local" ||
             TaskRow.Clean(title) != title || title.Contains("<!--") || due != "" && !DateOnly.TryParseExact(due, "yyyy-MM-dd", out _))
             return new() { Message = "Invalid task title or deadline." };
-        var tasksPath = _paths.Tasks(matches[0], classification.WorkstreamHint ?? "");
-        var taskLine = $"- [ ] {title}" + (due == "" ? "" : $" (Due: {due})") + $" <!-- local:{Guid.NewGuid():N} -->";
+        var workstream = classification.WorkstreamHint ?? "";
+        var tasksPath = _paths.Tasks(matches[0], workstream);
+        var localId = Guid.NewGuid().ToString("N");
+        var taskLine = $"- [ ] {title}" + (due == "" ? "" : $" (Due: {due})") + $" <!-- local:{localId} -->";
+        // 詳細 (メモ) と担当は tasks.md の行には書けないので、作業票に保存して local: ID で紐付ける
+        var assignee = classification.Assignee ?? "";
+        var details = DetailsOf(classification);
+        if (!TaskBriefAssignee.IsValid(assignee)) return new() { Message = "Invalid assignee." };
+        if (TaskBriefBody.Utf8Length(details) > TaskBriefService.MaxBodyBytes)
+            return new() { Message = $"Details are too long (max {TaskBriefService.MaxBodyBytes / 1024} KB)." };
+        var originTask = classification.OriginTask ?? "";
+        if (originTask.Length > 0 && !TaskBriefService.IsValidId(originTask)) return new() { Message = "Invalid origin task." };
+        var wantsBrief = details.Length > 0 || assignee.Length > 0 || originTask.Length > 0;
+        TaskBriefDocument? brief = null;
         if (classification.LocalDueAt != "")
         {
             if (!DateTimeOffset.TryParse(classification.LocalDueAt, out _) || classification.LocalDueAt.Any(char.IsControl))
@@ -553,19 +568,33 @@ public class CaptureService
         }
         lock (TaskRow.Gate)
         {
-            Directory.CreateDirectory(Path.GetDirectoryName(tasksPath)!);
-            var exists = File.Exists(tasksPath);
-            var (content, encoding) = exists ? _encoding.ReadFile(tasksPath) : ("## In Progress\n\n## Completed\n", "UTF8");
-            var nl = content.Contains("\r\n") ? "\r\n" : "\n";
-            var heading = Regex.Match(content, @"(?m)^#{2,3} In Progress[^\r\n]*");
-            var updated = heading.Success ? content.Insert(heading.Index + heading.Length, nl + taskLine)
-                : content + nl + "## In Progress" + nl + taskLine + nl;
-            if (exists) TaskRow.Replace(tasksPath, content, updated, encoding);
-            else
+            // 先に作業票を作る。失敗したらタスク行は作らない (詳細だけが消えないように)
+            if (wantsBrief)
             {
-                using var stream = new FileStream(tasksPath, FileMode.CreateNew);
-                using var writer = new StreamWriter(stream);
-                writer.Write(updated);
+                try { brief = _briefs.Create(_paths.TaskBriefs(matches[0], workstream), NewBrief("local:" + localId, details, assignee, originTask), TaskBriefActor.Human); }
+                catch (TaskBriefValidationException ex) { return new() { Message = "Invalid task details: " + ex.Message }; }
+            }
+            try
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(tasksPath)!);
+                var exists = File.Exists(tasksPath);
+                var (content, encoding) = exists ? _encoding.ReadFile(tasksPath) : ("## In Progress\n\n## Completed\n", "UTF8");
+                var nl = content.Contains("\r\n") ? "\r\n" : "\n";
+                var heading = Regex.Match(content, @"(?m)^#{2,3} In Progress[^\r\n]*");
+                var updated = heading.Success ? content.Insert(heading.Index + heading.Length, nl + taskLine)
+                    : content + nl + "## In Progress" + nl + taskLine + nl;
+                if (exists) TaskRow.Replace(tasksPath, content, updated, encoding);
+                else
+                {
+                    using var stream = new FileStream(tasksPath, FileMode.CreateNew);
+                    using var writer = new StreamWriter(stream);
+                    writer.Write(updated);
+                }
+            }
+            catch
+            {
+                if (brief != null) _briefs.TryDiscard(brief); // 紐付け先がないので作業票も戻す
+                throw;
             }
         }
         _commands.Notify();
@@ -581,8 +610,84 @@ public class CaptureService
         {
             Success = true,
             Message = $"Local task added to {Path.GetFileName(tasksPath)}",
-            TargetFilePath = tasksPath
+            TargetFilePath = tasksPath,
+            TaskBriefId = brief?.Brief.Id
         };
+    }
+
+    // ─────────────────────────────────────────────────────────
+    // 作業票 (task brief) の作成
+    // ─────────────────────────────────────────────────────────
+
+    // 題名と同じ文字列 (手動分類で短い入力をそのまま Body に入れた場合) は詳細として扱わない
+    private static string DetailsOf(CaptureClassification c)
+    {
+        var body = (c.Body ?? "").Trim();
+        return body == (c.Summary ?? "").Trim() ? "" : body;
+    }
+
+    private static TaskBrief NewBrief(string reference, string details, string assignee, string originTask = "") => new()
+    {
+        Ref = reference,
+        Assignee = assignee,
+        Body = TaskBriefBody.FromDetails(details),
+        // エージェントの作成提案が、どの作業票の作業中に出たか
+        ExtraLines = originTask.Length == 0 ? [] : ["origin_task: " + originTask],
+    };
+
+    /// <summary>
+    /// 既存タスク (ref: local:&lt;32hex&gt; または asana:&lt;id&gt;) に作業票を作る。
+    /// project / workstream は tasks.md がある場所と同じ。Asana のタスクでも、Asana 側は変更しない。
+    /// </summary>
+    public async Task<CaptureRouteResult> CreateBriefAsync(
+        string projectName, string workstream, string taskRef, string details, string assignee,
+        CancellationToken ct = default)
+    {
+        var projects = await _discovery.GetProjectInfoListAsync(ct: ct);
+        var matches = projects.Where(p => p.Name == projectName || p.DisplayName == projectName).ToList();
+        if (matches.Count != 1) return new() { Message = "Missing or ambiguous project." };
+        if (!TaskBriefService.IsValidRef(taskRef)) return new() { Message = "Invalid task reference." };
+        if (!TaskBriefAssignee.IsValid(assignee)) return new() { Message = "Invalid assignee." };
+        details = details.Trim();
+        try
+        {
+            var dir = _paths.TaskBriefs(matches[0], workstream);
+            var existing = _briefs.FindByRef(dir, taskRef);
+            if (existing.Count > 0)
+                return new() { Message = "A task brief already exists for this task.", TaskBriefId = existing[0].Brief.Id };
+            var doc = _briefs.Create(dir, NewBrief(taskRef, details, assignee), TaskBriefActor.Human);
+            return new()
+            {
+                Success = true, Message = $"Task brief {doc.Brief.Id} created.",
+                TargetFilePath = doc.Path, TaskBriefId = doc.Brief.Id
+            };
+        }
+        catch (Exception ex) when (ex is TaskBriefValidationException or TaskBriefConflictException)
+        {
+            return new() { Message = ex.Message };
+        }
+    }
+
+    /// <summary>
+    /// 一覧のタスクに詳細を付ける。旧ローカル行 (local: ID なし) は、この時点で固定の local: ID を行に付けてから作業票を作る。
+    /// 一括移行はしない。すでに作業票があれば作らず、その ID を返す。
+    /// </summary>
+    public async Task<CaptureRouteResult> AttachBriefToTaskAsync(
+        TodayQueueTask task, string details, string assignee = "", CancellationToken ct = default)
+    {
+        if (!task.CanComplete) return new() { Message = "Unsupported or ambiguous task." };
+        if (!TaskBriefAssignee.IsValid(assignee)) return new() { Message = "Invalid assignee." };
+        if (TaskBriefBody.Utf8Length(details) > TaskBriefService.MaxBodyBytes)
+            return new() { Message = $"Details are too long (max {TaskBriefService.MaxBodyBytes / 1024} KB)." };
+        string reference;
+        if (task.Row.Source == "asana") reference = "asana:" + task.Row.Id;
+        else
+        {
+            var id = await _commands.EnsureLocalIdAsync(task, ct);
+            if (!id.Success) return new() { Message = id.Message };
+            reference = "local:" + id.LocalId;
+        }
+        return await CreateBriefAsync(task.ProjectDisplayName, task.WorkstreamId ?? "", reference, details, assignee, ct);
     }
 
     // ─────────────────────────────────────────────────────────

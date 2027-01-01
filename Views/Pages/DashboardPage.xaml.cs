@@ -83,6 +83,18 @@ public partial class DashboardPage : WpfUserControl, INavigableView<DashboardVie
                 mw.NavigateToTimeline(project);
         };
 
+        ViewModel.OnOpenTaskDetail = task =>
+        {
+            if (Window.GetWindow(this) is MainWindow mw)
+                mw.NavigateToTasks(TaskTarget.From(task));
+        };
+
+        ViewModel.OnOpenReviewTasks = () =>
+        {
+            if (Window.GetWindow(this) is MainWindow mw)
+                mw.NavigateToTasks(null, TaskBriefStatus.Review);
+        };
+
         InitializeComponent();
         InitPomodoro();
     }
@@ -216,6 +228,8 @@ public partial class DashboardPage : WpfUserControl, INavigableView<DashboardVie
     {
         UpdateLayoutMode();
         await ViewModel.EnsureInitializedAsync();
+        // Tasks 画面で承認した後などに、確認待ちの件数を合わせる
+        _ = ViewModel.RefreshReviewTaskCountAsync();
 
         // Morning autopilot (temporarily disabled — re-enable when dialog sizing is fixed)
         // if (ViewModel.IsAiEnabled && ShouldShowMorningAutopilot())
@@ -1006,6 +1020,14 @@ public partial class DashboardPage : WpfUserControl, INavigableView<DashboardVie
         }
     }
 
+    private void OnTodayQueueDetailClick(object sender, RoutedEventArgs e)
+    {
+        if (GetTask(sender) is { } task) ViewModel.OpenTaskDetail(task);
+    }
+
+    private void OnReviewTasksClick(object sender, RoutedEventArgs e)
+        => ViewModel.OpenReviewTasks();
+
     private void OnTodayQueueRefreshClick(object sender, RoutedEventArgs e)
         => _ = ViewModel.LoadTodayQueueAsync();
 
@@ -1082,6 +1104,8 @@ public partial class DashboardPage : WpfUserControl, INavigableView<DashboardVie
 
         var taskNameBox = DialogParts.Input();
         var notesBox = DialogParts.TextArea(80);
+        // 担当: 選択肢の順番は TaskBriefAssignee.Options と同じ。値は番号で引く
+        var assigneeCombo = DialogParts.Combo(TaskBriefAssignee.Options.Select(o => (object)Loc.Get(o.LabelKey)).ToArray());
         var projectCombo      = DialogParts.Combo();
         var streamCombo = DialogParts.Combo();
         var asanaProjectCombo = DialogParts.Combo();
@@ -1092,7 +1116,8 @@ public partial class DashboardPage : WpfUserControl, INavigableView<DashboardVie
         // ── Dialog ────────────────────────────────────────────────────────
         var dialog = new AppDialog(Loc.Get("Str_Dashboard_AddTaskTitle"), Window.GetWindow(this));
         var nameField = dialog.Add(new DialogField(Loc.Get("Str_Dashboard_TaskNameRequired"), taskNameBox));
-        dialog.Add(new DialogField(Loc.Get("Str_Dashboard_Notes"), notesBox));
+        dialog.Add(new DialogField(Loc.Get("Str_Dashboard_Details"), notesBox));
+        dialog.Add(new DialogField(Loc.Get("Str_Dashboard_Assignee"), assigneeCombo));
         var projectField = dialog.Add(new DialogField(Loc.Get("Str_Dashboard_ColumnProject"), projectCombo));
         dialog.Add(new DialogField(Loc.Get("Str_Dashboard_LocalWorkstream"), streamCombo));
         if (asanaEnabled)
@@ -1229,6 +1254,9 @@ public partial class DashboardPage : WpfUserControl, INavigableView<DashboardVie
                 return;
             }
 
+            var assignee = assigneeCombo.SelectedIndex >= 0 && assigneeCombo.SelectedIndex < TaskBriefAssignee.Options.Count
+                ? TaskBriefAssignee.Options[assigneeCombo.SelectedIndex].Value : "";
+
             SetBusy(true);
             string error;
             try
@@ -1267,9 +1295,22 @@ public partial class DashboardPage : WpfUserControl, INavigableView<DashboardVie
                         Summary     = taskName,
                         WorkstreamHint = streamCombo.SelectedIndex > 0 ? (string)streamCombo.SelectedItem : "",
                         LocalDueAt = due.ToAsana().DueAt,
-                        DueOn       = due.Date?.ToString("yyyy-MM-dd") ?? ""
+                        DueOn       = due.Date?.ToString("yyyy-MM-dd") ?? "",
+                        // 詳細と担当は tasks.md の行に書けないので、作業票として保存される
+                        Body        = notesBox.Text.Trim(),
+                        Assignee    = assignee
                     };
                     result = await _captureService.CreateLocalTaskAsync(classification, taskName);
+                }
+
+                string? briefWarning = null;
+                // Asana タスクの担当は作業票 (ref: asana:<gid>) に置く。Asana 側は変えない。詳細は Asana のメモに渡し済み
+                if (result.Success && asanaProject != null && assignee.Length > 0 && localProject != null
+                    && !string.IsNullOrEmpty(result.AsanaTaskGid))
+                {
+                    var brief = await _captureService.CreateBriefAsync(
+                        localProject.DisplayName, "", "asana:" + result.AsanaTaskGid, "", assignee);
+                    if (!brief.Success) briefWarning = brief.Message;
                 }
 
                 if (result.Success)
@@ -1280,6 +1321,8 @@ public partial class DashboardPage : WpfUserControl, INavigableView<DashboardVie
                         ? taskName
                         : $"{taskName}\n{result.AsanaTaskUrl}";
                     _trayService.ShowBalloonTip(Loc.Get("Str_Dashboard_TaskCreatedTitle"), tipBody);
+                    if (briefWarning != null)
+                        _toastService.ShowError(Loc.Format("Str_Dashboard_TaskBriefErrorFormat", taskName, briefWarning));
                     return;
                 }
                 error = result.Message;

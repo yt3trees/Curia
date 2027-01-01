@@ -182,7 +182,7 @@
     <sys:String x:Key="Str_Memory_HideAdvanced">詳細を隠す</sys:String>
     <sys:String x:Key="Str_Memory_SaveSettings">設定を保存</sys:String>
     <sys:String x:Key="Str_Memory_InstallSkills">スキルをインストール</sys:String>
-    <sys:String x:Key="Str_Memory_InstallSkillsTooltip">保存済みの作業ルートに curia-resume と curia-remember スキルをインストールします。既存のファイルは保持されます。</sys:String>
+    <sys:String x:Key="Str_Memory_InstallSkillsTooltip">保存済みの作業ルートに curia-resume、curia-remember、curia-task スキルをインストールします。既存のファイルは保持されます。</sys:String>
     <sys:String x:Key="Str_Memory_FineGrainedOptions">詳細な共有と MCP オプション</sys:String>
     <sys:String x:Key="Str_Memory_ShareTaskIds">タスク ID と日付を共有</sys:String>
     <sys:String x:Key="Str_Memory_IncludeTitles">タイトルを含める</sys:String>
@@ -335,6 +335,8 @@
     <sys:String x:Key="Str_Memory_ItemLabelFormat">{0}: {1}</sys:String>
     <sys:String x:Key="Str_Memory_DatesLineFormat">日付: {0} -&gt; {1}</sys:String>
     <sys:String x:Key="Str_Memory_DetailLineFormat">対象: {0} · {1} {2} · リクエスト {3}</sys:String>
+    <sys:String x:Key="Str_Memory_ProposalAssigneeFormat">担当: {0}</sys:String>
+    <sys:String x:Key="Str_Memory_ProposalOriginFormat">提案元の作業票: {0}</sys:String>
     <sys:String x:Key="Str_Memory_MergePreviewSummaryFormat">統合プレビュー · 対象: {0}</sys:String>
     <sys:String x:Key="Str_Memory_KeepLineFormat">残す {0}: {1}</sys:String>
     <sys:String x:Key="Str_Memory_FoldLineFormat">まとめる {0}: {1}</sys:String>

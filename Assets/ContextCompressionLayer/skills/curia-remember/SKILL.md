@@ -46,7 +46,7 @@ For an explicit Curia connection test only, use the requested probe- ID, exact s
 - Keep evidence separate from hypotheses. Use `verified` only when you directly observed or tested the claim in this session. Use `reported` when a person or another source stated it without independent confirmation. Use `unverified` for assumptions, guesses, or unchecked ideas. A decision being made does not prove its implementation works.
 - Never include secrets or credentials (tokens, passwords, API keys, private keys, personal data), conversation transcripts or verbatim chat logs, unrelated projects, or personal memory. Do not include absolute local paths; evidence paths must be relative.
 - Never duplicate. Do not submit the same decision, lesson, or next step again under a new request ID, and do not write this handoff through more than one channel. Compare against the authorized resume and this session only. Never enumerate or read the intake. Curia deduplicates submissions.
-- This skill never performs direct task changes. Do not complete, create, delete, reschedule, comment on, or reprioritize tasks, do not touch task files, `MEMORY.md`, `current_focus.md`, decision logs, source files, or configuration, and do not call tools or commands that change tasks.
+- This skill never performs direct task changes. Do not complete, create, delete, reschedule, comment on, or reprioritize tasks, do not touch task files, `MEMORY.md`, `current_focus.md`, decision logs, source files, or configuration, and do not call tools or commands that change tasks. Progress, blockers, handoffs and completion reports on a Curia task you claimed belong to curia-task; do not submit the same content through both.
 
 ## Intake route
 
@@ -80,7 +80,7 @@ Field rules:
 - `schema`: the integer `1`.
 - `request_id`: the ID supplied by Curia instructions or the user if one is given; otherwise generate a new unique ID. It is also the filename stem. Use 1–80 ASCII letters, digits, hyphens or underscores with no path separators, no `..`, and no secret data. Never reuse an ID and never invent a task ID.
 - `kind`: `handoff`, or `hold` to take a record out of the resume (see below).
-- `source`: exactly the active client: `claude_code`, `copilot_chat`, `copilot_cli`, `codex_cli`, or `antigravity`. Do not guess; if it cannot be determined, do not write.
+- `source`: exactly the active client: `claude_code`, `copilot_chat`, `copilot_cli`, `codex_cli`, or `antigravity` (use `copilot` for a GitHub Copilot client that is neither the CLI nor Chat). Do not guess; if it cannot be determined, do not write.
 - `scope`: exact `project` and `workstream` values from Curia instructions. Do not add or broaden fields.
 - `summary`: the concise delta. No greeting, transcript, or unsupported conclusion.
 - `verification`: exactly `verified`, `reported`, or `unverified`, using the definitions above.

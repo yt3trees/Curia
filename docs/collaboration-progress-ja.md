@@ -1,5 +1,11 @@
 # Curia 協業実装記録
 
+## 2027-01-01 作業票と curia-task
+
+- 作業票 (task-briefs)、MCP の get_task / claim_task / update_task と作成提案の本文・担当・提案元、Windows の Tasks 画面、curia-task スキルを追加。利用方法と制限は [collaboration-ja.md](collaboration-ja.md) の「タスクをエージェントに任せる」。
+- Linux で Tests/CoreTests 66 件が PASS。Core、Mac、Curia.csproj (EnableWindowsTargeting)、Tests/Collaboration はビルドのみでエラー0。Tests/Collaboration の実行、SingleFile publish、WPF の画面操作は未実施。
+- 実 MCP クライアントでの登録と往復、クライアントでの curia-task の自動選択は未検証。VS Code と Copilot CLI の登録例は公式文書と照合していない。
+
 ## 2026-12-28 「昨日の続き」の双方向試験
 
 Claude Code 2.1.358 と GitHub Copilot CLI 1.0.95 で実施。新規会話への再開入力は毎回「昨日の続き」のみ。同日中のセッション切り替えで、実際の日付変更は試していない。Curia の画面は起動せず、テスト用の案件で製品の MemoryService.Start を実行。ファイル受付を使い、各 CLI に --add-dir で該当 bridge のみを追加した。シェル実行は許可せず、提出時のみ書き込みを許可。検証対象は報告内容の引き継ぎであり、例の計算や検索処理の実装ではない。

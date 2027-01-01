@@ -31,6 +31,14 @@ public class CaptureClassification
     [JsonIgnore]
     public string LocalDueAt { get; set; } = "";
 
+    /// <summary>担当 (human / agent:any / agent:&lt;kind&gt; / 空)。ローカルタスクの作業票に書く。AI の応答では受け取らない。</summary>
+    [JsonIgnore]
+    public string Assignee { get; set; } = "";
+
+    /// <summary>作成提案の元になった作業票 ID (任意)。作業票の frontmatter に残す。</summary>
+    [JsonIgnore]
+    public string OriginTask { get; set; } = "";
+
     [JsonPropertyName("confidence")]
     public double Confidence { get; set; } = 0.5;
 
@@ -43,6 +51,8 @@ public class CaptureRouteResult
     public bool Success { get; set; }
     public string Message { get; set; } = "";
     public string? TargetFilePath { get; set; }
+    /// <summary>作成した (または既にあった) 作業票の ID。</summary>
+    public string? TaskBriefId { get; set; }
     public string? AsanaTaskGid { get; set; }
     public string? AsanaTaskUrl { get; set; }
     public string? AsanaProjectGid { get; set; }

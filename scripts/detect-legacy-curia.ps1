@@ -9,7 +9,7 @@
       2. Retired built-in skill in Agent Hub library (agent_hub\skills\project-context)
       3. Deployed project-context skills under .claude/.codex/.gemini/.github/skills/project-context
       4. Legacy instruction sections in AGENTS.md, CLAUDE.md, shared/AGENTS.md, .github/copilot-instructions.md
-      5. Duplicate curia-resume / curia-remember skills under .github/skills or .agents/skills
+      5. Duplicate curia-resume / curia-remember / curia-task skills under .github/skills or .agents/skills
 
 .PARAMETER ConfigDir
     Override Curia config directory. Defaults to $env:CURIA_CONFIG_DIR, %USERPROFILE%\.curia, or legacy path.
@@ -206,14 +206,14 @@ foreach ($scan in $scanRoots) {
             }
         }
 
-        # 3b. Duplicate curia-resume / curia-remember under .github or .agents
+        # 3b. Duplicate curia-resume / curia-remember / curia-task under .github or .agents
         foreach ($dupCli in @('.github', '.agents')) {
             $dupCliPath = Join-Path $projDir $dupCli
             if (-not (Test-Path -LiteralPath $dupCliPath)) { continue }
             if ($scan.Label -eq 'Local' -and (Test-IsReparsePoint -Path $dupCliPath) -and -not [string]::IsNullOrWhiteSpace($CloudSyncRoot)) {
                 continue
             }
-            foreach ($collabSkill in @('curia-resume', 'curia-remember')) {
+            foreach ($collabSkill in @('curia-resume', 'curia-remember', 'curia-task')) {
                 $dupSkillMd = Join-Path $dupCliPath "skills\$collabSkill\SKILL.md"
                 if (Test-Path -LiteralPath $dupSkillMd) {
                     Add-Finding -List $findings -Category 'DuplicateCollabSkill' -Severity 'Warn' -Path $dupSkillMd -Detail "Duplicate $collabSkill under $dupCli (should live only under .claude/skills)."

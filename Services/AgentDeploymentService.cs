@@ -242,7 +242,7 @@ public class AgentDeploymentService
         var targetSkillDir = ResolveSkillWriteDir(target, cli, def.Id);
         try
         {
-            if (def.Id is "curia-resume" or "curia-remember")
+            if (def.Id is "curia-resume" or "curia-remember" or "curia-task")
             {
                 if (target.ScopeType == DeploymentScopeType.Global)
                     throw new IOException("Use project-scoped Memory setup for Curia collaboration skills.");

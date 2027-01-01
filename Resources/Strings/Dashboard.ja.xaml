@@ -202,6 +202,12 @@
     <sys:String x:Key="Str_Dashboard_AddTaskTitle">タスクを追加</sys:String>
     <sys:String x:Key="Str_Dashboard_TaskNameRequired">タスク名 (必須)</sys:String>
     <sys:String x:Key="Str_Dashboard_Notes">メモ</sys:String>
+    <sys:String x:Key="Str_Dashboard_Details">詳細</sys:String>
+    <sys:String x:Key="Str_Dashboard_Assignee">担当</sys:String>
+    <sys:String x:Key="Str_Dashboard_AssigneeNone">未割当</sys:String>
+    <sys:String x:Key="Str_Dashboard_AssigneeMe">自分</sys:String>
+    <sys:String x:Key="Str_Dashboard_AssigneeAnyAgent">エージェント（任意）</sys:String>
+    <sys:String x:Key="Str_Dashboard_TaskBriefErrorFormat">タスク「{0}」は作成しましたが、担当を保存できませんでした: {1}</sys:String>
     <sys:String x:Key="Str_Dashboard_LocalWorkstream">ローカルワークストリーム</sys:String>
     <sys:String x:Key="Str_Dashboard_AsanaProject">Asana プロジェクト</sys:String>
     <sys:String x:Key="Str_Dashboard_Section">セクション</sys:String>
@@ -331,7 +337,7 @@
     <sys:String x:Key="Str_Setup_OnePathPerLine">1 行に 1 パス</sys:String>
     <sys:String x:Key="Str_Setup_AlsoAiContext">AI コンテキストも設定する</sys:String>
     <sys:String x:Key="Str_Setup_SetUpProject">プロジェクトをセットアップ</sys:String>
-    <sys:String x:Key="Str_Setup_MemorySharingHint">メモリー共有は任意です。2 つの Curia スキルを導入する前に、作業ルートを選び権限を確認してください。</sys:String>
+    <sys:String x:Key="Str_Setup_MemorySharingHint">メモリー共有は任意です。3 つの Curia スキルを導入する前に、作業ルートを選び権限を確認してください。</sys:String>
     <sys:String x:Key="Str_Setup_ConfigureMemory">メモリーを設定</sys:String>
     <sys:String x:Key="Str_Setup_CheckHeading">プロジェクトをチェック</sys:String>
     <sys:String x:Key="Str_Setup_CheckHint">不足しているフォルダー、リンク、ファイルを調べます。何も変更しません。</sys:String>

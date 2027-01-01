@@ -6,7 +6,7 @@
 2. Dashboard の案件メニュー、Setup → Configure Memory、Setup の Workstreams タブの Memory ボタンから Memory を開き、案件と作業区分を選びます。(Project) は案件直下です。Connection and sharing の Work root にクライアントで開く正確なローカルディレクトリを指定します。案件直下かその配下のソースディレクトリを選び、1つの作業ルートに1つの範囲だけを割り当てます。別スコープが使用中の Work root は登録できません。ルートを変更する場合は既存の接続を先に無効にします。既存の記憶は元のルートに紐付いたままです。
 3. Share task IDs and dates で接続します。タスク種別・ID・状態・優先度・期限・版が対象です。タイトルは Include titles の選択時だけ含めます。記録を自発的に受け取るには Allow intake、次の AI にも渡すには Share daily handoffs を選びます。後者は日誌の要点、未検証事項、根拠を含むため、共有可能な案件だけで使います。任意の Use MCP for intake は Allow intake と組み合わせて、引き継ぎの提出先を MCP の propose_handoff だけに限定します。MCP とファイルの両方には提出しません。
 4. 双方向のプリセットは件名と引き継ぎも共有します。詳細設定で公開範囲を確認し、Save & set up で保存と配置を行います。設定だけ保存する場合は Save settings を使います。保存後、Files and previews → Preview で両製品共通の実ファイルを確認します。クライアント自身の個人メモリは対象外です。
-5. Save & set up は不足している .claude/skills/curia-resume/ と .claude/skills/curia-remember/、および CLAUDE.md と .github/copilot-instructions.md の指示を新規作成します。既存ファイルは変更しません。共有または管理された作業ルートでは、接続手順の全文をその作業ルート直下の _ai-context/curia.local.md に書き、CLAUDE.md と .github/copilot-instructions.md には短い案内だけを書きます。想定外の .claude / .github ジャンクションや .github・.agents 配下の重複する Curia スキルがある場合は配置を停止します。既存の指示には Setup → Project instructions の内容を確認し、手動で統合します。設定変更後も差分を確認してください。個人の絶対パスをそのままコミットしないでください。
+5. Save & set up は不足している .claude/skills/ の curia-resume、curia-remember、curia-task (.agents/skills/ も同じ)、および CLAUDE.md と .github/copilot-instructions.md の指示を新規作成します。既存ファイルは変更しません。共有または管理された作業ルートでは、接続手順の全文をその作業ルート直下の _ai-context/curia.local.md に書き、CLAUDE.md と .github/copilot-instructions.md には短い案内だけを書きます。想定外の .claude / .github ジャンクションや .github・.agents 配下の重複する Curia スキルがある場合は配置を停止します。既存の指示には Setup → Project instructions の内容を確認し、手動で統合します。設定変更後も差分を確認してください。個人の絶対パスをそのままコミットしないでください。
 6. 設定欄に表示されたローカルディレクトリを以下では S と呼びます。クライアントには S\bridge\focus.generated.md の読み取りを許可します。ファイル受付を使う場合だけ S\bridge\intake への新規作成も許可します。Use MCP for intake ではクライアントは MCP から提出し、受付ファイルを作成しません。S 全体を共有しないでください。実機試験では両 CLI で起動時の --add-dir に S\bridge を指定し、読み書きのツール権限も許可しました。組織ポリシーを優先してください。拒否時は別経路に自動送信しません。
 7. Test connection でローカルの再開ファイル、スキル、指示、受付先を確認します。Copy test prompt でテスト文をコピーし、各 AI の新規セッションに一つずつ貼ります。返答の案件と生成時刻を Preview と照合します。受付が有効なら Test handoff received と送信元を確認します。テストは通常の日誌に含めません。
 8. 新規セッションで「続きを始めます。案件と期限を教えて」または /curia-resume で ID を照合します。作業ルート直下に _ai-context/curia.local.md がある場合は、この接続の案内としてだけ参照し、他のフォルダを探しません。VS Code は Agent Skills と指示ファイルの検出を確認します。インライン補完は対象外です。
@@ -28,15 +28,51 @@
 
 ## 任意の MCP
 
-MCP を使う場合は、クライアントのローカル stdio サーバーに発行版 Curia.exe を指定します。引数は ["--curia-mcp","Sの末尾の32桁の英数字"]、作業ディレクトリは登録した Work root です。通常の Curia と同じ設定ディレクトリを使います。作業ルートを固定できない場合は使えません。タスク変更案には Allow MCP proposals、引き継ぎには Allow intake と Use MCP for intake を有効にします。
+MCP を使う場合は、クライアントのローカル stdio サーバーに発行版 Curia.exe を指定します。引数は ["--curia-mcp","Sの末尾の32桁の英数字"]、作業ディレクトリは登録した Work root です。通常の Curia と同じ設定ディレクトリを使います。作業ルートを固定できない場合は使えません。タスク変更案には Allow MCP proposals、引き継ぎには Allow intake と Use MCP for intake を有効にします。登録方法の例は [curia-task](../Assets/ContextCompressionLayer/skills/curia-task/SKILL.md) の末尾にあります。
 
-get_resume、list_tasks、propose_task_change、get_proposal_status、および有効時の propose_handoff を提供します。MCP の引き継ぎは propose_handoff の唯一の引数 handoff に、登録済みスコープと一意の request_id を持つ schema 1 の curia-remember JSON を渡します。ファイル受付とはどちらか一方だけを使い、二重提出しません。get_proposal_status で引き継ぎの状態も確認できます。変更案の例です。
+get_resume、list_tasks、get_proposal_status を提供します。Allow MCP proposals (画面の表示は「MCP のタスク提案を許可」) が有効なら get_task、claim_task、update_task、propose_task_change、引き継ぎの MCP 受付が有効なら propose_handoff が加わります。MCP の引き継ぎは propose_handoff の唯一の引数 handoff に、登録済みスコープと一意の request_id を持つ schema 1 の curia-remember JSON を渡します。ファイル受付とはどちらか一方だけを使い、二重提出しません。get_proposal_status で引き継ぎの状態も確認できます。変更案の例です。
 
 ```json
 {"request_id":"demo-1","operation":"change_due","source":"local","id":"<ID>","version":"<version>","due_on":"2027-01-11"}
 ```
 
-list_tasks の ID と版を指定します。解除は clear を true に、時刻はオフセット付き due_at を指定します。完了は complete、ローカル追加は create、空の id・version と title です。Task proposals で承認または却下します。競合時は一覧を再取得し、Applying や結果不明のまま止まったら正本を確認します。
+list_tasks の ID と版を指定します。解除は clear を true に、時刻はオフセット付き due_at を指定します。完了は complete、ローカル追加は create、空の id・version と title です。create には body (Markdown、32 KB まで)、assignee (human、agent:any、agent:<kind>)、origin_task (提案元の作業票 ID) も指定できます。秘密情報らしい値を含む本文は拒否します。未承認の create 提案は1接続につき5件までです。同じ request_id と内容の再送は同じ提案として扱います。Task proposals で本文・担当・提案元を確認して、承認または却下します。競合時は一覧を再取得し、Applying や結果不明のまま止まったら正本を確認します。
+
+## タスクをエージェントに任せる
+
+### 作業票
+
+タスク1件の詳細 (作業票) は、案件の Obsidian フォルダーの obsidian_notes/task-briefs/<ID>.md に置きます。Workstream では tasks.md と同じ場所の task-briefs/ です。ID は T-YYMMDD-xxx の形式です。本文の見出しは「目的」「背景」「受け入れ条件」「制約・禁止事項」「進め方のヒント」「引き継ぎメモ」です。タスク追加画面で詳細や担当を入れるか、Tasks 画面で詳細を書くと作られます。完了の正は従来どおり tasks.md の行です。
+
+状態は todo (未着手)、doing (進行中)、blocked (ブロック)、review (確認待ち)、done (完了)、cancelled (取り消し) です。担当は human、agent:any、agent:<kind> (claude_code、copilot、codex、antigravity など)、または空です。エージェントに配るのは、担当がエージェントで未完了の作業票だけです (1接続につき最大100件)。
+
+### Tasks 画面
+
+ナビゲーションの「タスク」で、状態・案件・担当の絞り込みと検索ができます。詳細では本文の表示と編集、受け入れ条件のチェック状況 (申告)、進捗の履歴、成果物を確認します。完了の承認、差し戻し、ブロックの解除、着手の解放はあなたの操作です。Dashboard の Today からも詳細を開け、確認待ちの件数が表示されます。Tasks 画面は Windows 版のみで、Mac 版にはまだありません。
+
+### 流れ
+
+エージェントには Save & set up で配置される [curia-task](../Assets/ContextCompressionLayer/skills/curia-task/SKILL.md) スキルを使わせます。
+
+1. list_tasks で作業票の ID (brief=)、状態、担当を確認し、get_task で本文、受け入れ条件、依存、引き継ぎメモ、進捗の記録を読みます。題名は Include titles の選択時だけ含めますが、get_task の本文はそのまま渡ります。
+2. claim_task で着手します。未着手で、担当が一致し、依存先が完了し、受け入れ条件があるものだけです。着手番号と2時間の期限が返ります。
+3. update_task で記録します。progress は期限を記録時点の2時間後に延ばします。blocked、handoff、submit は着手を終わらせ、作業票はそれぞれブロック、未着手、確認待ちになります。区切りの記録は引き継ぎメモにも追記します。
+4. Tasks 画面で確認待ちを承認するか、理由を付けて差し戻します。エージェントは完了にできません。ローカルタスクは承認で tasks.md の行も完了にします。Asana のタスクは Asana も行も変えないので、Asana 側で完了にしてください。
+
+新しいタスクの作成と本文の指定は提案だけで、Memory の Task proposals で承認してから作られます。担当タスクの着手、進捗、引き継ぎ、完了報告に承認は要りません。curia-task はタスクの進捗と引き継ぎ、curia-remember はタスクを越えて残す決定と学びに使い、同じ内容を両方に提出しません。
+
+### 反映と期限
+
+MCP が返す pending は、記録を保存して Curia の取り込みを待っている状態です。Curia の起動中に取り込みます。期限切れの着手は「応答なし」と表示するだけで自動では解放せず、以後の記録を受け付けません。Tasks 画面の「着手を解放」で解放します。
+
+### 制限
+
+- エージェントは Curia と同じ PC で、stdio の MCP から使います。ネットワーク越しや別の PC からは使えません。
+- 着手の持ち主はエージェントの種類で判定します。同じ種類の別セッションは区別できません。種類は呼び出し側の自己申告です。
+- 着手と進捗の記録ファイルは接続フォルダーに残り続けます。
+- 秘密情報の検出は簡易で、すべては防げません。あなたが直接書いた本文は検査しません。
+- 実際の MCP クライアントとの接続と、クライアントでの curia-task の自動選択は未検証です。
+- 指示ファイルは既存のものを書き換えません。以前に配置した接続でタスクの MCP を使っている場合、Test connection は指示の差分を報告します。Setup → Project instructions の内容を確認して手で統合してください。
 
 ## 移行と復旧
 
