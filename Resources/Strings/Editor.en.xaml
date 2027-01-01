@@ -182,7 +182,7 @@
     <sys:String x:Key="Str_Memory_HideAdvanced">Hide advanced</sys:String>
     <sys:String x:Key="Str_Memory_SaveSettings">Save settings</sys:String>
     <sys:String x:Key="Str_Memory_InstallSkills">Install skills</sys:String>
-    <sys:String x:Key="Str_Memory_InstallSkillsTooltip">Install curia-resume and curia-remember skills into the saved work root. Existing files are preserved.</sys:String>
+    <sys:String x:Key="Str_Memory_InstallSkillsTooltip">Install curia-resume, curia-remember and curia-task skills into the saved work root. Existing files are preserved.</sys:String>
     <sys:String x:Key="Str_Memory_FineGrainedOptions">Fine-grained sharing and MCP options</sys:String>
     <sys:String x:Key="Str_Memory_ShareTaskIds">Share task IDs and dates</sys:String>
     <sys:String x:Key="Str_Memory_IncludeTitles">Include titles</sys:String>

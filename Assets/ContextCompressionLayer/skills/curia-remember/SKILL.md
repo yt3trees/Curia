@@ -46,7 +46,7 @@ For an explicit Curia connection test only, use the requested probe- ID, exact s
 - Keep evidence separate from hypotheses. Use `verified` only when you directly observed or tested the claim in this session. Use `reported` when a person or another source stated it without independent confirmation. Use `unverified` for assumptions, guesses, or unchecked ideas. A decision being made does not prove its implementation works.
 - Never include secrets or credentials (tokens, passwords, API keys, private keys, personal data), conversation transcripts or verbatim chat logs, unrelated projects, or personal memory. Do not include absolute local paths; evidence paths must be relative.
 - Never duplicate. Do not submit the same decision, lesson, or next step again under a new request ID, and do not write this handoff through more than one channel. Compare against the authorized resume and this session only. Never enumerate or read the intake. Curia deduplicates submissions.
-- This skill never performs direct task changes. Do not complete, create, delete, reschedule, comment on, or reprioritize tasks, do not touch task files, `MEMORY.md`, `current_focus.md`, decision logs, source files, or configuration, and do not call tools or commands that change tasks.
+- This skill never performs direct task changes. Do not complete, create, delete, reschedule, comment on, or reprioritize tasks, do not touch task files, `MEMORY.md`, `current_focus.md`, decision logs, source files, or configuration, and do not call tools or commands that change tasks. Progress, blockers, handoffs and completion reports on a Curia task you claimed belong to curia-task; do not submit the same content through both.
 
 ## Intake route
 

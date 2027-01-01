@@ -337,7 +337,7 @@
     <sys:String x:Key="Str_Setup_OnePathPerLine">1 行に 1 パス</sys:String>
     <sys:String x:Key="Str_Setup_AlsoAiContext">AI コンテキストも設定する</sys:String>
     <sys:String x:Key="Str_Setup_SetUpProject">プロジェクトをセットアップ</sys:String>
-    <sys:String x:Key="Str_Setup_MemorySharingHint">メモリー共有は任意です。2 つの Curia スキルを導入する前に、作業ルートを選び権限を確認してください。</sys:String>
+    <sys:String x:Key="Str_Setup_MemorySharingHint">メモリー共有は任意です。3 つの Curia スキルを導入する前に、作業ルートを選び権限を確認してください。</sys:String>
     <sys:String x:Key="Str_Setup_ConfigureMemory">メモリーを設定</sys:String>
     <sys:String x:Key="Str_Setup_CheckHeading">プロジェクトをチェック</sys:String>
     <sys:String x:Key="Str_Setup_CheckHint">不足しているフォルダー、リンク、ファイルを調べます。何も変更しません。</sys:String>

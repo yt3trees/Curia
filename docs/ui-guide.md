@@ -178,13 +178,13 @@ New Project tab:
 - Restore bundled project-context files (keep other skills): restores bundled `project-context` files without deleting or resetting unrelated or custom skills
 - Existing local CLI folders are preserved. Setup reuses only expected shared junctions and keeps unexpected junctions with a warning.
 - Setup Project creates the base folder structure and junctions. AI Context Setup adds AI context files and bundled skill files.
-- Configure Memory appears after a successful setup and opens Memory for the project. Memory sharing is optional. Review the work root and permissions before installing the two Curia skills.
+- Configure Memory appears after a successful setup and opens Memory for the project. Memory sharing is optional. Review the work root and permissions before installing the three Curia skills.
 - Output area shows the log of operations performed
 
 Check tab:
 
 - Validates an existing project's folder structure, junctions, and skill files
-- When `_ai-context/curia.local.md` exists, also checks the local Curia mapping, `.github/copilot-instructions.md`, and the `curia-resume` / `curia-remember` skills
+- When `_ai-context/curia.local.md` exists, also checks the local Curia mapping, `.github/copilot-instructions.md`, and the `curia-resume` / `curia-remember` / `curia-task` skills
 - Reports missing or broken items so you can fix them
 
 Archive tab:

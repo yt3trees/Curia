@@ -178,13 +178,13 @@ New Project タブ:
 - Restore bundled project-context files (keep other skills): 同梱の `project-context` ファイルだけを復元し、無関係なスキルやカスタムスキルは削除・リセットしない
 - 既存のローカル CLI フォルダは保持されます。Setup は想定どおりの共有ジャンクションだけを再利用し、想定外のジャンクションは警告して保持します。
 - Setup Project で基本のフォルダ構成とジャンクションを作成し、AI Context Setup で AI コンテキストファイルと同梱スキルを追加
-- Configure Memory は Setup 成功後に表示され、対象プロジェクトの Memory を開きます。Memory 共有は任意です。2つの Curia スキルを配置する前に Work root と権限を確認します。
+- Configure Memory は Setup 成功後に表示され、対象プロジェクトの Memory を開きます。Memory 共有は任意です。3つの Curia スキルを配置する前に Work root と権限を確認します。
 - Output エリアに実行ログを表示
 
 Check タブ:
 
 - 既存プロジェクトのフォルダ構成、ジャンクション、スキルファイルを検証
-- `_ai-context/curia.local.md` がある場合はローカル Curia マッピング、`.github/copilot-instructions.md`、`curia-resume` / `curia-remember` スキルも検証
+- `_ai-context/curia.local.md` がある場合はローカル Curia マッピング、`.github/copilot-instructions.md`、`curia-resume` / `curia-remember` / `curia-task` スキルも検証
 - 不足や破損があれば報告
 
 Archive タブ:

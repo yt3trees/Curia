@@ -31,7 +31,8 @@ public sealed partial class MemoryService
         "D7608C443BAE156C0A97CEED6E31E8C4E02348F280997BBFDC74527C3398320F",
         "338A81380A5ACB0B7AA93E516E25F8AD1F4D040E3940CB24D1F65481BEFF5030",
         "2E131CBCD52CC7195FFB358CB0682EC035A7F4AABC53D0D88A40E616424DF09D",
-        "49F6E96EC4A2BD4DEAF20BE8E57C1FA5E442C8FEC656F1B1910944F396DB4042"
+        "49F6E96EC4A2BD4DEAF20BE8E57C1FA5E442C8FEC656F1B1910944F396DB4042",
+        "CC0A793FB1255709B4270B124469E999DEDFAD28451526094CADA9575B27E3C2"
     ];
 
     /// <summary>True for a bundled skill of an earlier version that nobody edited, so it is safe to update.</summary>
@@ -153,7 +154,7 @@ public sealed partial class MemoryService
             {(options.Intake ? "「今日はここまで」「次は…」「確認しました」with a new result or next step is a handoff, even in a fresh chat. Do not just acknowledge it. Check the snapshot, submit the delta once, then report pending intake or failure. For progress on its Next, copy the prior request ID into follow_up, its numeric version into expected_version and its exact task. User-reported results are reported, not verified." : "")}
             Even after a resume request, separately evaluate new facts supplied in the same turn.
             Skip greetings, repetitions, secrets, personal data and no-record requests. Never change task files.
-            {(options.Tasks ? "When the user requests task changes, if Curia MCP is available use list_tasks, then propose_task_change with exact ID and version. Wait for Curia approval. Do not turn check-ins into deadlines." : "")}
+            {(options.Tasks ? "Curia MCP may be used for tasks in this scope. To list, receive, claim, report, hand off or propose tasks, use curia-task. Report progress on a task you claimed there, not through curia-remember too. When the user requests task changes, if Curia MCP is available use list_tasks, then propose_task_change with exact ID and version. Wait for Curia approval. Do not turn check-ins into deadlines." : "")}
             """;
     }
 
@@ -240,7 +241,7 @@ public sealed partial class MemoryService
             if (!checkOnly && notes.Contains(map))
                 throw new IOException("Existing local mapping preserved. Compare Setup instructions and check the workstream before merging.");
         }
-        foreach (var name in new[] { "curia-resume", "curia-remember" })
+        foreach (var name in new[] { "curia-resume", "curia-remember", "curia-task" })
         {
             if (File.Exists(Resolve($".github/skills/{name}/SKILL.md")))
                 throw new IOException("Duplicate skill found. Review existing deployment: " + name);
@@ -261,8 +262,8 @@ public sealed partial class MemoryService
             EnsureGitExcludes(git.GitRoot, git.ExcludePath, root,
             [
                 "CLAUDE.local.md", copilotInstructionsPath, "AGENTS.override.md", antigravityRulesPath,
-                ".claude/skills/curia-resume/", ".claude/skills/curia-remember/",
-                ".agents/skills/curia-resume/", ".agents/skills/curia-remember/"
+                ".claude/skills/curia-resume/", ".claude/skills/curia-remember/", ".claude/skills/curia-task/",
+                ".agents/skills/curia-resume/", ".agents/skills/curia-remember/", ".agents/skills/curia-task/"
             ]);
         }
         else

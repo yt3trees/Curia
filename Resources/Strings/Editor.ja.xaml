@@ -182,7 +182,7 @@
     <sys:String x:Key="Str_Memory_HideAdvanced">詳細を隠す</sys:String>
     <sys:String x:Key="Str_Memory_SaveSettings">設定を保存</sys:String>
     <sys:String x:Key="Str_Memory_InstallSkills">スキルをインストール</sys:String>
-    <sys:String x:Key="Str_Memory_InstallSkillsTooltip">保存済みの作業ルートに curia-resume と curia-remember スキルをインストールします。既存のファイルは保持されます。</sys:String>
+    <sys:String x:Key="Str_Memory_InstallSkillsTooltip">保存済みの作業ルートに curia-resume、curia-remember、curia-task スキルをインストールします。既存のファイルは保持されます。</sys:String>
     <sys:String x:Key="Str_Memory_FineGrainedOptions">詳細な共有と MCP オプション</sys:String>
     <sys:String x:Key="Str_Memory_ShareTaskIds">タスク ID と日付を共有</sys:String>
     <sys:String x:Key="Str_Memory_IncludeTitles">タイトルを含める</sys:String>

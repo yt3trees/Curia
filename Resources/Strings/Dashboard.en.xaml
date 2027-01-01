@@ -337,7 +337,7 @@
     <sys:String x:Key="Str_Setup_OnePathPerLine">One path per line</sys:String>
     <sys:String x:Key="Str_Setup_AlsoAiContext">Set up AI context too</sys:String>
     <sys:String x:Key="Str_Setup_SetUpProject">Set up project</sys:String>
-    <sys:String x:Key="Str_Setup_MemorySharingHint">Memory sharing is optional. Select a work root and review permissions before installing the two Curia skills.</sys:String>
+    <sys:String x:Key="Str_Setup_MemorySharingHint">Memory sharing is optional. Select a work root and review permissions before installing the three Curia skills.</sys:String>
     <sys:String x:Key="Str_Setup_ConfigureMemory">Configure Memory</sys:String>
     <sys:String x:Key="Str_Setup_CheckHeading">Check a project</sys:String>
     <sys:String x:Key="Str_Setup_CheckHint">Looks for missing folders, links and files. Nothing is changed.</sys:String>

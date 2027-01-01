@@ -1194,6 +1194,89 @@ Test("Broken briefs are reported without failing the list", () =>
     memory.Dispose();
 }
 
+// ── 協業スキルの配布 (curia-resume / curia-remember / curia-task) ──
+{
+    string[] skills = ["curia-resume", "curia-remember", "curia-task"];
+    var projects = Dir("skills", "projects");
+    var demo = Dir("skills", "projects", "Demo");
+    Dir("skills", "projects", "Demo", "_ai-context", "context");
+    Dir("skills", "projects", "Demo", ".git", "info");
+    var cfg = new ConfigService(Dir("skills", "settings"));
+    cfg.SaveSettings(new AppSettings { LocalProjectsRoot = projects, CloudSyncRoot = Dir("skills", "cloud"), ObsidianVaultRoot = Dir("skills", "vault"), AiEnabled = false });
+    var discovery = new ProjectDiscoveryService(cfg);
+    var info = discovery.GetProjectInfoListAsync(force: true).GetAwaiter().GetResult().Single();
+    var enc = new FileEncodingService();
+    var cpaths = new CollaborationPaths(cfg);
+    var queue = new TodayQueueService(cfg, enc);
+    var commands = new TaskCommandService(discovery, queue, enc, cfg, cpaths);
+    var memory = new MemoryService(cfg, discovery, cpaths, commands, new AsanaSyncService(cfg), new AsanaTaskParser(), briefService);
+    var hub = new AgentHubService(cfg);
+    string Bundled(string name) => AgentHubService.ReadCclAssetText($"skills/{name}/SKILL.md") ?? throw new Exception(name + " is not embedded");
+
+    Test("Agent Hub extracts the collaboration skills and keeps an edited copy", () =>
+    {
+        hub.EnsureBuiltInSkills(collaborationOnly: true);
+        foreach (var name in skills)
+        {
+            var text = File.ReadAllText(Path.Combine(hub.SkillsDir, name, "SKILL.md"));
+            Check(text == Bundled(name), name + " differs from the bundled skill");
+            // いま同梱している版を旧版の一覧に入れると、毎回上書きの対象になってしまう
+            Check(!MemoryService.IsEarlierSkill(text), name + " is listed as an earlier version");
+            var lines = text.Replace("\r\n", "\n").Split('\n');
+            Check(lines[0] == "---" && lines[1] == "name: " + name && lines[3] == "---", name + " frontmatter");
+            var description = lines[2]["description: ".Length..];
+            Check(description.Length <= 1024 && !description.Contains(": "), name + " description is not a plain YAML value");
+        }
+        var edited = Path.Combine(hub.SkillsDir, "curia-task", "SKILL.md");
+        File.AppendAllText(edited, "\nMy own rule");
+        hub.EnsureBuiltInSkills(collaborationOnly: true);
+        Check(File.ReadAllText(edited).EndsWith("My own rule"), "edited skill replaced");
+    });
+
+    Test("The create template in curia-task is a body Curia can read", () =>
+    {
+        var skill = Bundled("curia-task").Replace("\r\n", "\n");
+        var template = Regex.Match(skill, "```markdown\n(.*?)\n```", RegexOptions.Singleline).Groups[1].Value;
+        var missing = TaskBriefBody.Sections.Where(s => s != TaskBriefBody.Handoff && TaskBriefBody.GetSection(template, s) == null).ToList();
+        Check(missing.Count == 0, "missing sections: " + string.Join(",", missing));
+        Check(TaskBriefBody.ParseAcceptance(template).Total == 1, "acceptance criteria are not readable");
+        foreach (var tool in new[] { "get_resume", "list_tasks", "get_task", "claim_task", "update_task", "propose_task_change", "get_proposal_status" })
+            Check(skill.Contains(tool), tool + " is not described");
+    });
+
+    Test("Setup installs curia-task, names it in the instructions and excludes it from git", () =>
+    {
+        var closed = memory.Refresh(info, "", new MemoryOptions(demo, true, false, true, false, false));
+        Check(!MemoryService.Instructions(info, "", closed).Contains("curia-task"), "curia-task named without task permission");
+        var snapshot = memory.Refresh(info, "", new MemoryOptions(demo, true, false, true, false, true));
+        Check(MemoryService.Instructions(info, "", snapshot).Contains("use curia-task"), "instructions");
+        var message = MemoryService.Install(info, "", snapshot, hub);
+        var exclude = File.ReadAllText(Path.Combine(demo, ".git", "info", "exclude"));
+        foreach (var name in skills)
+        foreach (var root in new[] { ".claude", ".agents" })
+        {
+            Check(File.ReadAllText(Path.Combine(demo, root, "skills", name, "SKILL.md")) == Bundled(name), $"{root} {name}: {message}");
+            Check(exclude.Contains($"/{root}/skills/{name}/"), $"not excluded: {root} {name}");
+        }
+        Check(File.ReadAllText(Path.Combine(demo, "CLAUDE.local.md")).Contains("curia-task"), "CLAUDE.local.md");
+        Check(MemoryService.Install(info, "", snapshot, hub, checkOnly: true).Contains("passed"), "check after install");
+        File.Delete(Path.Combine(demo, ".claude", "skills", "curia-task", "SKILL.md"));
+        Check(!MemoryService.CheckSetup(info, "", snapshot, hub).Ready("claude"), "a missing curia-task is not reported");
+
+        // Agent Hub からの配置でも、置いてある引き継ぎ用のスキルは上書きしない
+        Directory.Delete(Path.Combine(demo, ".claude", "skills", "curia-task"), true);
+        var deploy = new AgentDeploymentService(cfg);
+        var definition = new SkillDefinition { Id = "curia-task", Name = "Curia Task", ContentDirectory = Path.Combine(hub.SkillsDir, "curia-task") };
+        deploy.DeploySkill(info, "", definition, CliTarget.Claude);
+        var refused = "";
+        try { deploy.DeploySkill(info, "", definition, CliTarget.Claude); }
+        catch (IOException ex) { refused = ex.Message; }
+        Check(refused.Contains("preserved"), "existing skill overwritten: " + refused);
+    });
+
+    memory.Dispose();
+}
+
 // リンクを先に外してから一時フォルダーを消す
 void Clean(string dir)
 {

@@ -20,7 +20,7 @@ public class AgentHubService
         Converters = { new CuriaEnumConverterFactory() }
     };
 
-    private static readonly string[] BuiltInSkillNames = ["curia-resume", "curia-remember"];
+    private static readonly string[] BuiltInSkillNames = ["curia-resume", "curia-remember", "curia-task"];
     private static readonly string[] RetiredBuiltInSkillNames = ["project-context"];
     // Allows ASCII letters (including uppercase), digits, '_', '-', and internal '.',
     // up to 200 chars, so legacy IDs keep loading while blocking traversal, leading/trailing

@@ -205,7 +205,7 @@ public class ProjectDiscoveryService
             {
                 CheckFile(result, "Curia local mapping", mapping, true);
                 CheckFile(result, "Copilot instructions", Path.Combine(project.Path, ".github", "copilot-instructions.md"), false);
-                foreach (var name in new[] { "curia-resume", "curia-remember" })
+                foreach (var name in new[] { "curia-resume", "curia-remember", "curia-task" })
                     CheckFile(result, name, Path.Combine(project.Path, ".claude", "skills", name, "SKILL.md"), false);
             }
             return result;
