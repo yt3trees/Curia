@@ -969,11 +969,16 @@ public partial class DashboardPage : UserControl
 
     // ===== Projects と Pinned Folders のドラッグ&ドロップ =====
 
-    private static readonly DataFormat<ProjectCardViewModel> ProjectDragFormat =
-        DataFormat.CreateInProcessFormat<ProjectCardViewModel>("curia-project");
-    private static readonly DataFormat<PinnedFolder> PinDragFormat =
-        DataFormat.CreateInProcessFormat<PinnedFolder>("curia-pin");
+    // InProcess 形式は macOS のネイティブ D&D に渡せずドラッグ開始時に例外で落ちるため、
+    // 文字列のアプリ形式にして識別キーを渡す。
+    private static readonly DataFormat<string> ProjectDragFormat =
+        DataFormat.CreateStringApplicationFormat("curia-project");
+    private static readonly DataFormat<string> PinDragFormat =
+        DataFormat.CreateStringApplicationFormat("curia-pin");
     private const double DragDistance = 4;
+
+    private static string PinKey(PinnedFolder pf)
+        => $"{pf.Project}\u001f{pf.Workstream}\u001f{pf.Folder}";
 
     private PointerPressedEventArgs? _dragPress;
     private Point _projectDragStart;
@@ -1041,8 +1046,10 @@ public partial class DashboardPage : UserControl
         if (Math.Abs(diff.X) < DragDistance && Math.Abs(diff.Y) < DragDistance) return;
 
         var data = new DataTransfer();
-        if (_pinDragCandidate is { } pin) data.Add(DataTransferItem.Create(PinDragFormat, pin));
-        else data.Add(DataTransferItem.Create(ProjectDragFormat, _projectDragCandidate!));
+        if (_pinDragCandidate is { } pin) data.Add(DataTransferItem.Create(PinDragFormat, PinKey(pin)));
+        else if (_projectDragCandidate is { } project)
+            data.Add(DataTransferItem.Create(ProjectDragFormat, project.Info.HiddenKey));
+        else return;
         _projectDragCandidate = null;
         _pinDragCandidate = null;
         _dragPress = null;
@@ -1065,13 +1072,14 @@ public partial class DashboardPage : UserControl
     {
         e.Handled = true;
         e.DragEffects = DragDropEffects.None;
-        if (e.DataTransfer.TryGetValue(ProjectDragFormat) is { } source
+        if (e.DataTransfer.TryGetValue(ProjectDragFormat) is { } sourceKey
             && FindRow(e.Source, "projectRow") is { DataContext: ProjectCardViewModel target } row)
         {
             e.DragEffects = DragDropEffects.Move;
-            var from = ViewModel.Projects.IndexOf(source);
+            var source = ViewModel.Projects.FirstOrDefault(c => c.Info.HiddenKey == sourceKey);
+            var from = source is null ? -1 : ViewModel.Projects.IndexOf(source);
             var to = ViewModel.Projects.IndexOf(target);
-            if (ReferenceEquals(source, target) || from < 0 || to < 0) ClearDropVisuals();
+            if (source is null || ReferenceEquals(source, target) || from < 0 || to < 0) ClearDropVisuals();
             // MoveProject は下へ動かすと相手の後ろ、上へ動かすと前に入れる
             else SetProjectRowDropVisual(row, insertAfter: from < to);
         }
@@ -1089,13 +1097,20 @@ public partial class DashboardPage : UserControl
     {
         e.Handled = true;
         ClearDropVisuals();
-        if (e.DataTransfer.TryGetValue(ProjectDragFormat) is { } project)
+        if (e.DataTransfer.TryGetValue(ProjectDragFormat) is { } projectKey)
         {
-            if (FindRow(e.Source, "projectRow") is { DataContext: ProjectCardViewModel target } && !ReferenceEquals(project, target))
+            var project = ViewModel.Projects.FirstOrDefault(c => c.Info.HiddenKey == projectKey);
+            if (project is not null
+                && FindRow(e.Source, "projectRow") is { DataContext: ProjectCardViewModel target }
+                && !ReferenceEquals(project, target))
+            {
                 ViewModel.MoveProject(project, target);
+            }
         }
-        else if (e.DataTransfer.TryGetValue(PinDragFormat) is { } pin
-                 && FindRow(e.Source, "pinChip") is { DataContext: PinnedFolder pinTarget } && !ReferenceEquals(pin, pinTarget))
+        else if (e.DataTransfer.TryGetValue(PinDragFormat) is { } pinKey
+                 && FindRow(e.Source, "pinChip") is { DataContext: PinnedFolder pinTarget }
+                 && PinKey(pinTarget) != pinKey
+                 && ViewModel.PinnedFolders.FirstOrDefault(p => PinKey(p) == pinKey) is { } pin)
         {
             ViewModel.MovePinnedFolder(pin, pinTarget);
         }
