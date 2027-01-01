@@ -90,7 +90,12 @@ find "$app" -exec touch {} +
 
 # 中のファイルから先に署名し、最後にバンドル全体に署名する (--deep は使わない)
 find "$app/Contents/MacOS" -type f ! -path "$app/Contents/MacOS/$executable" -print0 |
-  while IFS= read -r -d '' file; do sign "$file"; done
+  while IFS= read -r -d '' file; do
+    # .NET 10.0.16 の libclrgc.dylib は、付いてくる署名の時刻が 182 秒ずれていて、上書きの署名が失敗する。
+    # 元の署名を外してから署名する (署名のないファイルでは失敗するので、結果は見ない)
+    codesign --remove-signature "$file" 2>/dev/null || true
+    sign "$file"
+  done
 sign --entitlements "$packaging/entitlements.plist" "$app"
 codesign --verify --deep --strict --verbose=2 "$app"
 
