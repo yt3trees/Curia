@@ -51,7 +51,7 @@
                 <ui:SymbolIcon DockPanel.Dock="Left" FontSize="20" Margin="0,0,8,0" VerticalAlignment="Top"
                                ToolTip="{Binding StatusLabel, Mode=OneWay}">
                     <ui:SymbolIcon.Style>
-                        <Style TargetType="ui:SymbolIcon" BasedOn="{StaticResource {x:Type ui:SymbolIcon}}">
+                        <Style TargetType="ui:SymbolIcon">
                             <Setter Property="Symbol" Value="Circle20" />
                             <Setter Property="Foreground" Value="{DynamicResource AppSubtext0}" />
                             <Style.Triggers>
@@ -249,7 +249,7 @@
                                            Visibility="{Binding HasClaim, Converter={StaticResource BooleanToVisibilityConverter}}">
                                     <ui:SymbolIcon FontSize="16" Margin="0,0,4,0" VerticalAlignment="Top">
                                         <ui:SymbolIcon.Style>
-                                            <Style TargetType="ui:SymbolIcon" BasedOn="{StaticResource {x:Type ui:SymbolIcon}}">
+                                            <Style TargetType="ui:SymbolIcon">
                                                 <Setter Property="Symbol" Value="Play16" />
                                                 <Setter Property="Foreground" Value="{DynamicResource AppBlue}" />
                                                 <Style.Triggers>
@@ -331,7 +331,7 @@
                                     <DockPanel>
                                         <ui:SymbolIcon FontSize="16" Margin="0,0,8,0" VerticalAlignment="Top">
                                             <ui:SymbolIcon.Style>
-                                                <Style TargetType="ui:SymbolIcon" BasedOn="{StaticResource {x:Type ui:SymbolIcon}}">
+                                                <Style TargetType="ui:SymbolIcon">
                                                     <Setter Property="Symbol" Value="Info16" />
                                                     <Style.Triggers>
                                                         <DataTrigger Binding="{Binding IsNoticeError}" Value="True">
