@@ -28,7 +28,9 @@
 
 ## 任意の MCP
 
-MCP を使う場合は、クライアントのローカル stdio サーバーに発行版 Curia.exe を指定します。引数は ["--curia-mcp","Sの末尾の32桁の英数字"]、作業ディレクトリは登録した Work root です。通常の Curia と同じ設定ディレクトリを使います。作業ルートを固定できない場合は使えません。タスク変更案には Allow MCP proposals、引き継ぎには Allow intake と Use MCP for intake を有効にします。登録方法の例は [curia-task](../Assets/ContextCompressionLayer/skills/curia-task/SKILL.md) の末尾にあります。
+MCP を使う場合は、Memory 画面の「AI ツールとの接続」にある **MCP サーバー設定 (グローバル)** から、Claude Code・Codex・GitHub Copilot CLI・Antigravity へワンクリックでグローバル登録できます（手動設定や VS Code `.vscode/mcp.json` 用の設定例も同画面から確認・コピーできます）。
+
+グローバル登録では引数 `["--curia-mcp"]` のみを指定し、クライアントを起動した作業ディレクトリに一致する有効な接続を自動で切り替えます（Curia 未接続のフォルダーではツールを 0 件として応答します）。従来の接続 ID 固定形式 `["--curia-mcp", "Sの末尾の32桁の英数字"]` も引き続き利用できます。通常の Curia と同じ設定ディレクトリを使います。作業ルートを固定できない場合は使えません。タスク変更案には Allow MCP proposals、引き継ぎには Allow intake と Use MCP for intake を有効にします。登録方法の例は [curia-task](../Assets/ContextCompressionLayer/skills/curia-task/SKILL.md) の末尾にもあります。
 
 get_resume、list_tasks、get_proposal_status を提供します。Allow MCP proposals (画面の表示は「MCP のタスク提案を許可」) が有効なら get_task、claim_task、update_task、propose_task_change、引き継ぎの MCP 受付が有効なら propose_handoff が加わります。MCP の引き継ぎは propose_handoff の唯一の引数 handoff に、登録済みスコープと一意の request_id を持つ schema 1 の curia-remember JSON を渡します。ファイル受付とはどちらか一方だけを使い、二重提出しません。get_proposal_status で引き継ぎの状態も確認できます。変更案の例です。
 

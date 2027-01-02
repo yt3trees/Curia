@@ -1412,6 +1412,186 @@ Test("Broken briefs are reported without failing the list", () =>
     memory.Dispose();
 }
 
+// ── グローバル MCP 自動解決 & McpGlobalSetupService ──
+{
+    var projects = Dir("global-mcp", "projects");
+    var alpha = Dir("global-mcp", "projects", "Alpha");
+    var beta = Dir("global-mcp", "projects", "Beta");
+    var unlinked = Dir("global-mcp", "unlinked");
+    Dir("global-mcp", "projects", "Alpha", "_ai-context", "context");
+    Dir("global-mcp", "projects", "Beta", "_ai-context", "context");
+    var cfg = new ConfigService(Dir("global-mcp", "settings"));
+    cfg.SaveSettings(new AppSettings
+    {
+        LocalProjectsRoot = projects,
+        CloudSyncRoot = Dir("global-mcp", "cloud"),
+        ObsidianVaultRoot = Dir("global-mcp", "vault"),
+        AiEnabled = false
+    });
+    var discovery = new ProjectDiscoveryService(cfg);
+    var infos = discovery.GetProjectInfoListAsync(force: true).GetAwaiter().GetResult();
+    var alphaInfo = infos.Single(p => p.Name == "Alpha");
+    var betaInfo = infos.Single(p => p.Name == "Beta");
+    var enc = new FileEncodingService();
+    var cpaths = new CollaborationPaths(cfg);
+    var queue = new TodayQueueService(cfg, enc);
+    var commands = new TaskCommandService(discovery, queue, enc, cfg, cpaths);
+    using var memory = new MemoryService(cfg, discovery, cpaths, commands, new AsanaSyncService(cfg), new AsanaTaskParser(), briefService);
+
+    memory.Refresh(alphaInfo, "", new MemoryOptions(alpha, true, false, true, false, true));
+    memory.Refresh(betaInfo, "", new MemoryOptions(beta, true, true, true, true, false, true));
+
+    List<JsonObject> SendGlobal(string cwd, params string[] lines)
+    {
+        var output = new StringWriter();
+        MemoryService.Serve(cfg, null, new StringReader(string.Join("\n", lines) + "\n"), output, cwd);
+        return output.ToString().Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(l => JsonNode.Parse(l)!.AsObject()).ToList();
+    }
+    string Req(int id, string method, JsonObject? parameters = null) =>
+        new JsonObject { ["jsonrpc"] = "2.0", ["id"] = id, ["method"] = method, ["params"] = parameters }.ToJsonString();
+
+    Test("Global --curia-mcp succeeds on initialize and exposes empty tools outside registered roots", () =>
+    {
+        var replies = SendGlobal(unlinked,
+            Req(1, "initialize"),
+            Req(2, "ping"),
+            Req(3, "tools/list"),
+            Req(4, "tools/call", new JsonObject { ["name"] = "get_resume", ["arguments"] = new JsonObject() }));
+        Check(replies.Count == 4, $"expected 4 replies, got {replies.Count}");
+        Check(replies[0]["result"]?["serverInfo"]?["name"]?.ToString() == "curia", "initialize");
+        Check(replies[1]["result"] != null, "ping");
+        Check(replies[2]["result"]?["tools"]?.AsArray().Count == 0, "unregistered root has 0 tools");
+        Check(replies[3]["error"]?["message"]?.ToString().Contains("No active Curia MCP connection", StringComparison.Ordinal) == true,
+            "unregistered call refused cleanly");
+    });
+
+    Test("Global --curia-mcp resolves the matching project connection by cwd without cross-project leakage", () =>
+    {
+        var alphaTools = SendGlobal(alpha, Req(1, "tools/list")).Single()["result"]!["tools"]!.AsArray()
+            .Select(t => t!["name"]!.ToString()).ToList();
+        var betaTools = SendGlobal(beta, Req(1, "tools/list")).Single()["result"]!["tools"]!.AsArray()
+            .Select(t => t!["name"]!.ToString()).ToList();
+        Check(alphaTools.Contains("claim_task") && !alphaTools.Contains("propose_handoff"), "alpha tools: " + string.Join(",", alphaTools));
+        Check(betaTools.Contains("propose_handoff") && !betaTools.Contains("claim_task"), "beta tools: " + string.Join(",", betaTools));
+
+        var alphaResume = SendGlobal(alpha, Req(1, "tools/call", new JsonObject { ["name"] = "get_resume", ["arguments"] = new JsonObject() }))
+            .Single()["result"]!["content"]![0]!["text"]!.ToString();
+        var betaResume = SendGlobal(beta, Req(1, "tools/call", new JsonObject { ["name"] = "get_resume", ["arguments"] = new JsonObject() }))
+            .Single()["result"]!["content"]![0]!["text"]!.ToString();
+        Check(alphaResume.Contains("\"project\": \"Alpha\"") && !alphaResume.Contains("Beta"), alphaResume);
+        Check(betaResume.Contains("\"project\": \"Beta\"") && !betaResume.Contains("Alpha"), betaResume);
+    });
+
+    Test("McpGlobalSetupService registers, updates, preserves existing configs, and unregisters across all 4 clients", () =>
+    {
+        var fakeHome = Dir("mcp-setup-home");
+        var fakeExe = Path.Combine(fakeHome, "bin", OperatingSystem.IsWindows() ? "Curia.exe" : "Curia.Mac");
+        Directory.CreateDirectory(Path.GetDirectoryName(fakeExe)!);
+        File.WriteAllText(fakeExe, "stub");
+        var currentExe = fakeExe;
+        var setupSvc = new McpGlobalSetupService(fakeHome, () => currentExe, "");
+
+        Check(setupSvc.GetAllStatuses().All(s => s.State == McpClientState.NotConfigured), "initially not configured");
+
+        // 既存設定がある状態を用意 (他のサーバーや設定を壊さないことを検証)
+        File.WriteAllText(setupSvc.GetConfigPath("claude"),
+            """
+            {
+              "numStartups": 42,
+              "mcpServers": {
+                "other": { "command": "npx", "args": ["-y", "other-mcp"] }
+              }
+            }
+            """);
+        Directory.CreateDirectory(Path.GetDirectoryName(setupSvc.GetConfigPath("codex"))!);
+        File.WriteAllText(setupSvc.GetConfigPath("codex"),
+            """
+            # User comment
+            model = "gpt-5"
+            note = '''
+            [mcp_servers.curia]
+            not a real header
+            '''
+
+            [mcp_servers.other]
+            command = "other-bin"
+            args = ["--serve"]
+            """);
+
+        foreach (var (key, _) in McpGlobalSetupService.SupportedClients)
+        {
+            var status = setupSvc.Register(key);
+            Check(status.State == McpClientState.Configured, $"{key} should be Configured, got {status.State} ({status.Detail})");
+        }
+
+        // Claude の既存キーと他サーバーが維持されていること
+        var claudeJson = JsonNode.Parse(File.ReadAllText(setupSvc.GetConfigPath("claude")))!.AsObject();
+        Check((int)claudeJson["numStartups"]! == 42, "claude top-level key preserved");
+        Check(claudeJson["mcpServers"]!["other"]!["command"]!.ToString() == "npx", "claude other server preserved");
+        Check(claudeJson["mcpServers"]!["curia"]!["args"]!.AsArray().Single()!.ToString() == "--curia-mcp", "claude curia global flag");
+
+        // Copilot に type=local と tools=["*"] が入っていること
+        var copilotJson = JsonNode.Parse(File.ReadAllText(setupSvc.GetConfigPath("copilot")))!.AsObject();
+        Check(copilotJson["mcpServers"]!["curia"]!["type"]!.ToString() == "local", "copilot type");
+        Check(copilotJson["mcpServers"]!["curia"]!["tools"]!.AsArray().Single()!.ToString() == "*", "copilot tools");
+
+        // Codex のコメント・複数行文字列・他テーブルが維持されていること
+        var codexText = File.ReadAllText(setupSvc.GetConfigPath("codex"));
+        Check(codexText.Contains("# User comment") && codexText.Contains("not a real header") && codexText.Contains("[mcp_servers.other]"),
+            "codex existing content preserved");
+
+        // Codex のカスタム項目 (startup_timeout_sec) を追加してからパス変更 → Outdated 検出 → 更新でも維持されること
+        File.AppendAllText(setupSvc.GetConfigPath("codex"), "startup_timeout_sec = 30\n");
+        var movedExe = Path.Combine(fakeHome, "bin-v2", OperatingSystem.IsWindows() ? "Curia.exe" : "Curia.Mac");
+        Directory.CreateDirectory(Path.GetDirectoryName(movedExe)!);
+        File.WriteAllText(movedExe, "stub2");
+        currentExe = movedExe;
+
+        Check(setupSvc.GetAllStatuses().All(s => s.State == McpClientState.Outdated && s.Detail == "path_mismatch"),
+            "moved executable reports Outdated (path_mismatch)");
+        Check(setupSvc.Register("codex").State == McpClientState.Configured, "codex updated to new path");
+        var updatedCodex = File.ReadAllText(setupSvc.GetConfigPath("codex"));
+        Check(updatedCodex.Contains("startup_timeout_sec = 30"), "codex custom key preserved on update");
+
+        // 旧 32 桁接続 ID 固定エントリが legacy_connection_id として検出され、更新でグローバル化されること
+        var legacyId = "ABCDEF0123456789ABCDEF0123456789";
+        File.WriteAllText(setupSvc.GetConfigPath("antigravity"),
+            JsonSerializer.Serialize(new
+            {
+                mcpServers = new
+                {
+                    curia = new { command = currentExe, args = new[] { "--curia-mcp", legacyId } }
+                }
+            }));
+        var legacyStatus = setupSvc.GetStatus("antigravity");
+        Check(legacyStatus.State == McpClientState.Outdated && legacyStatus.Detail == "legacy_connection_id",
+            $"legacy id detection: {legacyStatus.State} {legacyStatus.Detail}");
+        Check(setupSvc.Register("antigravity").State == McpClientState.Configured, "legacy id upgraded");
+
+        // 壊れた JSON ファイルは InvalidConfig になり、Register が上書き破壊しないこと
+        File.WriteAllText(setupSvc.GetConfigPath("copilot"), "{ broken json");
+        Check(setupSvc.GetStatus("copilot").State == McpClientState.InvalidConfig, "corrupt json detected");
+        var threw = false;
+        try { setupSvc.Register("copilot"); } catch (IOException) { threw = true; }
+        Check(threw && File.ReadAllText(setupSvc.GetConfigPath("copilot")) == "{ broken json", "corrupt json preserved");
+
+        // 解除で curia のみ消えて他設定が残ること
+        Check(setupSvc.Unregister("claude").State == McpClientState.NotConfigured, "claude unregistered");
+        var claudeAfter = JsonNode.Parse(File.ReadAllText(setupSvc.GetConfigPath("claude")))!.AsObject();
+        Check((int)claudeAfter["numStartups"]! == 42 && claudeAfter["mcpServers"]!["other"] != null && claudeAfter["mcpServers"]!["curia"] == null,
+            "claude unregister preserves other data");
+
+        Check(setupSvc.Unregister("codex").State == McpClientState.NotConfigured, "codex unregistered");
+        var codexAfter = File.ReadAllText(setupSvc.GetConfigPath("codex"));
+        Check(codexAfter.Contains("# User comment") && codexAfter.Contains("[mcp_servers.other]") && !codexAfter.Contains("startup_timeout_sec"),
+            "codex unregister removes curia table and preserves rest");
+
+        var guide = setupSvc.BuildManualGuide(legacyId);
+        Check(guide.Contains("--curia-mcp") && guide.Contains(currentExe) && guide.Contains(".vscode/mcp.json") && guide.Contains(legacyId),
+            "manual guide includes executable, global flag, VS Code snippet and connection ID");
+    });
+}
+
 // リンクを先に外してから一時フォルダーを消す
 void Clean(string dir)
 {

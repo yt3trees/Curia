@@ -149,7 +149,8 @@ public sealed partial class MemoryService
     }
 
     // Stdio only. Runs before the WPF single-instance mutex and never starts timers or the main window.
-    public static void Serve(ConfigService config, string connection)
+    // connection が null のときは現在の作業フォルダーに一致する有効な接続を自動解決する (グローバル登録向け)。
+    public static void Serve(ConfigService config, string? connection = null)
     {
         using var input = new StreamReader(Console.OpenStandardInput(), Encoding.UTF8);
         using var output = new StreamWriter(Console.OpenStandardOutput(), new UTF8Encoding(false)) { AutoFlush = true };
@@ -174,12 +175,52 @@ public sealed partial class MemoryService
         }
     }
 
-    internal static void Serve(ConfigService config, string connection, TextReader input, TextWriter output,
+    private static bool SafeSameDirectory(string root, string cwd)
+    {
+        try { return SameDirectory(root, cwd); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException) { return false; }
+    }
+
+    private static (string Folder, MemoryOptions Options)? TryResolveConnection(ConfigService config, string currentDirectory)
+    {
+        var baseDir = CollaborationPaths.Child(config.ConfigDir, "collaboration");
+        if (!Directory.Exists(baseDir)) return null;
+        string cwd;
+        try { cwd = Path.TrimEndingDirectorySeparator(Path.GetFullPath(currentDirectory)); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException) { return null; }
+
+        foreach (var dir in Directory.EnumerateDirectories(baseDir))
+        {
+            var id = Path.GetFileName(dir);
+            if (!System.Text.RegularExpressions.Regex.IsMatch(id, @"\A[A-F0-9]{32}\z")) continue;
+            try
+            {
+                var folder = CollaborationPaths.Child(baseDir, id);
+                var options = Load<MemoryOptions?>(CollaborationPaths.Child(folder, "options.json"), null);
+                if (options is not { Enabled: true } || !(options.Tasks || options.Intake && options.McpHandoffs))
+                    continue;
+                if (options.AllRoots().Any(r => SafeSameDirectory(r, cwd)))
+                    return (folder, options);
+            }
+            catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException or ArgumentException)
+            {
+                // 壊れた接続が 1 件あっても他の接続の解決を止めない
+            }
+        }
+        return null;
+    }
+
+    internal static void Serve(ConfigService config, string? connection, TextReader input, TextWriter output,
         string currentDirectory)
     {
-        if (!System.Text.RegularExpressions.Regex.IsMatch(connection, @"\A[A-F0-9]{32}\z")) return;
-        var folder = CollaborationPaths.Child(config.ConfigDir, "collaboration/" + connection);
-        var settings = CollaborationPaths.Child(folder, "options.json");
+        string? fixedFolder = null;
+        string? fixedSettings = null;
+        if (connection != null)
+        {
+            if (!System.Text.RegularExpressions.Regex.IsMatch(connection, @"\A[A-F0-9]{32}\z")) return;
+            fixedFolder = CollaborationPaths.Child(config.ConfigDir, "collaboration/" + connection);
+            fixedSettings = CollaborationPaths.Child(fixedFolder, "options.json");
+        }
         var buffer = new StringBuilder();
         while (ReadRequestLine(input, buffer, out var tooLong))
         {
@@ -196,22 +237,48 @@ public sealed partial class MemoryService
                 var request = JsonNode.Parse(line)!.AsObject();
                 id = request["id"];
                 if (id == null) continue;
-                var options = Load<MemoryOptions?>(settings, null);
-                var cwd = Path.TrimEndingDirectorySeparator(Path.GetFullPath(currentDirectory));
-                if (options is not { Enabled:true } || !(options.Tasks || options.Intake && options.McpHandoffs) ||
-                    !options.AllRoots().Any(r => SameDirectory(r, cwd)))
-                    throw new IOException();
+                var method = request["method"]?.ToString();
                 var args = request["params"];
-                object result = request["method"]?.ToString() switch
+                object result;
+                if (fixedFolder != null)
                 {
-                    "initialize" => new { protocolVersion = "2025-11-25", capabilities = new { tools = new { } },
-                        serverInfo = new { name = "curia", version = "1.0" } },
-                    "ping" => new { },
-                    "tools/list" => new { tools = Tools(options) },
-                    "tools/call" => new { content = new[] { new { type = "text", text = Call(folder,
-                        args!["name"]!.ToString(), args["arguments"]?.AsObject() ?? new()) } } },
-                    _ => throw new InvalidOperationException()
-                };
+                    var options = Load<MemoryOptions?>(fixedSettings!, null);
+                    var cwd = Path.TrimEndingDirectorySeparator(Path.GetFullPath(currentDirectory));
+                    if (options is not { Enabled: true } || !(options.Tasks || options.Intake && options.McpHandoffs) ||
+                        !options.AllRoots().Any(r => SameDirectory(r, cwd)))
+                        throw new IOException();
+                    result = method switch
+                    {
+                        "initialize" => new { protocolVersion = "2025-11-25", capabilities = new { tools = new { } },
+                            serverInfo = new { name = "curia", version = "1.0" } },
+                        "ping" => new { },
+                        "tools/list" => new { tools = Tools(options) },
+                        "tools/call" => new { content = new[] { new { type = "text", text = Call(fixedFolder,
+                            args!["name"]!.ToString(), args["arguments"]?.AsObject() ?? new()) } } },
+                        _ => throw new InvalidOperationException()
+                    };
+                }
+                else
+                {
+                    // グローバルモード: 未接続フォルダーでも initialize / ping / tools/list(空) は正常応答する
+                    result = method switch
+                    {
+                        "initialize" => new { protocolVersion = "2025-11-25", capabilities = new { tools = new { } },
+                            serverInfo = new { name = "curia", version = "1.0" } },
+                        "ping" => new { },
+                        "tools/list" => new
+                        {
+                            tools = TryResolveConnection(config, currentDirectory) is { } matched
+                                ? Tools(matched.Options)
+                                : Array.Empty<object>()
+                        },
+                        "tools/call" => TryResolveConnection(config, currentDirectory) is { } resolved
+                            ? new { content = new[] { new { type = "text", text = Call(resolved.Folder,
+                                args!["name"]!.ToString(), args["arguments"]?.AsObject() ?? new()) } } }
+                            : throw new TaskToolException("No active Curia MCP connection for the current directory. Enable MCP in Curia Memory for this work root."),
+                        _ => throw new InvalidOperationException()
+                    };
+                }
                 output.WriteLine(JsonSerializer.Serialize(new { jsonrpc = "2.0", id, result }));
             }
             catch (Exception ex)

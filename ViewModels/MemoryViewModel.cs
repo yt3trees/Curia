@@ -20,10 +20,11 @@ public partial class MemoryViewModel : ObservableObject
     private readonly ConfigService _config;
     private readonly CaptureService _capture;
     private readonly TodayQueueService? _queue;
+    private readonly McpGlobalSetupService _mcpSetup;
 
     public MemoryViewModel(ProjectDiscoveryService discovery, MemoryService service,
         MemoryCatalogService catalog, AgentHubService hub, ConfigService config, CaptureService capture,
-        TodayQueueService? queue = null)
+        TodayQueueService? queue = null, McpGlobalSetupService? mcpSetup = null)
     {
         _discovery = discovery;
         _service = service;
@@ -32,8 +33,10 @@ public partial class MemoryViewModel : ObservableObject
         _config = config;
         _capture = capture;
         _queue = queue;
+        _mcpSetup = mcpSetup ?? new McpGlobalSetupService();
         SelectedCategory = CategoryOptions.FirstOrDefault();
         SelectedApproveCategory = ApproveCategories[0];
+        RefreshMcpSetup();
         WeakReferenceMessenger.Default.Register<LanguageChangedMessage>(this, (_, _) => RefreshLocalizedTexts());
     }
 
@@ -59,6 +62,7 @@ public partial class MemoryViewModel : ObservableObject
         RebuildSharingItems();
         RebuildOverview();
         RebuildWorkRootCandidates(Project);
+        RefreshMcpSetup();
         ProposalPreview?.RefreshAllLocalizedTexts();
         ConsolidationPreview?.RefreshLocalizedTexts();
     }
@@ -517,10 +521,193 @@ public partial class MemoryViewModel : ObservableObject
     }
 
     [RelayCommand]
-    private void ToggleConnection() => IsConnectionOpen = !IsConnectionOpen;
+    private void ToggleConnection()
+    {
+        IsConnectionOpen = !IsConnectionOpen;
+        if (IsConnectionOpen)
+        {
+            McpSetupStatus = "";
+            RefreshMcpSetup();
+        }
+    }
 
     [RelayCommand]
     private void ToggleAdvancedConnection() => ShowAdvancedConnection = !ShowAdvancedConnection;
+
+    // ───────────── グローバル MCP セットアップ ─────────────
+
+    [ObservableProperty] private List<McpClientItem> mcpClients = [];
+    [ObservableProperty] private string mcpSetupStatus = "";
+    [ObservableProperty] private bool showMcpManualGuide;
+
+    public bool HasMcpSetupStatus => !string.IsNullOrWhiteSpace(McpSetupStatus);
+    public string McpExecutablePath => _mcpSetup.GetExecutablePath() ?? "";
+    public bool HasMcpExecutablePath => !string.IsNullOrWhiteSpace(McpExecutablePath);
+    public bool IsCurrentScopeMcpEnabled => Snapshot?.Options is { Enabled: true } o && (o.Tasks || o.Intake && o.McpHandoffs);
+    public bool ShowScopeMcpHint => !IsCurrentScopeMcpEnabled;
+    public bool CanRegisterAllMcp => HasMcpExecutablePath && McpClients.Any(c => c.CanRegister && !c.IsConfigured);
+    public string McpManualGuideText => _mcpSetup.BuildManualGuide(
+        Snapshot is { Options.Enabled: true } s ? Path.GetFileName(s.Folder) : null);
+
+    partial void OnMcpSetupStatusChanged(string value) => OnPropertyChanged(nameof(HasMcpSetupStatus));
+    partial void OnMcpClientsChanged(List<McpClientItem> value) => OnPropertyChanged(nameof(CanRegisterAllMcp));
+
+    [RelayCommand]
+    private void RefreshMcpSetup()
+    {
+        var hasExe = HasMcpExecutablePath;
+        var statuses = _mcpSetup.GetAllStatuses();
+        McpClients = statuses.Select(s => BuildMcpClientItem(s, hasExe)).ToList();
+        OnPropertyChanged(nameof(McpExecutablePath));
+        OnPropertyChanged(nameof(HasMcpExecutablePath));
+        OnPropertyChanged(nameof(McpManualGuideText));
+        OnPropertyChanged(nameof(CanRegisterAllMcp));
+    }
+
+    [RelayCommand]
+    private void RegisterMcpClient(string? clientKey)
+    {
+        if (string.IsNullOrWhiteSpace(clientKey)) return;
+        try
+        {
+            var status = _mcpSetup.Register(clientKey);
+            RefreshMcpSetup();
+            McpSetupStatus = Loc.Format("Str_Memory_McpRegisteredFormat", status.Name);
+        }
+        catch (Exception ex)
+        {
+            RefreshMcpSetup();
+            McpSetupStatus = ex.Message;
+        }
+    }
+
+    [RelayCommand]
+    private void UnregisterMcpClient(string? clientKey)
+    {
+        if (string.IsNullOrWhiteSpace(clientKey)) return;
+        try
+        {
+            var status = _mcpSetup.Unregister(clientKey);
+            RefreshMcpSetup();
+            McpSetupStatus = Loc.Format("Str_Memory_McpUnregisteredFormat", status.Name);
+        }
+        catch (Exception ex)
+        {
+            RefreshMcpSetup();
+            McpSetupStatus = ex.Message;
+        }
+    }
+
+    [RelayCommand]
+    private void RegisterAllMcpClients()
+    {
+        var targets = McpClients.Where(c => c.CanRegister && !c.IsConfigured).ToList();
+        if (targets.Count == 0)
+        {
+            McpSetupStatus = Loc.Get("Str_Memory_McpAllAlreadyConfigured");
+            return;
+        }
+
+        var succeeded = new List<string>();
+        var errors = new List<string>();
+        foreach (var target in targets)
+        {
+            try
+            {
+                var status = _mcpSetup.Register(target.Key);
+                succeeded.Add(status.Name);
+            }
+            catch (Exception ex)
+            {
+                errors.Add($"{target.Name}: {ex.Message}");
+            }
+        }
+
+        RefreshMcpSetup();
+        if (errors.Count == 0)
+        {
+            McpSetupStatus = Loc.Format("Str_Memory_McpRegisteredAllFormat", string.Join(", ", succeeded));
+        }
+        else if (succeeded.Count > 0)
+        {
+            McpSetupStatus = Loc.Format("Str_Memory_McpRegisteredPartialFormat",
+                string.Join(", ", succeeded), string.Join(" / ", errors));
+        }
+        else
+        {
+            McpSetupStatus = string.Join(" / ", errors);
+        }
+    }
+
+    [RelayCommand]
+    private void CopyMcpSnippet(string? target)
+    {
+        try
+        {
+            var text = string.IsNullOrWhiteSpace(target) || target == "all"
+                ? McpManualGuideText
+                : _mcpSetup.BuildSnippet(target);
+            AppUi.SetClipboardText(text);
+            McpSetupStatus = Loc.Get("Str_Memory_McpCopied");
+        }
+        catch (Exception ex)
+        {
+            McpSetupStatus = ex.Message;
+        }
+    }
+
+    [RelayCommand]
+    private void ToggleMcpManualGuide() => ShowMcpManualGuide = !ShowMcpManualGuide;
+
+    [RelayCommand]
+    private void OpenMcpConfigFolder(string? configPath) => RevealInExplorer(configPath);
+
+    private McpClientItem BuildMcpClientItem(McpClientStatus status, bool hasExe)
+    {
+        var stateLabel = status.State switch
+        {
+            McpClientState.Configured => Loc.Get("Str_Memory_McpStateConfigured"),
+            McpClientState.Outdated => Loc.Get("Str_Memory_McpStateOutdated"),
+            McpClientState.InvalidConfig => Loc.Get("Str_Memory_McpStateInvalid"),
+            _ => Loc.Get("Str_Memory_McpStateNotConfigured")
+        };
+
+        var detailReason = status.State switch
+        {
+            McpClientState.Configured => Loc.Get("Str_Memory_McpDetailConfigured"),
+            McpClientState.Outdated => status.Detail switch
+            {
+                "legacy_connection_id" => Loc.Get("Str_Memory_McpDetailLegacyId"),
+                "path_mismatch" => Loc.Get("Str_Memory_McpDetailPathChanged"),
+                _ => Loc.Get("Str_Memory_McpDetailOutdated")
+            },
+            McpClientState.InvalidConfig => Loc.Format("Str_Memory_McpDetailInvalidFormat", status.Detail ?? ""),
+            _ => Loc.Get("Str_Memory_McpDetailNotConfigured")
+        };
+
+        var detailText = $"{status.ConfigPath} · {detailReason}";
+        var actionLabel = status.State switch
+        {
+            McpClientState.Outdated => Loc.Get("Str_Memory_McpUpdate"),
+            McpClientState.Configured => Loc.Get("Str_Memory_McpReapply"),
+            _ => Loc.Get("Str_Memory_McpRegister")
+        };
+
+        var canRegister = hasExe && status.State != McpClientState.InvalidConfig;
+        var canUnregister = status.State is McpClientState.Configured or McpClientState.Outdated;
+
+        return new McpClientItem(
+            status.Key,
+            status.Name,
+            status.ConfigPath,
+            status.State,
+            stateLabel,
+            detailText,
+            actionLabel,
+            canRegister,
+            canUnregister,
+            _mcpSetup.BuildSnippet(status.Key));
+    }
 
     [RelayCommand]
     private void SetConnectionMode(string mode)
@@ -857,6 +1044,9 @@ public partial class MemoryViewModel : ObservableObject
         OnPropertyChanged(nameof(IsConnectionEnabled));
         OnPropertyChanged(nameof(ConnectionBadgeLabel));
         OnPropertyChanged(nameof(HasUnsavedConnection));
+        OnPropertyChanged(nameof(IsCurrentScopeMcpEnabled));
+        OnPropertyChanged(nameof(ShowScopeMcpHint));
+        OnPropertyChanged(nameof(McpManualGuideText));
         NotifyReviewCountsChanged();
         RebuildOverview();
         RebuildVisibleEntries(_keepOrder);
@@ -1917,5 +2107,39 @@ public partial class WorkRootCandidate : ObservableObject
     {
         Label = label;
         FullPath = fullPath;
+    }
+}
+
+public sealed class McpClientItem
+{
+    public string Key { get; }
+    public string Name { get; }
+    public string ConfigPath { get; }
+    public McpClientState State { get; }
+    public string StateKey => State.ToString();
+    public string StateLabel { get; }
+    public string DetailText { get; }
+    public string PrimaryActionLabel { get; }
+    public bool CanRegister { get; }
+    public bool CanUnregister { get; }
+    public bool IsConfigured => State == McpClientState.Configured;
+    public bool IsOutdated => State == McpClientState.Outdated;
+    public bool IsInvalid => State == McpClientState.InvalidConfig;
+    public string Snippet { get; }
+
+    public McpClientItem(string key, string name, string configPath, McpClientState state,
+        string stateLabel, string detailText, string primaryActionLabel,
+        bool canRegister, bool canUnregister, string snippet)
+    {
+        Key = key;
+        Name = name;
+        ConfigPath = configPath;
+        State = state;
+        StateLabel = stateLabel;
+        DetailText = detailText;
+        PrimaryActionLabel = primaryActionLabel;
+        CanRegister = canRegister;
+        CanUnregister = canUnregister;
+        Snippet = snippet;
     }
 }

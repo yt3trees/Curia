@@ -115,6 +115,7 @@ public static class CoreServiceRegistration
         services.AddSingleton<AgentChatViewModel>();
         services.AddSingleton<MemoryService>();
         services.AddSingleton<MemoryCatalogService>();
+        services.AddSingleton<McpGlobalSetupService>();
         services.AddSingleton<MemoryViewModel>();
         services.AddSingleton<TasksViewModel>();
         return services;

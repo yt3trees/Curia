@@ -12,6 +12,11 @@ internal static class Program
     public static int Main(string[] args)
     {
         // AI ツールから MCP サーバーとして起動された場合は画面を出さない
+        if (args is ["--curia-mcp"])
+        {
+            MemoryService.Serve(new ConfigService());
+            return 0;
+        }
         if (args is ["--curia-mcp", var connection])
         {
             MemoryService.Serve(new ConfigService(), connection);

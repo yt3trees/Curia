@@ -23,6 +23,12 @@ public partial class App : WpfApplication
 
     protected override void OnStartup(System.Windows.StartupEventArgs e)
     {
+        if (e.Args is ["--curia-mcp"])
+        {
+            MemoryService.Serve(new ConfigService());
+            Shutdown();
+            return;
+        }
         if (e.Args is ["--curia-mcp", var connection])
         {
             MemoryService.Serve(new ConfigService(), connection);

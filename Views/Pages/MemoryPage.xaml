@@ -760,6 +760,136 @@
                     </StackPanel>
                 </Border>
 
+                <!-- Global MCP server setup -->
+                <Border Style="{StaticResource Card}" Margin="0,16,0,0">
+                    <StackPanel>
+                        <DockPanel Margin="0,0,0,4">
+                            <WrapPanel DockPanel.Dock="Right" VerticalAlignment="Center">
+                                <ui:Button Style="{StaticResource SecondaryButton}"
+                                           Content="{DynamicResource Str_Memory_McpRegisterAll}"
+                                           Command="{Binding RegisterAllMcpClientsCommand}"
+                                           IsEnabled="{Binding CanRegisterAllMcp}"
+                                           Margin="8,0,0,0"/>
+                                <ui:Button Style="{StaticResource TextButton}"
+                                           Content="{DynamicResource Str_Memory_McpRefresh}"
+                                           Command="{Binding RefreshMcpSetupCommand}"
+                                           Margin="4,0,0,0"/>
+                                <ui:Button Command="{Binding ToggleMcpManualGuideCommand}" Margin="4,0,0,0">
+                                    <ui:Button.Style>
+                                        <Style TargetType="ui:Button" BasedOn="{StaticResource TextButton}">
+                                            <Setter Property="Content" Value="{DynamicResource Str_Memory_McpShowManual}"/>
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding ShowMcpManualGuide}" Value="True">
+                                                    <Setter Property="Content" Value="{DynamicResource Str_Memory_McpHideManual}"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </ui:Button.Style>
+                                </ui:Button>
+                            </WrapPanel>
+                            <TextBlock Text="{DynamicResource Str_Memory_McpSetupTitle}" FontSize="16" FontWeight="SemiBold"
+                                       VerticalAlignment="Center" Foreground="{DynamicResource AppText}"/>
+                        </DockPanel>
+                        <TextBlock Style="{StaticResource FieldHint}" Margin="0,0,0,8" TextWrapping="Wrap"
+                                   Text="{DynamicResource Str_Memory_McpSetupHint}"/>
+
+                        <Border Style="{StaticResource CardInner}" Margin="0,0,0,8"
+                                Visibility="{Binding HasMcpExecutablePath, Converter={StaticResource InverseBoolToVisConverter}}">
+                            <TextBlock Style="{StaticResource FieldHint}" TextWrapping="Wrap"
+                                       Text="{DynamicResource Str_Memory_McpNoExecutable}"/>
+                        </Border>
+
+                        <Border Style="{StaticResource CardInner}" Margin="0,0,0,8"
+                                Visibility="{Binding ShowScopeMcpHint, Converter={StaticResource BooleanToVisibilityConverter}}">
+                            <TextBlock Style="{StaticResource FieldHint}" TextWrapping="Wrap"
+                                       Text="{DynamicResource Str_Memory_McpScopeHint}"/>
+                        </Border>
+
+                        <ItemsControl ItemsSource="{Binding McpClients}" Focusable="False">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border BorderBrush="{DynamicResource AppBorderSubtle}" BorderThickness="0,1,0,0" Padding="0,10">
+                                        <DockPanel>
+                                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="12,0,0,0">
+                                                <ui:Button Style="{StaticResource SecondaryButton}"
+                                                           Content="{Binding PrimaryActionLabel}"
+                                                           IsEnabled="{Binding CanRegister}"
+                                                           Command="{Binding DataContext.RegisterMcpClientCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                           CommandParameter="{Binding Key}"/>
+                                                <ui:Button Style="{StaticResource TextButton}" Margin="4,0,0,0"
+                                                           Content="{DynamicResource Str_Memory_McpUnregister}"
+                                                           Visibility="{Binding CanUnregister, Converter={StaticResource BooleanToVisibilityConverter}}"
+                                                           Command="{Binding DataContext.UnregisterMcpClientCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                           CommandParameter="{Binding Key}"/>
+                                                <ui:Button Style="{StaticResource TextButton}" Margin="4,0,0,0"
+                                                           Content="{DynamicResource Str_Memory_McpCopySnippet}"
+                                                           Command="{Binding DataContext.CopyMcpSnippetCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                           CommandParameter="{Binding Key}"/>
+                                            </StackPanel>
+                                            <StackPanel VerticalAlignment="Center">
+                                                <StackPanel Orientation="Horizontal">
+                                                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold" VerticalAlignment="Center" Foreground="{DynamicResource AppText}"/>
+                                                    <Border Margin="8,0,0,0" VerticalAlignment="Center">
+                                                        <Border.Style>
+                                                            <Style TargetType="Border" BasedOn="{StaticResource Badge}">
+                                                                <Style.Triggers>
+                                                                    <DataTrigger Binding="{Binding StateKey}" Value="Configured">
+                                                                        <Setter Property="Background" Value="{DynamicResource SoftGreenBg}"/>
+                                                                        <Setter Property="BorderBrush" Value="{DynamicResource SoftGreenBorder}"/>
+                                                                    </DataTrigger>
+                                                                    <DataTrigger Binding="{Binding StateKey}" Value="Outdated">
+                                                                        <Setter Property="Background" Value="{DynamicResource SoftYellowBg}"/>
+                                                                        <Setter Property="BorderBrush" Value="{DynamicResource SoftYellowBorder}"/>
+                                                                    </DataTrigger>
+                                                                    <DataTrigger Binding="{Binding StateKey}" Value="InvalidConfig">
+                                                                        <Setter Property="Background" Value="{DynamicResource SoftRedBg}"/>
+                                                                        <Setter Property="BorderBrush" Value="{DynamicResource SoftRedBorder}"/>
+                                                                    </DataTrigger>
+                                                                </Style.Triggers>
+                                                            </Style>
+                                                        </Border.Style>
+                                                        <TextBlock Text="{Binding StateLabel}" Style="{StaticResource BadgeText}"/>
+                                                    </Border>
+                                                </StackPanel>
+                                                <TextBlock Text="{Binding DetailText}" Style="{StaticResource FieldHint}" TextWrapping="Wrap" Margin="0,2,0,0"/>
+                                            </StackPanel>
+                                        </DockPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+
+                        <TextBlock Style="{StaticResource FieldHint}" TextWrapping="Wrap" Margin="0,8,0,0"
+                                   Visibility="{Binding HasMcpSetupStatus, Converter={StaticResource BooleanToVisibilityConverter}}"
+                                   Text="{Binding McpSetupStatus}"/>
+
+                        <Border Style="{StaticResource CardInner}" Margin="0,12,0,0"
+                                Visibility="{Binding ShowMcpManualGuide, Converter={StaticResource BooleanToVisibilityConverter}}">
+                            <StackPanel>
+                                <DockPanel Margin="0,0,0,6">
+                                    <WrapPanel DockPanel.Dock="Right" VerticalAlignment="Center">
+                                        <ui:Button Style="{StaticResource TextButton}"
+                                                   Content="{DynamicResource Str_Memory_McpCopyVsCode}"
+                                                   Command="{Binding CopyMcpSnippetCommand}" CommandParameter="vscode"/>
+                                        <ui:Button Style="{StaticResource TextButton}" Margin="4,0,0,0"
+                                                   Content="{DynamicResource Str_Memory_McpCopyAll}"
+                                                   Command="{Binding CopyMcpSnippetCommand}" CommandParameter="all"/>
+                                    </WrapPanel>
+                                    <TextBlock Text="{DynamicResource Str_Memory_McpManualTitle}" Style="{StaticResource FieldLabel}" VerticalAlignment="Center"/>
+                                </DockPanel>
+                                <TextBlock Style="{StaticResource FieldHint}" TextWrapping="Wrap" Margin="0,0,0,8"
+                                           Text="{DynamicResource Str_Memory_McpManualNote}"/>
+                                <TextBox Style="{StaticResource ReadOnlyTextBox}" IsReadOnly="True"
+                                         FontFamily="Consolas" FontSize="12"
+                                         AcceptsReturn="True" TextWrapping="NoWrap"
+                                         VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"
+                                         MaxHeight="280"
+                                         Text="{Binding McpManualGuideText, Mode=OneWay}"/>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </Border>
+
                 <Border Style="{StaticResource Card}" Margin="0,16,0,0" Visibility="{Binding IsConnectionEnabled, Converter={StaticResource BooleanToVisibilityConverter}}">
                     <StackPanel>
                         <DockPanel Margin="0,0,0,4">

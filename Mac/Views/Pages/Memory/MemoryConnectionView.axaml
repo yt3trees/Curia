@@ -213,6 +213,108 @@
                 </StackPanel>
             </Border>
 
+            <!-- グローバル MCP セットアップ -->
+            <Border Classes="Card" Margin="0,16,0,0">
+                <StackPanel>
+                    <DockPanel Margin="0,0,0,4">
+                        <WrapPanel DockPanel.Dock="Right" VerticalAlignment="Center">
+                            <Button Classes="SecondaryButton" Content="{DynamicResource Str_Memory_McpRegisterAll}"
+                                    Command="{Binding RegisterAllMcpClientsCommand}"
+                                    IsEnabled="{Binding CanRegisterAllMcp}"
+                                    Margin="8,0,0,0"/>
+                            <Button Classes="TextButton" Content="{DynamicResource Str_Memory_McpRefresh}"
+                                    Command="{Binding RefreshMcpSetupCommand}"
+                                    Margin="4,0,0,0"/>
+                            <Button Classes="TextButton" Command="{Binding ToggleMcpManualGuideCommand}" Margin="4,0,0,0">
+                                <Panel>
+                                    <TextBlock Text="{DynamicResource Str_Memory_McpShowManual}" IsVisible="{Binding !ShowMcpManualGuide}"/>
+                                    <TextBlock Text="{DynamicResource Str_Memory_McpHideManual}" IsVisible="{Binding ShowMcpManualGuide}"/>
+                                </Panel>
+                            </Button>
+                        </WrapPanel>
+                        <TextBlock Text="{DynamicResource Str_Memory_McpSetupTitle}" FontSize="16" FontWeight="SemiBold"
+                                   VerticalAlignment="Center"/>
+                    </DockPanel>
+                    <TextBlock Classes="FieldHint" Margin="0,0,0,8" TextWrapping="Wrap"
+                               Text="{DynamicResource Str_Memory_McpSetupHint}"/>
+
+                    <Border Classes="CardInner" Margin="0,0,0,8" IsVisible="{Binding !HasMcpExecutablePath}">
+                        <TextBlock Classes="FieldHint" TextWrapping="Wrap"
+                                   Text="{DynamicResource Str_Memory_McpNoExecutable}"/>
+                    </Border>
+
+                    <Border Classes="CardInner" Margin="0,0,0,8" IsVisible="{Binding ShowScopeMcpHint}">
+                        <TextBlock Classes="FieldHint" TextWrapping="Wrap"
+                                   Text="{DynamicResource Str_Memory_McpScopeHint}"/>
+                    </Border>
+
+                    <ItemsControl ItemsSource="{Binding McpClients}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:McpClientItem">
+                                <Border BorderBrush="{DynamicResource AppBorderSubtle}" BorderThickness="0,1,0,0" Padding="0,10">
+                                    <DockPanel>
+                                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="12,0,0,0">
+                                            <Button Classes="SecondaryButton" Content="{Binding PrimaryActionLabel}"
+                                                    IsEnabled="{Binding CanRegister}"
+                                                    Command="{Binding $parent[ItemsControl].((vm:MemoryViewModel)DataContext).RegisterMcpClientCommand}"
+                                                    CommandParameter="{Binding Key}"/>
+                                            <Button Classes="TextButton" Margin="4,0,0,0"
+                                                    Content="{DynamicResource Str_Memory_McpUnregister}"
+                                                    IsVisible="{Binding CanUnregister}"
+                                                    Command="{Binding $parent[ItemsControl].((vm:MemoryViewModel)DataContext).UnregisterMcpClientCommand}"
+                                                    CommandParameter="{Binding Key}"/>
+                                            <Button Classes="TextButton" Margin="4,0,0,0"
+                                                    Content="{DynamicResource Str_Memory_McpCopySnippet}"
+                                                    Command="{Binding $parent[ItemsControl].((vm:MemoryViewModel)DataContext).CopyMcpSnippetCommand}"
+                                                    CommandParameter="{Binding Key}"/>
+                                        </StackPanel>
+                                        <StackPanel VerticalAlignment="Center">
+                                            <StackPanel Orientation="Horizontal">
+                                                <TextBlock Text="{Binding Name}" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                                <Border Margin="8,0,0,0" VerticalAlignment="Center" Classes="Badge"
+                                                        Classes.green="{Binding IsConfigured}"
+                                                        Classes.yellow="{Binding IsOutdated}"
+                                                        Classes.red="{Binding IsInvalid}">
+                                                    <TextBlock Text="{Binding StateLabel}" Classes="BadgeText"/>
+                                                </Border>
+                                            </StackPanel>
+                                            <TextBlock Text="{Binding DetailText}" Classes="FieldHint" TextWrapping="Wrap" Margin="0,2,0,0"/>
+                                        </StackPanel>
+                                    </DockPanel>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+
+                    <TextBlock Classes="FieldHint" TextWrapping="Wrap" Margin="0,8,0,0"
+                               IsVisible="{Binding HasMcpSetupStatus}"
+                               Text="{Binding McpSetupStatus}"/>
+
+                    <Border Classes="CardInner" Margin="0,12,0,0" IsVisible="{Binding ShowMcpManualGuide}">
+                        <StackPanel>
+                            <DockPanel Margin="0,0,0,6">
+                                <WrapPanel DockPanel.Dock="Right" VerticalAlignment="Center">
+                                    <Button Classes="TextButton" Content="{DynamicResource Str_Memory_McpCopyVsCode}"
+                                            Command="{Binding CopyMcpSnippetCommand}" CommandParameter="vscode"/>
+                                    <Button Classes="TextButton" Margin="4,0,0,0" Content="{DynamicResource Str_Memory_McpCopyAll}"
+                                            Command="{Binding CopyMcpSnippetCommand}" CommandParameter="all"/>
+                                </WrapPanel>
+                                <TextBlock Text="{DynamicResource Str_Memory_McpManualTitle}" Classes="FieldLabel" VerticalAlignment="Center"/>
+                            </DockPanel>
+                            <TextBlock Classes="FieldHint" TextWrapping="Wrap" Margin="0,0,0,8"
+                                       Text="{DynamicResource Str_Memory_McpManualNote}"/>
+                            <TextBox Classes="ReadOnlyTextBox" IsReadOnly="True"
+                                     FontFamily="Menlo, Consolas" FontSize="12"
+                                     AcceptsReturn="True" TextWrapping="NoWrap"
+                                     ScrollViewer.VerticalScrollBarVisibility="Auto"
+                                     ScrollViewer.HorizontalScrollBarVisibility="Auto"
+                                     MaxHeight="280"
+                                     Text="{Binding McpManualGuideText, Mode=OneWay}"/>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </Border>
+
             <Border Classes="Card" Margin="0,16,0,0" IsVisible="{Binding IsConnectionEnabled}">
                 <StackPanel>
                     <TextBlock Text="{DynamicResource Str_Memory_OverviewToolsTitle}" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,4"/>
